@@ -71,8 +71,7 @@ internal sealed class LocalPlayerBindings : IDisposable
 
     private void RuntimeChanged()
     {
-        _hotbar.RefreshAbilityAvailability();
-        _hotbar.RefreshTools(_boundShip?.ShipRuntime.MiningActive == true, _boundShip?.ShipRuntime.RepairActive == true);
+        _hotbar.RefreshAbilityState(_boundShip?.ShipRuntime.Hightech ?? default);
         var available = _boundShip?.ShipRuntime is { IsAlive: true, AbilityAdmissionAvailable: true };
         if (available == _admissionAvailable) return;
         _admissionAvailable = available;

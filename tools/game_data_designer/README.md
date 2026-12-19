@@ -137,6 +137,10 @@ A projectile uses the launching weapon, ability or drone's categories to choose 
 
 ## Author abilities
 
+In `ability_definitions`, set `Icon` for the action that turns a toggle ability on and `ActiveIcon` for the action that turns it off. For example, `cloak` shows `ActiveIcon` while the ship is cloaked. Use **Add field** if `ActiveIcon` is missing, or omit it to keep the same hotbar icon in both states.
+
+Mining and repair lasers take `ActiveIcon` directly on the item. The hotbar keeps the green tint while the tool is active.
+
 Define an ability's targeting, effect, blockers and icon once. Grant it through an `Abilities` entry on each equipment item, runtime, consumable, enemy or projectile. Set `CooldownMs` in milliseconds and use `Costs: []` for free activation. For example, the following item in `items/consumable.yml` reuses the repair effect.
 
 ```yaml

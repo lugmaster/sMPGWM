@@ -26,8 +26,9 @@ public static class ItemDefinitionParser
         "EnergyStorageFlat", "EnergyStorageFraction", "EnergyProductionFlat", "EnergyProductionFraction", "HeavyWeaponUpgrade"];
     private static readonly string[] ToolFixtureFields = ["ToolSlots"];
     private static readonly string[] DroneFields = ["Targets", "AffectedTargets"];
-    private static readonly string[] MiningFields = ["Archetype", "DeliveryType", "Targets", "PresentationId", "Impact", "EfficiencyPercent", "Range", "EnergyConsumption", "EnergyPerSec", "PulseInterval"];
-    private static readonly string[] RepairingFields = ["Archetype", "DeliveryType", "Targets", "PresentationId", "Repaired", "Range", "EnergyConsumption", "EnergyPerSec", "PulseInterval"];
+    private static readonly string[] ToolFields = ["ActiveIcon", "Archetype", "DeliveryType", "Targets", "PresentationId", "Range", "EnergyConsumption", "EnergyPerSec", "PulseInterval"];
+    private static readonly string[] MiningFields = [.. ToolFields, "Impact", "EfficiencyPercent"];
+    private static readonly string[] RepairingFields = [.. ToolFields, "Repaired"];
     private static readonly string[] WeaponFields = ["Archetype", "DeliveryType", "Targets", "AffectedTargets", "ProjectileId", "PresentationId", "DamageSource", "Damage", "AttackSpeed", "Range", "SpreadDegrees", "EnergyConsumption", "Supply"];
     private static readonly string[] TurretFields = [.. WeaponFields, "TurretPresentationId"];
     private static readonly string[] AmmunitionFields = ["Mode", "AmmoCapacity", "ReloadDuration"];
@@ -78,6 +79,7 @@ public static class ItemDefinitionParser
         var icon = row["Icon"] is null || row["Icon"]!.Type == JTokenType.Null
             ? category.Icon!
             : resolveIcon(IconKey(row));
+        var activeIcon = row["ActiveIcon"] == null ? null : resolveIcon(IconKey(row, "ActiveIcon"));
         var equipment = IsEquipmentCategory(categoryId);
         if (equipment && category.EquipmentCategoryId is null)
             throw new ArgumentException($"CategoryId: equipment category '{categoryId}' requires EquipmentCategoryId.");
@@ -164,6 +166,7 @@ public static class ItemDefinitionParser
             },
             "mining_lasers" => new MiningLaserItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             {
+                ActiveIcon = activeIcon,
                 Targets = TargetCategoryParser.Read(row, "Targets"),
                 Presentation = weapons.Presentations.Tool(RequiredString(row, "PresentationId")),
                 Mass = mass, Range = Number(row, "Range", positive: true),
@@ -173,6 +176,7 @@ public static class ItemDefinitionParser
             },
             "repairing_lasers" => new RepairingLaserItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             {
+                ActiveIcon = activeIcon,
                 Targets = TargetCategoryParser.Read(row, "Targets"),
                 Presentation = weapons.Presentations.Tool(RequiredString(row, "PresentationId")),
                 Mass = mass, Range = Number(row, "Range", positive: true),
@@ -295,11 +299,11 @@ public static class ItemDefinitionParser
         return (string)row[field]!;
     }
 
-    private static string IconKey(JToken row)
+    private static string IconKey(JToken row, string field = "Icon")
     {
-        var key = RequiredString(row, "Icon");
+        var key = RequiredString(row, field);
         if (!Regex.IsMatch(key, @"\AIcons(?:One|Two)\.[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*\z"))
-            throw new ArgumentException("Icon: expected an IconsOne.Group.Name or IconsTwo.Group.Name icon key.");
+            throw new ArgumentException($"{field}: expected an IconsOne.Group.Name or IconsTwo.Group.Name icon key.");
         return key;
     }
 

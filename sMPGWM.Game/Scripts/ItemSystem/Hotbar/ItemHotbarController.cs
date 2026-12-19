@@ -4,6 +4,7 @@ using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.InventorySystem;
+using sMPGWM.Scripts.ShipSystem;
 
 namespace sMPGWM.Scripts.ItemSystem.Hotbar;
 
@@ -54,15 +55,19 @@ public sealed class ItemHotbarController : IDisposable
     }
 
     private int _abilityAvailabilityMask = -1;
+    private HightechState _toggles;
+
+    internal bool IsToolActive(string key) => key == "tool_1" ? _toggles.MiningActive : _toggles.RepairActive;
+    internal bool IsAbilityActive(AbilityDefinition definition) =>
+        _toggles.IsCloaked && GameplayDefinitions.Current.Effects.GetById(definition.EffectId) is CloakEffect;
 
     private bool Ready(HotbarBinding binding) =>
         TrySource(binding, out var entry, out var source) &&
         (binding is not ConsumableHotbarBinding consumable || ItemHotbarPolicy.IsEquipped(_equipment!, consumable.DefinitionId)) &&
         SupportsAbility?.Invoke(entry.AbilityId) != false && AbilityAvailable?.Invoke(entry, source) != false;
 
-    internal void RefreshAbilityAvailability()
+    internal void RefreshAbilityState(HightechState state)
     {
-        if (AbilityAvailable == null) return;
         var mask = 0;
         for (var i = 0; i < _state.Entries.Count; i++)
         {
@@ -70,21 +75,11 @@ public sealed class ItemHotbarController : IDisposable
             var available = binding is not (EquipmentAbilityHotbarBinding or ConsumableHotbarBinding) || Ready(binding);
             if (available) mask |= 1 << i;
         }
-        if (mask == _abilityAvailabilityMask) return;
+        if (mask == _abilityAvailabilityMask && _toggles.MiningActive == state.MiningActive &&
+            _toggles.RepairActive == state.RepairActive && _toggles.IsCloaked == state.IsCloaked) return;
         _abilityAvailabilityMask = mask;
+        _toggles = state;
         InvalidateAvailability();
-    }
-
-    private bool _miningActive;
-    private bool _repairActive;
-    internal bool IsToolActive(string key) => key == "tool_1" ? _miningActive : _repairActive;
-
-    internal void RefreshTools(bool mining, bool repair)
-    {
-        if (_miningActive == mining && _repairActive == repair) return;
-        _miningActive = mining;
-        _repairActive = repair;
-        NotifyChanged();
     }
 
     public bool IsBound => _inventory != null && _equipment != null;

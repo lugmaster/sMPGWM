@@ -17,6 +17,9 @@ public partial class PlayerStatsPanel : PanelContainer
     private ActiveEffectList _effects = null!;
     private StatBar _shield = null!;
     private string _shieldTitle = "Shield";
+    private ShipRuntime? _shieldOwner;
+    private long _downtimeTenths;
+    private long _rechargeNoticeUntil;
     private StatBar _energy = null!;
     private StatBar _health = null!;
     private Label _speedLabel = null!;
@@ -39,7 +42,7 @@ public partial class PlayerStatsPanel : PanelContainer
     {
         var bars = GetNode<Container>("%BarContainer");
         var grid = GetNode<Container>("%GridContainer");
-        _health = AddBar(bars, "Health", new Color("d63e45"));
+        _health = AddBar(bars, "Health", new Color("2cb65d"));
         _shield = AddBar(bars, "Shield", new Color("287ed6"));
         _energy = AddBar(bars, "Energy", new Color("ebc629"));
         _health.TooltipText = "Health\nPassive regeneration   0 HP/s\nRepairs and healing abilities restore health.";
@@ -97,8 +100,7 @@ public partial class PlayerStatsPanel : PanelContainer
         _effects.Refresh(_network, ship);
         UpdateBar(_health, state?.Health.Current ?? 0, state?.Health.Capacity ?? 0,
             ref _healthCurrent, ref _healthCapacity);
-        UpdateBar(_shield, state?.Shield.Current ?? 0, state?.Shield.Capacity ?? 0,
-            ref _shieldCurrent, ref _shieldCapacity);
+        UpdateShield(state);
         UpdateBar(_energy, state?.Energy.Current ?? 0, state?.Energy.Capacity ?? 0,
             ref _energyCurrent, ref _energyCapacity);
         var stats = state?.ResolvedShipStats ?? default;
@@ -117,15 +119,40 @@ public partial class PlayerStatsPanel : PanelContainer
             _energyRateLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{rate:+0.#;-0.#;0} /s");
             _energy.LiveTooltip!.Invalidate();
         }
-        UpdateRecharge(state);
+    }
+
+    private void UpdateShield(ShipRuntime? state)
+    {
+        var shield = state?.Shield ?? default;
+        var protectedByShield = state?.ShieldProtectionAvailable == true;
+        var deadline = state?.ShieldDowntimeDeadline ?? 0;
+        var tick = state == null ? 0 : _network!.AbilityPresentationTick(state.AuthoritativeTick);
+        var downtime = deadline > tick && shield.Current == 0 && shield.Capacity > 0 &&
+            state is { IsAlive: true, IsCloaked: false, InstalledShipConfiguration.HasShieldGenerator: true };
+        const int ticksPerTenth = SimulationTiming.StepsPerSecond / 10;
+        var tenths = downtime ? 1 + (deadline - tick - 1) / ticksPerTenth : 0;
+
+        if (state != _shieldOwner || !protectedByShield || shield.Current >= shield.Capacity)
+            _rechargeNoticeUntil = 0;
+        else if (_shieldCurrent == 0 && deadline > 0)
+            _rechargeNoticeUntil = tick + SimulationTiming.StepsPerSecond;
+        _shieldOwner = state;
+        UpdateBar(_shield, shield.Current, shield.Capacity, ref _shieldCurrent, ref _shieldCapacity);
+        if (!downtime)
+            _shield.SetStatus(tick < _rechargeNoticeUntil ? "Recharging" : null);
+        else if (tenths != _downtimeTenths)
+            _shield.SetStatus($"Downtime({tenths / 10},{tenths % 10}s)", warning: true);
+        _downtimeTenths = tenths;
+
+        UpdateRecharge(state, tick);
         var title = state?.IsCloaked == true ? "Cloaked" : state?.IsBlocking == true ? "Blocking" : "Shield";
         if (title != _shieldTitle)
         {
             _shieldTitle = title;
             _shield.SetTitle(title);
         }
-        _shield.Modulate = state?.IsBlocking == true ? new Color(.6f, 1, 1) :
-            state?.ShieldProtectionAvailable == true ? Colors.White : new Color(0.65f, 0.65f, 0.65f);
+        _shield.Modulate = downtime ? Colors.White : state?.IsBlocking == true ? new Color(.6f, 1, 1) :
+            protectedByShield ? Colors.White : new Color(0.65f, 0.65f, 0.65f);
     }
 
     private static void UpdateBar(StatBar bar, double current, double capacity, ref double previousCurrent, ref double previousCapacity)
@@ -136,7 +163,7 @@ public partial class PlayerStatsPanel : PanelContainer
         previousCapacity = capacity;
     }
 
-    private void UpdateRecharge(ShipRuntime? state)
+    private void UpdateRecharge(ShipRuntime? state, long tick)
     {
         var rate = 0d;
         var status = "No shield generator installed.";
@@ -144,7 +171,7 @@ public partial class PlayerStatsPanel : PanelContainer
         {
             rate = ShieldSystem.ShieldSystem.RechargePerStep(state.ResolvedShipStats) * SimulationTiming.StepsPerSecond;
             status = state.IsCloaked ? "Recharge paused while cloaked." :
-                state.AuthoritativeTick < state.ShieldDowntimeDeadline ? "Recharge paused during downtime." :
+                tick < state.ShieldDowntimeDeadline ? "Recharge paused during downtime." :
                 !state.ShieldsAvailable ? "Recharge unavailable." : "Recharge pauses during downtime.";
         }
         if (_recharge == (rate, status)) return;

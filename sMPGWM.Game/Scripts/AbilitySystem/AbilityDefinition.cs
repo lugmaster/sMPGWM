@@ -6,7 +6,7 @@ using sMPGWM.Scripts.ShipSystem;
 namespace sMPGWM.Scripts.AbilitySystem;
 
 public sealed record AbilityDefinition(
-    string Id, string DisplayName, string Description, IconDefinition? Icon,
+    string Id, string DisplayName, string Description, IconDefinition? Icon, IconDefinition? ActiveIcon,
     string TargetingId, TargetCategories Targets, TargetCategories? AffectedTargets,
     string EffectId, ActivationKind Activation, IReadOnlyList<string> BlockedByConditions)
     : GameplayDefinition(Id, DisplayName, Description, Icon);

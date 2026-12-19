@@ -25,17 +25,18 @@ internal sealed class ItemVisuals
     }
 
     internal void ApplyDefinition(ClickableIcon icon, string? definitionId, long? quantity, string label,
-        bool available, bool showPlaceholder = false)
+        bool available, bool showPlaceholder, bool toolActive)
     {
         if (definitionId == null)
             icon.SetDisplay(showPlaceholder ? ItemIconResolver.Placeholder() : null, new IconDisplayData(label));
         else
         {
             var definition = GameplayDefinitions.Current.Items.GetById(definitionId);
-            icon.SetDisplay(ItemIconResolver.Item(definition),
+            icon.SetDisplay(ItemIconResolver.Item(definition, toolActive),
                 ItemDisplayFormatter.Create(definition.Id, quantity));
         }
-        icon.DisplayModulate = available ? Colors.White : new Color(0.6f, 0.6f, 0.6f);
+        icon.DisplayModulate = toolActive ? new Color(.35f, 1f, .72f) :
+            available ? Colors.White : new Color(0.6f, 0.6f, 0.6f);
         icon.Modulate = icon.DisplayModulate;
     }
 }

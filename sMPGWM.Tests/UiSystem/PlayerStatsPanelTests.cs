@@ -3,6 +3,7 @@ using Godot;
 using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.GamePlaySystem;
+using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.UiSystem;
@@ -19,6 +20,80 @@ namespace sMPGWM.Tests.UiSystem;
 [Category("Godot")]
 public sealed class PlayerStatsPanelTests
 {
+    [TestCase(false)]
+    [TestCase(true)]
+    public void EmptyShieldCountsDownThenBrieflyShowsActualRecharge(bool disrupted)
+    {
+        using var context = new TestWorldContext();
+        var world = context.GameWorld;
+        world.BindLocalPeer(1);
+        world.ApproveSpawn(1, new("fighter"));
+        var state = world.LocalParticipant!.ControlledShip!.ShipRuntime;
+        state.ApplyTestStats(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 3400, 0, 0, 0)
+            { HealthCapacity = state.Health.Capacity }, 0);
+        state.InitializeResources();
+        state.SetShieldCurrent(100);
+        var network = new NetworkManager { GameWorld = world };
+        var panel = GD.Load<PackedScene>("res://scenes/ui/player_hud/player_stats_panel.tscn").Instantiate<PlayerStatsPanel>();
+        world.AddChild(panel);
+        try
+        {
+            panel.Bind(network);
+            var shield = panel.GetNode<StatBar>("%BarContainer/ShieldBar");
+            var value = shield.GetNode<Label>("%ValueLabel");
+            var progress = shield.GetNode<ProgressBar>("%ProgressBar");
+            var background = progress.GetThemeStylebox("background");
+            state.SetShieldCurrent(0);
+            panel._Process(0);
+            var warning = (StyleBoxFlat)progress.GetThemeStylebox("background");
+            Assert.That(warning.BorderWidthTop, Is.Positive);
+            Assert.That(warning.BorderColor.R, Is.GreaterThan(warning.BorderColor.G));
+            Assert.That(panel.GetNode<ProgressBar>("%BarContainer/HealthBar/ProgressBar").GetThemeStylebox("background"),
+                Is.SameAs(background));
+            Assert.That(value.Text, Is.EqualTo("Downtime(3,4s)"));
+            var deadline = state.ShieldDowntimeDeadline;
+            state.AdvanceResources(deadline - 1);
+            panel._Process(0);
+            Assert.That(value.Text, Is.EqualTo("Downtime(0,1s)"));
+            Assert.That(progress.GetThemeStylebox("background"), Is.SameAs(warning));
+
+            var start = deadline;
+            if (disrupted)
+            {
+                var condition = GameplayDefinitions.Current.Conditions.GetById("disrupted");
+                state.SetCondition(condition, true);
+                state.AdvanceResources(deadline);
+                panel._Process(0);
+                Assert.That(value.Text, Is.EqualTo("0/100"));
+                Assert.That(progress.GetThemeStylebox("background"), Is.SameAs(background));
+                start += 2 * SimulationTiming.StepsPerSecond;
+                state.SetCondition(condition, false);
+            }
+            for (var i = 0; i < SimulationTiming.StepsPerSecond; i++)
+            {
+                state.AdvanceResources(start + i);
+                panel._Process(0);
+                Assert.That(value.Text, Is.EqualTo("Recharging"));
+            }
+            Assert.That(progress.GetThemeStylebox("background"), Is.SameAs(background));
+            Assert.That(progress.Value, Is.EqualTo(20).Within(.01));
+            state.AdvanceResources(start + SimulationTiming.StepsPerSecond);
+            panel._Process(0);
+            Assert.That(value.Text, Is.EqualTo("20/100"));
+            state.SetShieldCurrent(0);
+            panel._Process(0);
+            Assert.That(progress.GetThemeStylebox("background"), Is.SameAs(warning));
+            panel.Bind(null);
+            Assert.That(progress.GetThemeStylebox("background"), Is.SameAs(background));
+            Assert.That(value.Text, Is.EqualTo("0/0"));
+        }
+        finally
+        {
+            panel.Free();
+            network.Free();
+        }
+    }
+
     [Test]
     public void HoverDetailsTrackFlightArmorRechargeAndNetEnergy()
     {

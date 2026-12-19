@@ -47,6 +47,10 @@ public partial class HotbarControl : PanelContainer
         ClearButtons();
 
         _icons = new ClickableIcon[_controller?.Entries.Count ?? iconDefinitions.Count];
+        var pixels = IconSize.Medium.Pixels();
+        using var shade = Image.CreateEmpty(pixels, pixels, false, Image.Format.Rgba8);
+        shade.Fill(new Color(.25f, .28f, .31f, .76f));
+        var cooldownTexture = ImageTexture.CreateFromImage(shade);
         for (var i = 0; i < _icons.Length; i++)
         {
             var slotIndex = i;
@@ -63,6 +67,18 @@ public partial class HotbarControl : PanelContainer
 
             _icons[i] = icon;
             _buttonContainer.AddChild(icon);
+            var sweep = new TextureProgressBar
+            {
+                Name = "CooldownSweep",
+                MouseFilter = MouseFilterEnum.Ignore,
+                TextureProgress = cooldownTexture,
+                FillMode = (int)TextureProgressBar.FillModeEnum.CounterClockwise,
+                MaxValue = 1,
+                Step = 0
+            };
+            icon.AddChild(sweep);
+            icon.MoveChild(sweep, 0);
+            sweep.SetAnchorsAndOffsetsPreset(LayoutPreset.Center);
             var shortcut = new Label
             {
                 Name = "Shortcut",
@@ -75,7 +91,7 @@ public partial class HotbarControl : PanelContainer
             shortcut.AddThemeColorOverride("font_outline_color", Colors.Black);
             shortcut.AddThemeConstantOverride("outline_size", 3);
             icon.AddChild(shortcut);
-            icon.AddChild(new AbilityCooldownLabel { Name = "Cooldown" });
+            icon.AddChild(new AbilityCooldownLabel { Name = "Cooldown", Sweep = sweep });
         }
         RefreshShortcuts();
     }
@@ -171,10 +187,16 @@ public partial class HotbarControl : PanelContainer
         {
             var icon = icons[position];
             icon.Binding = ItemCellBinding.Hotbar(position, _controller.Revision);
+            var binding = _controller.Entries[position];
             var availability = _controller.Resolve(position);
-            icon.GetNode<AbilityCooldownLabel>("Cooldown").BindHotbar(_controller, _controller.Entries[position]);
+            var hasSource = _controller.TrySource(binding, out var entry, out var source);
+            var cooldown = icon.GetNode<AbilityCooldownLabel>("Cooldown");
+            cooldown.BindHotbar(_controller, hasSource ? entry : null, source);
+            if (cooldown.IsCoolingDown) icon.AddThemeColorOverride("icon_disabled_color", Colors.White);
+            else if (icon.HasThemeColorOverride("icon_disabled_color")) icon.RemoveThemeColorOverride("icon_disabled_color");
+            var undimmed = availability.Available || cooldown.IsCoolingDown;
             icon.Disabled = !_canEdit && (!_isProcessingInput || !availability.Available);
-            if (_controller.Entries[position] is ActionHotbarBinding action)
+            if (binding is ActionHotbarBinding action)
             {
                 _actions.TryGetValue(action.ActionKey, out var definition);
                 var label = availability.Label == action.ActionKey && int.TryParse(action.ActionKey, out var originalIndex)
@@ -183,21 +205,19 @@ public partial class HotbarControl : PanelContainer
                 icon.DisplayModulate = Colors.White;
                 icon.Modulate = Colors.White;
             }
-            else if (_controller.Entries[position] is EquipmentAbilityHotbarBinding ability)
+            else if (binding is EquipmentAbilityHotbarBinding ability)
             {
                 var definition = GameplayDefinitions.Current.AbilityDefinitions.GetById(ability.AbilityId);
-                var texture = ItemIconResolver.Ability(definition);
+                var active = hasSource && _controller.IsAbilityActive(definition);
+                var texture = ItemIconResolver.Ability(definition, active);
                 var label = availability.Label;
-                if (_controller.TrySource(ability, out var entry, out _))
-                    label += $"\n{entry.EnergyCost:0.##} energy    {entry.CooldownMs / 1000:0.##} s";
+                if (hasSource)
+                    label += $"\n{(active ? 0 : entry.EnergyCost):0.##} energy    {entry.CooldownMs / 1000:0.##} s";
                 icon.SetDisplay(texture, new IconDisplayData(label));
-                icon.DisplayModulate = Colors.White;
-                icon.Modulate = availability.Available ? Colors.White : new Color(1, 1, 1, .35f);
+                icon.DisplayModulate = icon.Modulate = undimmed ? Colors.White : new Color(1, 1, 1, .35f);
             }
             else _visuals!.ApplyDefinition(icon, availability.DefinitionId, availability.Quantity, availability.Label,
-                availability.Available, _controller.Entries[position] is WeaponHotbarBinding);
-            if (_controller.Entries[position] is ToolHotbarBinding tool && _controller.IsToolActive(tool.SlotKey))
-                icon.DisplayModulate = icon.Modulate = new Color(.35f, 1f, .72f);
+                undimmed, binding is WeaponHotbarBinding, binding is ToolHotbarBinding tool && _controller.IsToolActive(tool.SlotKey));
         }
     }
 

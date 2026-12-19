@@ -196,6 +196,18 @@ class DesignerBackendTests(StoreTest):
             skill = dict(AbilityId='custom_raiseHealth', CooldownMs=1500, Costs=[dict(StatId='energy_storage', Amount=10)])
             self.assertEqual(exported('items', key)['Abilities'], [skill])
 
+    def test_toggle_ability_validates_and_exports_active_icon(self):
+        snapshot = self.store.snapshot()
+        cloak = self.record(snapshot, 'abilities', 'cloak')
+        cloak['value']['ActiveIcon'] = 'invalid'
+        with self.assertRaisesRegex(DesignerError, 'ActiveIcon'):
+            self.commit(snapshot, [cloak])
+
+        cloak['value']['ActiveIcon'] = 'IconsTwo.Lorc.Teleport'
+        result = self.commit(snapshot, [cloak])
+        path = self.exports / result['export']['directory'] / cloak['document']
+        self.assertEqual(at_pointer(parse_yaml(path.read_bytes()), cloak['pointer']), cloak['value'])
+
     def test_direct_and_collateral_categories_export_independently_per_source(self):
         snapshot = self.store.snapshot()
         ability = self.record(snapshot, 'abilities', 'delayedExplosion')

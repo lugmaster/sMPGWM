@@ -1,4 +1,5 @@
 using Newtonsoft.Json.Linq;
+using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
 using static sMPGWM.Tests.FileLoader.SchemaAssertions;
 using static sMPGWM.Tests.ItemSystem.ItemSchemaTestData;
@@ -24,6 +25,38 @@ public sealed class ItemIconSchemaTests
         categories["Categories"]![0]!["Icon"] = key;
         AssertSchema(categories, CategorySchema, false);
         Assert.Catch<ArgumentException>(() => ItemTestData.ParseCategories(categories, _ => null!));
+    }
+
+    [Test]
+    public void OnlyToolsAllowActiveItemIcons()
+    {
+        var document = OneItem("engine");
+        document["Items"]![0]!["ActiveIcon"] = SecondSetKey;
+        AssertRejected(document, "engine");
+    }
+
+    [TestCase("mining_laser")]
+    [TestCase("repairing_laser")]
+    public void ToolActiveIconIsOptionalAndIndependentOfTheDefaultIcon(string category)
+    {
+        var document = OneItem(category);
+        var row = (JObject)document["Items"]![0]!;
+        var id = (string)row["Id"]!;
+        row.Remove("ActiveIcon");
+        Assert.That(((ToolItemDefinition)AssertAccepted(document, category)[id]).ActiveIcon, Is.Null);
+        row["ActiveIcon"] = "BadIcon";
+        AssertRejected(document, category);
+
+        row["Icon"] = FirstSetKey;
+        row["ActiveIcon"] = SecondSetKey;
+        AssertSchema(document, $"items/{category}.schema.yml", true);
+        var categories = ItemTestData.ParseCategories(GameplayTestData.Read("items/item_category_definitions.yml", CategorySchema), _ => null!);
+        var icon = new IconDefinition();
+        var activeIcon = new IconDefinition();
+        var items = ItemTestData.ParseItems(document, categories, key => key == SecondSetKey ? activeIcon : icon);
+        var tool = (ToolItemDefinition)items[id];
+        Assert.That(tool.Icon, Is.SameAs(icon));
+        Assert.That(tool.ActiveIcon, Is.SameAs(activeIcon));
     }
 
     [Test]

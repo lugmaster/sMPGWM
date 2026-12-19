@@ -7,6 +7,7 @@ using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.AsteroidSystem;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.GamePlaySystem;
+using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.InputSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ItemSystem.Hotbar;
@@ -140,8 +141,9 @@ public sealed class LocalBindingIntegrationTests
         });
     }
 
-    [Test]
-    public void CloakRemainsSelectableWhileChargingAndDecloakingCostsNoEnergy()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void CloakRemainsSelectableWhileChargingAndUpdatesOnManualOrAutomaticDecloak(bool depleteEnergy)
     {
         WithHost((session, _, canvas) =>
         {
@@ -158,20 +160,40 @@ public sealed class LocalBindingIntegrationTests
             Assert.That(hotbar.Assign(new(edit, hotbar.Revision, 0, ItemCellAddress.Equipment(slot), module.Id,
                 ship.InventoryController.Revision, equipment.Revision)), Is.EqualTo(HotbarResult.Success));
             var source = AbilitySource.Equipment(slot, checked((long)module.Id.Value));
+            var icon = canvas.GetNode<PlayerHud>("%PlayerHud").HotbarControl.Icons[0];
+            var cloak = GameplayDefinitions.Current.AbilityDefinitions.GetById("cloak");
+            Assert.That(icon.Icon, Is.SameAs(cloak.Icon!.IconTexture));
+            Assert.That(cloak.ActiveIcon!.IconTexture, Is.Not.SameAs(icon.Icon));
             Assert.That(hotbar.Resolve(0).Available, Is.True);
             Assert.That(ship.RequestAbility(session.NetworkManager.AbilityRuntime, "cloak", source, ship, 1),
                 Is.EqualTo(AbilityActivationResult.InsufficientEnergy));
+            Assert.That(icon.Icon, Is.SameAs(cloak.Icon.IconTexture));
             for (var tick = 1; tick <= 120; tick++) runtime.AdvanceResources(tick);
             Assert.That(hotbar.Resolve(0).Available, Is.True);
             Assert.That(ship.RequestAbility(session.NetworkManager.AbilityRuntime, "cloak", source, ship, 121),
                 Is.EqualTo(AbilityActivationResult.Accepted));
+            Assert.That(icon.Icon, Is.SameAs(cloak.ActiveIcon.IconTexture));
+            Assert.That(icon.GetNode<Label>("Cooldown").Text, Is.Empty);
             Assert.That(runtime.TrySpendEnergy(runtime.Energy.Current - 1), Is.True);
             Assert.That(runtime.IsCloaked, Is.True);
             Assert.That(hotbar.Resolve(0).Available, Is.True);
-            Assert.That(ship.RequestAbility(session.NetworkManager.AbilityRuntime, "cloak", source, ship, 122),
-                Is.EqualTo(AbilityActivationResult.Accepted));
-            Assert.That(runtime.Energy.Current, Is.EqualTo(1).Within(1e-8));
+            if (depleteEnergy)
+                Assert.That(runtime.TrySpendEnergy(runtime.Energy.Current), Is.True);
+            else
+            {
+                Assert.That(ship.RequestAbility(session.NetworkManager.AbilityRuntime, "cloak", source, ship, 122),
+                    Is.EqualTo(AbilityActivationResult.Accepted));
+                Assert.That(runtime.Energy.Current, Is.EqualTo(1).Within(1e-8));
+            }
+            Assert.That(runtime.IsCloaked, Is.False);
             Assert.That(hotbar.Resolve(0).Available, Is.False);
+            Assert.That(icon.Icon, Is.SameAs(cloak.Icon.IconTexture));
+            Assert.That(icon.GetNode<TextureProgressBar>("CooldownSweep").Ratio, Is.EqualTo(1));
+            runtime.AdvanceResources(runtime.AbilityDeadline("cloak", source) - module.GetAbility(0).CooldownTicks / 2);
+            var timer = icon.GetNode<Label>("Cooldown");
+            timer._Process(0);
+            Assert.That(timer.Text, Is.EqualTo("3s"));
+            Assert.That(icon.GetNode<TextureProgressBar>("CooldownSweep").Ratio, Is.EqualTo(.5));
         });
     }
 

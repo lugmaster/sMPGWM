@@ -68,6 +68,10 @@ properties:
         Icon:
           type: string
           pattern: ^Icons(?:One|Two)\.[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*(?![\s\S])
+        ActiveIcon:
+          description: Hotbar icon shown while a toggle ability is on. Omit to keep the default icon.
+          type: string
+          pattern: ^Icons(?:One|Two)\.[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*(?![\s\S])
     minItems: 1
   SchemaVersion:
     type: string

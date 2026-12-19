@@ -74,8 +74,11 @@ internal static class GameplayDefinitionParser
         List(row[field], value => Enum.TryParse<T>((string)value!, false, out var parsed) && Enum.IsDefined(parsed)
             ? parsed : throw new ArgumentException($"{value.Path}: unsupported value '{value}'."));
 
+    private static IconDefinition? OptionalIcon(JToken row, string field) =>
+        row[field] is { Type: JTokenType.String } icon ? IconReferences.GetReference((string)icon!) : null;
+
     public static AbilityDefinition Ability(JToken r) => new(
-        Text(r, "Id"), Text(r, "DisplayName"), Text(r, "Description"), r["Icon"] is { Type: JTokenType.String } icon ? IconReferences.GetReference((string)icon!) : null,
+        Text(r, "Id"), Text(r, "DisplayName"), Text(r, "Description"), OptionalIcon(r, "Icon"), OptionalIcon(r, "ActiveIcon"),
         Text(r, "TargetingId"), TargetCategoryParser.Read(r, "Targets", allowEmpty: true),
         r["AffectedTargets"] == null ? null : TargetCategoryParser.Read(r, "AffectedTargets", allowEmpty: true),
         Text(r, "EffectId"), EnumValue<ActivationKind>(r, "Activation"),
@@ -129,7 +132,7 @@ internal static class GameplayDefinitionParser
         var lethal = r["LethalProtection"];
         var periodic = r["PeriodicAccumulator"];
         var continuous = r["ContinuousDamage"];
-        return new(Text(r, "Id"), Text(r, "DisplayName"), Text(r, "Description"), r["Icon"] is { Type: JTokenType.String } icon ? IconReferences.GetReference((string)icon!) : null,
+        return new(Text(r, "Id"), Text(r, "DisplayName"), Text(r, "Description"), OptionalIcon(r, "Icon"),
             EnumValue<BehaviourDisposition>(r, "Disposition"),
             new(EnumValue<BehaviourLifetimeKind>(lifetime, "Kind"), OptionalNumber(lifetime, "DurationMs")),
             new(EnumValue<StackingScope>(stacking, "Scope"), EnumValue<StackingPolicy>(stacking, "Policy"),

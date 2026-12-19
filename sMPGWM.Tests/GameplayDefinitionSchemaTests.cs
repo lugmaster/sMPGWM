@@ -9,12 +9,12 @@ public sealed class GameplayDefinitionSchemaTests
     [TestCase("IconsTwo.Andymeneely.PoliceBadge\n")]
     public void MalformedIconKeysAreRejected(string key)
     {
-        foreach (var name in new[] { "Ability", "Behaviour" })
+        foreach (var (name, field) in new[] { ("Ability", "Icon"), ("Ability", "ActiveIcon"), ("Behaviour", "Icon") })
         {
             var root = $"{name}Definitions";
             var schema = $"{name.ToLowerInvariant()}_schema.yml";
             var document = GameplayTestData.Read($"{name.ToLowerInvariant()}_definitions.yml", schema);
-            document[root]![0]!["Icon"] = key;
+            document[root]![0]![field] = key;
             AssertSchema(document, schema, false);
         }
     }

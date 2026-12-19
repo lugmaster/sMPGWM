@@ -13,6 +13,10 @@ public partial class StatBar : Control
     private Label _valueLabel = null!;
     private double _displayedCurrent = double.NaN;
     private double _displayedMaximum = double.NaN;
+    private string? _status;
+    private StyleBoxFlat? _warningBackground;
+    private bool _warning;
+    private string ValueText => $"{_displayedCurrent:0}/{_displayedMaximum:0}";
     internal LiveTooltip? LiveTooltip { get; set; }
 
     public override string _GetTooltip(Vector2 atPosition) => LiveTooltip?.Text ?? TooltipText;
@@ -41,6 +45,29 @@ public partial class StatBar : Control
         _progressBar.AddThemeStyleboxOverride("fill", fill);
     }
 
+    internal void SetStatus(string? text, bool warning = false)
+    {
+        if (_status != text)
+        {
+            _status = text;
+            _valueLabel.Text = text ?? ValueText;
+        }
+        if (_warning == warning) return;
+        _warning = warning;
+        if (!warning)
+        {
+            _progressBar.RemoveThemeStyleboxOverride("background");
+            return;
+        }
+        if (_warningBackground == null)
+        {
+            _warningBackground = (StyleBoxFlat)_progressBar.GetThemeStylebox("background").Duplicate();
+            _warningBackground.BorderColor = new Color("ff5058");
+            _warningBackground.SetBorderWidthAll(2);
+        }
+        _progressBar.AddThemeStyleboxOverride("background", _warningBackground);
+    }
+
     public void Setup(double current, double maximum)
     {
         if (!double.IsFinite(maximum) || !double.IsFinite(current) || maximum < 0 || current < 0 || current > maximum)
@@ -58,9 +85,9 @@ public partial class StatBar : Control
         var displayedMaximum = Math.Round(maximum, MidpointRounding.AwayFromZero);
         if (_displayedCurrent != displayedCurrent || _displayedMaximum != displayedMaximum)
         {
-            _valueLabel.Text = $"{current:0}/{maximum:0}";
             _displayedCurrent = displayedCurrent;
             _displayedMaximum = displayedMaximum;
+            if (_status == null) _valueLabel.Text = ValueText;
         }
     }
 }

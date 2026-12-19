@@ -34,7 +34,11 @@ public sealed class CatalogueIconTests
             AssertIcon(catalogues.Items.GetById((string)row["Id"]!).Icon, key);
         }
         foreach (var row in documents["ability_definitions.yml"]["AbilityDefinitions"]!)
-            AssertIcon(catalogues.AbilityDefinitions.GetById((string)row["Id"]!).Icon, (string?)row["Icon"]);
+        {
+            var ability = catalogues.AbilityDefinitions.GetById((string)row["Id"]!);
+            AssertIcon(ability.Icon, (string?)row["Icon"]);
+            AssertIcon(ability.ActiveIcon, (string?)row["ActiveIcon"]);
+        }
         foreach (var row in documents["behaviour_definitions.yml"]["BehaviourDefinitions"]!)
             AssertIcon(catalogues.Behaviours.GetById((string)row["Id"]!).Icon, (string?)row["Icon"]);
     }
@@ -55,6 +59,7 @@ public sealed class CatalogueIconTests
                     break;
                 case "ability_definitions.yml":
                     GameplayTestData.Find((JArray)document["AbilityDefinitions"]!, "salvageDrones")["Icon"] = "IconsTwo.Andymeneely.PoliceBadge";
+                    GameplayTestData.Find((JArray)document["AbilityDefinitions"]!, "cloak")["ActiveIcon"] = "IconsTwo.Andymeneely.Riposte";
                     break;
                 case "behaviour_definitions.yml":
                     GameplayTestData.Find((JArray)document["BehaviourDefinitions"]!, "disrupted")["Icon"] = "IconsTwo.Andymeneely.Riposte";
@@ -70,6 +75,7 @@ public sealed class CatalogueIconTests
         Assert.That(catalogues.Items.GetById("lithium_graphite_battery").Icon, Is.SameAs(IconsTwo.Andymeneely.PoliceBadge));
         Assert.That(catalogues.Items.GetById("lithium_graphene_battery").Icon, Is.SameAs(IconsTwo.Andymeneely.Riposte));
         Assert.That(catalogues.AbilityDefinitions.GetById("salvageDrones").Icon!.IconTexture, Is.SameAs(IconsTwo.Andymeneely.PoliceBadge.IconTexture));
+        Assert.That(catalogues.AbilityDefinitions.GetById("cloak").ActiveIcon!.IconTexture, Is.SameAs(IconsTwo.Andymeneely.Riposte.IconTexture));
         Assert.That(catalogues.Behaviours.GetById("disrupted").Icon!.IconTexture, Is.SameAs(IconsTwo.Andymeneely.Riposte.IconTexture));
     }
 

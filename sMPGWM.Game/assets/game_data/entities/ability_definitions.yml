@@ -200,7 +200,8 @@ AbilityDefinitions:
   - disabled
   - disrupted
   - silenced
-  Icon: IconsOne.RPG.BuffBlinkTeleportInvisibility
+  Icon: IconsOne.Media.EyeballVisionHiddenDisabledOff
+  ActiveIcon: IconsOne.Media.EyeballVisionShown
 - Id: shieldBlock
   DisplayName: Shield Block
   Description: "Briefly reinforce an operational shield to absorb incoming damage."

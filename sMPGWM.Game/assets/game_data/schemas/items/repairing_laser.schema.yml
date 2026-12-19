@@ -53,6 +53,10 @@ properties:
           - string
           - 'null'
           pattern: ^Icons(?:One|Two)\.[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*(?![\s\S])
+        ActiveIcon:
+          description: Hotbar icon shown while the tool is on. Omit to keep the default icon.
+          type: string
+          pattern: ^Icons(?:One|Two)\.[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*(?![\s\S])
         StackLimit:
           type: integer
           minimum: 2

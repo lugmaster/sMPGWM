@@ -80,6 +80,26 @@ public sealed class VfxAssetProviderTests
     }
 
     [Test]
+    public void EachTracerHasVisiblePixelsInItsConfiguredFrames()
+    {
+        var provider = VfxAssetProvider.Current;
+        for (var index = 0; index < provider.WeaponProfileCount; index++)
+        {
+            var profile = provider.GetWeaponProfile(index);
+            if (profile.Tracer is not { } tracer) continue;
+
+            using var image = tracer.Texture.GetImage();
+            var visible = false;
+            for (var frame = 0; frame < tracer.Definition.FrameCount && !visible; frame++)
+            {
+                using var region = image.GetRegion(tracer.GetFrameRegion(frame));
+                visible = region.GetUsedRect().HasArea();
+            }
+            Assert.That(visible, Is.True, $"{profile.Id} tracer frames are fully transparent. Check the texture and Region.");
+        }
+    }
+
+    [Test]
     public void ShipAndStationExplosionsPrepareTheirDistinctSounds()
     {
         var data = GameplayDefinitions.Current;

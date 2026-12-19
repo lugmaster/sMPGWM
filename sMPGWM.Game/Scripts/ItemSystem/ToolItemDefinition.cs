@@ -8,6 +8,7 @@ public abstract record ToolItemDefinition(string id, string displayName, string 
     bool canStack, int stackLimit, IconDefinition icon)
     : ItemDefinition(id, displayName, categoryName, description, canStack, stackLimit, icon)
 {
+    public IconDefinition? ActiveIcon { get; init; }
     public required ToolPresentationDefinition Presentation { get; init; }
     public required TargetCategories Targets { get; init; }
     public required double Range { get; init; }

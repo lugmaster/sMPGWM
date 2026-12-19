@@ -8,6 +8,7 @@ using sMPGWM.Scripts.ItemSystem.Hotbar;
 using sMPGWM.Scripts.UiSystem.HudSystem.Hotbar;
 using sMPGWM.Scripts.UiSystem;
 using sMPGWM.Scripts.UiSystem.HudSystem;
+using sMPGWM.Scripts.UiSystem.Items;
 using sMPGWM.Scripts.UiSystem.OverlayMenuSystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
 
@@ -16,6 +17,21 @@ namespace sMPGWM.Tests.UiSystem;
 [Category("Godot")]
 public sealed class HotbarIconTests
 {
+    [Test]
+    public void ActiveIconsAreOptionalForAbilitiesAndTools()
+    {
+        var data = GameplayDefinitions.Current;
+        var cloak = data.AbilityDefinitions.GetById("cloak");
+        var regular = cloak.Icon!;
+        var alternate = cloak.ActiveIcon!;
+        Assert.That(ItemIconResolver.Ability(cloak with { ActiveIcon = null }, true), Is.SameAs(regular.IconTexture));
+        var tool = (ToolItemDefinition)data.Items.GetById("mining_laser_mk1");
+        Assert.That(ItemIconResolver.Item(tool with { ActiveIcon = null }, true), Is.SameAs(tool.Icon!.IconTexture));
+        var configured = tool with { ActiveIcon = alternate };
+        Assert.That(ItemIconResolver.Item(configured), Is.SameAs(tool.Icon.IconTexture));
+        Assert.That(ItemIconResolver.Item(configured, true), Is.SameAs(alternate.IconTexture));
+    }
+
     [Test]
     public void CooldownDisablesActivationButAllowsEditingAndReenablesAfterExpiry()
     {
@@ -28,9 +44,15 @@ public sealed class HotbarIconTests
         context.EquipmentController.SetConsumable("repair_drone", true, context.EquipmentController.Revision);
         ship.ShipRuntime.InitializeResources();
         ship.ShipRuntime.SetHealthCurrent(10);
+        var tick = 100L;
         using var controller = new ItemHotbarController(context.InventoryController, context.EquipmentController, transfers)
-        { AbilityAvailable = (entry, source) => !ship.ShipRuntime.IsAbilityOnCooldown(entry.AbilityId, source, ship.ShipRuntime.AuthoritativeTick) };
-        ship.ShipRuntime.Changed += controller.RefreshAbilityAvailability;
+        {
+            AbilityAvailable = (entry, source) => !ship.ShipRuntime.IsAbilityOnCooldown(entry.AbilityId, source, tick),
+            Deadline = ship.ShipRuntime.AbilityDeadline,
+            Tick = () => tick
+        };
+        void Refresh() => controller.RefreshAbilityState(ship.ShipRuntime.Hightech);
+        ship.ShipRuntime.Changed += Refresh;
         context.ItemStore.CreateItems(context.InventoryController.ItemContainer, "repair_drone", 2);
         var item = context.InventoryController.InventorySnapshot.Slots[0]!;
         var session = transfers.OpenEditSession();
@@ -45,27 +67,55 @@ public sealed class HotbarIconTests
             canvas.BindInventory(context.InventoryController, context.EquipmentController, transfers);
             canvas.BindHotbar(controller, Array.Empty<IconDefinition>());
             canvas.SetGameplayInputEnabled(true);
-            var icon = canvas.GetNode<PlayerHud>("%PlayerHud").HotbarControl.Icons[0];
+            var icons = canvas.GetNode<PlayerHud>("%PlayerHud").HotbarControl.Icons;
+            var icon = icons[0];
+            var sweep = icon.GetNode<TextureProgressBar>("CooldownSweep");
+            var label = icon.GetNode<Label>("Cooldown");
+            Assert.That(sweep.MouseFilter, Is.EqualTo(Control.MouseFilterEnum.Ignore));
+            Assert.That(sweep.GetIndex(), Is.LessThan(icon.GetNode("QuantityLabel").GetIndex()));
+            Assert.That(sweep.Ratio, Is.Zero);
             Assert.That(icon.Disabled, Is.False);
             Assert.That(ship.RequestAbility(abilities, "raiseHealth", AbilitySource.Consumable(item.DefinitionId, (long)item.Id.Value), ship, 100),
                 Is.EqualTo(AbilityActivationResult.Accepted));
             Assert.That(icon.Disabled, Is.True);
+            Assert.That(icon.Modulate, Is.EqualTo(Colors.White));
+            Assert.That(sweep.Ratio, Is.EqualTo(1));
+            Assert.That(label.Text, Is.EqualTo("3s"));
+            tick++;
+            label._Process(0);
+            Assert.That(sweep.Ratio, Is.EqualTo(179d / 180).Within(.00001));
+            Assert.That(label.Text, Is.EqualTo("3s"));
             canvas.SetNavigationEnabled(true);
             canvas.OpenMenu(UiWindowId.InventoryMenu);
             canvas.SetInventoryEditSession(session);
             Assert.That(icon.Disabled, Is.False);
             Assert.That(icon.DragRequested, Is.Not.Null);
+            tick = 190;
+            label._Process(0);
+            Assert.That(sweep.Ratio, Is.EqualTo(.5));
+            Assert.That(label.Text, Is.EqualTo($"{1.5:0.#}s"));
+            Assert.That(controller.Move(session, controller.Revision, 0, 1), Is.EqualTo(HotbarResult.Success));
+            Assert.That(sweep.Ratio, Is.Zero);
+            Assert.That(label.Text, Is.Empty);
+            Assert.That(icons[1].GetNode<TextureProgressBar>("CooldownSweep").Ratio, Is.EqualTo(.5));
+            Assert.That(controller.Move(session, controller.Revision, 1, 0), Is.EqualTo(HotbarResult.Success));
+            Assert.That(sweep.Ratio, Is.EqualTo(.5));
             canvas.SetInventoryEditSession(0);
             canvas.CloseMenu(UiWindowId.InventoryMenu);
             canvas.SetGameplayInputEnabled(true);
             Assert.That(icon.Disabled, Is.True);
-            ship.ShipRuntime.AdvanceResources(280);
+            tick = 280;
+            label._Process(0);
+            Assert.That(sweep.Ratio, Is.Zero);
+            Assert.That(label.Text, Is.Empty);
+            Assert.That(icon.HasThemeColorOverride("icon_disabled_color"), Is.False);
             Assert.That(icon.Disabled, Is.False);
+            ship.ShipRuntime.AdvanceResources(tick);
             Assert.That(controller.Entries[0], Is.EqualTo(new ConsumableHotbarBinding("repair_drone")));
         }
         finally
         {
-            ship.ShipRuntime.Changed -= controller.RefreshAbilityAvailability;
+            ship.ShipRuntime.Changed -= Refresh;
             canvas.Free();
         }
     }

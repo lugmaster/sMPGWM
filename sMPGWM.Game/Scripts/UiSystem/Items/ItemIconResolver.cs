@@ -9,11 +9,14 @@ internal static class ItemIconResolver
 {
     private static Texture2D? _placeholder;
 
-    internal static Texture2D Ability(AbilityDefinition definition) =>
+    internal static Texture2D Ability(AbilityDefinition definition, bool active = false) =>
+        (active ? definition.ActiveIcon : null)?.IconTexture ??
         (definition.Icon ?? IconsOne.Software.WarningSignCircleQuestionMarkHelp).IconTexture;
 
-    internal static Texture2D Item(ItemDefinition definition)
+    internal static Texture2D Item(ItemDefinition definition, bool active = false)
     {
+        if (active && definition is ToolItemDefinition { ActiveIcon: { } activeIcon })
+            return activeIcon.IconTexture;
         if (definition is ConsumableItemDefinition && definition.Abilities.Length == 1)
         {
             var data = GameplayDataSystem.GameplayDefinitions.Current;

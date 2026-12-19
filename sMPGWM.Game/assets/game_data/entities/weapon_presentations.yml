@@ -47,12 +47,11 @@ WeaponPresentations:
     Offset: [8, 0]
   Tracer:
     TexturePath: res://assets/vfx/tracers/tracer_laser_standard/tracer_laser_standard.png
-    Region: [1, 3, 6, 1]
     Columns: 1
     Rows: 1
     FrameCount: 1
     FramesPerSecond: 1
-    Offset: [-3, 0]
+    Offset: [-5, 0]
   TracerDurationMs: 80
   Impact:
     TexturePath: res://assets/vfx/impacts/metal_impact_laser_standard/metall_impact_laser_standard.png
