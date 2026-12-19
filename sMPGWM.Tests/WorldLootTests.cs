@@ -1,12 +1,87 @@
 using Godot;
+using sMPGWM.Scripts.AsteroidSystem;
+using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.LoadoutSystem;
+using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.WorldSystem;
+using sMPGWM.Tests.Support;
 
 namespace sMPGWM.Tests;
 
 [Category("Godot")]
 public sealed class WorldLootTests
 {
+    [TestCase(1)]
+    [TestCase(2)]
+    public void EitherPlayerCanCollectMinedOreAtTheBowWhileTheAsteroidIsSolid(int collector)
+    {
+        using var preparation = new SynchronousAsteroidPreparation();
+        using var context = new TestWorldContext(new StartLoadout());
+        var world = context.GameWorld;
+        world.BindLocalPeer(1);
+        var player = PlayerStartupData.Create();
+        world.Spawn(new(1, "host", player.ShipId, Vector2.Zero, 0, Vector2.Zero));
+        world.Spawn(new(2, "client", player.ShipId, new(0, 500), 0, Vector2.Zero));
+        var ship = world.Players[collector].ControlledShip!;
+        var forward = collector == 1 ? Vector2.Right : Vector2.Down;
+        ship.Rotation = forward.Angle();
+
+        var assets = AsteroidRuntimeTestData.Assets();
+        var preset = assets.Definitions.Fields[0];
+        var iron = -1;
+        foreach (var appearance in assets.Definitions.Appearances)
+            if (appearance.AtlasId == preset.AtlasId && appearance.ArchetypeId == preset.ArchetypeId &&
+                appearance.TypeId == "ore_iron" && appearance.FootprintCells.Count == 1)
+            {
+                iron = appearance.CatalogueIndex;
+                break;
+            }
+        Assert.That(iron, Is.GreaterThanOrEqualTo(0));
+        var rock = new AsteroidInstanceRecord(1, 1, iron, ship.Position + forward * 250, 0);
+        world.InstallAsteroids(assets, new AsteroidFieldLayout(1, 2,
+            [new AsteroidFieldRecord(1, 0, rock.Position, 1) { Radius = 1500 }], [rock]));
+        world._Process(0);
+        Assert.That(world.IsAsteroidFieldReady(1), Is.True);
+
+        var laser = (MiningLaserItemDefinition)GameplayDefinitions.Current.Items.GetById("mining_laser_mk1");
+        var mining = world.GetAsteroidMiningState(rock.InstanceId);
+        var duration = mining.Snapshot.InitialHardness * 0.35 / laser.Impact;
+        Assert.That(world.MineAsteroid(rock.InstanceId, laser, duration, rock.Position - forward, 1), Is.True);
+        Assert.That(mining.Snapshot.Active, Is.True);
+        world.StepLoot(SimulationTiming.DeltaSeconds, _ => true);
+        Assert.That(world.Loot.Drops, Has.Count.EqualTo(1));
+        var drop = world.Loot.Drops[0];
+        var ore = world.ItemStore.GetItem(drop.ItemId);
+        Assert.That(ore.DefinitionId, Is.EqualTo("iron_ore"));
+
+        var bow = ShipPreparation.Get(ship.Definition.Presentation).ColliderBounds.End.X;
+        ship.Position = drop.Position - forward * (bow + 20);
+        world.StepLoot(SimulationTiming.DeltaSeconds, _ => true);
+        Assert.That(world.Loot.Drops, Is.Empty);
+        Assert.That(world.ItemStore.GetLocation(ore.Id).ContainerId, Is.EqualTo(ship.InventoryController.ItemContainer.Id));
+        Assert.That(world.ItemStore.GetItem(ore.Id).Count, Is.EqualTo(ore.Count));
+    }
+
+    [Test]
+    public void PickupIncludesTheHullInteriorAndExcludesDistantCornersOfTheSearchBounds()
+    {
+        using var context = new TestWorldContext(new StartLoadout());
+        var world = context.GameWorld;
+        world.ApproveSpawn(1, PlayerStartupData.Create());
+        var ship = world.Players[1].ControlledShip!;
+        var bounds = ShipPreparation.Get(ship.Definition.Presentation).ColliderBounds;
+        var outside = ship.ToGlobal(bounds.End + Vector2.One * (world.PickupRadius * 0.8f));
+        Assert.That(world.Loot.Spawn("iron_ore", 1, ship.GlobalPosition, Vector2.Zero), Is.True);
+        Assert.That(world.Loot.Spawn("iron_ore", 1, outside, Vector2.Zero), Is.True);
+
+        world.StepLoot(SimulationTiming.DeltaSeconds, _ => true);
+
+        Assert.That(world.Loot.Drops, Has.Count.EqualTo(1));
+        Assert.That(world.Loot.Drops[0].Position, Is.EqualTo(outside));
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void PublicationFailureKeepsDropConsistentWithCommittedInventory(bool partial)

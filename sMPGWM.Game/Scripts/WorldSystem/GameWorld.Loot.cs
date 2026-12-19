@@ -1,5 +1,7 @@
 using System;
 using Godot;
+using sMPGWM.Scripts.CollisionSystem;
+using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.VfxSystem;
 
 namespace sMPGWM.Scripts.WorldSystem;
@@ -21,16 +23,22 @@ public partial class GameWorld
 
     public void StepLoot(double seconds, Func<int, bool> ready)
     {
-        if (!AuthoritativeItems || _loot == null) return;
+        if (!AuthoritativeItems || _loot == null || _loot.Drops.Count == 0) return;
         _loot.Advance(seconds);
-        var radiusSquared = PickupRadius * PickupRadius;
+        var radius = PickupRadius;
+        var extent = Vector2.One * radius;
+        var size = extent * 2;
         foreach (var player in Participants)
         {
             if (!ready(player.ControllingPeerId) || player.ControlledShip is not { } ship || !ship.ShipRuntime.IsAlive) continue;
+            var assets = ShipPreparation.Get(ship.Definition.Presentation);
+            var transform = ship.GlobalTransform;
+            var bounds = transform * assets.ColliderBounds;
             for (var i = _loot.Drops.Count - 1; i >= 0; i--)
             {
                 var drop = _loot.Drops[i];
-                if (ship.GlobalPosition.DistanceSquaredTo(drop.Position) <= radiusSquared)
+                if (bounds.Intersects(new Rect2(drop.Position - extent, size), true) &&
+                    PolygonCollision.OverlapsCircle(assets.Collider, transform, drop.Position, radius))
                     _loot.Collect(drop.Id, ship.InventoryController.ItemContainer);
             }
         }
