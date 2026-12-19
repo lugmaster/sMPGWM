@@ -17,14 +17,16 @@ public class SpaceStationDefinitionTests
         SpaceStationDefinitionParser.Parse(row, _ => new IconDefinition(), GameplayTestData.LoadStationPresentations());
 
     [Test]
-    public void PirateStationArmsFourOrderedMountsAndLaunchesFightersWithoutDockingHubs()
+    public void PirateStationArmsFourOrderedMountsAndLaunchesThreeShipClassesWithoutDockingHubs()
     {
         var data = GameplayTestData.Load();
         var pirate = data.SpaceStations.GetById("pirate_station");
         Assert.That(pirate.HasHubs, Is.False);
         Assert.That(pirate.FactionId, Is.EqualTo(2));
-        Assert.That(pirate.Spawners, Has.Count.EqualTo(1));
+        Assert.That(pirate.Spawners, Has.Count.EqualTo(3));
         Assert.That(pirate.Spawners[0], Is.SameAs(data.AgentSpawners.GetById("pirate_fighters")));
+        Assert.That(pirate.Spawners[1], Is.SameAs(data.AgentSpawners.GetById("pirate_frigates")));
+        Assert.That(pirate.Spawners[2], Is.SameAs(data.AgentSpawners.GetById("pirate_destroyers")));
         Assert.That(pirate.Presentation.TexturePath, Is.EqualTo("res://assets/mocks/building_spacestation_pirate.png"));
         Assert.That(pirate.Turrets, Has.Count.EqualTo(4));
         Assert.That(pirate.Presentation.TurretPoints, Has.Count.EqualTo(4));

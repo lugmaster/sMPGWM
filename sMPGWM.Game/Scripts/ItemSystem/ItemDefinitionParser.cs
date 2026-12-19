@@ -208,16 +208,9 @@ public static class ItemDefinitionParser
         WeaponItemDefinition ReadWeapon()
         {
             var delivery = ReadDelivery(row);
-            if (delivery == WeaponDeliveryType.HitScan && row["ProjectileId"] != null)
-                throw new ArgumentException("ProjectileId: only valid for projectile delivery.");
             if (delivery == WeaponDeliveryType.Projectile && row["Range"] != null)
                 throw new ArgumentException("Range: only valid for hitscan delivery. Projectile flight uses MaxLifetimeMs.");
-            var projectile = delivery == WeaponDeliveryType.Projectile ? weapons.Projectile(RequiredString(row, "ProjectileId")) : null;
-            var affectedTargets = TargetCategories.None;
-            if (projectile is { BlastRadius: > 0 })
-                affectedTargets = TargetCategoryParser.Read(row, "AffectedTargets", allowEmpty: true);
-            else if (row["AffectedTargets"] != null)
-                throw new ArgumentException("AffectedTargets: requires a projectile with a blast radius.");
+            var (projectile, affectedTargets) = weapons.ReadProjectile(row, delivery);
             var source = weapons.DamageSource(RequiredString(row, "DamageSource"));
             var interaction = source.Interaction(delivery);
             var targets = TargetCategoryParser.Read(row, "Targets");

@@ -80,7 +80,8 @@ public sealed partial class ShipRuntime
 
     internal ShipWeaponController.Binding BindEnemyWeapon(EnemyWeaponDefinition weapon) =>
         new(EnemyWeaponId, _enemyWeapon!, WeaponValueResolver.Resolve(weapon), weapon.Range, weapon.SpreadDegrees,
-            weapon.EnergyPerShot, weapon.Presentation.Index, 1, weapon.Targets, TargetCategories.None);
+            weapon.EnergyPerShot, weapon.Presentation.Index, 1, weapon.Targets, weapon.AffectedTargets,
+            (float)(weapon.Projectile?.Flight.Speed ?? 0), weapon.Projectile?.Flight.DurationTicks ?? 0, weapon.Projectile);
 
     private ShipWeaponSyncState? CaptureEnemyWeapon() => _enemyWeapon is { } state
         ? new(EnemyWeaponId, state.Revision, state.NextEligibleTick, state.Sequence, state.LastAcceptedTick,

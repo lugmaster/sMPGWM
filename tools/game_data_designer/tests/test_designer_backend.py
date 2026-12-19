@@ -130,7 +130,7 @@ class DesignerBackendTests(StoreTest):
             return at_pointer(parse_yaml((folder / record['document']).read_bytes()), record['pointer'])
 
         self.assertEqual(['defense_laser'] * 4, exported(station)['TurretIds'])
-        self.assertEqual(['defenders'], exported(station)['SpawnerIds'])
+        self.assertEqual(['defenders', 'pirate_frigates', 'pirate_destroyers'], exported(station)['SpawnerIds'])
         self.assertEqual('pirate_fighter', exported(spawner)['ShipId'])
         self.assertEqual('twin_barrel', exported(turret)['TurretPresentationId'])
 
@@ -163,7 +163,7 @@ class DesignerBackendTests(StoreTest):
                                             Columns=4, Rows=2, FrameCount=7, FramesPerSecond=24, Offset=[-3, 1])
         heavy['value']['ProjectileShaderPath'] = 'res://custom/glow.gdshader'
         records = [self.record(snapshot, 'flights', 'unguided'), self.record(snapshot, 'projectiles', 'empBall'),
-                   self.record(snapshot, 'weapon_presentations', 'emp_ball')]
+                   self.record(snapshot, 'weapon_presentations', 'emp_ball'), self.record(snapshot, 'projectiles', 'standard_rocket')]
         for record in records:
             record['value']['Id'] = 'custom_' + record['key']
         result = self.commit(snapshot, [heavy, *records])
@@ -174,6 +174,8 @@ class DesignerBackendTests(StoreTest):
         effect = self.record(snapshot, 'effects', 'disruptiveExplosion')['value']
         self.assertEqual(effect['ProjectileId'], 'custom_empBall')
         self.assertEqual(effect['PresentationId'], 'custom_emp_ball')
+        destroyer = self.record(snapshot, 'enemies', 'alien_destroyer')['value']
+        self.assertEqual(destroyer['Weapon']['ProjectileId'], 'custom_standard_rocket')
         for key in ('custom_empBall', 'heavy_canon_standard'):
             self.assertEqual(self.record(snapshot, 'projectiles', key)['value']['FlightId'], 'custom_unguided')
 

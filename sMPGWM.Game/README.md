@@ -102,7 +102,9 @@ Cargo quantities describe the inventory after equipping: equipping one weapon do
 
 Each entry in [ship_definitions.yml](assets/game_data/entities/ship_definitions.yml) and [enemies.yml](assets/game_data/entities/enemies.yml) selects an `Id` from [ship_presentations.yml](assets/game_data/entities/ship_presentations.yml) with its top-level `PresentationId`. Ships and enemies can share a presentation while keeping their own names, descriptions and stats.
 
-A presentation defines the ship texture, optional explosion, tool offset and ordered weapon offsets. Set `ColliderType` to `provided` and supply a polygon in `ColliderPoints`, or use `generated` to derive the polygon from the texture. Editing a presentation affects every ship that uses it. The local override is `user://config/ships/ship_presentations.yml`.
+A presentation defines the ship texture, optional explosion, tool offset and ordered weapon offsets. Weapon and turret mounts use offsets from the texture center. To place a mount at the center of a pixel, add 0.5 to each zero-based pixel coordinate and subtract half the texture size. The frigate’s four central mount pixels form a single pivot at `[11, 0]`. Thruster endpoints use the original pixel coordinates.
+
+Set `ColliderType` to `provided` and supply a polygon in `ColliderPoints`, or use `generated` to derive the polygon from the texture. Editing a presentation affects every ship that uses it. The local override is `user://config/ships/ship_presentations.yml`.
 
 ### Space stations
 
@@ -227,20 +229,28 @@ During loading, an offscreen viewport draws the ship, shield, thruster, weapon, 
 
 ### Enemy ships
 
-Each entry in a station’s optional `SpawnerIds` list references [agent_spawners.yml](assets/game_data/entities/agent_spawners.yml). The host runs each spawner independently while its station is active. The pirate station launches an `alien_fighter` every 15 seconds up to two live fighters. Destroying the station stops new launches. Existing fighters remain in play.
+Each entry in a station’s optional `SpawnerIds` list references [agent_spawners.yml](assets/game_data/entities/agent_spawners.yml). The host runs each spawner independently while its station is active. Destroying the station stops new launches. Existing ships remain in play.
+
+| Pirate station ship | Launch interval | Live cap per station | Main weapon | Automatic turrets |
+|---|---:|---:|---|---|
+| `alien_fighter` | 15 s | 2 | Laser | None |
+| `alien_frigate_t2` | 60 s | 1 | Heavy cannon | 1 plasma |
+| `alien_destroyer_t3` | 90 s | 1 | Guided rocket launcher | 2 laser |
 
 `ShipId` selects an enemy by `Name` in [enemies.yml](assets/game_data/entities/enemies.yml). The ship takes the station’s faction and the configured `SquadId`. `IntervalMs` controls time between launches, `MaximumPopulation` caps live ships per spawner, and `Radius` adds scatter beyond the two hulls. User overrides live at `user://config/gameplay/agent_spawners.yml` and `user://config/ships/enemies.yml`. Players can only request ships from `ship_definitions.yml`.
 
-Each enemy requires an integer `Tier` from 1 to 5. The tier sets the rank icon. Combat stats and drops come directly from the same entry. The bundled fighters share one presentation. Use `alien_fighter` for tier 1 or `alien_fighter_t2` through `alien_fighter_t5` for higher tiers.
+Each enemy requires an integer `Tier` from 1 to 5. The tier sets the rank icon. Combat stats and drops come directly from the same entry. For tier 1, use `alien_fighter`, `alien_frigate` or `alien_destroyer`. Append `_t2` through `_t5` for higher tiers. All five tiers of each class share the same presentation and weapon mounts.
 
-Each enemy defines its own health, armor, mass, movement and shield values. `Mass` is the total ship mass. The movement system uses it for turning and braking. `RotationSpeed` is the base turn rate in radians per second before applying mass. With the default settings, the tier 1 fighter's mass of 200 reduces its base rate of 32 to about 10.3 radians per second.
+Each enemy defines its own health, armor, mass, movement and shield values. The game adds turret mass to `Mass` before applying the mass class factors for turning, acceleration and braking. The pirate station’s tier 1 fighter turns at 9.6 radians per second, its tier 2 frigate at 6 and its tier 3 destroyer at 2.72.
 
-Each enemy has one built-in hitscan weapon that alternates between the fixture points in its ship presentation. `AttackSpeed` sets shots per second. `Weapon.PresentationId` selects the weapon effects and `DamageSource` identifies the damage type. Agents have no equipment or cargo containers. Their definitions set `EnergyProduction`, `EnergyConsumption` and `EnergyStorage` directly. Both supply modes charge `Weapon.EnergyPerShot` on each shot.
+Each enemy has one built-in weapon that alternates between the fixture points in its ship presentation. `Range` limits when the agent will fire. `HitScan` weapons resolve immediately. `Projectile` weapons use `ProjectileId` for flight and impact behavior. Guided rockets follow the agent’s target. Projectiles with a blast radius require `AffectedTargets` for collateral damage.
+
+`AttackSpeed` sets shots per second. `Weapon.PresentationId` selects the weapon effects and `DamageSource` identifies the damage type. Agents have no equipment or cargo containers. Their definitions set `EnergyProduction`, `EnergyConsumption` and `EnergyStorage` directly. Mounted turrets add their passive demand and shot costs. Both supply modes charge `Weapon.EnergyPerShot` on each shot.
 
 | Weapon.SupplyMode | Magazine settings | Behavior |
 |---|---|---|
-| `Ammunition` | Positive integer `AmmoCapacity` and positive `ReloadDuration` in milliseconds | Each fighter automatically reloads after the last round. |
-| `Energy` | Omit both magazine fields or set them to zero | Each fighter can fire without reloading while it has enough charge. |
+| `Ammunition` | Positive integer `AmmoCapacity` and positive `ReloadDuration` in milliseconds | The weapon automatically reloads after the last round. |
+| `Energy` | Omit both magazine fields or set them to zero | The weapon can fire without reloading while it has enough charge. |
 
 The bundled fighters fire 15 laser pulses per second at 2 energy each. Damage per pulse increases from 2.8 at tier 1 to 5.6 at tier 5. Shield recharge and downtime use milliseconds. Recharge time scales with shield capacity to keep regeneration at about 33 points per second across all five tiers.
 

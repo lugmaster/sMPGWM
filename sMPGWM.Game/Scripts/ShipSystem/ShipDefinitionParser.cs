@@ -102,8 +102,7 @@ internal static class ShipDefinitionParser
         if (row["Weapon"] is not JObject weapon || row["Drops"] is not JArray drops || row["Abilities"] is not JArray abilities)
             throw new ArgumentException("Enemies require Weapon, Drops and Abilities.");
         var delivery = EnumValue<WeaponDeliveryType>(weapon, "DeliveryType");
-        if (weapon["AffectedTargets"] != null)
-            throw new ArgumentException("Enemy Weapon.AffectedTargets is not supported for hitscan delivery.");
+        var (projectile, affectedTargets) = weapons.ReadProjectile(weapon, delivery);
         var source = weapons.DamageSource(Text(weapon, "DamageSource"));
         var interaction = source.Interaction(delivery);
         var attack = new EnemyWeaponDefinition(delivery,
@@ -113,13 +112,15 @@ internal static class ShipDefinitionParser
             OptionalNumber(weapon, "ReloadDuration") ?? 0)
         {
             Targets = TargetCategoryParser.Read(weapon, "Targets"),
+            AffectedTargets = affectedTargets,
+            Projectile = projectile,
             EnergyPerShot = Number(weapon, "EnergyPerShot"),
             ArmorPenetrationPercent = interaction.ArmorPenetrationPercent,
             ShieldDamageMultiplier = interaction.ShieldDamageMultiplier,
             HullDamageMultiplier = interaction.HullDamageMultiplier
         };
-        if (attack.EnergyPerShot < 0 || attack.DeliveryType != WeaponDeliveryType.HitScan)
-            throw new ArgumentException("Unsupported enemy Weapon delivery.");
+        if (attack.EnergyPerShot < 0)
+            throw new ArgumentException("Enemy Weapon.EnergyPerShot must be nonnegative.");
         try { WeaponValueResolver.Resolve(attack); }
         catch (InvalidOperationException error) { throw new ArgumentException(error.Message, error); }
         return new((int)tier, stats, Abilities(abilities),

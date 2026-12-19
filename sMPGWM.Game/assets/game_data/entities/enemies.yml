@@ -161,3 +161,368 @@ Enemies:
   Drops:
   - ItemId: iron_ore
     Quantity: 5
+- Name: alien_frigate
+  Tier: 1
+  Description: "A patrol frigate with a heavy cannon and an automatic plasma turret."
+  PresentationId: alien_frigate
+  TurretIds: [plasma_turret_mk1]
+  Health: 155
+  Armor: 5
+  Mass: 510
+  Speed: 325
+  RotationSpeed: 23
+  Acceleration: 0.95
+  ShieldCapacity: 90
+  RechargeTime: 2700
+  DownTime: 2500
+  Mechanical: true
+  EnergyProduction: 45
+  EnergyConsumption: 10
+  EnergyStorage: 35
+  Abilities: []
+  Weapon:
+    DeliveryType: Projectile
+    Targets: [Enemy]
+    ProjectileId: heavy_canon_standard
+    SupplyMode: Ammunition
+    AmmoCapacity: 1
+    ReloadDuration: 1500
+    PresentationId: heavy_canon_standard
+    DamageSource: physical
+    Damage: 60
+    AttackSpeed: 1
+    EnergyPerShot: 0
+    Range: 800
+    SpreadDegrees: 0
+  Drops:
+  - ItemId: iron_ore
+    Quantity: 3
+- Name: alien_frigate_t2
+  Tier: 2
+  Description: "An armored frigate with a heavy cannon and an automatic plasma turret."
+  PresentationId: alien_frigate
+  TurretIds: [plasma_turret_mk1]
+  Health: 200
+  Armor: 7
+  Mass: 510
+  Speed: 340
+  RotationSpeed: 24
+  Acceleration: 1
+  ShieldCapacity: 120
+  RechargeTime: 3600
+  DownTime: 2500
+  Mechanical: true
+  EnergyProduction: 45
+  EnergyConsumption: 10
+  EnergyStorage: 35
+  Abilities: []
+  Weapon:
+    DeliveryType: Projectile
+    Targets: [Enemy]
+    ProjectileId: heavy_canon_standard
+    SupplyMode: Ammunition
+    AmmoCapacity: 1
+    ReloadDuration: 1500
+    PresentationId: heavy_canon_standard
+    DamageSource: physical
+    Damage: 75
+    AttackSpeed: 1
+    EnergyPerShot: 0
+    Range: 800
+    SpreadDegrees: 0
+  Drops:
+  - ItemId: iron_ore
+    Quantity: 4
+- Name: alien_frigate_t3
+  Tier: 3
+  Description: "A veteran frigate with stronger shields and a heavier cannon round."
+  PresentationId: alien_frigate
+  TurretIds: [plasma_turret_mk1]
+  Health: 255
+  Armor: 10
+  Mass: 510
+  Speed: 355
+  RotationSpeed: 25
+  Acceleration: 1.05
+  ShieldCapacity: 150
+  RechargeTime: 4500
+  DownTime: 2500
+  Mechanical: true
+  EnergyProduction: 45
+  EnergyConsumption: 10
+  EnergyStorage: 35
+  Abilities: []
+  Weapon:
+    DeliveryType: Projectile
+    Targets: [Enemy]
+    ProjectileId: heavy_canon_standard
+    SupplyMode: Ammunition
+    AmmoCapacity: 1
+    ReloadDuration: 1500
+    PresentationId: heavy_canon_standard
+    DamageSource: physical
+    Damage: 90
+    AttackSpeed: 1
+    EnergyPerShot: 0
+    Range: 800
+    SpreadDegrees: 0
+  Drops:
+  - ItemId: iron_ore
+    Quantity: 5
+- Name: alien_frigate_t4
+  Tier: 4
+  Description: "An elite frigate with reinforced armor and a plasma turret for close defense."
+  PresentationId: alien_frigate
+  TurretIds: [plasma_turret_mk1]
+  Health: 320
+  Armor: 13
+  Mass: 510
+  Speed: 370
+  RotationSpeed: 26
+  Acceleration: 1.1
+  ShieldCapacity: 190
+  RechargeTime: 5700
+  DownTime: 2500
+  Mechanical: true
+  EnergyProduction: 45
+  EnergyConsumption: 10
+  EnergyStorage: 35
+  Abilities: []
+  Weapon:
+    DeliveryType: Projectile
+    Targets: [Enemy]
+    ProjectileId: heavy_canon_standard
+    SupplyMode: Ammunition
+    AmmoCapacity: 1
+    ReloadDuration: 1500
+    PresentationId: heavy_canon_standard
+    DamageSource: physical
+    Damage: 110
+    AttackSpeed: 1
+    EnergyPerShot: 0
+    Range: 800
+    SpreadDegrees: 0
+  Drops:
+  - ItemId: iron_ore
+    Quantity: 6
+- Name: alien_frigate_t5
+  Tier: 5
+  Description: "A command frigate with heavy shielding and a powerful main cannon."
+  PresentationId: alien_frigate
+  TurretIds: [plasma_turret_mk1]
+  Health: 400
+  Armor: 16
+  Mass: 510
+  Speed: 385
+  RotationSpeed: 27
+  Acceleration: 1.15
+  ShieldCapacity: 240
+  RechargeTime: 7200
+  DownTime: 2500
+  Mechanical: true
+  EnergyProduction: 45
+  EnergyConsumption: 10
+  EnergyStorage: 35
+  Abilities: []
+  Weapon:
+    DeliveryType: Projectile
+    Targets: [Enemy]
+    ProjectileId: heavy_canon_standard
+    SupplyMode: Ammunition
+    AmmoCapacity: 1
+    ReloadDuration: 1500
+    PresentationId: heavy_canon_standard
+    DamageSource: physical
+    Damage: 135
+    AttackSpeed: 1
+    EnergyPerShot: 0
+    Range: 800
+    SpreadDegrees: 0
+  Drops:
+  - ItemId: iron_ore
+    Quantity: 7
+- Name: alien_destroyer
+  Tier: 1
+  Description: "A slow destroyer with guided rockets and twin automatic laser turrets."
+  PresentationId: alien_destroyer
+  TurretIds: [laser_turret_mk1, laser_turret_mk1]
+  Health: 225
+  Armor: 8
+  Mass: 650
+  Speed: 220
+  RotationSpeed: 14
+  Acceleration: 0.65
+  ShieldCapacity: 135
+  RechargeTime: 4050
+  DownTime: 3000
+  Mechanical: true
+  EnergyProduction: 60
+  EnergyConsumption: 15
+  EnergyStorage: 50
+  Abilities: []
+  Weapon:
+    DeliveryType: Projectile
+    Targets: [Enemy]
+    ProjectileId: standard_rocket
+    AffectedTargets: [Enemy]
+    SupplyMode: Ammunition
+    AmmoCapacity: 1
+    ReloadDuration: 2000
+    PresentationId: rocket_standard
+    DamageSource: physical
+    Damage: 85
+    AttackSpeed: 1
+    EnergyPerShot: 0
+    Range: 800
+    SpreadDegrees: 0
+  Drops:
+  - ItemId: iron_ore
+    Quantity: 4
+- Name: alien_destroyer_t2
+  Tier: 2
+  Description: "An armored destroyer with upgraded rocket warheads and twin laser turrets."
+  PresentationId: alien_destroyer
+  TurretIds: [laser_turret_mk1, laser_turret_mk1]
+  Health: 285
+  Armor: 10
+  Mass: 650
+  Speed: 230
+  RotationSpeed: 15
+  Acceleration: 0.7
+  ShieldCapacity: 165
+  RechargeTime: 4950
+  DownTime: 3000
+  Mechanical: true
+  EnergyProduction: 60
+  EnergyConsumption: 15
+  EnergyStorage: 50
+  Abilities: []
+  Weapon:
+    DeliveryType: Projectile
+    Targets: [Enemy]
+    ProjectileId: standard_rocket
+    AffectedTargets: [Enemy]
+    SupplyMode: Ammunition
+    AmmoCapacity: 1
+    ReloadDuration: 2000
+    PresentationId: rocket_standard
+    DamageSource: physical
+    Damage: 100
+    AttackSpeed: 1
+    EnergyPerShot: 0
+    Range: 800
+    SpreadDegrees: 0
+  Drops:
+  - ItemId: iron_ore
+    Quantity: 5
+- Name: alien_destroyer_t3
+  Tier: 3
+  Description: "A slow, heavily shielded destroyer with a guided rocket launcher and twin automatic laser turrets."
+  PresentationId: alien_destroyer
+  TurretIds: [laser_turret_mk1, laser_turret_mk1]
+  Health: 360
+  Armor: 12
+  Mass: 650
+  Speed: 240
+  RotationSpeed: 16
+  Acceleration: 0.75
+  ShieldCapacity: 200
+  RechargeTime: 6000
+  DownTime: 3000
+  Mechanical: true
+  EnergyProduction: 60
+  EnergyConsumption: 15
+  EnergyStorage: 50
+  Abilities: []
+  Weapon:
+    DeliveryType: Projectile
+    Targets: [Enemy]
+    ProjectileId: standard_rocket
+    AffectedTargets: [Enemy]
+    SupplyMode: Ammunition
+    AmmoCapacity: 1
+    ReloadDuration: 2000
+    PresentationId: rocket_standard
+    DamageSource: physical
+    Damage: 120
+    AttackSpeed: 1
+    EnergyPerShot: 0
+    Range: 800
+    SpreadDegrees: 0
+  Drops:
+  - ItemId: iron_ore
+    Quantity: 6
+- Name: alien_destroyer_t4
+  Tier: 4
+  Description: "An elite destroyer with reinforced armor and high-yield guided rockets."
+  PresentationId: alien_destroyer
+  TurretIds: [laser_turret_mk1, laser_turret_mk1]
+  Health: 450
+  Armor: 15
+  Mass: 650
+  Speed: 250
+  RotationSpeed: 17
+  Acceleration: 0.8
+  ShieldCapacity: 250
+  RechargeTime: 7500
+  DownTime: 3000
+  Mechanical: true
+  EnergyProduction: 60
+  EnergyConsumption: 15
+  EnergyStorage: 50
+  Abilities: []
+  Weapon:
+    DeliveryType: Projectile
+    Targets: [Enemy]
+    ProjectileId: standard_rocket
+    AffectedTargets: [Enemy]
+    SupplyMode: Ammunition
+    AmmoCapacity: 1
+    ReloadDuration: 2000
+    PresentationId: rocket_standard
+    DamageSource: physical
+    Damage: 145
+    AttackSpeed: 1
+    EnergyPerShot: 0
+    Range: 800
+    SpreadDegrees: 0
+  Drops:
+  - ItemId: iron_ore
+    Quantity: 7
+- Name: alien_destroyer_t5
+  Tier: 5
+  Description: "A command destroyer with thick armor, heavy shields and devastating guided rockets."
+  PresentationId: alien_destroyer
+  TurretIds: [laser_turret_mk1, laser_turret_mk1]
+  Health: 560
+  Armor: 19
+  Mass: 650
+  Speed: 260
+  RotationSpeed: 18
+  Acceleration: 0.85
+  ShieldCapacity: 310
+  RechargeTime: 9300
+  DownTime: 3000
+  Mechanical: true
+  EnergyProduction: 60
+  EnergyConsumption: 15
+  EnergyStorage: 50
+  Abilities: []
+  Weapon:
+    DeliveryType: Projectile
+    Targets: [Enemy]
+    ProjectileId: standard_rocket
+    AffectedTargets: [Enemy]
+    SupplyMode: Ammunition
+    AmmoCapacity: 1
+    ReloadDuration: 2000
+    PresentationId: rocket_standard
+    DamageSource: physical
+    Damage: 170
+    AttackSpeed: 1
+    EnergyPerShot: 0
+    Range: 800
+    SpreadDegrees: 0
+  Drops:
+  - ItemId: iron_ore
+    Quantity: 8

@@ -78,10 +78,13 @@ def ability_errors(documents, entities):
                     if (target['Kind'] != 'Ship' or set(ability['Targets']) - {'Self', 'Allied'}
                             or action in ('Teleport', 'Cloak')):
                         errors.append(f'{owner}: AI cannot select targets for {skill}')
-            if kind == 'items' and row['CategoryId'] in ('light_weapon', 'medium_weapon', 'heavy_weapon'):
-                check_affected(owner, row, has_blast(row))
-            if 'ProjectileId' in row and 'Projectile' not in rows['weapon_presentations', row['PresentationId']]:
-                errors.append(f"{owner}: {row['PresentationId']} requires a Projectile sprite")
+            if kind == 'enemies' or (kind == 'items' and row['CategoryId'] in
+                                     ('light_weapon', 'medium_weapon', 'heavy_weapon', 'turret')):
+                weapon = row['Weapon'] if kind == 'enemies' else row
+                check_affected(owner, weapon, has_blast(weapon))
+                sprite = 'Projectile' if weapon['DeliveryType'] == 'Projectile' else 'Tracer'
+                if sprite not in rows['weapon_presentations', weapon['PresentationId']]:
+                    errors.append(f"{owner}: {weapon['PresentationId']} requires a {sprite} sprite")
         elif kind == 'abilities':
             dependencies[node] = [('effects', row['EffectId'])]
             target = target_for(row)

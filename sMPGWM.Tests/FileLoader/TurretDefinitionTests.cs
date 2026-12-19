@@ -39,8 +39,9 @@ public sealed class TurretDefinitionTests
         {
             if (file == "ship_presentations.yml")
             {
-                foreach (var row in document["ShipPresentations"]!)
-                    row["TurretPoints"] = JArray.Parse("[[-10,0],[10,0]]");
+                var presentations = (JArray)document["ShipPresentations"]!;
+                foreach (var id in new[] { "fighter", "alien_fighter" })
+                    GameplayTestData.Find(presentations, id)["TurretPoints"] = JArray.Parse("[[-10,0],[10,0]]");
             }
             if (file == "ship_definitions.yml" || file == "enemies.yml")
                 document[file == "enemies.yml" ? "Enemies" : "Ships"]![0]!["TurretIds"] =

@@ -15,6 +15,7 @@ internal readonly record struct ProjectileTarget(string? ShipId, long StationId,
     internal static ProjectileTarget Select(GameWorld world, ShipController shooter, long selection, Func<int, string?>? resolveEntity,
         TargetCategories targets)
     {
+        if (shooter.Agent is { } agent) return agent.GuidanceTarget;
         if (selection is > 0 and <= int.MaxValue && resolveEntity?.Invoke((int)selection) is { } id &&
             world.Entities.TryGetValue(id, out var ship) && targets.Allows(shooter.ShipRuntime, ship.ShipRuntime) &&
             ShipSensorController.CanScan(shooter, ship))

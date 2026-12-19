@@ -59,9 +59,9 @@ export function createForm(container, {
             if (path.at(-1) === 'EngineMode' && replacement === 'simple') {
                 for (const key of complexEngineFields) delete parent[key];
             }
-            if (weaponItem && parent === data && path.at(-1) === 'DeliveryType') {
-                if (replacement === 'Projectile') delete parent.Range;
-                else {
+            if (path.at(-1) === 'DeliveryType') {
+                if (replacement === 'Projectile' && weaponItem && parent === data) delete parent.Range;
+                if (replacement === 'HitScan') {
                     delete parent.ProjectileId;
                     delete parent.AffectedTargets;
                 }
@@ -308,7 +308,7 @@ export function createForm(container, {
         const properties = resolved.properties ?? {};
         const required = new Set(resolved.required ?? []);
         const hideMagazine = enemyWeapon && current === data.Weapon && current.SupplyMode === 'Energy';
-        const unused = weaponItem && current === data && (current.DeliveryType === 'Projectile' ? 'Range' : 'ProjectileId');
+        const hideRange = weaponItem && current === data && current.DeliveryType === 'Projectile';
         const names = [...Object.keys(properties).filter(key => Object.hasOwn(current, key) || required.has(key))];
         for (const key of Object.keys(current)) if (!names.includes(key)) names.push(key);
         for (const key of names) {
@@ -316,11 +316,12 @@ export function createForm(container, {
             const field = properties[key] ?? (typeof resolved.additionalProperties === 'object' ? resolved.additionalProperties : {});
             renderNode(body, field, path.concat(key), key, required.has(key), !required.has(key));
         }
-        const missing = Object.keys(properties).filter(key => key !== unused && !Object.hasOwn(current, key) && !required.has(key)
+        const missing = Object.keys(properties).filter(key => !Object.hasOwn(current, key) && !required.has(key)
+            && !(hideRange && key === 'Range')
             && !(hideMagazine && magazineFields.includes(key))
             && !(current.EngineMode === 'simple' && complexEngineFields.includes(key))
             && !(current.CategoryId === 'kit' && targetFields.includes(key))
-            && !(current.DeliveryType === 'HitScan' && key === 'AffectedTargets')
+            && !(current.DeliveryType === 'HitScan' && (key === 'ProjectileId' || key === 'AffectedTargets'))
             && relationOptions(pathPrefix.concat(path, key), data)?.length !== 0);
         if (missing.length) {
             const row = element('div', 'schema-add-row');

@@ -1,6 +1,7 @@
 using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.FileLoadingSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.SpaceStationSystem;
 using sMPGWM.Scripts.VfxSystem;
@@ -95,14 +96,18 @@ internal static class GameplayTestData
 
     internal static DefinitionSet<ShipDefinition> LoadShips(JObject? ships = null, JObject? presentations = null)
     {
+        static JObject ReadSource(CatalogueSource source) =>
+            Read(source.DefaultDirectory + source.FileName, source.DefaultDirectory + source.SchemaName);
         var (sounds, explosions) = LoadEffects();
-        var weapons = GameplayCatalogueLoader.LoadWeapons(source => Read(source.FileName, source.SchemaName), explosions, sounds, _ => true);
+        var weapons = GameplayCatalogueLoader.LoadWeapons(ReadSource, explosions, sounds, _ => true);
+        var categories = ItemCatalogueLoader.LoadCategories(ReadSource, _ => null!);
+        var items = ItemCatalogueLoader.LoadItems(ReadSource, categories, _ => null!, weapons);
         return GameplayCatalogueLoader.LoadShips(source =>
         {
             if (source == GameplayCatalogueLoader.ShipSource && ships != null) return ships;
             if (source == GameplayCatalogueLoader.ShipPresentationSource && presentations != null) return presentations;
-            return Read(source.FileName, source.SchemaName);
-        }, _ => true, weapons, explosions, sounds).Ships;
+            return ReadSource(source);
+        }, _ => true, weapons, explosions, sounds, items).Ships;
     }
 
     internal static (SoundEffectDefinitions Sounds, DefinitionSet<ExplosionDefinition> Explosions) LoadEffects() =>

@@ -19,3 +19,21 @@ Items:
   Supply:
     Mode: Energy
     EnergyPerShot: 2
+- Id: plasma_turret_mk1
+  DisplayName: Plasma Turret Mk1
+  CategoryId: turret
+  Description: "Tracks nearby hostile ships and fires plasma pulses that deal extra damage to shields."
+  Mass: 5
+  Archetype: Plasma
+  DeliveryType: HitScan
+  Targets: [Enemy]
+  TurretPresentationId: gun_tower
+  PresentationId: plasma_standard
+  DamageSource: plasma
+  Damage: 15
+  AttackSpeed: 4
+  Range: 800
+  EnergyConsumption: 5
+  Supply:
+    Mode: Energy
+    EnergyPerShot: 5

@@ -82,7 +82,7 @@ properties:
           type: number
           minimum: 0
         Mass:
-          description: Total ship mass used for turn rate and braking.
+          description: Ship mass before adding mounted turrets. Total mass affects turning, acceleration and braking.
           type: number
           minimum: 0
           maximum: 1.7014117331926443e+38
@@ -127,6 +127,18 @@ properties:
           - Range
           - SpreadDegrees
           - EnergyPerShot
+          allOf:
+          - if:
+              properties:
+                DeliveryType:
+                  const: Projectile
+            then:
+              required: [ProjectileId]
+            else:
+              not:
+                anyOf:
+                - required: [ProjectileId]
+                - required: [AffectedTargets]
           if:
             properties:
               SupplyMode:
@@ -156,10 +168,21 @@ properties:
               items:
                 type: string
                 enum: [Self, Allied, Neutral, Enemy]
+            AffectedTargets:
+              description: Collateral targets for projectiles with a blast radius.
+              type: array
+              uniqueItems: true
+              items:
+                type: string
+                enum: [Self, Allied, Neutral, Enemy]
             DeliveryType:
               type: string
               enum:
               - HitScan
+              - Projectile
+            ProjectileId:
+              type: string
+              pattern: \S
             SupplyMode:
               description: Ammunition adds magazine reloads. Every admitted shot consumes EnergyPerShot.
               type: string
@@ -182,6 +205,7 @@ properties:
               exclusiveMinimum: 0
               maximum: 60
             Range:
+              description: Maximum distance at which the agent fires. Projectile lifetime is set by its flight.
               type: number
               exclusiveMinimum: 0
               maximum: 3.4028234663852886e+38

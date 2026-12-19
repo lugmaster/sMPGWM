@@ -108,6 +108,27 @@ public sealed class WorldPopulationTests
     }
 
     [Test]
+    public void PirateStationAddsOneFrigateAtSixtySecondsAndOneDestroyerAtNinety()
+    {
+        using var context = new TestWorldContext();
+        var world = context.GameWorld;
+        TestWorldContext.InstallPirateStations(world, 1);
+        world.StepAgentSpawners(15);
+        world.StepAgentSpawners(44);
+        Assert.That(world.Entities, Has.Count.EqualTo(2));
+        world.StepAgentSpawners(1);
+        Assert.That(world.Entities, Has.Count.EqualTo(3));
+        Assert.That(world.Entities.Values, Has.Some.Matches<ShipController>(ship => ship.Definition.Id == "alien_frigate_t2"));
+        world.StepAgentSpawners(29);
+        Assert.That(world.Entities, Has.Count.EqualTo(3));
+        world.StepAgentSpawners(1);
+        Assert.That(world.Entities, Has.Count.EqualTo(4));
+        Assert.That(world.Entities.Values, Has.Some.Matches<ShipController>(ship => ship.Definition.Id == "alien_destroyer_t3"));
+        world.StepAgentSpawners(90);
+        Assert.That(world.Entities, Has.Count.EqualTo(4));
+    }
+
+    [Test]
     public void StationSpawnersRestoreTimersAndCountExistingShips()
     {
         using var source = new TestWorldContext();

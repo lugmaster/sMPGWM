@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Godot;
 using sMPGWM.Scripts.AbilitySystem;
+using sMPGWM.Scripts.ProjectileSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.WorldSystem;
 
@@ -19,6 +20,7 @@ public sealed class HostileShipAgent : IDisposable
     private int _waypoint;
     private bool _disposed;
     public ShipController? ControlledShip { get; private set; }
+    internal ProjectileTarget GuidanceTarget { get; private set; }
     public int SquadId { get; private set; }
     internal event Action<HostileShipAgent>? BindingChanged;
 
@@ -140,8 +142,11 @@ public sealed class HostileShipAgent : IDisposable
         brake = brake && steered.LengthSquared() <= .01f;
         var direction = steered.Rotated(-ship.GlobalRotation);
         var aligned = Mathf.Abs(Mathf.Wrap(aim - ship.GlobalRotation, -Mathf.Pi, Mathf.Pi)) < .12f;
+        var fire = !supporting && _aimPosition.HasValue && aligned && distanceToGoal <= range;
+        GuidanceTarget = fire && target != null && weapon.Projectile?.Flight.Guidance != null
+            ? new(target.EntityId, 0, target.DiscontinuityRevision) : default;
         ship.SetInput(new(direction, aim, true, false, brake, true,
-            (byte)(!supporting && _aimPosition.HasValue && aligned && distanceToGoal <= range ? 1 : 0)));
+            (byte)(fire ? 1 : 0)));
     }
 
     private Vector2 TrackTarget(ShipController? target, Vector2 goal, long tick)
@@ -159,6 +164,7 @@ public sealed class HostileShipAgent : IDisposable
     private void ResetAim(Guid target = default)
     {
         _targetInstance = target;
+        GuidanceTarget = default;
         _aimPosition = null;
         _observations.Clear();
     }

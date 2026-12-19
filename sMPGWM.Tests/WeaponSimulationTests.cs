@@ -1442,6 +1442,57 @@ public sealed class WeaponSimulationTests
         finally { PhysicsServer2D.FreeRid(shape); }
     }
 
+    [TestCase("alien_frigate", "heavy_canon_standard", "plasma_standard", 1, false)]
+    [TestCase("alien_destroyer", "standard_rocket", "laser_standard", 2, true)]
+    public void EnemyAgentsFireTheirPrimaryProjectileAndAutomaticTurrets(string shipId, string projectileId,
+        string turretProfile, int turretCount, bool guided)
+    {
+        using var context = new TestWorldContext(new StartLoadout());
+        var world = context.GameWorld;
+        world.ApproveSpawn(1, new("fighter"));
+        var target = world.Players[1].ControlledShip!;
+        var enemy = world.AgentSpawner.Spawn(shipId, new(10000, 10000), 0, 2);
+        target.GlobalPosition = enemy.GlobalPosition + Vector2.Right * 400;
+        using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, abilities);
+        var shots = new List<AcceptedShot>();
+        Configure(weapons, shots.Add);
+        weapons.EntityIndex = id => id == enemy.EntityId ? 2 : 1;
+
+        var agent = enemy.Agent!;
+        agent.Step(world, abilities, 0);
+        weapons.Step(0, _ => false);
+        Assert.That(world.Projectiles.Count, Is.Zero);
+        Assert.That(shots, Has.Count.EqualTo(turretCount));
+        var profile = GameplayDefinitions.Current.WeaponPresentations.GetById(turretProfile).Index;
+        for (var i = 0; i < shots.Count; i++)
+        {
+            Assert.That(shots[i].TurretOwner, Is.EqualTo(2));
+            Assert.That(shots[i].TurretIndex, Is.EqualTo(i));
+            Assert.That(shots[i].Profile, Is.EqualTo(profile));
+        }
+
+        var delay = SimulationTiming.MillisecondsToTicks(250);
+        for (var tick = 1; tick <= delay; tick++)
+        {
+            agent.Step(world, abilities, tick);
+            weapons.Step(tick, _ => false);
+        }
+        Assert.That(world.Projectiles.Count, Is.EqualTo(1));
+        var flight = world.Projectiles.Active[0];
+        Assert.That(flight.Definition?.Id, Is.EqualTo(projectileId));
+        Assert.That(flight.ShooterId, Is.EqualTo(enemy.EntityId));
+        Assert.That(flight.Origin, Is.EqualTo(enemy.GlobalTransform * enemy.ShipRuntime.WeaponFixturePoints[0]));
+        Assert.That(flight.Target.ShipId, Is.EqualTo(guided ? target.EntityId : null));
+
+        target.GlobalPosition += Vector2.Down * 100;
+        weapons.Step(delay + 1, _ => false);
+        Assert.That(world.Projectiles.Count, Is.EqualTo(1));
+        var velocity = world.Projectiles.Active[0].Velocity;
+        if (guided) Assert.That(flight.Velocity.AngleTo(velocity), Is.Positive);
+        else Assert.That(velocity, Is.EqualTo(flight.Velocity));
+    }
+
     [Test]
     public void EnemyLaserCadenceAndShotIdentitySurviveWorldRestorationWithoutItems()
     {

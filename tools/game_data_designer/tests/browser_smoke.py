@@ -38,6 +38,13 @@ def check_expanded_editor(page):
     expect(dialog).to_be_visible()
     expect(weapon_range).to_be_in_viewport()
     weapon = pointer[:-1]
+    delivery = field(dialog, weapon + ['DeliveryType'])
+    projectile = field(dialog, weapon + ['ProjectileId'])
+    delivery.select_option(label='Projectile')
+    projectile.select_option(label='Standard Rocket (standard_rocket)')
+    expect(weapon_range).to_have_value(original)
+    delivery.select_option(label='HitScan')
+    expect(projectile).to_have_count(0)
     supply = field(dialog, weapon + ['SupplyMode'])
     capacity = field(dialog, weapon + ['AmmoCapacity'])
     supply.select_option(label='Ammunition')

@@ -349,6 +349,18 @@ class CatalogTests(unittest.TestCase):
         for field in ('FrameCount', 'Region'):
             self.assertTrue(any('heavy_canon_standard.Projectile' in error and field in error for error in errors), errors)
 
+    def test_enemy_weapons_require_matching_projectile_sprites_and_blast_categories(self):
+        documents = copy.deepcopy(self.documents)
+        weapons = {row['Name']: row['Weapon'] for row in documents['enemies.yml']['Enemies']}
+        weapons['alien_frigate']['AffectedTargets'] = ['Enemy']
+        del weapons['alien_destroyer']['AffectedTargets']
+        weapons['alien_destroyer']['PresentationId'] = 'laser_standard'
+        weapons['alien_fighter']['PresentationId'] = 'rocket_standard'
+        errors = validate_documents(documents, self.schemas)
+        for ship, expected in (('alien_frigate', 'AffectedTargets'), ('alien_destroyer', 'AffectedTargets'),
+                               ('alien_destroyer', 'Projectile sprite'), ('alien_fighter', 'Tracer sprite')):
+            self.assertTrue(any(ship in error and expected in error for error in errors), errors)
+
     def test_enemy_weapon_supply_modes(self):
         document = copy.deepcopy(self.documents['enemies.yml'])
         enemy = document['Enemies'][0]

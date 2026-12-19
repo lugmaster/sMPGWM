@@ -260,29 +260,31 @@ public class GameSessionFactoryTests
         }
         Assert.That(pirate != null, Is.EqualTo(enabled));
         if (pirate is { Active: false }) world.StepSpaceStations(new SimulationStep(0));
-        world.StepAgentSpawners(15);
-        world.StepAgentSpawners(15);
+        for (var elapsed = 0; elapsed < 90; elapsed += 15) world.StepAgentSpawners(15);
         Assert.That(world.Players.Count, Is.EqualTo(1));
-        Assert.That(world.Entities.Count, Is.EqualTo(enabled ? 3 : 1));
-        var aliens = 0;
-        foreach (var ship in world.Entities.Values)
+        Assert.That(world.Entities.Count, Is.EqualTo(enabled ? 5 : 1));
+        if (pirate == null) return;
+        foreach (var spawner in pirate.Definition.Spawners)
         {
-            if (ship.Definition.Name != "alien_fighter") continue;
-            aliens++;
-            Assert.That(ship.ControllingPlayer, Is.Null);
-            Assert.That(ship.ShipRuntime.FactionId, Is.EqualTo(2));
-            var spawner = pirate!.Definition.Spawners[0];
             var minimum = spawner.MinimumDistance(world.StationAssets!.Get(pirate.DefinitionIndex).Radius);
-            Assert.That(ship.Agent!.CaptureState().Origin.DistanceTo(pirate.Position),
-                Is.InRange(minimum - 1, minimum + spawner.Radius + 1));
-            Assert.That(ship.GlobalPosition.IsFinite(), Is.True);
-            Assert.That(float.IsFinite(ship.GlobalRotation), Is.True);
-            Assert.That(ship.Velocity.IsFinite(), Is.True);
-            Assert.That(ship.ShipRuntime.IsEnemy, Is.True);
-            Assert.That(ship.ShipRuntime.Energy.Capacity, Is.EqualTo(20));
-            Assert.That(ship.GetNode<Sprite2D>("ShipVisuals/Sprite2D").IsVisibleInTree(), Is.True);
+            var count = 0;
+            foreach (var ship in world.Entities.Values)
+            {
+                if (ship.Definition.Id != spawner.ShipId) continue;
+                count++;
+                Assert.That(ship.ControllingPlayer, Is.Null);
+                Assert.That(ship.ShipRuntime.FactionId, Is.EqualTo(2));
+                Assert.That(ship.Agent!.CaptureState().Origin.DistanceTo(pirate.Position),
+                    Is.InRange(minimum - 1, minimum + spawner.Radius + 1));
+                Assert.That(ship.GlobalPosition.IsFinite(), Is.True);
+                Assert.That(float.IsFinite(ship.GlobalRotation), Is.True);
+                Assert.That(ship.Velocity.IsFinite(), Is.True);
+                Assert.That(ship.ShipRuntime.IsEnemy, Is.True);
+                Assert.That(ship.ShipRuntime.Energy.Capacity, Is.EqualTo(spawner.Ship.Enemy!.Stats.EnergyStorage));
+                Assert.That(ship.GetNode<Sprite2D>("ShipVisuals/Sprite2D").IsVisibleInTree(), Is.True);
+            }
+            Assert.That(count, Is.EqualTo(spawner.MaximumPopulation), spawner.ShipId);
         }
-        Assert.That(aliens, Is.EqualTo(enabled ? 2 : 0));
     }
 
     private static void FreeQueuedChildren(Node parent)

@@ -1,3 +1,4 @@
+using Godot;
 using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem;
@@ -46,22 +47,91 @@ public sealed class EnemyDefinitionTests
         });
     }
 
-    [Test]
-    public void AlienFighterTiersShareTheirPresentationAndIncreaseInStrength()
+    [TestCase("alien_fighter")]
+    [TestCase("alien_frigate")]
+    [TestCase("alien_destroyer")]
+    public void AlienTiersKeepTheirMountsAndIncreaseInStrength(string id)
     {
         var ships = GameplayTestData.Load().Ships;
-        var fighter = ships.GetById("alien_fighter");
-        var previous = fighter.Enemy!;
+        var first = ships.GetById(id);
+        var previous = first.Enemy!;
+        Assert.That(previous.Tier, Is.EqualTo(1));
         for (var tier = 2; tier <= 5; tier++)
         {
-            var ship = ships.GetById($"alien_fighter_t{tier}");
+            var ship = ships.GetById($"{id}_t{tier}");
             var enemy = ship.Enemy!;
-            Assert.That(ship.Presentation, Is.SameAs(fighter.Presentation));
+            Assert.That(ship.Presentation, Is.SameAs(first.Presentation));
+            Assert.That(ship.Turrets, Is.EqualTo(first.Turrets));
+            Assert.That(enemy.Weapon.Presentation, Is.SameAs(previous.Weapon.Presentation));
+            Assert.That(enemy.Weapon.Projectile, Is.SameAs(previous.Weapon.Projectile));
+            Assert.That(enemy.Weapon.AffectedTargets, Is.EqualTo(previous.Weapon.AffectedTargets));
             Assert.That(enemy.Tier, Is.EqualTo(tier));
             Assert.That(enemy.Stats.HealthCapacity, Is.GreaterThan(previous.Stats.HealthCapacity));
+            Assert.That(enemy.Stats.Armor, Is.GreaterThan(previous.Stats.Armor));
             Assert.That(enemy.Stats.ShieldCapacity, Is.GreaterThan(previous.Stats.ShieldCapacity));
             Assert.That(enemy.Weapon.Damage, Is.GreaterThan(previous.Weapon.Damage));
+            Assert.That(enemy.Drops[0].Quantity, Is.GreaterThan(previous.Drops[0].Quantity));
             previous = enemy;
+        }
+    }
+
+    [Test]
+    public void AlienFrigateMountsOnePlasmaTurretAtTheCenterOfFourPixels()
+    {
+        var ship = GameplayTestData.Load().Ships.GetById("alien_frigate");
+        var hull = ship.Presentation;
+        var center = new Vector2(47.5f, 31.5f);
+        Assert.That(hull.TexturePath, Is.EqualTo("res://assets/mocks/alien_frigate.png"));
+        Assert.That(hull.ColliderType, Is.EqualTo("generated"));
+        Assert.That(hull.Thrusters, Is.EqualTo(new[]
+        {
+            (new Vector2(10, 20), new Vector2(10, 26)), (new Vector2(10, 37), new Vector2(10, 43))
+        }));
+        Assert.That(hull.TurretPoints, Is.EqualTo(new[] { new Vector2(58.5f, 31.5f) - center }));
+        Assert.That(ship.Turrets[0].Id, Is.EqualTo("plasma_turret_mk1"));
+        Assert.That(hull.WeaponFixturePoints, Is.EqualTo(new[] { new Vector2(90, 19) - center, new Vector2(90, 44) - center }));
+        Assert.That(ship.Enemy!.Weapon.Projectile!.Id, Is.EqualTo("heavy_canon_standard"));
+        Assert.That(ship.Enemy.Weapon.AffectedTargets, Is.EqualTo(TargetCategories.None));
+    }
+
+    [Test]
+    public void AlienDestroyerMountsTwinLaserTurretsAndOneRocketLauncher()
+    {
+        var ship = GameplayTestData.Load().Ships.GetById("alien_destroyer");
+        var hull = ship.Presentation;
+        var center = new Vector2(47.5f, 47.5f);
+        Assert.That(hull.TexturePath, Is.EqualTo("res://assets/mocks/alien_destroyer.png"));
+        Assert.That(hull.ColliderType, Is.EqualTo("generated"));
+        Assert.That(hull.Thrusters, Is.EqualTo(new[]
+        {
+            (new Vector2(0, 35), new Vector2(0, 41)), (new Vector2(0, 44), new Vector2(0, 51)),
+            (new Vector2(0, 54), new Vector2(0, 60))
+        }));
+        Assert.That(hull.TurretPoints, Is.EqualTo(new[] { new Vector2(46, 37) - center, new Vector2(46, 58) - center }));
+        Assert.That(ship.Turrets[0].Id, Is.EqualTo("laser_turret_mk1"));
+        Assert.That(ship.Turrets[1].Id, Is.EqualTo("laser_turret_mk1"));
+        Assert.That(hull.WeaponFixturePoints, Is.EqualTo(new[] { new Vector2(88, 33) - center, new Vector2(88, 62) - center }));
+        Assert.That(ship.Enemy!.Weapon.Projectile!.Id, Is.EqualTo("standard_rocket"));
+        Assert.That(ship.Enemy.Weapon.AffectedTargets, Is.EqualTo(TargetCategories.Enemy));
+    }
+
+    [TestCase("alien_fighter", "alien_frigate")]
+    [TestCase("alien_frigate", "alien_destroyer")]
+    public void LargerAlienShipsTradeAgilityForDurability(string lighter, string heavier)
+    {
+        var data = GameplayTestData.Load();
+        for (var tier = 1; tier <= 5; tier++)
+        {
+            var suffix = tier == 1 ? "" : $"_t{tier}";
+            var light = data.Ships.GetById(lighter + suffix).Enemy!.Stats;
+            var heavy = data.Ships.GetById(heavier + suffix).Enemy!.Stats;
+            var lightClass = data.MassClasses.Resolve((float)light.Mass);
+            var heavyClass = data.MassClasses.Resolve((float)heavy.Mass);
+            Assert.That(heavy.Speed, Is.LessThan(light.Speed));
+            Assert.That(heavy.RotationSpeed * heavyClass.RotationFactor, Is.LessThan(light.RotationSpeed * lightClass.RotationFactor));
+            Assert.That(heavy.Acceleration * heavyClass.AccelerationFactor, Is.LessThan(light.Acceleration * lightClass.AccelerationFactor));
+            Assert.That(heavy.HealthCapacity, Is.GreaterThan(light.HealthCapacity));
+            Assert.That(heavy.ShieldCapacity, Is.GreaterThan(light.ShieldCapacity));
         }
     }
 
@@ -120,8 +190,27 @@ public sealed class EnemyDefinitionTests
     {
         Reject(row => row["Drops"]![0]!["Quantity"] = int.MaxValue, "excessive loot");
         Reject(row => row["RechargeTime"] = 0, "shield recharge");
-        Reject(row => row["Weapon"]!["DeliveryType"] = "Projectile", "unsupported delivery");
+        Reject(row => row["Weapon"]!["DeliveryType"] = "Projectile", "missing projectile");
+        Reject(row => row["Weapon"]!["ProjectileId"] = "standard_rocket", "hitscan with projectile");
         Reject(row => row["Weapon"]!["AttackSpeed"] = 61, "faster than simulation");
+    }
+
+    [TestCase("unknown", false, "ProjectileId")]
+    [TestCase("standard_rocket", false, "AffectedTargets")]
+    [TestCase("heavy_canon_standard", true, "AffectedTargets")]
+    public void EnemyProjectilesRequireAValidReferenceAndMatchingBlastTargets(string id, bool area, string field)
+    {
+        var error = Assert.Throws<CatalogueLoadException>(() => Edit(row =>
+        {
+            var weapon = row["Weapon"]!;
+            weapon["DeliveryType"] = "Projectile";
+            weapon["DamageSource"] = "physical";
+            weapon["PresentationId"] = "rocket_standard";
+            weapon["ProjectileId"] = id;
+            if (area) weapon["AffectedTargets"] = new JArray("Enemy");
+        }));
+        Assert.That(error!.CatalogueSource, Is.EqualTo(GameplayCatalogueLoader.EnemySource));
+        Assert.That(error.Message, Does.Contain(field));
     }
 
     private static void Reject(Action<JObject> change, string reason)
