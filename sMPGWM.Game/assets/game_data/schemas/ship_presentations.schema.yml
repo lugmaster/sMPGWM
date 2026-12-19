@@ -60,21 +60,10 @@ properties:
         TexturePath:
           type: string
           pattern: ^res://.+
-        Thrusters:
-          description: Each nozzle spans two ordered, inclusive pixel coordinates on the texture, from top to bottom for rear-facing exhaust.
-          type: array
-          maxItems: 16
-          uniqueItems: true
-          items:
-            type: array
-            minItems: 2
-            maxItems: 2
-            uniqueItems: true
-            items:
-              type: array
-              minItems: 2
-              maxItems: 2
-              items: {type: integer, minimum: 0}
+        Thrusters: {$ref: '#/definitions/thrusters'}
+        ReverseThrusters: {$ref: '#/definitions/thrusters'}
+        YawThrusters: {$ref: '#/definitions/lateralThrusters'}
+        SideThrusters: {$ref: '#/definitions/lateralThrusters'}
         ToolFixturePoint:
           description: Local offset for the single forward tool ray.
           type: array
@@ -120,6 +109,28 @@ properties:
     type: string
     const: '4.0'
 definitions:
+  lateralThrusters:
+    description: Order spans left to right. North fires when strafing right and South when strafing left. When turning without strafing or reversing, the north yaw jet fires for left turns and the south yaw jet for right turns.
+    type: object
+    additionalProperties: false
+    properties:
+      North: {$ref: '#/definitions/thrusters'}
+      South: {$ref: '#/definitions/thrusters'}
+  thrusters:
+    description: Each nozzle spans two ordered, inclusive texture pixels. Use top to bottom for rear and reverse nozzles.
+    type: array
+    maxItems: 16
+    uniqueItems: true
+    items:
+      type: array
+      minItems: 2
+      maxItems: 2
+      uniqueItems: true
+      items:
+        type: array
+        minItems: 2
+        maxItems: 2
+        items: {type: integer, minimum: 0}
   id:
     type: string
     pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])

@@ -12,6 +12,8 @@ namespace sMPGWM.Scripts.PlayerControllerSystem;
 public partial class PlayerController : Node
 {
     private static readonly ContextLogger Log = new(nameof(PlayerController));
+    private const float MinimumCameraZoom = .7f;
+    private const float CameraZoomStep = .05f;
 
     public PlayerInputPolicy PlayerInputPolicy { get; } = new();
     public PlayerSession? PlayerSession { get; private set; }
@@ -64,6 +66,7 @@ public partial class PlayerController : Node
         AddChild(InputController);
         InputController.SetPointerInputFilter(() => !PlayerInputPolicy.CanUseFlightPointerActions(canvas.IsPointerOverInteractiveUi()));
         InputController.TargetSelectionRequested += SelectTarget;
+        InputController.CameraZoomRequested += ZoomCamera;
         _actions = new(PlayerInputPolicy, activate, () => InputController.IsGameplayInputAvailable);
         InputController.HotbarRequested += _actions.RequestHotbarActivation;
         canvas.OnRequestHotbarAction += _actions.RequestHotbarActivation;
@@ -144,6 +147,12 @@ public partial class PlayerController : Node
     {
         if (_shutdown || _ship == null || !_authorityReady || !IsMultiplayerAuthority()) return;
         ShipSensorController?.SelectAt(_ship.GetCanvasTransform().AffineInverse() * viewportPosition);
+    }
+    private void ZoomCamera(double steps)
+    {
+        if (_shutdown || _ship == null || !_authorityReady || !IsMultiplayerAuthority() || !_camera.Enabled) return;
+        var zoom = (float)Math.Clamp(_camera.Zoom.X + steps * CameraZoomStep, MinimumCameraZoom, 1);
+        _camera.Zoom = Vector2.One * zoom;
     }
     private void PresentCamera(Vector2 position) => _camera.GlobalPosition = position;
     private void SnapCamera()
@@ -236,6 +245,7 @@ public partial class PlayerController : Node
         WeaponSystemsToggleRequested = null;
         if (_actions != null) InputController.HotbarRequested -= _actions.RequestHotbarActivation;
         InputController.TargetSelectionRequested -= SelectTarget;
+        InputController.CameraZoomRequested -= ZoomCamera;
         PlayerInputPolicy.CanControlPlayerChanged -= ApplyAvailability;
         if (_canvas != null)
         {

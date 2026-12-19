@@ -30,8 +30,10 @@ public sealed class ShipPresentation(ShipController ship)
     private bool _hiddenByCloak;
     private Color _defenseTint = Colors.White;
     private EngineFeedback? _engine;
-    private FlightState? _remoteFlightState;
-    public FlightState FlightState => _remoteFlightState ?? ship.FlightState;
+    private (FlightState State, ShipManeuver Maneuver)? _remoteFlight;
+    public FlightState FlightState => _remoteFlight?.State ?? ship.FlightState;
+    public ShipManeuver Maneuver => _remoteFlight?.Maneuver ??
+        MovementPresentation.ResolveManeuver(ship.FlightState, ship.ShipInputState.Direction, ship.TurnDelta);
 
     internal void StopEngine() => _engine?.Stop();
 
@@ -46,7 +48,7 @@ public sealed class ShipPresentation(ShipController ship)
         }
 
         _engine ??= new EngineFeedback(Visuals, Sprite.Texture.GetSize(), ship.Definition);
-        _engine.Update(FlightState, delta, ship.LocallyControlled);
+        _engine.Update(FlightState, Maneuver, delta, ship.LocallyControlled);
     }
 
     internal void SetHovered(bool hovered)
@@ -114,7 +116,8 @@ public sealed class ShipPresentation(ShipController ship)
     public event Action? Snapped;
     internal void PresentRemote(in MovementSample sample)
     {
-        _remoteFlightState = sample.FlightState;
+        var turnDelta = Mathf.AngleDifference(Rotation, sample.Rotation);
+        _remoteFlight = (sample.FlightState, MovementPresentation.ResolveManeuver(sample.FlightState, sample.Input.Direction, turnDelta));
         Present(sample.Position, sample.Rotation);
     }
 
@@ -125,7 +128,7 @@ public sealed class ShipPresentation(ShipController ship)
     }
     public void Snap()
     {
-        _remoteFlightState = null;
+        _remoteFlight = null;
         _offset = Vector2.Zero; _angleOffset = 0;
         Present(ship.GlobalPosition, ship.GlobalRotation);
         Snapped?.Invoke();
@@ -139,7 +142,7 @@ public sealed class ShipPresentation(ShipController ship)
     }
     public void RenderLocal(double delta)
     {
-        _remoteFlightState = null;
+        _remoteFlight = null;
         float decay = (float)Math.Exp(-delta / .08);
         _offset *= decay; _angleOffset *= decay;
         Present(ship.GlobalPosition + _offset, ship.GlobalRotation + _angleOffset);

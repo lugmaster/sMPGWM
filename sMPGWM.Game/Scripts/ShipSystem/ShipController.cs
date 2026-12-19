@@ -145,6 +145,7 @@ public partial class ShipController : CharacterBody2D
     private (bool Thrusting, bool Afterburning) RequestedThrust =>
         MovementPhysics.ResolveThrust(_input, ShipRuntime.AllowsAfterburner);
     public FlightState FlightState { get; private set; }
+    internal float TurnDelta { get; private set; }
     internal byte BelowMaxSpeedTicks { get; private set; }
     private ShipPresentation? _presentation;
     public ShipPresentation ShipPresentation => _presentation ??= new(this);
@@ -153,6 +154,7 @@ public partial class ShipController : CharacterBody2D
     internal void ResetFlightState()
     {
         FlightState = MovementPhysics.UnpoweredState(Velocity);
+        TurnDelta = 0;
         BelowMaxSpeedTicks = 0;
     }
     public ShipInputState ShipInputState => _input;
@@ -175,6 +177,7 @@ public partial class ShipController : CharacterBody2D
     }
     public void Restore(Vector2 position, float rotation, Vector2 velocity, ShipInputState input)
     {
+        TurnDelta = 0;
         GlobalPosition = Docking.IsDocked ? DockedPosition : position;
         if (!Docking.IsDocked) GlobalRotation = rotation;
         Velocity = ShipRuntime.IsAlive && !Docking.ControlsLocked ? velocity : Vector2.Zero;
@@ -250,12 +253,17 @@ public partial class ShipController : CharacterBody2D
             return;
         }
         var thrust = MovementEnabled ? RequestedThrust : default;
+        TurnDelta = 0;
         if (MovementEnabled)
         {
             var stats = MovementConfiguration;
             if (_input.HasAim)
-                GlobalRotation = MovementPhysics.RotationStep(GlobalRotation, _input.AimAngle,
-                    _rotationSpeed, (float)delta);
+            {
+                var previous = GlobalRotation;
+                var next = MovementPhysics.RotationStep(previous, _input.AimAngle, _rotationSpeed, (float)delta);
+                TurnDelta = next - previous;
+                GlobalRotation = next;
+            }
             Velocity = MovementPhysics.MovementStep(Velocity, _input.Brake ? Vector2.Zero : _input.Direction,
                 GlobalTransform.X.Normalized(), GlobalTransform.Y.Normalized(),
                 thrust.Afterburning ? _afterBurnerAcceleration : _acceleration,

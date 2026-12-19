@@ -3,6 +3,7 @@ using System.Reflection;
 using Godot;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.GamePlaySystem;
+using sMPGWM.Scripts.InputSystem;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ShipSystem;
@@ -11,6 +12,7 @@ using sMPGWM.Scripts.UiSystem.HudSystem;
 using sMPGWM.Scripts.UiSystem.HudSystem.Hotbar;
 using sMPGWM.Scripts.UiSystem.OverlayMenuSystem;
 using sMPGWM.Scripts.WorldSystem;
+using sMPGWM.Tests.Support;
 using PlayerController = sMPGWM.Scripts.PlayerControllerSystem.PlayerController;
 
 namespace sMPGWM.Tests.GamePlaySystem;
@@ -18,6 +20,58 @@ namespace sMPGWM.Tests.GamePlaySystem;
 [Category("Godot")]
 public class LocalCameraTests
 {
+    [Test]
+    public void MouseWheelZoomsFromFullSizeToSeventyPercentOnlyDuringFlight()
+    {
+        var focused = InputController.IsWindowFocused;
+        var focus = typeof(InputController).GetProperty(nameof(InputController.IsWindowFocused))!;
+        using var context = new TestSessionContext();
+        try
+        {
+            context.GameWorld.EnrollPlayer(1, "test:camera-zoom");
+            context.GameWorld.ApproveSpawn(1, PlayerStartupData.Create());
+            var player = context.GameSession.PlayerController;
+            var camera = player.PlayerSession!.ControlledShip!.GetNode<Camera2D>("LocalCamera");
+            var viewport = player.GetViewport();
+            var view = viewport.GetVisibleRect();
+            // The HUD covers the entire 64x64 headless window.
+            context.UiCanvas.GetNode<Control>("Root/Hudlayer").Hide();
+            var container = new SubViewportContainer { Size = view.Size, Stretch = true };
+            container.AddChild(new SubViewport { HandleInputLocally = false });
+            player.AddChild(container);
+            using var wheel = new InputEventMouseButton { Position = view.GetCenter(), GlobalPosition = view.GetCenter() };
+            void Scroll(MouseButton direction, float steps = 1)
+            {
+                wheel.ButtonIndex = direction;
+                wheel.Factor = steps;
+                wheel.Pressed = true;
+                viewport.PushInput(wheel, true);
+                wheel.Pressed = false;
+                viewport.PushInput(wheel, true);
+            }
+
+            focus.SetValue(null, true);
+            player.SetSessionActive(true);
+            Assert.That(camera.Zoom, Is.EqualTo(Vector2.One));
+            Scroll(MouseButton.WheelDown);
+            Assert.That(camera.Zoom, Is.EqualTo(Vector2.One * .95f));
+            Scroll(MouseButton.WheelDown, 10);
+            Assert.That(camera.Zoom, Is.EqualTo(Vector2.One * .7f));
+            player.PlayerInputPolicy.SetAbilityTargeting(true, false);
+            Scroll(MouseButton.WheelUp);
+            Assert.That(camera.Zoom, Is.EqualTo(Vector2.One * .7f));
+            player.PlayerInputPolicy.SetAbilityTargeting(false, false);
+            Scroll(MouseButton.WheelUp, 10);
+            Assert.That(camera.Zoom, Is.EqualTo(Vector2.One));
+
+            context.UiCanvas.AddChild(new Control { Size = view.Size });
+            Scroll(MouseButton.WheelDown);
+            Assert.That(context.UiCanvas.IsPointerOverInteractiveUi(), Is.True);
+            Assert.That(camera.Zoom, Is.EqualTo(Vector2.One));
+        }
+        finally { focus.SetValue(null, focused); }
+    }
+
     [Test]
     public void CameraFollowsByParentingAndSurvivesShipRemoval()
     {

@@ -21,6 +21,11 @@ public sealed record ShipPresentationDefinition : GameplayDefinition
     public IReadOnlyList<Vector2> WeaponFixturePoints { get; }
     public IReadOnlyList<Vector2> TurretPoints { get; private init; } = Array.Empty<Vector2>();
     public IReadOnlyList<(Vector2 Start, Vector2 End)> Thrusters { get; private init; } = Array.Empty<(Vector2, Vector2)>();
+    public IReadOnlyList<(Vector2 Start, Vector2 End)> ReverseThrusters { get; private init; } = Array.Empty<(Vector2, Vector2)>();
+    public IReadOnlyList<(Vector2 Start, Vector2 End)> NorthYawThrusters { get; private init; } = Array.Empty<(Vector2, Vector2)>();
+    public IReadOnlyList<(Vector2 Start, Vector2 End)> SouthYawThrusters { get; private init; } = Array.Empty<(Vector2, Vector2)>();
+    public IReadOnlyList<(Vector2 Start, Vector2 End)> NorthThrusters { get; private init; } = Array.Empty<(Vector2, Vector2)>();
+    public IReadOnlyList<(Vector2 Start, Vector2 End)> SouthThrusters { get; private init; } = Array.Empty<(Vector2, Vector2)>();
     public Vector2 ToolFixturePoint { get; }
 
     private ShipPresentationDefinition(string id, string texturePath, string colliderType, Vector2[] colliderPoints,
@@ -43,8 +48,18 @@ public sealed record ShipPresentationDefinition : GameplayDefinition
         foreach (var property in row.Properties())
             if (property.Name is not ("Id" or "TexturePath" or "ExplosionId" or "ColliderType" or "ColliderPoints" or
                 "EngineMode" or "EngineIdleId" or "EngineAcceleratingId" or "EngineCruisingId" or "EngineAfterburnerId" or
-                "WeaponFixturePoints" or "ToolFixturePoint" or "TurretPoints" or "Thrusters"))
+                "WeaponFixturePoints" or "ToolFixturePoint" or "TurretPoints" or "Thrusters" or "ReverseThrusters" or
+                "YawThrusters" or "SideThrusters"))
                 throw new ArgumentException("Unknown ship presentation field: " + property.Name);
+
+        JObject? LateralThrusters(string field)
+        {
+            if (!row.TryGetValue(field, out var value)) return null;
+            if (value is not JObject group) throw new ArgumentException($"Expected a {field} object.");
+            foreach (var side in group.Properties())
+                if (side.Name is not ("North" or "South")) throw new ArgumentException($"Unknown {field} field: {side.Name}");
+            return group;
+        }
 
         string Text(string field) => row[field]?.Type == JTokenType.String &&
             !string.IsNullOrWhiteSpace((string?)row[field]) ? (string)row[field]! :
@@ -71,6 +86,8 @@ public sealed record ShipPresentationDefinition : GameplayDefinition
             return null;
         }
 
+        var sides = LateralThrusters("SideThrusters");
+        var yaw = LateralThrusters("YawThrusters");
         return new ShipPresentationDefinition(Text("Id"), texturePath, colliderType, colliderPoints,
             GameplayDefinitionParser.Points(row, "WeaponFixturePoints", 1),
             GameplayDefinitionParser.Point(row["ToolFixturePoint"], "ToolFixturePoint"),
@@ -81,6 +98,11 @@ public sealed record ShipPresentationDefinition : GameplayDefinition
             EngineAccelerating = ComplexLoop("EngineAcceleratingId"),
             EngineAfterburner = ComplexLoop("EngineAfterburnerId"),
             Thrusters = GameplayDefinitionParser.List(row["Thrusters"], ParseThruster),
+            ReverseThrusters = GameplayDefinitionParser.List(row["ReverseThrusters"], ParseThruster),
+            NorthYawThrusters = GameplayDefinitionParser.List(yaw?["North"], ParseThruster),
+            SouthYawThrusters = GameplayDefinitionParser.List(yaw?["South"], ParseThruster),
+            NorthThrusters = GameplayDefinitionParser.List(sides?["North"], ParseThruster),
+            SouthThrusters = GameplayDefinitionParser.List(sides?["South"], ParseThruster),
             TurretPoints = row.ContainsKey("TurretPoints")
                 ? Array.AsReadOnly(GameplayDefinitionParser.Points(row, "TurretPoints", 0)) : Array.Empty<Vector2>()
         };

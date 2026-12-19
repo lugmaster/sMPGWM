@@ -17,7 +17,7 @@ public static class MovementPhysics
     internal static (bool Thrusting, bool Afterburning) ResolveThrust(in ShipInputState input, bool canAfterburn)
     {
         var thrusting = !input.Brake && input.Direction.LengthSquared() > ThrustDeadzoneSquared;
-        return (thrusting, thrusting && canAfterburn && input.Afterburner);
+        return (thrusting, thrusting && canAfterburn && input.Afterburner && input.Direction.X > 0);
     }
 
     internal static FlightState UnpoweredState(Vector2 velocity) =>

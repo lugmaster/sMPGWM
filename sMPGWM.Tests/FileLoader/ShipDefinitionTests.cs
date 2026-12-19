@@ -15,8 +15,22 @@ public class ShipDefinitionTests
         Assert.That(fighter.Thrusters, Has.Count.EqualTo(2));
         Assert.That(fighter.Thrusters[0], Is.EqualTo((new Godot.Vector2(8, 41), new Godot.Vector2(8, 57))));
         Assert.That(fighter.Thrusters[1], Is.EqualTo((new Godot.Vector2(8, 70), new Godot.Vector2(8, 86))));
+        Assert.That(fighter.ReverseThrusters, Is.EqualTo(new[]
+        {
+            (new Godot.Vector2(72, 36), new Godot.Vector2(72, 42)),
+            (new Godot.Vector2(72, 85), new Godot.Vector2(72, 91))
+        }));
+        Assert.That(fighter.NorthYawThrusters, Is.EqualTo(new[] { (new Godot.Vector2(58, 12), new Godot.Vector2(64, 12)) }));
+        Assert.That(fighter.SouthYawThrusters, Is.EqualTo(new[] { (new Godot.Vector2(58, 115), new Godot.Vector2(64, 115)) }));
+        Assert.That(fighter.NorthThrusters, Is.EqualTo(new[] { (new Godot.Vector2(38, 23), new Godot.Vector2(41, 23)) }));
+        Assert.That(fighter.SouthThrusters, Is.EqualTo(new[] { (new Godot.Vector2(38, 104), new Godot.Vector2(41, 104)) }));
         Assert.That(ships.GetById("fighter").Presentation.Thrusters, Is.Empty);
         var alien = ships.GetById("alien_fighter").Presentation;
+        Assert.That(alien.ReverseThrusters, Is.Empty);
+        Assert.That(alien.NorthYawThrusters, Is.Empty);
+        Assert.That(alien.SouthYawThrusters, Is.Empty);
+        Assert.That(alien.NorthThrusters, Is.Empty);
+        Assert.That(alien.SouthThrusters, Is.Empty);
         Assert.That(alien.Thrusters, Has.Count.EqualTo(2));
         Assert.That(alien.Thrusters[0], Is.EqualTo((new Godot.Vector2(8, 23), new Godot.Vector2(8, 31))));
         Assert.That(alien.Thrusters[1], Is.EqualTo((new Godot.Vector2(8, 32), new Godot.Vector2(8, 40))));
@@ -50,7 +64,17 @@ public class ShipDefinitionTests
     public void ThrustersRequireTwoDistinctPixelsPerNozzle(string spans)
     {
         var document = GameplayTestData.Read("ship_presentations.yml", "ship_presentations.schema.yml");
-        document["ShipPresentations"]![0]!["Thrusters"] = JArray.Parse(spans);
+        var row = (JObject)document["ShipPresentations"]![0]!;
+        row["Thrusters"] = JArray.Parse(spans);
+        AssertSchema(document, "ship_presentations.schema.yml", false);
+        row.Remove("Thrusters");
+        row["ReverseThrusters"] = JArray.Parse(spans);
+        AssertSchema(document, "ship_presentations.schema.yml", false);
+        row.Remove("ReverseThrusters");
+        row["SideThrusters"] = new JObject { ["North"] = JArray.Parse(spans) };
+        AssertSchema(document, "ship_presentations.schema.yml", false);
+        row.Remove("SideThrusters");
+        row["YawThrusters"] = new JObject { ["South"] = JArray.Parse(spans) };
         AssertSchema(document, "ship_presentations.schema.yml", false);
     }
 

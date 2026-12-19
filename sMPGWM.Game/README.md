@@ -141,6 +141,8 @@ Set `ExplosionId` on a ship or station presentation to choose a row in [explosio
 | All bundled ships and enemies | `explosion_red` | `explosion_destruction_ship` |
 | `standard_station` and `pirate_station` | `explosion_big` | `explosion_destruction_space_station` |
 
+Omit `SoundId` for a silent animation or `ExplosionId` to disable both destruction effects. Station presentations, explosion definitions and sound effects use local overrides under `user://config/gameplay/`.
+
 Each sound group has a unique `Id` and a list of Godot resources in `SoundPaths`. The game loads each resource once at startup and plays it through positional audio players. Groups with several recordings skip the last clip on each play. Optional `PitchScales` work the same way for pitch. The SMG and heavy cannon each have one recording and use `[0.96, 1, 1.04]` to vary their shots.
 
 The `ShipSounds` section assigns `ShieldDownId`, `ShieldRechargeId`, `ShieldUpId` and `WeaponSystemToggleId`. Ship and station shields repeat the recharge sound during downtime. Shield recovery, destruction or removal stops it. Weapon systems play the toggle sound on both activation and deactivation.
@@ -149,19 +151,37 @@ All ships share `LandingId` for touchdown and `TakeOffId` for lift-off. Each ent
 
 The `alien_fighter` uses `simple` mode. While moving, it fires both thrusters and plays a single loop, `engine_d_med`, selected by `EngineCruisingId`. Both stop when the ship comes to rest.
 
-The movement system determines each ship's flight state at every physics step. Player ships use `complex` mode and crossfade between four Engine C loops. The `fighter_m` exhaust follows the same flight state.
+The movement system determines each ship's flight state at every physics step. Player ships use `complex` mode and crossfade between four Engine C loops. On `fighter_m` the rear jets fire only during forward thrust.
 
-| Flight state | Ship presentation field | Engine C clip | Exhaust |
+| Flight state | Ship presentation field | Engine C clip | Rear exhaust |
 |---|---|---|---|
 | `Idle` at rest | `EngineIdleId` | Low | Off |
 | `Floating` while moving without thrust | `EngineIdleId` | Low | Off |
-| `Accelerating` under normal thrust | `EngineAcceleratingId` | High | Yellow-orange |
-| `FlyingMaxSpeed` near top speed under thrust | `EngineCruisingId` | Med | Slightly shorter, dimmer and more orange |
-| `Afterburning` under boosted thrust at any speed | `EngineAfterburnerId` | Max | Full-length blue jet with a bright cyan core |
+| `Accelerating` under forward thrust | `EngineAcceleratingId` | High | Yellow-orange |
+| `FlyingMaxSpeed` near top speed under forward thrust | `EngineCruisingId` | Med | Slightly shorter, dimmer and more orange |
+| `Afterburning` under boosted forward thrust | `EngineAfterburnerId` | Max | Full-length blue jet with a bright cyan core |
 
-Cruise starts at 97% of normal top speed. With thrust held, speed must stay below 85% for 12 consecutive physics steps (0.2 seconds) to return to acceleration. Holding **Space** with thrust takes priority at any speed, regardless of which key was pressed first. Movement snapshots carry the flight state and the cruise counter so local prediction and remote playback use the same transitions.
+Cruise starts at 97% of normal top speed. With thrust held, speed must stay below 85% for 12 consecutive physics steps (0.2 seconds) to return to acceleration. Holding **Space** with **W** activates the afterburner at any speed, including while strafing. Movement snapshots carry the flight state, input direction and cruise counter so local prediction and remote playback use the same transitions.
 
-Omit `SoundId` for a silent animation or `ExplosionId` to disable both destruction effects. Station presentations, explosion definitions and sound effects use local overrides under `user://config/gameplay/`.
+### Maneuvers and thrusters
+
+`ShipPresentation.Maneuver` selects which jets fire. `ShipPresentation.FlightState` controls the intensity of the main engine. On `fighter_m`, the larger side nozzles serve as both yaw and strafe thrusters.
+
+| Maneuver | When it applies | Active jets |
+|---|---|---|
+| `None` | At rest or drifting with a steady heading | None |
+| `TurnLeft` | Turning counterclockwise without thrust | North yaw only |
+| `TurnRight` | Turning clockwise without thrust | South yaw only |
+| `Forward` | **W** with a steady heading | Rear pair |
+| `Forward` + `TurnLeft` | **W** and a counterclockwise turn without strafing | Rear pair and north yaw |
+| `Forward` + `TurnRight` | **W** and a clockwise turn without strafing | Rear pair and south yaw |
+| `Reverse` | **S** | Front pair beneath the hull |
+| `StrafeLeft` | **A** | South yaw and south side |
+| `StrafeRight` | **D** | North yaw and north side |
+
+Forward turns use one yaw jet during acceleration, cruise and afterburning. It switches off when the heading stops changing. Strafing or reversing takes priority over turning. For example, **W** + **A** fires the rear pair and both south jets regardless of turn direction. **S** + **A** fires the front pair and both south jets.
+
+The optional `ReverseThrusters` spans run top to bottom. The optional `YawThrusters` and `SideThrusters` spans run left to right under `North` or `South`. Each small jet reaches about 12 pixels. Reverse and strafe share one `EngineCruisingId` loop (`engine_c_med` on `fighter_m`). Turning alone keeps the idle sound.
 
 ### Weapon and tool presentations
 
@@ -339,7 +359,7 @@ The host validates transfers, equipped consumable types and beam toggles. Each p
 
 **Responsibility:** Turn steering input into ship movement, including thrust, turning, afterburner, braking, and collision response. Use the ship's equipment-derived movement values and power availability, and keep the displayed motion consistent with the host's results.
 
-**Contribution to gameplay:** Players thrust forward or backward, strafe relative to their ship, and turn toward the mouse cursor while aiming. Hold **Space** while thrusting to use the afterburner. It uses the engine's boosted speed and acceleration at increased energy demand. Hold forward and backward together (**W** + **S** by default) to brake. Press **B** to toggle automatic braking. Ship mass affects turning and braking response. Without an available engine or sufficient power, thrust, turning, and braking stop responding while existing velocity continues to carry the ship. Movement collisions prevent passing through solid surfaces and allow sliding along them.
+**Contribution to gameplay:** Players thrust forward or backward, strafe relative to their ship, and turn toward the mouse cursor while aiming. Hold **Space** while thrusting forward (**W** by default) to use the afterburner. It uses the engine's boosted speed and acceleration at increased energy demand. Hold forward and backward together (**W** + **S** by default) to brake. Press **B** to toggle automatic braking. Ship mass affects turning and braking response. Without an available engine or sufficient power, thrust, turning, and braking stop responding while existing velocity continues to carry the ship. Movement collisions prevent passing through solid surfaces and allow sliding along them.
 
 **Synced: Yes.** The host simulates movement at 60 Hz. Clients send movement commands and the host sends movement snapshots on the 30 Hz network cadence using unreliable messages. Local prediction makes a client's ship respond before the host's reply; authoritative updates correct differences and replay pending input. Other ships are displayed smoothly between received states. Initial state and recovery snapshots use reliable delivery when joining or resynchronizing.
 

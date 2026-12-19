@@ -61,6 +61,10 @@ Set `EngineMode` and choose looping clips from `sound_effects`. Enable forward l
 
 Add a `Thrusters` entry for each nozzle. Use inclusive pixel coordinates measured from the top left of the texture, starting at zero. The two nozzles on `alien_fighter` span `[[8, 23], [8, 31]]` and `[[8, 32], [8, 40]]`. Ordering the endpoints from top to bottom directs exhaust to the left. The span sets the width of the flame and particle spray.
 
+For optional reverse jets, add top-to-bottom spans under `ReverseThrusters`. The jets point toward the nose and render beneath the hull sprite.
+
+Use left-to-right spans under `North` and `South` for the two optional lateral groups. Put shared nozzles in `YawThrusters` and strafe-only nozzles in `SideThrusters`. Define each nozzle once. Strafing right fires both north groups and strafing left fires both south groups. Turning alone or during forward thrust fires north yaw for counterclockwise turns and south yaw for clockwise turns. Strafing or reversing takes priority over turning. These small jets reach about 12 pixels.
+
 Select the presentation's `Id` in the top-level `PresentationId` picker in `ship_definitions` or `enemies`. Multiple ships and enemies can share a presentation. Each keeps its own gameplay stats. The enemy's separate `Weapon.PresentationId` selects its weapon effects.
 
 Open `space_station_presentations` to configure the texture, docking hub points, collider and optional explosion. Choose a `PresentationId` in `space_station_definitions` for each station. Stations can share a presentation while keeping their own icons, stats, recipes and upgrades.

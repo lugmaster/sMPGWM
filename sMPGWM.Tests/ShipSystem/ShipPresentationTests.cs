@@ -18,7 +18,7 @@ public sealed class ShipPresentationTests
     private static Node TestRoot => ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests");
 
     [Test]
-    public void EngineAndBothThrustersFollowThePresentedFlightState()
+    public void EngineAndRearThrustersFollowThePresentedFlightState()
     {
         using var context = new TestWorldContext(new DevelopmentLoadout());
         var world = context.GameWorld;
@@ -29,7 +29,7 @@ public sealed class ShipPresentationTests
         var sample = MovementStateAdapter.Capture(1, world.Players[1], 0);
         void Present(FlightState state)
         {
-            presentation.PresentRemote(sample with { FlightState = state });
+            presentation.PresentRemote(sample with { FlightState = state, Input = new ShipInputState { Direction = Vector2.Right } });
             presentation.UpdateEngine(.25);
         }
 
@@ -71,6 +71,174 @@ public sealed class ShipPresentationTests
     }
 
     [Test]
+    public void ReverseAndStrafeUseTheirOwnNozzlesAndShareOneCruiseLoop()
+    {
+        using var context = new TestWorldContext(new DevelopmentLoadout());
+        var world = context.GameWorld;
+        world.ApproveSpawn(1, PlayerStartupData.Create());
+        var ship = world.Players[1].ControlledShip!;
+        var presentation = ship.ShipPresentation;
+        var visuals = presentation.Visuals;
+        void Step(Vector2 direction, bool brake = false)
+        {
+            ship.SetInput(new ShipInputState { Direction = direction.Normalized(), Brake = brake });
+            ship.Simulate(1d / 60);
+            presentation.UpdateEngine(.3);
+        }
+
+        Step(Vector2.Up);
+        var north = visuals.GetNode<ColorRect>("NorthThruster0/Flame");
+        var south = visuals.GetNode<ColorRect>("SouthThruster0/Flame");
+        var rear = visuals.GetNode<ColorRect>("Thruster0/Flame");
+        var upper = visuals.GetNode<ColorRect>("ReverseThruster0/Flame");
+        var lower = visuals.GetNode<ColorRect>("ReverseThruster1/Flame");
+        Assert.That(upper.GetParent<Node2D>().Position, Is.EqualTo(new Vector2(8.5f, -24.5f)));
+        Assert.That(lower.GetParent<Node2D>().Position, Is.EqualTo(new Vector2(8.5f, 24.5f)));
+        var high = visuals.GetNode<AudioStreamPlayer2D>("EngineAccelerating");
+        var med = visuals.GetNode<AudioStreamPlayer2D>("EngineCruising");
+        Assert.That(south.Visible && visuals.GetNode<ColorRect>("SouthYawThruster0/Flame").Visible, Is.True);
+        Assert.That(north.Visible || rear.Visible || upper.Visible || lower.Visible || high.Playing, Is.False);
+        Assert.That(med.Playing, Is.True);
+        Assert.That(med.Stream.ResourcePath, Does.EndWith("/engine_c/engine_c_med.wav"));
+        var playback = med.GetStreamPlayback();
+
+        Step(new Vector2(1, 1));
+        Assert.That(north.Visible && visuals.GetNode<ColorRect>("NorthYawThruster0/Flame").Visible, Is.True);
+        Assert.That(south.Visible || upper.Visible || lower.Visible, Is.False);
+        Assert.That(rear.Visible && high.Playing, Is.True);
+        Assert.That(med.GetStreamPlayback(), Is.SameAs(playback));
+        Step(new Vector2(-1, -1));
+        Assert.That(upper.Visible && lower.Visible && south.Visible, Is.True);
+        Assert.That(rear.Visible || north.Visible || high.Playing, Is.False);
+        Assert.That(med.GetStreamPlayback(), Is.SameAs(playback));
+        Step(Vector2.Left);
+        Assert.That(upper.Visible && lower.Visible, Is.True);
+        Assert.That(rear.Visible || north.Visible || south.Visible || high.Playing, Is.False);
+        Assert.That(med.GetStreamPlayback(), Is.SameAs(playback));
+
+        Step(Vector2.Right);
+        Assert.That(north.Visible || south.Visible || upper.Visible || lower.Visible || med.Playing, Is.False);
+        Assert.That(rear.Visible && high.Playing, Is.True);
+        Step(new Vector2(-1, 1), brake: true);
+        Assert.That(north.Visible || south.Visible || rear.Visible || upper.Visible || lower.Visible || med.Playing, Is.False);
+    }
+
+    [Test]
+    public void TurningLightsOneYawJetUnlessReversingOrStrafing()
+    {
+        using var context = new TestWorldContext(new DevelopmentLoadout());
+        var world = context.GameWorld;
+        world.ApproveSpawn(1, PlayerStartupData.Create());
+        var ship = world.Players[1].ControlledShip!;
+        var presentation = ship.ShipPresentation;
+        ship.Teleport(new(10000, 10000), 0, Vector2.Zero);
+        void Step(float aim, Vector2 direction = default, bool afterburner = false)
+        {
+            ship.SetInput(new ShipInputState { HasAim = true, AimAngle = aim, Direction = direction, Afterburner = afterburner });
+            ship.Simulate(1d / 60);
+            presentation.UpdateEngine(.3);
+        }
+
+        Step(-1);
+        var visuals = presentation.Visuals;
+        var north = visuals.GetNode<ColorRect>("NorthYawThruster0/Flame");
+        var south = visuals.GetNode<ColorRect>("SouthYawThruster0/Flame");
+        var northSide = visuals.GetNode<ColorRect>("NorthThruster0/Flame");
+        var southSide = visuals.GetNode<ColorRect>("SouthThruster0/Flame");
+        Assert.That(presentation.FlightState, Is.EqualTo(FlightState.Idle));
+        Assert.That(presentation.Maneuver, Is.EqualTo(ShipManeuver.TurnLeft));
+        Assert.That(north.Visible && !south.Visible && !northSide.Visible && !southSide.Visible, Is.True);
+        Assert.That(visuals.GetNode<AudioStreamPlayer2D>("EngineIdle").Playing, Is.True);
+
+        Step(ship.GlobalRotation);
+        Assert.That(presentation.Maneuver, Is.EqualTo(ShipManeuver.None));
+        Assert.That(north.Visible || south.Visible, Is.False);
+        ship.Velocity = Vector2.Right * 200;
+        Step(1);
+        Assert.That(presentation.FlightState, Is.EqualTo(FlightState.Floating));
+        Assert.That(presentation.Maneuver, Is.EqualTo(ShipManeuver.TurnRight));
+        Assert.That(south.Visible && !north.Visible && !northSide.Visible && !southSide.Visible, Is.True);
+
+        Step(1, Vector2.Down);
+        Assert.That(presentation.Maneuver, Is.EqualTo(ShipManeuver.StrafeRight));
+        Assert.That(north.Visible && northSide.Visible && !south.Visible && !southSide.Visible, Is.True);
+        Step(1, Vector2.Right);
+        var rear = visuals.GetNode<ColorRect>("Thruster0/Flame");
+        Assert.That(presentation.Maneuver, Is.EqualTo(ShipManeuver.Forward | ShipManeuver.TurnRight));
+        Assert.That(rear.Visible && south.Visible && !north.Visible && !northSide.Visible && !southSide.Visible, Is.True);
+        Step(-1, Vector2.Right, afterburner: true);
+        Assert.That(presentation.FlightState, Is.EqualTo(FlightState.Afterburning));
+        Assert.That(presentation.Maneuver, Is.EqualTo(ShipManeuver.Forward | ShipManeuver.TurnLeft));
+        Assert.That(rear.Visible && north.Visible && !south.Visible && !northSide.Visible && !southSide.Visible, Is.True);
+        Step(ship.GlobalRotation, Vector2.Right);
+        Assert.That(rear.Visible, Is.True);
+        Assert.That(north.Visible || south.Visible || northSide.Visible || southSide.Visible, Is.False);
+        Step(-1, Vector2.Left);
+        Assert.That(visuals.GetNode<ColorRect>("ReverseThruster0/Flame").Visible, Is.True);
+        Assert.That(north.Visible || south.Visible || northSide.Visible || southSide.Visible, Is.False);
+    }
+
+    [Test]
+    public void RemoteYawFollowsDisplayedRotationAcrossAngleWrapAndIgnoresSnaps()
+    {
+        using var context = new TestWorldContext(new DevelopmentLoadout());
+        var world = context.GameWorld;
+        world.ApproveSpawn(2, PlayerStartupData.Create());
+        var player = world.Players[2];
+        var ship = player.ControlledShip!;
+        var presentation = ship.ShipPresentation;
+        var remote = new RemoteMovementPresentation();
+        var sample = MovementStateAdapter.Capture(2, player, 0) with { Rotation = Mathf.DegToRad(179) };
+        void Render(long tick, ShipManeuver expected)
+        {
+            remote.Render(.1, tick, world.Players);
+            presentation.UpdateEngine(.25);
+            Assert.That(presentation.Maneuver, Is.EqualTo(expected));
+            Assert.That(presentation.Visuals.GetNode<ColorRect>("SouthYawThruster0/Flame").Visible,
+                Is.EqualTo(expected == ShipManeuver.TurnRight));
+            Assert.That(presentation.Visuals.GetNode<ColorRect>("NorthYawThruster0/Flame").Visible,
+                Is.EqualTo(expected == ShipManeuver.TurnLeft));
+        }
+
+        remote.Apply(2, ship, 0, sample, true);
+        Render(0, ShipManeuver.None);
+        remote.Apply(2, ship, 2, sample with { Rotation = Mathf.DegToRad(-179) }, false);
+        Render(1, ShipManeuver.TurnRight);
+        Render(2, ShipManeuver.TurnRight);
+        Render(3, ShipManeuver.None);
+        remote.Apply(2, ship, 4, sample, false);
+        Render(4, ShipManeuver.TurnLeft);
+        remote.Apply(2, ship, 5, sample with { Rotation = 0, Revision = sample.Revision + 1 }, false);
+        Render(5, ShipManeuver.None);
+    }
+
+    [Test]
+    public void RemoteStrafeUsesThePresentedInputAndStopsWhenDocking()
+    {
+        using var context = new TestWorldContext(new DevelopmentLoadout());
+        var world = context.GameWorld;
+        world.ApproveSpawn(2, PlayerStartupData.Create());
+        var ship = world.Players[2].ControlledShip!;
+        var presentation = ship.ShipPresentation;
+        ship.SetInput(new ShipInputState { Direction = Vector2.Up });
+        ship.Simulate(1d / 60);
+        var sample = MovementStateAdapter.Capture(2, world.Players[2], 0);
+        presentation.PresentRemote(sample with { Input = sample.Input with { Direction = new Vector2(-1, 1).Normalized() } });
+        presentation.UpdateEngine(.3);
+        var north = presentation.Visuals.GetNode<ColorRect>("NorthThruster0/Flame");
+        var south = presentation.Visuals.GetNode<ColorRect>("SouthThruster0/Flame");
+        var reverse = presentation.Visuals.GetNode<ColorRect>("ReverseThruster0/Flame");
+        Assert.That(north.Visible && reverse.Visible && !south.Visible, Is.True);
+        presentation.Snap();
+        presentation.UpdateEngine(.3);
+        Assert.That(south.Visible && !north.Visible && !reverse.Visible, Is.True);
+        ship.InstallDockingState(new StationDockingState { Phase = StationDockingPhase.Landing }, null);
+        presentation.UpdateEngine(1d / 60);
+        Assert.That(south.Visible || presentation.Visuals.GetNode<GpuParticles2D>("SouthThruster0/Sparks").Emitting ||
+            presentation.Visuals.GetNode<AudioStreamPlayer2D>("EngineCruising").Playing, Is.False);
+    }
+
+    [Test]
     public void AlienThrustersAndSingleLoopFollowPresentedMovementRegardlessOfInput()
     {
         using var context = new TestWorldContext();
@@ -84,6 +252,7 @@ public sealed class ShipPresentationTests
         var med = visuals.GetNode<AudioStreamPlayer2D>("EngineCruising");
         var upper = visuals.GetNode<ColorRect>("Thruster0/Flame");
         var lower = visuals.GetNode<ColorRect>("Thruster1/Flame");
+        Assert.That(visuals.HasNode("NorthThruster0") || visuals.HasNode("SouthThruster0") || visuals.HasNode("ReverseThruster0"), Is.False);
         Assert.That(upper.GetParent<Node2D>().Position, Is.EqualTo(new Vector2(-23.5f, -4.5f)));
         Assert.That(lower.GetParent<Node2D>().Position, Is.EqualTo(new Vector2(-23.5f, 4.5f)));
         Assert.That(upper.Visible && lower.Visible && med.Playing, Is.True);
@@ -120,7 +289,8 @@ public sealed class ShipPresentationTests
         ship.Velocity = Vector2.Zero;
         var sample = MovementStateAdapter.Capture(2, player, 0) with
         {
-            FlightState = FlightState.FlyingMaxSpeed, Velocity = Vector2.Up * ship.MovementConfiguration.Speed * .8f
+            FlightState = FlightState.FlyingMaxSpeed, Velocity = Vector2.Up * ship.MovementConfiguration.Speed * .8f,
+            Input = new ShipInputState { Direction = Vector2.Right }
         };
         presentation.PresentRemote(sample);
         presentation.UpdateEngine(.3);

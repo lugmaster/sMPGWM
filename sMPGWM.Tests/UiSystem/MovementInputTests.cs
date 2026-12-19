@@ -11,7 +11,7 @@ namespace sMPGWM.Tests.UiSystem;
 public sealed class MovementInputTests
 {
     [Test]
-    public void AfterburnerFollowsSpaceWhileForwardThrustStaysHeld()
+    public void AfterburnerAndEnergyDemandRequireBothSpaceAndForwardThrust()
     {
         var focused = InputController.IsWindowFocused;
         var focus = typeof(InputController).GetProperty(nameof(InputController.IsWindowFocused))!;
@@ -75,11 +75,37 @@ public sealed class MovementInputTests
             Step(12);
             Assert.That(boost.Playing, Is.False);
             Assert.That(jet.GetInstanceShaderParameter("throttle").AsVector3().Y, Is.Zero);
+
+            SendKey(Key.Space, true);
+            SendKey(Key.A, true);
+            Step();
+            Assert.That(runtime.AfterburnerActive && jet.Visible, Is.True);
+            SendKey(Key.W, false);
+            Step();
+            Assert.That(runtime.AfterburnerActive || jet.Visible, Is.False);
+            Assert.That(runtime.EnergyConsumption, Is.EqualTo(demand));
+            SendKey(Key.S, true);
+            Step();
+            Assert.That(runtime.AfterburnerActive || jet.Visible, Is.False);
+            Assert.That(visuals.GetNode<ColorRect>("ReverseThruster0/Flame").Visible, Is.True);
+            SendKey(Key.A, false);
+            Step();
+            Assert.That(runtime.AfterburnerActive, Is.False);
+            Assert.That(runtime.EnergyConsumption, Is.EqualTo(demand));
+            SendKey(Key.W, true);
+            Step();
+            Assert.That(ship.ShipInputState.Brake, Is.True);
+            Assert.That(runtime.AfterburnerActive, Is.False);
+            SendKey(Key.S, false);
+            Step();
+            Assert.That(runtime.AfterburnerActive && jet.Visible, Is.True);
         }
         finally
         {
             SendKey(Key.Space, false);
             SendKey(Key.W, false);
+            SendKey(Key.S, false);
+            SendKey(Key.A, false);
             focus.SetValue(null, focused);
         }
 

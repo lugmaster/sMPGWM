@@ -46,6 +46,19 @@ ShipPresentations:
   Thrusters:
   - [[8, 41], [8, 57]]
   - [[8, 70], [8, 86]]
+  ReverseThrusters:
+  - [[72, 36], [72, 42]]
+  - [[72, 85], [72, 91]]
+  YawThrusters:
+    North:
+    - [[58, 12], [64, 12]]
+    South:
+    - [[58, 115], [64, 115]]
+  SideThrusters:
+    North:
+    - [[38, 23], [41, 23]]
+    South:
+    - [[38, 104], [41, 104]]
   ToolFixturePoint: [15, 0]
   WeaponFixturePoints:
   - [2, -27]

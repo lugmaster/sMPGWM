@@ -10,6 +10,7 @@ public partial class InputController : AbstractSingleton<InputController>
 {
     private static readonly ContextLogger Log = new(nameof(InputController));
     public event Action<Vector2>? TargetSelectionRequested;
+    public event Action<double>? CameraZoomRequested;
     public event Action<int>? HotbarRequested;
     private static readonly StringName[] HotbarActions = BuildHotbarActions();
     private static readonly StringName Forwards = "Forwards";
@@ -98,8 +99,15 @@ public partial class InputController : AbstractSingleton<InputController>
                 return;
             }
         }
-        if (_isPointerOverUi() ||
-            !input.IsActionPressed("SelectTarget", false, true)) return;
+        if (_isPointerOverUi()) return;
+        if (input is InputEventMouseButton { ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } wheel)
+        {
+            var steps = wheel.Factor > 0 && double.IsFinite(wheel.Factor) ? wheel.Factor : 1;
+            CameraZoomRequested?.Invoke(wheel.ButtonIndex == MouseButton.WheelUp ? steps : -steps);
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        if (!input.IsActionPressed("SelectTarget", false, true)) return;
         var position = input is InputEventMouseButton mouse ? mouse.Position : GetViewport().GetMousePosition();
         TargetSelectionRequested?.Invoke(position);
         GetViewport().SetInputAsHandled();

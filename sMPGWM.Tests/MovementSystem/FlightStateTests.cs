@@ -10,15 +10,16 @@ namespace sMPGWM.Tests.MovementSystem;
 [Category("Godot")]
 public sealed class FlightStateTests
 {
+    [TestCase(0)]
     [TestCase(1)]
     [TestCase(-1)]
-    public void HeldBoostRequiresAppliedThrustAndTakesPriorityAtAnySpeed(int direction)
+    public void ForwardBoostWorksAtAnySpeedWithOrWithoutStrafing(int strafe)
     {
         using var context = new TestWorldContext(new DevelopmentLoadout());
         context.GameWorld.ApproveSpawn(1, PlayerStartupData.Create());
         var ship = context.GameWorld.Players[1].ControlledShip!;
         ship.Teleport(new(10000, 10000), 0, Vector2.Zero);
-        var axis = Vector2.Right * direction;
+        var axis = new Vector2(1, strafe).Normalized();
         var thrust = new ShipInputState(axis, 0, false, false, false, false);
         var boost = thrust with { Afterburner = true };
         var boostOnly = boost with { Direction = Vector2.Zero };
@@ -49,6 +50,28 @@ public sealed class FlightStateTests
         Step(boost, FlightState.Floating);
         ship.Velocity = Vector2.Zero;
         Step(boost, FlightState.Idle);
+    }
+
+    [TestCase(-1, 0)]
+    [TestCase(-1, -1)]
+    [TestCase(-1, 1)]
+    [TestCase(0, -1)]
+    [TestCase(0, 1)]
+    public void ReverseAndStrafeIgnoreBoostAndKeepNormalTopSpeed(int forward, int strafe)
+    {
+        using var context = new TestWorldContext(new DevelopmentLoadout());
+        context.GameWorld.ApproveSpawn(1, PlayerStartupData.Create());
+        var ship = context.GameWorld.Players[1].ControlledShip!;
+        var axis = new Vector2(forward, strafe).Normalized();
+        ship.Teleport(new(10000, 10000), 0, Vector2.Zero);
+        ship.SetInput(new ShipInputState { Direction = axis, Afterburner = true });
+        ship.Simulate(SimulationTiming.DeltaSeconds);
+        Assert.That(ship.FlightState, Is.EqualTo(FlightState.Accelerating));
+        var cap = ship.MovementConfiguration.Speed;
+        ship.Velocity = axis * cap;
+        ship.Simulate(SimulationTiming.DeltaSeconds);
+        Assert.That(ship.FlightState, Is.EqualTo(FlightState.FlyingMaxSpeed));
+        Assert.That(ship.Velocity.Length(), Is.EqualTo(cap).Within(.001f));
     }
 
     [Test]

@@ -6,6 +6,34 @@ namespace sMPGWM.Tests.MovementSystem;
 
 public class MovementSynchronizationTests
 {
+    [TestCase(-.04f, ShipManeuver.Forward | ShipManeuver.TurnLeft)]
+    [TestCase(0f, ShipManeuver.Forward)]
+    [TestCase(.04f, ShipManeuver.Forward | ShipManeuver.TurnRight)]
+    public void ForwardThrustIncludesYawAtEveryPowerLevel(float turn, ShipManeuver expected)
+    {
+        foreach (var state in new[] { FlightState.Accelerating, FlightState.FlyingMaxSpeed, FlightState.Afterburning })
+            Assert.That(MovementPresentation.ResolveManeuver(state, Vector2.Right, turn), Is.EqualTo(expected));
+    }
+
+    [TestCase(-1, 0, ShipManeuver.Reverse)]
+    [TestCase(0, -1, ShipManeuver.StrafeLeft)]
+    [TestCase(0, 1, ShipManeuver.StrafeRight)]
+    [TestCase(1, -1, ShipManeuver.Forward | ShipManeuver.StrafeLeft)]
+    [TestCase(1, 1, ShipManeuver.Forward | ShipManeuver.StrafeRight)]
+    [TestCase(-1, -1, ShipManeuver.Reverse | ShipManeuver.StrafeLeft)]
+    [TestCase(-1, 1, ShipManeuver.Reverse | ShipManeuver.StrafeRight)]
+    public void ReverseOrStrafeKeepsTheSameManeuverWhileTurning(int forward, int strafe, ShipManeuver expected)
+    {
+        var direction = new Vector2(forward, strafe).Normalized();
+        foreach (var turn in new[] { -.04f, 0f, .04f })
+        {
+            Assert.That(MovementPresentation.ResolveManeuver(FlightState.Accelerating, direction, turn), Is.EqualTo(expected));
+            Assert.That(MovementPresentation.ResolveManeuver(FlightState.FlyingMaxSpeed, direction, turn), Is.EqualTo(expected));
+            if (forward > 0)
+                Assert.That(MovementPresentation.ResolveManeuver(FlightState.Afterburning, direction, turn), Is.EqualTo(expected));
+        }
+    }
+
     [Test]
     public void InterpolationWrapsAnglesHoldsUnderrunsAndSnapsDiscontinuities()
     {

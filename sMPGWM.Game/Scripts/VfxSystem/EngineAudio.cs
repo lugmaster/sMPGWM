@@ -34,16 +34,17 @@ internal sealed class EngineAudio
         AudioStreamPlayer2D CreateVoice(string name) => PositionalSoundPool.CreateVoice(parent, name, AudioSettings.EnginesBus);
     }
 
-    internal void Update(FlightState? state, double delta, bool locallyControlled)
+    internal void Update(FlightState? state, double delta, bool locallyControlled, bool maneuvering = false)
     {
         var mixChanged = _locallyControlled != locallyControlled;
         _locallyControlled = locallyControlled;
         var gain = locallyControlled ? 1f : RemoteGain;
-        var step = state == null ? 1f : (float)delta / FadeSeconds;
+        var step = state == null && !maneuvering ? 1f : (float)delta / FadeSeconds;
         for (var i = 0; i < _loops.Length; i++)
         {
             ref var loop = ref _loops[i];
-            var power = Mathf.MoveToward(loop.Power, state == loop.State ? 1f : 0f, step);
+            var active = state == loop.State || maneuvering && loop.State == FlightState.FlyingMaxSpeed;
+            var power = Mathf.MoveToward(loop.Power, active ? 1f : 0f, step);
             if (power == loop.Power && (!mixChanged || power == 0)) continue;
             var voice = loop.Voice;
             if (power == 0)
