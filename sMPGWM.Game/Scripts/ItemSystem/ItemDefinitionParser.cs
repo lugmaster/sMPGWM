@@ -25,7 +25,7 @@ public static class ItemDefinitionParser
     private static readonly string[] HightechFields = ["EnergyConsumption", "ArmorFlat", "ArmorFraction",
         "EnergyStorageFlat", "EnergyStorageFraction", "EnergyProductionFlat", "EnergyProductionFraction", "HeavyWeaponUpgrade"];
     private static readonly string[] ToolFixtureFields = ["ToolSlots"];
-    private static readonly string[] DroneFields = ["Targets", "AffectedTargets"];
+    private static readonly string[] DroneFields = ["Targets", "AffectedTargets", "DroneColor"];
     private static readonly string[] ToolFields = ["ActiveIcon", "Archetype", "DeliveryType", "Targets", "PresentationId", "Range", "EnergyConsumption", "EnergyPerSec", "PulseInterval"];
     private static readonly string[] MiningFields = [.. ToolFields, "Impact", "EfficiencyPercent"];
     private static readonly string[] RepairingFields = [.. ToolFields, "Repaired"];
@@ -193,6 +193,7 @@ public static class ItemDefinitionParser
             "drone" or "kit" => new ConsumableItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             {
                 Mass = mass,
+                DroneColor = categoryId == "drone" ? GameplayDefinitionParser.Tint(row, "DroneColor") : default,
                 Targets = categoryId == "kit" ? TargetCategories.Self : TargetCategoryParser.Read(row, "Targets"),
                 AffectedTargets = row["AffectedTargets"] == null ? null : TargetCategoryParser.Read(row, "AffectedTargets", allowEmpty: true)
             },

@@ -20,7 +20,7 @@ public sealed class GameplaySimulation : IDisposable
     private readonly Queue<PendingTransfer> _transfers = new(MaxTransfers);
     private readonly PendingTransfer[] _completedTransfers = new PendingTransfer[MaxTransfers];
     private readonly TransferResult[] _transferResults = new TransferResult[MaxTransfers];
-    private readonly (int Peer, long Request, AbilityActivationResult Result)[] _abilityResults = new (int, long, AbilityActivationResult)[32];
+    private readonly (int Peer, long Request, AbilityActivationResult Result)[] _abilityResults = new (int, long, AbilityActivationResult)[AbilityCommandProcessor.Capacity];
     private readonly Action<int, long, AbilityActivationResult> _recordAbility;
     private int _completedAbilities;
     private bool _disposed;

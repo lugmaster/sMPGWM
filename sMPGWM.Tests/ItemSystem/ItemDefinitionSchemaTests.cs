@@ -147,6 +147,26 @@ public sealed class ItemDefinitionSchemaTests
     }
 
     [Test]
+    public void OnlyDronesRequireAnRgbColor()
+    {
+        var document = Read("consumable");
+        var drone = GameplayTestData.Find((JArray)document["Items"]!, "repair_drone");
+        var kit = GameplayTestData.Find((JArray)document["Items"]!, "weapon_kit");
+        drone.Remove("DroneColor");
+        AssertRejected(document, "consumable");
+        drone["DroneColor"] = new JArray(1, 0);
+        AssertRejected(document, "consumable");
+        drone["DroneColor"] = new JArray(0, 1.01, 1);
+        AssertRejected(document, "consumable");
+        drone["DroneColor"] = new JArray(0, 0.5, 1);
+        var definitions = AssertAccepted(document, "consumable");
+        Assert.That(((ConsumableItemDefinition)definitions["repair_drone"]).DroneColor, Is.EqualTo(new Godot.Color(0, .5f, 1)));
+        Assert.That(((ConsumableItemDefinition)definitions["weapon_kit"]).DroneColor.A, Is.Zero);
+        kit["DroneColor"] = new JArray(0, 1, 0);
+        AssertRejected(document, "consumable");
+    }
+
+    [Test]
     public void DronesRequireTargetsAndKitsCannotOverrideSelf()
     {
         var document = Read("consumable");

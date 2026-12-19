@@ -8,7 +8,8 @@ namespace sMPGWM.Scripts.AbilitySystem;
 
 public sealed class AbilityCommandProcessor
 {
-    private readonly Queue<(int Peer, long Request, string Caster, long Generation, string Target, string Ability, AbilitySource Source, Vector2? Destination)> _queue = new(32);
+    internal const int Capacity = 32;
+    private readonly Queue<(int Peer, long Request, string Caster, long Generation, string Target, string Ability, AbilitySource Source, Vector2? Destination)> _queue = new(Capacity);
     public int Count => _queue.Count;
     public void Clear() => _queue.Clear();
     public void RemovePeer(int peer)
@@ -23,7 +24,7 @@ public sealed class AbilityCommandProcessor
     public void Enqueue((int Peer, long Request, string Caster, long Generation, string Target, string Ability, AbilitySource Source) command,
         Vector2? destination = null)
     {
-        if (_queue.Count >= 32) throw new InvalidOperationException("Ability queue is full.");
+        if (_queue.Count >= Capacity) throw new InvalidOperationException("Ability queue is full.");
         _queue.Enqueue((command.Peer, command.Request, command.Caster, command.Generation, command.Target,
             command.Ability, command.Source, destination));
     }

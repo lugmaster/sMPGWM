@@ -164,7 +164,7 @@ internal static class GameSessionFactory
         scope.Defer(() => canvas.BindSensors(null, null));
         player.WeaponSystemsToggleRequested += network.ToggleWeaponSystems;
         network.WeaponFeedback += canvas.ShowGameplayFeedback;
-        initialization.Report(68, "Effects: preparing weapons, explosions and mining tools");
+        initialization.Report(68, "Effects: preparing weapons, explosions, tools and drones");
         var effects = new VfxSystem.ShotPresentationController { Name = "WeaponEffects" };
         scope.Defer(() => ReleaseNode(effects));
         world.AddChild(effects);
@@ -192,6 +192,17 @@ internal static class GameSessionFactory
         scope.Defer(() => ReleaseNode(toolPresentation));
         world.AddChild(toolPresentation);
         toolPresentation.Initialize(network, toolEffects);
+        var droneEffects = new VfxSystem.DronePresentationController { Name = "DroneEffects" };
+        scope.Defer(() => ReleaseNode(droneEffects));
+        world.AddChild(droneEffects);
+        droneEffects.Initialize(VfxSystem.VfxAssetProvider.Current);
+        scope.Defer(() => droneEffects.Clear(long.MaxValue, Guid.Empty));
+        var dronePresentation = new VfxSystem.DronePresentationBinding { Name = "DronePresentation" };
+        scope.Defer(() => ReleaseNode(dronePresentation));
+        world.AddChild(dronePresentation);
+        dronePresentation.Initialize(network, droneEffects);
+        abilities.DroneLaunched += network.StageDroneLaunch;
+        scope.Defer(() => abilities.DroneLaunched -= network.StageDroneLaunch);
         network.GameplaySimulation.WeaponSimulation.Session = () => network.SynchronizationCoordinator?.Session ?? Guid.Empty;
         network.GameplaySimulation.WeaponSimulation.EntityIndex = network.GetNetworkEntityIndex;
         network.GameplaySimulation.WeaponSimulation.ResolveEntity = network.ResolveNetworkEntity;

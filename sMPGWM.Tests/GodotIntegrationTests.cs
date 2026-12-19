@@ -47,6 +47,7 @@ public class GodotIntegrationTests
     [TestCase("station")]
     [TestCase("shield")]
     [TestCase("thruster")]
+    [TestCase("drone")]
     [TestCase("asteroid")]
     [TestCase("crafting")]
     [Category("Graphics")]
@@ -54,6 +55,9 @@ public class GodotIntegrationTests
 
     [Test, Explicit("Measure rendered combat and host encoding in an isolated process.")]
     public Task CombatProfile() => RunInsideGodot("combat-profile");
+
+    [Test, Explicit("Start a local LAN host and measure rendered repair drones and the Abilities bus.")]
+    public Task DroneHost() => RunInsideGodot("drone-host");
 
     private static async Task RunInsideGodot(string group, string? fixtures = null)
     {
@@ -65,7 +69,7 @@ public class GodotIntegrationTests
         var start = fixtures == null
             ? project.StartInfo("--position", "-32000,-32000", "--resolution", "1024x768", "--audio-driver", "Dummy")
             : project.StartInfo("--headless");
-        if (group == "combat-profile")
+        if (group is "combat-profile" or "drone-host")
         {
             start.ArgumentList.Add("--rendering-method");
             start.ArgumentList.Add("forward_plus");

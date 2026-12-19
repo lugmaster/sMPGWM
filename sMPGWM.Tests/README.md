@@ -15,6 +15,8 @@ $env:SMPGWM_STATION_UI_CAPTURE = Join-Path $PWD 'artifacts/ui-theme'
 dotnet test sMPGWM.Tests --filter 'FullyQualifiedName~GodotIntegrationTests.Rendering'
 ```
 
+For drone previews, set `SMPGWM_DRONE_CAPTURE` to an absolute PNG path for the six colors. Set `SMPGWM_DRONE_FRAMES` to a directory for a 30 FPS repair flight between two ships.
+
 ## Optional integrations
 
 Run the local ENet station and combat presentation scenarios or the designer export check separately. The latter requires Python and `tools/gameplay-validation-requirements.txt`. These commands clear the default category filter so NUnit can select explicit cases.
@@ -24,7 +26,13 @@ dotnet test sMPGWM.Tests -p:RunSettingsFilePath= --filter 'FullyQualifiedName~St
 dotnet test sMPGWM.Tests -p:RunSettingsFilePath= --filter 'FullyQualifiedName~DesignerAbilityExportTests'
 ```
 
-The presentation transport scenario checks a live shot, then deliberately drops another shot while requesting movement recovery. It verifies the client sees each shield contact once and that the HUD effect expires.
+The presentation transport scenario checks a live shot and drone launch, then deliberately drops another shot while requesting movement recovery. It verifies the client sees each shield contact and drone launch once and that the HUD effect expires.
+
+Run the host repair check to activate a repair drone at the universe spawn with the game camera and 2D listener. It verifies healing, green beam pixels, the Abilities bus peak, and cleanup. It uses Forward+ with D3D12 on Windows and the dummy audio driver. Set `SMPGWM_DRONE_HOST_CAPTURE` to an absolute PNG path to save the world viewport.
+
+```powershell
+dotnet test sMPGWM.Tests -p:RunSettingsFilePath= --filter 'FullyQualifiedName~GodotIntegrationTests.DroneHost' --logger "console;verbosity=normal"
+```
 
 Run the combat profile on its own for timing measurements. The test uses Forward+ with D3D12 on Windows and the dummy audio driver. Ten ship controllers fire a combined 30 shots every four simulation steps alongside four active pirate stations. The report separates initial pool setup, loading draw, engine startup, first volley, frame intervals, turret aim and host encoding. It also reports effect and audio peaks and dropped sounds. The timing covers one rendering process with simulated players. It excludes transport and physical audio output.
 

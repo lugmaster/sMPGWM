@@ -75,7 +75,7 @@ public partial class SynchronizationCoordinator : Node
     private long _receiveTick;
     private bool _receiveBaseline, _receiveReconcile;
 
-    private static byte[][] CreateBuffers(int count, int header, int row)
+    internal static byte[][] CreateBuffers(int count, int header, int row)
     {
         var buffers = new byte[count][];
         for (var i = 0; i < count; i++) buffers[i] = new byte[header + i * row];

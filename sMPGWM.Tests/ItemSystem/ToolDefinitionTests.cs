@@ -81,7 +81,11 @@ public sealed class ToolDefinitionTests
             if (file != "consumable.yml") return;
             var item = GameplayTestData.Find((JArray)document["Items"]!, "repair_drone");
             item["CategoryId"] = category;
-            if (category == "kit") item.Remove("Targets");
+            if (category == "kit")
+            {
+                item.Remove("Targets");
+                item.Remove("DroneColor");
+            }
             item["Abilities"]![0]!["AbilityId"] = skill;
         }));
         Assert.That(error!.CatalogueSource.FileName, Is.EqualTo("consumable.yml"));
@@ -97,7 +101,11 @@ public sealed class ToolDefinitionTests
             if (file != "consumable.yml") return;
             var item = GameplayTestData.Find((JArray)document["Items"]!, "repair_drone");
             item["CategoryId"] = category;
-            if (category == "kit") item.Remove("Targets");
+            if (category == "kit")
+            {
+                item.Remove("Targets");
+                item.Remove("DroneColor");
+            }
             else item["Targets"] = new JArray("Enemy");
             if (skill == "disruptiveExplosion") item["AffectedTargets"] = new JArray("Enemy");
             item["Abilities"]![0]!["AbilityId"] = skill;

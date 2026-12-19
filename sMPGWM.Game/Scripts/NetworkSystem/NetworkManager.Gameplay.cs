@@ -87,7 +87,7 @@ public partial class NetworkManager
             CompleteAbility(peer, request, MissingAbilityTarget(ability, origin.Kind));
             return;
         }
-        if (GameplaySimulation.AbilityCommandProcessor.Count >= 32)
+        if (GameplaySimulation.AbilityCommandProcessor.Count >= AbilityCommandProcessor.Capacity)
         {
             CompleteAbility(peer, request, AbilityActivationResult.Busy);
             return;
@@ -107,6 +107,7 @@ public partial class NetworkManager
         PublishItemChanges();
         PublishWeaponStates(tick);
         PublishGameplayDeltas();
+        PublishDroneLaunches();
         PublishScannerSummaries();
     }
 

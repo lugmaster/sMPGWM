@@ -126,7 +126,7 @@ def gameplay_references(document):
     if document == 'sound_effects.yml':
         return {'ShieldDownId': 'sound_effects', 'ShieldRechargeId': 'sound_effects',
                 'ShieldUpId': 'sound_effects', 'WeaponSystemToggleId': 'sound_effects',
-                'LandingId': 'sound_effects', 'TakeOffId': 'sound_effects'}, {}
+                'LandingId': 'sound_effects', 'TakeOffId': 'sound_effects', 'DronesId': 'sound_effects'}, {}
     if document in ('items/light_weapon.yml', 'items/medium_weapon.yml', 'items/heavy_weapon.yml',
                     'items/turrets.yml', 'effect_definitions.yml'):
         return _WEAPON_SCALARS, _GAMEPLAY_ARRAYS

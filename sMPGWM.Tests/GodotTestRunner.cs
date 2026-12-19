@@ -21,6 +21,8 @@ public static class GodotTestRunner
             case "station": return await SpaceStationRenderingTests.Run(reportPath);
             case "shield": return await ShieldRenderingTests.Run(reportPath);
             case "thruster": return await ThrusterRenderingTests.Run(reportPath);
+            case "drone": return await DroneRenderingTests.Run(reportPath);
+            case "drone-host": return await DroneRenderingTests.RunHost(host, reportPath);
             case "asteroid": return await AsteroidRenderingTests.Run(reportPath);
             case null: break;
             default: throw new InvalidOperationException("Unknown rendering test scene.");

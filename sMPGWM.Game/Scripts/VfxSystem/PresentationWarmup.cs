@@ -32,6 +32,9 @@ internal static class PresentationWarmup
             layer.AddChild(new ShieldFlash());
 
             var assets = VfxAssetProvider.Current;
+            var drones = new DroneBatch(layer, assets, 1);
+            drones.Add(new(16, 0), Vector2.Right, 32, Colors.Green, 1, .3f, 0);
+            drones.Flush();
             for (var i = 0; i < assets.WeaponProfileCount; i++)
             {
                 var profile = assets.GetWeaponProfile(i);

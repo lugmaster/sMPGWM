@@ -19,6 +19,10 @@ run/main_scene="uid://bwppb4jr80bw0"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 run/max_fps=60
 
+[audio]
+
+buses/default_bus_layout="uid://dm03lcc7amiy7"
+
 [autoload]
 
 LogManager="*uid://bmcwf1i6688si"

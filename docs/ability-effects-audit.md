@@ -1,10 +1,10 @@
 # Ability visuals and sounds
 
-The bundled game defines **19 abilities**. **18 lack a sound**. Disruptive Explosion uses the plasma firing sound. **15 have no dedicated world visual**. The other four have partial coverage described below. HUD icons, targeting previews, generic hit flashes and changes to resource bars are excluded from those counts.
+The bundled game defines **19 abilities**. **12 lack a sound**. Disruptive Explosion uses the plasma firing sound and six drone consumables share servo sounds. **9 have no dedicated world visual**. HUD icons, targeting previews, generic hit flashes and changes to resource bars are excluded from those counts.
 
 ## What to look for first
 
-1. **Electric arcs and a circular EMP wave** cover both Disrupter Drone and Disruptive Explosion. **Infection spores** also cover Hazardous Rockets.
+1. **Electric arcs and a circular EMP wave** could highlight Disruptive Explosion. **Infection spores** also cover Hazardous Rockets.
 2. **Blinking charge, expanding shockwave, looping cloud** make the delayed blast and dangerous areas readable. All three area abilities have a 200-unit radius. Look for effects with a clear outer edge and transparent centre.
 3. **Tintable rings, sparks and a shield shell** can cover healing, cleanses, power changes and shield abilities. Look for a short burst and a quieter seamless loop that can follow a moving ship.
 
@@ -12,16 +12,10 @@ The tables are a shopping list. Entries describe missing cues or suggested upgra
 
 ## Consumables
 
-All eight lack a use visual and a sound. All six timed abilities also lack persistent visuals.
+The six [drone swarms](../sMPGWM.Game/Scripts/VfxSystem/DroneSwarm.cs) fly to the target, weave across its hull and fire mini lasers with glowing impacts. Salvage uses pale gold, repair green, shield blue, battery yellow, disruption dark violet and sabotage dark orange. Positional servo clips repeat while the drones are active. The two kits still need visuals and audio.
 
 | Item / ability | On use | Lasting visual on target | Sound |
 |---|---|---|---|
-| Salvage Drones | Reconstruction sweep over the wreck | — | Reboot sequence |
-| Repair Drone / Raise Health | Green repair sparks | — | Repair chime |
-| Shield Stabilizing Drone / Shield Capacity Boost | Expanding shield ring | Thin shield halo for 30 s | Shield power-up |
-| Disrupter Drone / Disrupt | Electrical strike | Arcs across the hull for 1.5 s | Electric crack |
-| Sabotage Drone / Energy Production Penalty | Collapsing power pulse | Dimming sparks for 2.5 s | Power-down sputter |
-| Battery Drones / Energy Production Surge | Bright charging pulse | Reactor glow for 2.5 s | Rising charge |
 | Weapon Kit / Overheating | Weapon flare | Hot barrels for 5 s, then venting smoke for 2.5 s while Overheated | Spin-up, then vent hiss |
 | Mining Kit / Mining Efficiency Boost | Mineral glint | Subtle tool shimmer for 10 s | Calibration chirp |
 
@@ -50,7 +44,7 @@ All six still need work. Disruptive Explosion has a shared launch sound and proj
 
 ## Weapons and tools
 
-All **31 light, medium and heavy weapons**, the laser turret and the enemy laser have a muzzle effect, tracer or projectile, impact visual and firing sound. All 25 distinct paths in the weapon, tool, explosion and sound catalogues resolve on disk.
+All **31 light, medium and heavy weapons**, the laser turret and the enemy laser have a muzzle effect, tracer or projectile, impact visual and firing sound.
 
 | Group | Remaining gaps |
 |---|---|

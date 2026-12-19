@@ -55,7 +55,7 @@ public static class ShipPreparation
                 for (var i = 0; i < collider.Length; i++) collider[i] = definition.ColliderPoints[i];
             }
             var shield = ShieldMask.Create(image, GameConfig.ShieldOutlinePadding);
-            Assets.Add(definition, new PreparedShipAssets(texture, collider, shield));
+            Assets.Add(definition, new PreparedShipAssets(texture, collider, shield, image));
         }
     }
 

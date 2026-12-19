@@ -15,6 +15,58 @@ namespace sMPGWM.Tests.WorldSystem;
 public sealed class SystemSoundTests
 {
     [Test]
+    public void DroneVoicesFollowNearbySwarmsAndStopOnDepartureOrReset()
+    {
+        var viewport = new SubViewport { Size = new(800, 600), AudioListenerEnable2D = true };
+        ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(viewport);
+        try
+        {
+            var listener = new AudioListener2D { Position = new(3200, 3600) };
+            viewport.AddChild(listener);
+            listener.MakeCurrent();
+            var sound = VfxAssetProvider.Current.GetSound(GameplayDefinitions.Current.SoundEffects.Drones);
+            var pool = new DroneSoundPool(viewport, sound);
+            var voice = viewport.GetNode<AudioStreamPlayer2D>("DroneVoice0");
+            pool.BeginFrame();
+            pool.Submit(0, listener.Position);
+            pool.EndFrame();
+            var clip = voice.Stream;
+            Assert.That(sound.Streams, Does.Contain(clip));
+            Assert.That(voice.Bus.ToString(), Is.EqualTo("Abilities"));
+            Assert.That(voice.Playing, Is.True);
+
+            var center = listener.Position + Vector2.Right * 100;
+            voice.Stop();
+            pool.BeginFrame();
+            pool.Submit(0, center);
+            pool.EndFrame();
+            Assert.That(voice.Playing, Is.True);
+            Assert.That(voice.Stream, Is.Not.SameAs(clip));
+            clip = voice.Stream;
+            center += Vector2.Right * 20;
+            pool.BeginFrame();
+            for (var i = 1; i <= DroneSoundPool.Capacity; i++) pool.Submit(i, center + Vector2.Down * i);
+            pool.Submit(0, center);
+            pool.EndFrame();
+            Assert.That(voice.GlobalPosition, Is.EqualTo(center));
+            Assert.That(voice.Stream, Is.SameAs(clip));
+            Assert.That(viewport.GetChildCount(), Is.EqualTo(DroneSoundPool.Capacity + 1));
+
+            pool.BeginFrame();
+            pool.Submit(0, Vector2.Zero);
+            pool.EndFrame();
+            for (var i = 0; i < DroneSoundPool.Capacity; i++)
+                Assert.That(viewport.GetNode<AudioStreamPlayer2D>("DroneVoice" + i).Stream, Is.Null);
+            pool.BeginFrame();
+            pool.Submit(0, center);
+            pool.EndFrame();
+            pool.Clear();
+            Assert.That(voice.Stream, Is.Null);
+        }
+        finally { viewport.Free(); }
+    }
+
+    [Test]
     public void LandingAndTakeOffPlayOnceAtTheAssignedHub()
     {
         using var context = new TestSessionContext();

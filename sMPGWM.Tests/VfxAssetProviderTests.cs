@@ -15,15 +15,15 @@ public sealed class VfxAssetProviderTests
         {
             MuzzleCapacity = 512, TracerCapacity = 512, ImpactCapacity = 512
         };
-        WeaponPresentationDefinition[] profiles = [weapon, weapon, weapon, weapon, weapon with { ImpactCapacity = 256 }];
+        WeaponPresentationDefinition[] profiles = [weapon, weapon, weapon, weapon, weapon with { ImpactCapacity = 255 }];
         VfxAssetProvider Prepare() => new([data.Explosions.All[0]], profiles, [data.ToolPresentations.All[0]]);
         Assert.That(Prepare().PoolNodeCount, Is.EqualTo(VfxAssetProvider.MaxPoolNodes));
-        profiles[^1] = profiles[^1] with { ImpactCapacity = 257 };
+        profiles[^1] = profiles[^1] with { ImpactCapacity = 256 };
         var error = Assert.Throws<InvalidOperationException>(() => Prepare());
         Assert.That(error!.Message, Does.Contain("8193").And.Contain("8192"));
 
         var assets = VfxAssetProvider.Current;
-        Assert.That(assets.PoolNodeCount, Is.EqualTo(3360));
+        Assert.That(assets.PoolNodeCount, Is.EqualTo(3361));
     }
 
     [Test]

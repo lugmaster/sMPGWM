@@ -162,6 +162,11 @@ public sealed class PresentationCatalogueTests
         Assert.That(sounds.WeaponSystemToggle.SoundPaths, Is.EqualTo(new[] { root + "weapon_system/weapon_system_toggle.wav" }));
         Assert.That(sounds.Landing.SoundPaths, Is.EqualTo(new[] { root + "boarding/landing/mechanical_cargo_load_002.wav" }));
         Assert.That(sounds.TakeOff.SoundPaths, Is.EqualTo(new[] { root + "boarding/take_off/mechanical_004.wav" }));
+        Assert.That(sounds.Drones.SoundPaths, Is.EqualTo(new[]
+        {
+            root + "drones/mechanical_servo_008.wav",
+            root + "drones/mechanical_servo_009.wav"
+        }));
     }
 
     [Test]
@@ -226,6 +231,7 @@ public sealed class PresentationCatalogueTests
     [TestCase("ShipSounds", "WeaponSystemToggleId")]
     [TestCase("ShipSounds", "LandingId")]
     [TestCase("ShipSounds", "TakeOffId")]
+    [TestCase("ShipSounds", "DronesId")]
     [TestCase("ShipPresentations", "EngineIdleId")]
     [TestCase("ShipPresentations", "EngineAcceleratingId")]
     [TestCase("ShipPresentations", "EngineCruisingId")]

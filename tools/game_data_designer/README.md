@@ -94,6 +94,8 @@ Edit the `ShipSounds` node in the same document to choose `ShieldDownId`, `Shiel
 
 Set `LandingId` and `TakeOffId` in `ShipSounds` to one-shot clips shared by all ships.
 
+Set `DronesId` in `ShipSounds` to the sound group shared by all drones. The game repeats clips from the group while a swarm is active and in audible range.
+
 ## Configure weapon and tool presentations
 
 Open `weapon_presentations` to edit the effects shared by weapons, enemies and tools. To change only one item, click **+** on an existing presentation to copy it, then give it a unique `Id` within its collection. You can also use **Create entry** and select a collection to start from scratch. Use Godot `res://` paths. The designer validates the path format and the game loads the referenced resources at startup.
@@ -147,6 +149,7 @@ Define an ability's targeting, effect, blockers and icon once. Grant it through 
 - Id: rapid_repair_drone
   DisplayName: Rapid Repair Drone
   CategoryId: drone
+  DroneColor: [0.18, 1, 0.42]
   Targets: [Self, Allied, Neutral, Enemy]
   Description: "Spend 10 energy to restore up to 35 health to any living ship in range."
   StackLimit: 20
@@ -160,6 +163,8 @@ Define an ability's targeting, effect, blockers and icon once. Grant it through 
 ```
 
 The `consumable` tab contains the `drone` and `kit` categories. Each item grants exactly one ability with a positive cooldown. A new item ID gets its own timer, shared by every stack of that type. Equipping the type uses one tool fixture position.
+
+Set `DroneColor` on each drone to tint its lights and laser beams. Enter red, green and blue values from 0 to 1. Omit this field on kits.
 
 A drone's categories override the shared ability's categories. Range, visibility, life state and `MechanicalOnly` still apply. For example, a salvage drone can revive an enemy wreck when its `Targets` includes `Enemy`. A kit using `raiseHealth` repairs only the user. Other sources keep the ability's own categories.
 

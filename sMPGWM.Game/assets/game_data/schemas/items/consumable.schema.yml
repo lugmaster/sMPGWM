@@ -28,11 +28,13 @@ properties:
       then:
         required:
         - Targets
+        - DroneColor
       else:
         not:
           anyOf:
           - required: [Targets]
           - required: [AffectedTargets]
+          - required: [DroneColor]
       not:
         required:
         - CanStack
@@ -49,6 +51,16 @@ properties:
           enum:
           - drone
           - kit
+        DroneColor:
+          description: Drone lights and laser color in RGB, with each channel from 0 to 1.
+          type: array
+          minItems: 3
+          maxItems: 3
+          default: [1, 1, 1]
+          items:
+            type: number
+            minimum: 0
+            maximum: 1
         Targets:
           type: array
           minItems: 1

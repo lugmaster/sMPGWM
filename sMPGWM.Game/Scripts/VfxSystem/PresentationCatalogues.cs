@@ -42,7 +42,7 @@ internal sealed class PresentationCatalogues
         var toolIndex = 0;
         var tools = CatalogueParser.Parse(document, toolSource, row => new ToolPresentationDefinition(
             Text(row, "Id"), Text(row, "BeamScenePath"), Text(row, "BeamShaderPath"),
-            Tint(row["MiningColor"]!), Tint(row["RepairingColor"]!), OptionalReference(row, "PulseSoundId", sounds), toolIndex++));
+            Tint(row, "MiningColor"), Tint(row, "RepairingColor"), OptionalReference(row, "PulseSoundId", sounds), toolIndex++));
         Weapons = new(weapons, Source);
         Tools = new(tools, toolSource);
     }
@@ -62,6 +62,4 @@ internal sealed class PresentationCatalogues
         sprite.Validate(row.Path);
         return sprite;
     }
-
-    private static Color Tint(JToken channels) => new((float)channels[0]!, (float)channels[1]!, (float)channels[2]!);
 }

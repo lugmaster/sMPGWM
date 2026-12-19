@@ -19,6 +19,7 @@ public sealed class ConsumableTargetingTests
     private ShipController _other = null!;
     private ItemEntity _stack = null!;
     private AbilitySource _source;
+    private readonly List<DroneLaunch> _launches = [];
     private AbilitySourceEntry Entry => _stack.GetAbility(0);
 
     [SetUp]
@@ -26,6 +27,8 @@ public sealed class ConsumableTargetingTests
     {
         _context = new TestWorldContext(new StartLoadout());
         _abilities = new AbilityRuntime(GameplayDefinitions.Current);
+        _launches.Clear();
+        _abilities.DroneLaunched += _launches.Add;
         var world = _context.GameWorld;
         world.ApproveSpawn(1, PlayerStartupData.Create());
         world.ApproveSpawn(2, PlayerStartupData.Create());
@@ -69,14 +72,24 @@ public sealed class ConsumableTargetingTests
         Assert.That(_caster.ShipRuntime.Energy.Current, Is.EqualTo(energy));
         Assert.That(_caster.ShipRuntime.AbilityDeadline(Entry.AbilityId, _source), Is.Zero);
         Assert.That(target.ShipRuntime.Revision, Is.EqualTo(targetRevision));
+        Assert.That(_launches, Is.Empty);
     }
 
     private void AssertAccepted(ShipController target)
     {
+        var fixture = _caster.GlobalTransform * _caster.ShipRuntime.ToolFixturePoint;
         Assert.That(_caster.RequestAbility(_abilities, Entry.AbilityId, _source, target, CastTick, _context.GameWorld),
             Is.EqualTo(AbilityActivationResult.Accepted));
         Assert.That(_context.GameWorld.ItemStore.GetItem(_stack.Id).Count, Is.EqualTo(1));
         Assert.That(_caster.ShipRuntime.AbilityDeadline(Entry.AbilityId, _source), Is.EqualTo(CastTick + Entry.CooldownTicks));
+        if (_stack.ItemDefinition.CategoryId == "drone")
+        {
+            Assert.That(_launches, Has.Count.EqualTo(1));
+            Assert.That(_launches[0].Sequence, Is.Positive);
+            Assert.That(_launches[0], Is.EqualTo(new DroneLaunch(CastTick, _launches[0].Sequence, _caster.EntityId,
+                target.EntityId, _abilities.GameplayCatalogues.Items.GetIndexById(_stack.DefinitionId), fixture)));
+        }
+        else Assert.That(_launches, Is.Empty);
     }
 
     [TestCase("repair_drone", "hostile")]

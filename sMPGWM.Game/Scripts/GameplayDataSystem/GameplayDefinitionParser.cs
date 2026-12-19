@@ -31,6 +31,16 @@ internal static class GameplayDefinitionParser
             throw new ArgumentException($"Unknown {field} '{id}'.");
     }
 
+    internal static Color Tint(JToken row, string field)
+    {
+        if (row[field] is not JArray { Count: 3 } channels)
+            throw new ArgumentException($"{field}: expected three RGB channels.");
+        for (var i = 0; i < channels.Count; i++)
+            if (channels[i].Type is not (JTokenType.Integer or JTokenType.Float) || (double)channels[i] is not (>= 0 and <= 1))
+                throw new ArgumentException($"{field}[{i}]: expected a number between 0 and 1.");
+        return new((float)channels[0], (float)channels[1], (float)channels[2]);
+    }
+
     internal static Vector2 Point(JToken? token, string field)
     {
         static float Coordinate(JToken token, string field)

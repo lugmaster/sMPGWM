@@ -6,7 +6,7 @@ internal sealed class PositionalSoundPool
 {
     internal const int Capacity = 24;
     private const int MinimumPlaybackTicks = 15;
-    private const float MaxDistance = 1600;
+    internal const float MaxDistance = 1600;
     private const float BandWidth = MaxDistance / 4;
     private readonly Viewport _viewport;
     private readonly StringName _bus;
@@ -42,10 +42,13 @@ internal sealed class PositionalSoundPool
     internal void Bind(VfxEffectPool effects, PreparedSoundEffect sound) =>
         effects.Presented += origin => Play(sound, origin);
 
+    internal static Vector2 ListenerPosition(Viewport viewport) =>
+        viewport.GetAudioListener2D()?.GlobalPosition ??
+        viewport.CanvasTransform.AffineInverse() * viewport.GetVisibleRect().GetCenter();
+
     internal void Play(PreparedSoundEffect sound, Vector2 origin, double? tick = null, StringName? bus = null)
     {
-        var listener = _viewport.GetAudioListener2D()?.GlobalPosition ??
-            _viewport.CanvasTransform.AffineInverse() * _viewport.GetVisibleRect().GetCenter();
+        var listener = ListenerPosition(_viewport);
         var distance = listener.DistanceTo(origin);
         if (distance >= MaxDistance) { _metrics.Culled++; return; }
 

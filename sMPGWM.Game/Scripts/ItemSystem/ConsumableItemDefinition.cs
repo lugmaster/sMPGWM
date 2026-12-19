@@ -1,3 +1,4 @@
+using Godot;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
 
@@ -9,4 +10,5 @@ public sealed record ConsumableItemDefinition(string id, string displayName, str
 {
     public required TargetCategories Targets { get; init; }
     public TargetCategories? AffectedTargets { get; init; }
+    public Color DroneColor { get; init; }
 }

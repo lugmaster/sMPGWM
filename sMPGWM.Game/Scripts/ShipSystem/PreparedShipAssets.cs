@@ -1,4 +1,5 @@
 using Godot;
+using sMPGWM.Scripts.VfxSystem;
 
 namespace sMPGWM.Scripts.ShipSystem;
 
@@ -9,8 +10,9 @@ internal sealed class PreparedShipAssets
     internal Vector2[] Collider { get; }
     internal Rect2 ColliderBounds { get; }
     internal float ColliderRadiusSquared { get; }
+    internal DroneHull DroneHull { get; }
 
-    internal PreparedShipAssets(Texture2D texture, Vector2[] collider, Texture2D shieldMask)
+    internal PreparedShipAssets(Texture2D texture, Vector2[] collider, Texture2D shieldMask, Image hull)
     {
         Texture = texture;
         ShieldMask = shieldMask;
@@ -22,5 +24,6 @@ internal sealed class PreparedShipAssets
             ColliderRadiusSquared = Mathf.Max(ColliderRadiusSquared, point.LengthSquared());
         }
         ColliderBounds = bounds;
+        DroneHull = new(hull, Mathf.Sqrt(ColliderRadiusSquared));
     }
 }
