@@ -45,8 +45,8 @@ public sealed class ShipPresentation(ShipController ship)
             return;
         }
 
-        _engine ??= new EngineFeedback(Visuals, Sprite.Texture.GetSize(), ship.Definition.Presentation);
-        _engine.Update(FlightState, delta);
+        _engine ??= new EngineFeedback(Visuals, Sprite.Texture.GetSize(), ship.Definition);
+        _engine.Update(FlightState, delta, ship.LocallyControlled);
     }
 
     internal void SetHovered(bool hovered)

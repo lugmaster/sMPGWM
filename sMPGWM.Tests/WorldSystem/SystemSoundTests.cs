@@ -51,6 +51,10 @@ public sealed class SystemSoundTests
             var runtime = ship.ShipRuntime;
             var first = effects.GetNode<AudioStreamPlayer2D>("SystemVoice0");
             var loop = effects.GetNode<AudioStreamPlayer2D>("RechargeVoice0");
+            Assert.That(first.Bus.ToString(), Is.EqualTo("Abilities"));
+            Assert.That(loop.Bus, Is.EqualTo(first.Bus));
+            Assert.That(first.VolumeDb, Is.EqualTo(-16f));
+            Assert.That(loop.VolumeDb, Is.EqualTo(first.VolumeDb));
             Assert.That(first.Stream, Is.Null);
             runtime.SetShieldCurrent(0);
             Assert.That(first.Stream.ResourcePath, Is.EqualTo(sounds.ShieldDown.SoundPaths[0]));
@@ -78,6 +82,7 @@ public sealed class SystemSoundTests
             for (var i = 1; i <= 2; i++)
             {
                 var toggle = effects.GetNode<AudioStreamPlayer2D>("SystemVoice" + i);
+                Assert.That(toggle.Bus.ToString(), Is.EqualTo("Weapons"));
                 Assert.That(toggle.Stream.ResourcePath, Is.EqualTo(sounds.WeaponSystemToggle.SoundPaths[0]));
                 Assert.That(toggle.GlobalPosition, Is.EqualTo(ship.DisplayedPosition));
             }

@@ -1,4 +1,5 @@
 using Godot;
+using sMPGWM.Scripts.AudioSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.MovementSystem;
@@ -86,6 +87,7 @@ public sealed class ShipPresentationTests
         Assert.That(upper.GetParent<Node2D>().Position, Is.EqualTo(new Vector2(-23.5f, -4.5f)));
         Assert.That(lower.GetParent<Node2D>().Position, Is.EqualTo(new Vector2(-23.5f, 4.5f)));
         Assert.That(upper.Visible && lower.Visible && med.Playing, Is.True);
+        Assert.That(med.VolumeDb, Is.EqualTo(-22 + AudioSettings.EngineGainDb - 6).Within(.001f));
         Assert.That(visuals.HasNode("EngineIdle") || visuals.HasNode("EngineAccelerating") ||
             visuals.HasNode("EngineAfterburner"), Is.False);
         Assert.That(med.Stream.ResourcePath, Does.EndWith("/engine_d/engine_d_med.wav"));

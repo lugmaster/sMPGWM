@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using sMPGWM.Scripts.AudioSystem;
 using sMPGWM.Scripts.FileLoadingSystem;
 using sMPGWM.Scripts.GameFlowSystem;
 using sMPGWM.Scripts.InputSystem;
@@ -147,10 +148,11 @@ public partial class ConfigLoader : AbstractSingleton<ConfigLoader>
         foreach (var config in new[] { _defaultConfig, _userConfig })
             foreach (var section in config.GetSections())
             {
-                // Local controls do not affect multiplayer compatibility.
-                if (section == KeyBindingSettings.ConfigSection) continue;
+                if (section is KeyBindingSettings.ConfigSection or AudioSettings.ConfigSection) continue;
                 foreach (var key in config.GetSectionKeys(section))
                 {
+                    // The effective gameplay data is checked independently of local override loading.
+                    if (section == ConfigSection && key == ReloadConfigOnStartKey) continue;
                     // Verbosity is local diagnostics, not multiplayer gameplay configuration.
                     if (section == "general" && key == "log_level_value") continue;
                     // The host synchronizes generated records; its seed override is a local preference.

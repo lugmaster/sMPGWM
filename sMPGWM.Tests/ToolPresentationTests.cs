@@ -44,6 +44,7 @@ public sealed class ToolPresentationTests
             Assert.That(mining.Modulate, Is.EqualTo(custom.MiningColor));
             Assert.That(((ShaderMaterial)mining.Material).Shader.ResourcePath, Is.EqualTo(custom.BeamShaderPath));
             Assert.That(custom.PulseSound.SoundPaths, Does.Contain(voice.Stream.ResourcePath));
+            Assert.That(voice.Bus.ToString(), Is.EqualTo("Abilities"));
             Assert.That(voice.GlobalPosition, Is.EqualTo(pulse.Origin));
             effects.Enqueue(pulse with { Item = 2, Kind = ToolKind.Repairing }, true);
             var repair = effects.GetNode<Polygon2D>("ToolEffect1_1/Beam");

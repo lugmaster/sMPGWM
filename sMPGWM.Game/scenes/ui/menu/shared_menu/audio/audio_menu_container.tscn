@@ -1,0 +1,97 @@
+[gd_scene format=3 uid="uid://c63uev4rubeky"]
+
+[ext_resource type="Script" uid="uid://b2364kkm6mpvo" path="res://Scripts/UiSystem/SharedUiSystems/AudioMenuSystem/AudioMenuController.cs" id="1_audio"]
+
+[node name="Audio" type="VBoxContainer"]
+custom_minimum_size = Vector2(684, 514)
+theme_override_constants/separation = 12
+script = ExtResource("1_audio")
+
+[node name="VolumeHeading" type="Label" parent="."]
+layout_mode = 2
+theme_type_variation = &"SectionTitle"
+text = "Volume"
+
+[node name="HSeparator" type="HSeparator" parent="."]
+layout_mode = 2
+
+[node name="Volumes" type="GridContainer" parent="."]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/h_separation = 20
+theme_override_constants/v_separation = 16
+columns = 3
+
+[node name="MasterLabel" type="Label" parent="Volumes"]
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+text = "Master"
+
+[node name="Master" type="HSlider" parent="Volumes"]
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+size_flags_horizontal = 3
+accessibility_name = "Master volume"
+step = 1.0
+
+[node name="MasterValue" type="Label" parent="Volumes"]
+custom_minimum_size = Vector2(52, 0)
+layout_mode = 2
+theme_type_variation = &"Subheading"
+text = "100%"
+horizontal_alignment = 2
+
+[node name="MusicLabel" type="Label" parent="Volumes"]
+layout_mode = 2
+text = "Music"
+
+[node name="Music" type="HSlider" parent="Volumes"]
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+size_flags_horizontal = 3
+accessibility_name = "Music volume"
+step = 1.0
+
+[node name="MusicValue" type="Label" parent="Volumes"]
+layout_mode = 2
+theme_type_variation = &"Subheading"
+text = "100%"
+horizontal_alignment = 2
+
+[node name="SoundLabel" type="Label" parent="Volumes"]
+layout_mode = 2
+text = "Sound effects"
+
+[node name="Sound" type="HSlider" parent="Volumes"]
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+size_flags_horizontal = 3
+accessibility_name = "Sound effects volume"
+step = 1.0
+
+[node name="SoundValue" type="Label" parent="Volumes"]
+layout_mode = 2
+theme_type_variation = &"Subheading"
+text = "100%"
+horizontal_alignment = 2
+
+[node name="Status" type="Label" parent="."]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="ActionsContainer" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 9
+alignment = 2
+
+[node name="ResetDefaultsButton" type="Button" parent="ActionsContainer"]
+custom_minimum_size = Vector2(130, 36)
+layout_mode = 2
+text = "Restore Defaults"
+
+[node name="ApplyButton" type="Button" parent="ActionsContainer"]
+custom_minimum_size = Vector2(110, 36)
+layout_mode = 2
+theme_type_variation = &"PrimaryButton"
+text = "Save"

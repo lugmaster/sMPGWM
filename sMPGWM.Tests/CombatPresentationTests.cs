@@ -1,5 +1,6 @@
 using Godot;
 using Newtonsoft.Json.Linq;
+using sMPGWM.Scripts.AudioSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.VfxSystem;
 using sMPGWM.Scripts.WeaponSystem;
@@ -244,12 +245,17 @@ public sealed class CombatPresentationTests
             Assert.That(effects.ImpactMetrics(profile).Active, Is.EqualTo(hit ? 1 : 0));
             Assert.That(effects.ShieldMetrics.Active, Is.EqualTo(shield ? 1 : 0));
             var art = VfxAssetProvider.Current.GetWeaponProfile(profile);
-            Assert.That(art.FireSound.Streams, Does.Contain(effects.GetNode<AudioStreamPlayer2D>("ShotVoice0").Stream));
+            var shotVoice = effects.GetNode<AudioStreamPlayer2D>("ShotVoice0");
+            Assert.That(shotVoice.Bus.ToString(), Is.EqualTo("Weapons"));
+            Assert.That(shotVoice.VolumeDb, Is.EqualTo(-16 + AudioSettings.WeaponGainDb).Within(.001f));
+            Assert.That(art.FireSound.Streams, Does.Contain(shotVoice.Stream));
             Assert.That(effects.GetNode<AudioStreamPlayer2D>("ShotVoice1").Stream, Is.Null);
             var impactVoice = effects.GetNode<AudioStreamPlayer2D>("ImpactVoice0");
             if (hit)
             {
                 var sound = shield ? art.ShieldImpactSound : art.MetalImpactSound;
+                Assert.That(impactVoice.Bus.ToString(), Is.EqualTo("Impacts"));
+                Assert.That(impactVoice.VolumeDb, Is.EqualTo(shotVoice.VolumeDb));
                 Assert.That(sound.Streams, Does.Contain(impactVoice.Stream));
                 Assert.That(impactVoice.GlobalPosition, Is.EqualTo(shot.Endpoint));
                 Assert.That(effects.GetNode<AudioStreamPlayer2D>("ImpactVoice1").Stream, Is.Null);
@@ -437,6 +443,27 @@ public sealed class CombatPresentationTests
             effects.Free();
             if (GodotObject.IsInstanceValid(world)) world.Free();
         }
+    }
+
+    [Test]
+    public void AbilityLaunchAndGunfireUseDifferentBusesOnTheSameVoice()
+    {
+        var session = Guid.NewGuid();
+        var effects = Create(session);
+        try
+        {
+            var flight = Flight(session) with { Profile = GameplayDefinitions.Current.WeaponPresentations.GetById("emp_ball").Index };
+            effects.EnqueueProjectile(flight with { Item = ProjectileEvent.AbilityFlag | 1 });
+            effects.Advance(10);
+            var voice = effects.GetNode<AudioStreamPlayer2D>("ShotVoice0");
+            Assert.That(voice.Bus.ToString(), Is.EqualTo("Abilities"));
+            effects.Clear(0, session);
+            effects.EnqueueProjectile(Flight(session));
+            effects.Advance(10);
+            Assert.That(voice.Playing, Is.True);
+            Assert.That(voice.Bus.ToString(), Is.EqualTo("Weapons"));
+        }
+        finally { effects.Free(); }
     }
 
     [Test]

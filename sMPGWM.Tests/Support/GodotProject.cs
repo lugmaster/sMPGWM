@@ -14,6 +14,7 @@ internal sealed class GodotProject : IDisposable
         var configuration = new DirectoryInfo(TestContext.CurrentContext.TestDirectory).Parent!.Name;
         Copy(".godot/mono/temp/bin/" + configuration, ".godot/mono/temp/bin/Debug");
         Copy("addons/godot_advanced_logger");
+        Copy("default_bus_layout.tres");
         foreach (var path in paths) Copy(path);
     }
 

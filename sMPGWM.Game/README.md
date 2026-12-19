@@ -120,6 +120,18 @@ Each turret tracks the nearest living, uncloaked hostile ship in range. The host
 
 Stations start with a full `EnergyStorage` reserve. Each second, the pirate station produces 60 energy, spends 10 on base consumption and spends 5 per mounted turret. The remaining 30 charges the shared reserve up to 100. Each laser pulse costs another 2 energy. Sustained fire from all four lasers draws 40 per second, so the battery drains and turrets must wait for enough charge to fire.
 
+### Music and volume
+
+Open **Settings → Audio** from the start menu or in game. Master controls the full mix. Music and Sound effects each feed Master. All three sliders preview immediately, and 0% mutes the bus. Save writes the levels to `user://config/config.cfg`. Closing Settings discards the preview.
+
+The [Godot bus layout](default_bus_layout.tres) routes Engines, Weapons, Explosions, Impacts and Abilities through Sound. Each has its own ten-band EQ and a 2.5 dB trim to offset the EQ's overall gain. Engines and explosions emphasize 125–500 Hz. Rocket blasts use Explosions, while ordinary hull and shield hits use Impacts. Ability launches, shields, docking and tool pulses use Abilities. Music, UI and Ambient feed Master directly.
+
+The `[audio]` section of [config.cfg](config/config.cfg) sets the default percentages and playback gains. All engines use `engine_gain_db` (+12 dB by default). Local and remote player ships also receive `player_engine_trim_db` (+0.42 dB, about 5% more linear volume). Remote ships and AI agents receive a 6 dB cut before distance attenuation. The `weapon_gain_db` adjustment (−8 dB by default) applies to shots and their impacts, including rockets.
+
+[music.yml](assets/game_data/entities/music.yml) defines three shuffled, looping playlists. `Intro` plays in the menu and during loading. Gameplay starts with `Peaceful`. A confirmed shot or projectile launch near the local player starts `Combat` if a visible hostile ship or active hostile station is also within `combat_radius_px` (1,200 pixels). When the last hostile leaves, `combat_release_seconds` (4.5 seconds) elapse before the music returns to `Peaceful`. Audio settings and playlists are local to each player.
+
+**Development builds currently reload defaults on startup.** To keep saved levels and modded playlists, set `reload_config_on_start = false` in the packaged [config.cfg](config/config.cfg) and any existing `user://config/config.cfg`. Edit `user://config/music.yml` and restart. Each list accepts 1–64 unique paths to Ogg Vorbis tracks. Use the exact case of imported paths under `res://assets/audio/music/` or put custom tracks under `user://music/` and list them as `user://music/my_track.ogg`. The playlist handles looping. A broken playlist disables music and logs the error.
+
 ### Explosions and sound effects
 
 Set `ExplosionId` on a ship or station presentation to choose a row in [explosion_definitions.yml](assets/game_data/entities/explosion_definitions.yml). Each row defines the sprite sheet, frame timing, scale and optional `SoundId`. The ID selects a group in [sound_effects.yml](assets/game_data/entities/sound_effects.yml).

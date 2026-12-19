@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using sMPGWM.Scripts.AudioSystem;
 using sMPGWM.Scripts.GameFlowSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.GameplayDataSystem;
@@ -90,6 +91,7 @@ public static class GameConfig
             Development = GetConfigValue("general", "development").AsBool();
             LobbyGameId = GetConfigValue("general", "lobby_game_id").AsString();
             MaxPlayers = GetConfigValue("general", "max_players").AsInt32();
+            AudioSettings.Load(ConfigLoader.Instance);
             KeyBindingSettings.LoadConfiguration(
                 ConfigLoader.Instance.GetDefaultValue(KeyBindingSettings.ConfigSection, KeyBindingSettings.ConfigKey),
                 GetConfigValue(KeyBindingSettings.ConfigSection, KeyBindingSettings.ConfigKey),

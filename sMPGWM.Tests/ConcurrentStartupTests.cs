@@ -1,4 +1,5 @@
 using sMPGWM.Tests.Support;
+using sMPGWM.Scripts.AudioSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem;
 
@@ -29,6 +30,7 @@ public sealed class ConcurrentStartupTests
             ConfigLoader="*res://Scripts/GameConfigSystem/ConfigLoader.cs"
             IconDefinitions="*res://Scripts/UtilitySystem/UiComponents/IconDefinitions.cs"
             DefinitionStartup="*res://Scripts/GameplayDataSystem/DefinitionStartup.cs"
+            MusicPlayer="*res://Scripts/AudioSystem/MusicPlayer.cs"
             [dotnet]
             project/assembly_name="sMPGWM"
             [rendering]
@@ -64,6 +66,7 @@ public sealed class ConcurrentStartupTests
         AddExpected(GameplayCatalogueLoader.SpaceStationSource);
         AddExpected(ItemCatalogueLoader.CategorySource);
         AddExpected(ItemCatalogueLoader.TabSource);
+        AddExpected(MusicLibrary.Source);
         foreach (var source in GameplayCatalogueLoader.Sources) AddExpected(source);
         foreach (var source in ItemCatalogueLoader.ItemSources) AddExpected(source);
         var userFiles = Directory.GetFiles(Path.Combine(staging, "userdata"), "*.yml", SearchOption.AllDirectories);
@@ -105,6 +108,7 @@ public sealed class ConcurrentStartupTests
                 Assert.That(output, Does.Contain("Gameplay definitions ready: catalogues="), output);
                 Assert.That(output, Does.Not.Contain("Compatibility hashes:"), output);
                 Assert.That(output, Does.Not.Contain("Failed to prepare definitions"), output);
+                Assert.That(output, Does.Not.Contain("Music disabled"), output);
             }
         }
         finally

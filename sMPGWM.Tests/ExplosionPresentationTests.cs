@@ -90,6 +90,7 @@ public sealed class ExplosionPresentationTests
             Assert.That(sprite.Vframes, Is.EqualTo(1));
             Assert.That(sprite.GetRect().Size, Is.EqualTo(new Vector2(128, 128)));
             var voice = shots.GetNode<AudioStreamPlayer2D>("ImpactVoice0");
+            Assert.That(voice.Bus.ToString(), Is.EqualTo("Explosions"));
             Assert.That(VfxAssetProvider.Current.GetSound(profile.ShieldImpactSound).Streams, Does.Contain(voice.Stream));
             Assert.That(voice.GlobalPosition, Is.EqualTo(impact.Position));
             Assert.That(shots.GetNode<AudioStreamPlayer2D>("ImpactVoice1").Stream, Is.Null);
@@ -274,6 +275,7 @@ public sealed class ExplosionPresentationTests
             foreach (var stream in sound!.Streams)
             {
                 if (stream != voice.Stream) continue;
+                Assert.That(voice.Bus.ToString(), Is.EqualTo("Explosions"));
                 Assert.That(voice.Playing, Is.True);
                 Assert.That(voice.GlobalPosition, Is.EqualTo(position));
                 count++;

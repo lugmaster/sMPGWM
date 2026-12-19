@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using sMPGWM.Scripts.AudioSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ToolSystem;
 
@@ -46,7 +47,7 @@ public partial class ToolPresentationController : Node2D
             var pool = _pools[i] = new(this, Capacity, VfxEffectKind.ToolBeam, 1,
                 namePrefix: $"ToolEffect{i}_", toolProfile: profile);
             if (profile.Audio is not { } sound) continue;
-            _sounds ??= new PositionalSoundPool(this, "ToolVoice");
+            _sounds ??= new PositionalSoundPool(this, "ToolVoice", AudioSettings.AbilitiesBus);
             _sounds.Bind(pool, sound);
         }
         _initialized = true;

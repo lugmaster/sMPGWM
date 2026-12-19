@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using sMPGWM.Scripts.AudioSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.ProjectileSystem;
 using sMPGWM.Scripts.ShipSystem;
@@ -80,8 +81,8 @@ public partial class ShotPresentationController : Node2D
                     profile.Impact, namePrefix: $"Effect{first + 2}_");
         }
         _pools[^1] = new(this, 320, VfxEffectKind.Shield, ShieldDuration, namePrefix: $"Effect{_pools.Length - 1}_", zIndex: 11);
-        _shots = new(this, "ShotVoice");
-        _impacts = new(this, "ImpactVoice");
+        _shots = new(this, "ShotVoice", AudioSettings.WeaponsBus, AudioSettings.WeaponGainDb);
+        _impacts = new(this, "ImpactVoice", AudioSettings.ImpactsBus, AudioSettings.WeaponGainDb);
         _initialized = true;
     }
 
@@ -183,7 +184,7 @@ public partial class ShotPresentationController : Node2D
         }
         var angle = flight.Velocity.Angle();
         if (flight.Kind == ProjectileEventKind.Launch)
-            PlayLaunch(flight.Profile, flight.Muzzle, flight.Tick, now, local, flight.Origin, angle, flight.IsAbility ? null : shooter);
+            PlayLaunch(flight.Profile, flight.Muzzle, flight.Tick, now, local, flight.Origin, angle, shooter, flight.IsAbility);
         var duration = flight.DurationTicks * SimulationTiming.DeltaSeconds;
         var start = flight.Tick * SimulationTiming.DeltaSeconds;
         var seconds = now * SimulationTiming.DeltaSeconds;
@@ -212,17 +213,18 @@ public partial class ShotPresentationController : Node2D
     }
 
     private void PlayLaunch(int profile, int fixture, long tick, double now, bool local, Vector2 origin, float angle,
-        ShipController? shooter)
+        ShipController? shooter, bool ability = false)
     {
         var pool = _pools[profile * 3]!;
         var muzzle = Acquire(pool, tick, now, local, origin, angle);
-        if (muzzle != null && GodotObject.IsInstanceValid(shooter) && fixture < shooter!.ShipRuntime.WeaponFixturePoints.Count)
+        if (!ability && muzzle != null && GodotObject.IsInstanceValid(shooter) && fixture < shooter!.ShipRuntime.WeaponFixturePoints.Count)
         {
             muzzle.Owner = shooter.GetNodeOrNull<Node2D>(_shipVisualPath);
             muzzle.Offset = shooter.ShipRuntime.WeaponFixturePoints[fixture];
             pool.Refresh(muzzle, now / 60);
         }
-        if (now - tick <= MaxSoundDelayTicks) _shots.Play(_assets.GetWeaponProfile(profile).FireSound, origin, _localTick);
+        if (now - tick <= MaxSoundDelayTicks)
+            _shots.Play(_assets.GetWeaponProfile(profile).FireSound, origin, _localTick, ability ? AudioSettings.AbilitiesBus : null);
     }
 
     private void PlayImpact(int profile, double tick, double now, bool local, Vector2 position, Vector2 normal,
@@ -230,7 +232,8 @@ public partial class ShotPresentationController : Node2D
     {
         var weapon = _assets.GetWeaponProfile(profile);
         if (now - tick <= MaxSoundDelayTicks)
-            _impacts.Play(shield ? weapon.ShieldImpactSound : weapon.MetalImpactSound, position, _localTick);
+            _impacts.Play(shield ? weapon.ShieldImpactSound : weapon.MetalImpactSound, position, _localTick,
+                weapon.ImpactExplosion == null ? null : AudioSettings.ExplosionsBus);
         if (weapon.ImpactExplosion is { } explosion)
             ExplosionRequested?.Invoke(position, explosion);
         else

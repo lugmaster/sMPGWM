@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using sMPGWM.Scripts.AudioSystem;
 
 namespace sMPGWM.Scripts.VfxSystem;
 
@@ -30,7 +31,7 @@ public partial class ExplosionPresentationController : Node2D
             _byDefinition.Add(definition, pool);
             if (animation.Audio is { } sound)
             {
-                _sounds ??= new PositionalSoundPool(this, "ExplosionVoice");
+                _sounds ??= new PositionalSoundPool(this, "ExplosionVoice", AudioSettings.ExplosionsBus);
                 _sounds.Bind(pool, sound);
             }
         }

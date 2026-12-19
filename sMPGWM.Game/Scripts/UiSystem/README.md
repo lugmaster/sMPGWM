@@ -32,6 +32,12 @@ Contexts are overlapping permissions, not an exclusive mode or a priority stack.
 
 Cross-context sharing does not itself provide physical-key capture for every action. Existing Godot GUI handling, menu event handling, and the flight-pointer gate still determine delivery. A future configurable interaction must use the policy and define consumption when its context overlaps another.
 
+## Audio settings
+
+The start menu and in-game overlay share the Audio tab. Master controls overall volume. Music and Sound effects adjust their respective buses independently. The sliders preview changes immediately, and zero mutes a bus. Switching tabs keeps the preview active.
+
+Restore Defaults previews the levels from `config.cfg`. Save keeps the current levels. Closing Settings discards any unsaved changes.
+
 ## Ship targeting and cursors
 
 The normal pointer uses `cursor_none.png`. During flight, `AbilityTargetingController` picks the ship at its displayed position and sets its white outline. With no ability or drone active, the pointer stays normal over the player's own ship and empty space. Hovering a hostile ship gives a red crosshair. Hovering an ally or a neutral gives a light blue crosshair.

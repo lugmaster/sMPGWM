@@ -1,4 +1,5 @@
 using Godot;
+using sMPGWM.Scripts.AudioSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ShipSystem;
@@ -31,9 +32,9 @@ internal partial class ShipSoundPresentation : Node2D
         _toggle = assets.GetSound(sounds.WeaponSystemToggle);
         _landing = assets.GetSound(sounds.Landing);
         _takeOff = assets.GetSound(sounds.TakeOff);
-        _sounds = new(this, "SystemVoice");
+        _sounds = new(this, "SystemVoice", AudioSettings.AbilitiesBus);
         for (var i = 0; i < _loops.Length; i++)
-            _loops[i].Voice = PositionalSoundPool.CreateVoice(this, "RechargeVoice" + i);
+            _loops[i].Voice = PositionalSoundPool.CreateVoice(this, "RechargeVoice" + i, AudioSettings.AbilitiesBus);
         SetProcess(false);
         network.GameWorld.ShieldStateChanged += OnShieldChanged;
         network.GameWorld.WeaponSystemsToggled += OnToggle;
@@ -42,7 +43,7 @@ internal partial class ShipSoundPresentation : Node2D
         network.GameWorld.ResumeShieldSounds();
     }
 
-    private void OnToggle(Vector2 position) => _sounds.Play(_toggle, position);
+    private void OnToggle(Vector2 position) => _sounds.Play(_toggle, position, bus: AudioSettings.WeaponsBus);
 
     private void OnDockingChanged(ShipController ship) =>
         _sounds.Play(ship.Docking.IsDocked ? _landing : _takeOff, ship.GlobalPosition);

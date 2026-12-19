@@ -6,10 +6,6 @@ public partial class SettingsMenuController : TabContainer
 {
     public override void _Ready()
     {
-        var keybindings = GetChild<Control>(0);
-        keybindings.Name = "Keybindings";
-        SetTabTitle(0, "Keybindings");
-        AddPlaceholderTab("Audio");
         AddPlaceholderTab("Graphics");
         AddPlaceholderTab("Game");
     }

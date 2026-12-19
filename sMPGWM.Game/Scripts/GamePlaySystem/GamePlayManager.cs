@@ -1,6 +1,7 @@
 using sMPGWM.Scripts.PlayerControllerSystem;
 using System;
 using Godot;
+using sMPGWM.Scripts.AudioSystem;
 using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.GameFlowSystem;
 using sMPGWM.Scripts.MessageSystem;
@@ -73,5 +74,6 @@ public partial class GamePlayManager : AbstractSingleton<GamePlayManager>
         if (_session != null && GodotObject.IsInstanceValid(_session.PlayerController) && _session.PlayerController.IsInsideTree())
             _session.PlayerController.SetSessionActive(newGameState == MainGameState.Active);
         _session?.MessageController.SetActive(newGameState == MainGameState.Active);
+        MusicPlayer.Instance.SetSession(newGameState == MainGameState.Active ? _session!.NetworkManager : null);
     }
 }
