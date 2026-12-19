@@ -121,7 +121,7 @@ public sealed class MusicTests
         var station = world.SpaceStations[0];
         world.LocalParticipant!.ControlledShip!.GlobalPosition = station.Position + Vector2.Right * 400;
         var music = new CombatMusic(world);
-        var turret = new AcceptedShot { Origin = station.Position, Entity = AcceptedShot.TurretEntity };
+        var turret = new AcceptedShot { Origin = station.Position, Entity = AcceptedShot.TurretEntity, Generation = -station.Id };
         music.OnShot(turret, null, 0);
         Assert.That(music.Advance(.1), Is.EqualTo(MusicCategory.Combat));
         world.Despawn(1);

@@ -76,6 +76,17 @@ public sealed class SpaceStationPool : IDisposable
     public int ActiveCount { get; private set; }
     internal SpaceStationBody ActiveBody(int index) => _active[index].Body;
 
+    internal void AimShot(long stationId, int mount, float angle)
+    {
+        for (var i = 0; i < ActiveCount; i++)
+        {
+            var entry = _active[i];
+            if (entry.Id != stationId) continue;
+            entry.Turrets?.AimShot(mount, angle);
+            return;
+        }
+    }
+
     internal void AimTurrets(GameWorld world)
     {
         for (var i = 0; i < ActiveCount; i++)

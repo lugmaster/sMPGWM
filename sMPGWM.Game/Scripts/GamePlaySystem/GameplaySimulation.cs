@@ -76,7 +76,9 @@ public sealed class GameplaySimulation : IDisposable
         TransactionTick = tick;
         try
         {
-            _world.StepAgentSpawners(step.DeltaSeconds);
+            // Recycle only after publication so every death reaches a gameplay delta.
+            if (tick % SimulationTiming.StepsPerNetworkTick == 1)
+                _world.StepAgentSpawners(step.DeltaSeconds * SimulationTiming.StepsPerNetworkTick);
             _world.StepStationDocking(step);
             _world.StepTraders(tick);
             _world.StepCrafting(tick);

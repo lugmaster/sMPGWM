@@ -306,7 +306,12 @@ public sealed class WeaponSimulationTests
             Assert.That(flights[1].Kind, Is.EqualTo(ProjectileEventKind.Impact));
             Assert.That(flights[1].Position.DistanceTo(origin + heading * 90), Is.LessThan(.01));
             Assert.That(flights[1].ShieldContact, Is.True);
-            Assert.That(flights[1].ShieldImpact, Is.EqualTo(new ShieldImpact(2, target.ToLocal(flights[1].Position))));
+            var contact = target.ToLocal(flights[1].Position);
+            Assert.That(flights[1].ShieldImpact, Is.EqualTo(new ShieldImpact(2, contact)
+                { Revision = target.ShipRuntime.LastHitRevision }));
+            var state = new ShipGameplaySyncState();
+            target.CaptureGameplaySyncState(state);
+            Assert.That(state.LatestShieldContact, Is.EqualTo(new ShieldContact(state.LastHitRevision, contact)));
             Assert.That(world.Projectiles.Count, Is.Zero);
             weapons.Step(60, _ => true);
             Assert.That(flights.Count, Is.EqualTo(2));
@@ -1339,7 +1344,11 @@ public sealed class WeaponSimulationTests
             Assert.That(shots[0].Hit, Is.True);
             Assert.That(shots[0].ShieldContact, Is.EqualTo(charged && powered));
             Assert.That(shots[0].ShieldImpact, Is.EqualTo(charged && powered
-                ? new ShieldImpact(2, target.ToLocal(shots[0].Endpoint)) : default));
+                ? new ShieldImpact(2, target.ToLocal(shots[0].Endpoint)) { Revision = target.ShipRuntime.LastHitRevision } : default));
+            var state = new ShipGameplaySyncState();
+            target.CaptureGameplaySyncState(state);
+            Assert.That(state.LatestShieldContact, Is.EqualTo(charged && powered
+                ? new ShieldContact(state.LastHitRevision, shots[0].ShieldImpact.LocalPoint) : default));
             Assert.That(target.ShipRuntime.Shield.Current, Is.EqualTo(charged && powered ? shield - damage : shield));
             Assert.That(target.ShipRuntime.Health.Current, Is.EqualTo(charged && powered ? health : health - damage * 100 / (100 + target.ShipRuntime.ResolvedShipStats.Armor)).Within(1e-9));
             Assert.That(target.ShipRuntime.ShieldDowntimeDeadline, Is.EqualTo(downtime));

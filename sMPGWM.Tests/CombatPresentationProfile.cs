@@ -1,0 +1,196 @@
+using System.Diagnostics;
+using System.Xml.Linq;
+using Godot;
+using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.GamePlaySystem;
+using sMPGWM.Scripts.MovementSystem;
+using sMPGWM.Scripts.NetworkSystem;
+using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.ToolSystem;
+using sMPGWM.Scripts.VfxSystem;
+using sMPGWM.Scripts.WeaponSystem;
+using sMPGWM.Scripts.WorldSystem;
+using sMPGWM.Tests.Support;
+
+namespace sMPGWM.Tests;
+
+internal static class CombatPresentationProfile
+{
+    internal static async Task<int> Run(string reportPath)
+    {
+        const int players = 10, stations = 4, frames = 300, shotsPerVolley = players * 3;
+        var tree = (SceneTree)Engine.GetMainLoop();
+        using var context = new TestWorldContext();
+        var world = context.GameWorld;
+        TestWorldContext.InstallPirateStations(world, stations);
+        var center = world.SpaceStations[0].Position + Vector2.Right * 600;
+        var camera = new Camera2D { Position = center };
+        world.AddChild(camera);
+        camera.MakeCurrent();
+        var session = Guid.NewGuid();
+        var assets = VfxAssetProvider.Current;
+        var profile = GameplayDefinitions.Current.WeaponPresentations.GetById("smg_standard").Index;
+        var owners = new PlayerSession[players];
+        var indices = new Dictionary<string, int>(players);
+        Func<string, int> index = id => indices[id];
+        var publishers = new GameplayDeltaState[players];
+        var capture = new ShipGameplaySyncState();
+        var samples = new MovementSample[players];
+        var movement = new byte[MovementWire.SnapshotHeaderBytes + players * MovementWire.SampleBytes];
+        var volley = new AcceptedShot[shotsPerVolley];
+        var shotBytes = new byte[ShotEventCodec.HeaderBytes + ShotEventCodec.MaxEvents * ShotEventCodec.EventBytes];
+        var frameTimes = new double[frames];
+        var aimTimes = new double[frames];
+        var networkTimes = new double[frames / SimulationTiming.StepsPerNetworkTick];
+        var effects = new ShotPresentationController();
+        var tools = new ToolPresentationController();
+        var explosions = new ExplosionPresentationController();
+        world.AddChild(effects);
+        world.AddChild(tools);
+        world.AddChild(explosions);
+        var memory = Performance.GetMonitor(Performance.Monitor.MemoryStatic);
+        var managed = GC.GetAllocatedBytesForCurrentThread();
+        var start = Stopwatch.GetTimestamp();
+        effects.Initialize(assets);
+        explosions.Initialize();
+        tools.Initialize(assets);
+        effects.Clear(0, session);
+        tools.Clear(0, session);
+        var prepareMs = Elapsed(start);
+        managed = GC.GetAllocatedBytesForCurrentThread() - managed;
+        memory = Performance.GetMonitor(Performance.Monitor.MemoryStatic) - memory;
+
+        var engineStartMs = 0d;
+        try
+        {
+            for (var i = 0; i < players; i++)
+            {
+                var id = Guid.NewGuid().ToString("N");
+                indices.Add(id, i + 1);
+                var offset = Vector2.FromAngle(Mathf.Tau * i / players) * 280;
+                world.Spawn(new ShipSpawnRecord(i + 1, id, "fighter", center + offset, (-offset).Angle(), Vector2.Zero));
+                var owner = owners[i] = world.Players[i + 1];
+                var ship = owner.ControlledShip!;
+                var startEngine = Stopwatch.GetTimestamp();
+                ship.ShipPresentation.Engine.Update(FlightState.FlyingMaxSpeed, ShipManeuver.Forward, .3, i == 0);
+                if (i == 0) engineStartMs = Elapsed(startEngine);
+                publishers[i] = new GameplayDeltaState();
+                for (var j = 0; j < 3; j++)
+                {
+                    var item = i * 3 + j;
+                    volley[item] = new(session, 0, (ulong)(item + 1), i + 1, owner.ControlGeneration,
+                        1, profile, j, ship.Position, center - offset, Vector2.Right, true, true);
+                }
+            }
+
+            Assert.That(world.StationPool!.ActiveCount, Is.EqualTo(stations));
+            var listener = new AudioListener2D();
+            owners[0].ControlledShip!.AddChild(listener);
+            listener.MakeCurrent();
+            var warmupStart = Stopwatch.GetTimestamp();
+            var warmup = PresentationWarmup.Start(world, owners[0].ControlledShip!.ShipPresentation);
+            await tree.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            var warmupMs = Elapsed(warmupStart);
+            using (var image = warmup.GetTexture().GetImage())
+                Assert.That(image.GetUsedRect().HasArea(), Is.True, "The loading viewport must draw the samples.");
+            warmup.QueueFree();
+            await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+            var contact = new Vector2(32, 0);
+            var first = Stopwatch.GetTimestamp();
+            var previous = first;
+            var firstSubmitMs = 0d;
+            for (var frame = 0; frame < frames; frame++)
+            {
+                var tick = frame + SimulationTiming.StepsPerNetworkTick;
+                var aim = Stopwatch.GetTimestamp();
+                world.StationPool.AimTurrets(world);
+                aimTimes[frame] = Elapsed(aim);
+                var firing = frame % 4 == 0;
+                if (firing)
+                {
+                    var pulse = new AcceptedToolPulse(session, tick, 1, 1, tick, ToolKind.Mining, 0, 4,
+                        owners[0].ControlledShip!.Position, center);
+                    tools.Enqueue(pulse, true);
+                    for (var i = 0; i < volley.Length; i++)
+                    {
+                        var targetIndex = (i / 3 + players / 2) % players;
+                        var target = owners[targetIndex].ControlledShip!;
+                        var previousRevision = target.ShipRuntime.Revision;
+                        target.ShipRuntime.ResolveDamage(.01);
+                        var hit = target.RecordShieldImpact(targetIndex + 1, contact, previousRevision);
+                        target.ShipPresentation.PresentShieldContact(new(hit.Revision, hit.LocalPoint));
+                        volley[i] = volley[i] with { Tick = tick, Sequence = frame / 4 + 1, ShieldImpact = hit,
+                            Endpoint = target.ToGlobal(contact) };
+                        effects.Enqueue(volley[i], owners[i / 3].ControlledShip, true);
+                    }
+                }
+                effects.Advance(tick);
+                tools.Advance(tick, tick);
+                if (frame == 0) firstSubmitMs = Elapsed(first);
+                if (frame % SimulationTiming.StepsPerNetworkTick == 0)
+                {
+                    var encode = Stopwatch.GetTimestamp();
+                    for (var i = 0; i < players; i++)
+                    {
+                        var owner = owners[i];
+                        samples[i] = MovementStateAdapter.Capture(i + 1, owner, tick);
+                        var ship = owner.ControlledShip!;
+                        if (publishers[i].PublishedRevision == ship.GameplaySyncRevision) continue;
+                        ship.CaptureGameplaySyncState(capture);
+                        publishers[i].Encode(i + 1, capture);
+                    }
+                    MovementWire.SnapshotInto(session, tick, samples, index, movement);
+                    if (firing)
+                        for (var i = 0; i < volley.Length; i += ShotEventCodec.MaxEvents)
+                        {
+                            var count = Math.Min(ShotEventCodec.MaxEvents, volley.Length - i);
+                            ShotEventCodec.EncodeInto(volley.AsSpan(i, count),
+                                shotBytes.AsSpan(0, ShotEventCodec.HeaderBytes + count * ShotEventCodec.EventBytes),
+                                assets.WeaponProfileCount);
+                        }
+                    networkTimes[frame / SimulationTiming.StepsPerNetworkTick] = Elapsed(encode);
+                }
+                await tree.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                frameTimes[frame] = Elapsed(previous);
+                previous = Stopwatch.GetTimestamp();
+            }
+
+            var muzzle = effects.MuzzleMetrics(profile);
+            var tracer = effects.TracerMetrics(profile);
+            var impact = effects.ImpactMetrics(profile);
+            Assert.That(effects.QueueDrops + muzzle.Dropped + tracer.Dropped + impact.Dropped + effects.ShieldMetrics.Dropped, Is.Zero);
+            Assert.That(impact.HighWater, Is.GreaterThanOrEqualTo(shotsPerVolley));
+            var shots = effects.ShotAudioMetrics;
+            var impacts = effects.ImpactAudioMetrics;
+            Assert.That(shots.HighWater, Is.EqualTo(shots.Capacity));
+            Assert.That(impacts.HighWater, Is.EqualTo(impacts.Capacity));
+            Assert.That(shots.Preempted + impacts.Preempted, Is.Positive);
+            Assert.That(tools.Metrics(0).HighWater, Is.Positive);
+            var measurements = $"Combat profile {RenderingServer.GetVideoAdapterName()} {RenderingServer.GetCurrentRenderingDriverName()}, " +
+                $"{players} ships, {stations} stations, {frames} frames\n" +
+                $"Pool setup {assets.PoolNodeCount} nodes in {prepareMs:F2} ms, Godot static delta {memory / 1048576:F2} MiB, " +
+                $"managed allocations {managed / 1048576d:F2} MiB, first engine start {engineStartMs:F3} ms\n" +
+                $"Loading draw {warmupMs:F3} ms, first volley submission {firstSubmitMs:F3} ms, first combat frame {frameTimes[0]:F3} ms, " +
+                $"subsequent frames {Stats(frameTimes)}, " +
+                $"turret aim {Stats(aimTimes)}, host snapshot and event encoding {Stats(networkTimes)}\n" +
+                $"Peak muzzle/tracer/impact/shield {muzzle.HighWater}/{tracer.HighWater}/{impact.HighWater}/{effects.ShieldMetrics.HighWater}, " +
+                $"peak voices {shots.HighWater}/{impacts.HighWater}, weapons/impacts dropped {shots.WeaponsDropped}/{impacts.ImpactsDropped}, " +
+                $"culled {shots.Culled + impacts.Culled}, preempted {shots.Preempted + impacts.Preempted}";
+            File.WriteAllText(reportPath, new XElement("test-run", new XAttribute("passed", 1),
+                new XElement("measurements", measurements)).ToString());
+            return 0;
+        }
+        finally
+        {
+            foreach (var publisher in publishers) publisher?.Dispose();
+        }
+    }
+
+    private static double Elapsed(long start) => Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+
+    private static string Stats(double[] samples)
+    {
+        Array.Sort(samples, 1, samples.Length - 1);
+        return $"p50 {samples[samples.Length / 2]:F3} ms, p95 {samples[samples.Length * 95 / 100]:F3} ms";
+    }
+}

@@ -20,10 +20,14 @@ public sealed class EngineAudioTests
         world.ApproveSpawn(2, PlayerStartupData.Create());
         var local = world.Players[1].ControlledShip!.ShipPresentation;
         var remote = world.Players[2].ControlledShip!.ShipPresentation;
-        local.UpdateEngine(.3);
-        remote.UpdateEngine(.3);
         var idle = local.Visuals.GetNode<AudioStreamPlayer2D>("EngineIdle");
         var other = remote.Visuals.GetNode<AudioStreamPlayer2D>("EngineIdle");
+        var flame = local.Visuals.GetNode<ColorRect>("Thruster0/Flame");
+        var children = local.Visuals.GetChildCount();
+        Assert.That(idle.Playing || other.Playing || flame.Visible, Is.False);
+        local.UpdateEngine(.3);
+        remote.UpdateEngine(.3);
+        Assert.That(local.Visuals.GetChildCount(), Is.EqualTo(children));
         Assert.That(idle.Playing && other.Playing, Is.True);
         var playerIdleDb = -25 + AudioSettings.EngineGainDb + AudioSettings.PlayerEngineTrimDb;
         Assert.That(other.VolumeDb, Is.EqualTo(playerIdleDb - 6).Within(.001f));

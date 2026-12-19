@@ -43,6 +43,7 @@ public partial class GameWorld
         EntityInactivated?.Invoke(ship);
         if (ship.Agent is { } agent) SquadMembershipIndex.Remove(agent);
         UnwireEntityLifetime(ship);
+        ship.ShipPresentation.StopEngine();
         ship.ClearInput();
         ship.Velocity = Godot.Vector2.Zero;
         ship.Hide();

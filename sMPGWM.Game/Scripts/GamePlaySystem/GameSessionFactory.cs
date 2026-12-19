@@ -254,12 +254,17 @@ internal static class GameSessionFactory
                 {
                     initialization.Report(85, "Universe: preparing celestial textures and map previews");
                     var tree = parent.GetTree();
-                    // Let the newly bound camera settle before checking its visible celestial coverage.
-                    for (var frame = 0; frame < 2; frame++)
+                    var warmup = VfxSystem.PresentationWarmup.Start(parent, gameWorld.LocalParticipant?.ControlledShip?.ShipPresentation);
+                    try
                     {
-                        await parent.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
-                        if (sessionReleased) return;
+                        // Draw the effects while the newly bound camera settles.
+                        for (var frame = 0; frame < 2; frame++)
+                        {
+                            await parent.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+                            if (sessionReleased) return;
+                        }
                     }
+                    finally { ReleaseNode(warmup); }
                     // Thumbnail baking is bounded per frame, so allow time proportional to the selected universe.
                     var deadline = Time.GetTicksMsec() + 10000UL + (ulong)(gameWorld.Universe?.Bodies.Length ?? 0) * 100UL;
                     while (!celestial.IsCoverageReady)

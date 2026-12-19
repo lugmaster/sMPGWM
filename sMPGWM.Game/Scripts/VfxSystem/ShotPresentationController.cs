@@ -11,6 +11,7 @@ namespace sMPGWM.Scripts.VfxSystem;
 public partial class ShotPresentationController : Node2D
 {
     public const int QueueCapacity = 512;
+    internal const int ShieldCapacity = 320;
     public const double ShieldDuration = .15;
     private const int MaxSoundDelayTicks = 6;
     private readonly NodePath _shipVisualPath = new("ShipVisuals");
@@ -34,8 +35,11 @@ public partial class ShotPresentationController : Node2D
     public int QueueHighWater { get; private set; }
     public long QueueDrops { get; private set; }
     public long AudioDrops => _initialized ? _shots.Drops + _impacts.Drops : 0;
+    public SoundPoolMetrics ShotAudioMetrics => _shots?.Metrics ?? default;
+    public SoundPoolMetrics ImpactAudioMetrics => _impacts?.Metrics ?? default;
     public long IdentityDrops => _dedup.CapacityDrops + _terminations.CapacityDrops;
     public event Action<Vector2, ExplosionDefinition>? ExplosionRequested;
+    internal event Action<long, int, float>? TurretFired;
     internal event Action<ShieldImpact>? ShieldHit;
     public int ActiveEffects
     {
@@ -80,7 +84,7 @@ public partial class ShotPresentationController : Node2D
                 _pools[first + 2] = new(this, profile.Definition.ImpactCapacity, VfxEffectKind.Impact, profile.ImpactDuration,
                     profile.Impact, namePrefix: $"Effect{first + 2}_");
         }
-        _pools[^1] = new(this, 320, VfxEffectKind.Shield, ShieldDuration, namePrefix: $"Effect{_pools.Length - 1}_", zIndex: 11);
+        _pools[^1] = new(this, ShieldCapacity, VfxEffectKind.Shield, ShieldDuration, namePrefix: $"Effect{_pools.Length - 1}_", zIndex: 11);
         _shots = new(this, "ShotVoice", AudioSettings.WeaponsBus, AudioSettings.WeaponGainDb);
         _impacts = new(this, "ImpactVoice", AudioSettings.ImpactsBus, AudioSettings.WeaponGainDb);
         _initialized = true;
@@ -129,7 +133,9 @@ public partial class ShotPresentationController : Node2D
         _localTick = Math.Max(_localTick, localTick);
         _remoteTick = Math.Max(_remoteTick, remoteTick);
         // Release expired slots before accepting this frame's simultaneous burst.
-        for (var i = 0; i < _pools.Length; i++) _pools[i]?.Advance(_localTick / 60, _remoteTick / 60);
+        var localSeconds = _localTick * SimulationTiming.DeltaSeconds;
+        var remoteSeconds = _remoteTick * SimulationTiming.DeltaSeconds;
+        for (var i = 0; i < _pools.Length; i++) _pools[i]?.Advance(localSeconds, remoteSeconds);
         for (var i = 0; i < _pendingCount;)
         {
             var pending = _pending[i];
@@ -158,6 +164,9 @@ public partial class ShotPresentationController : Node2D
         var shot = pending.Shot;
         var direction = shot.Endpoint - shot.Origin;
         var angle = direction.Angle();
+        if (shot.IsTurret && direction != Vector2.Zero &&
+            (now - shot.Tick) * SimulationTiming.DeltaSeconds < _assets.GetWeaponProfile(shot.Profile).MuzzleDuration)
+            TurretFired?.Invoke(shot.TurretOwner, shot.TurretIndex, angle);
         PlayLaunch(shot.Profile, shot.Muzzle, shot.Tick, now, pending.Local, shot.Origin, angle, pending.Shooter);
         var tracerPool = _pools[shot.Profile * 3 + 1]!;
         var tracer = Acquire(tracerPool, shot.Tick, now, pending.Local, shot.Origin, angle);
@@ -165,7 +174,7 @@ public partial class ShotPresentationController : Node2D
         {
             tracer.Origin = shot.Origin;
             tracer.Endpoint = shot.Endpoint;
-            tracerPool.Refresh(tracer, now / 60);
+            tracerPool.Refresh(tracer, now * SimulationTiming.DeltaSeconds);
         }
         if (shot.Hit) PlayImpact(shot.Profile, shot.Tick, now, pending.Local, shot.Endpoint, shot.Normal,
             shot.ShieldContact, shot.ShieldImpact);
@@ -178,7 +187,7 @@ public partial class ShotPresentationController : Node2D
         {
             pool.EndProjectile(flight.Item, flight.Sequence);
             if (flight.Kind == ProjectileEventKind.Impact)
-                PlayImpact(flight.Profile, now, now, local, flight.Position, flight.Normal,
+                PlayImpact(flight.Profile, flight.Tick, now, local, flight.Position, flight.Normal,
                     flight.ShieldContact, flight.ShieldImpact);
             return;
         }
@@ -221,7 +230,7 @@ public partial class ShotPresentationController : Node2D
         {
             muzzle.Owner = shooter.GetNodeOrNull<Node2D>(_shipVisualPath);
             muzzle.Offset = shooter.ShipRuntime.WeaponFixturePoints[fixture];
-            pool.Refresh(muzzle, now / 60);
+            pool.Refresh(muzzle, now * SimulationTiming.DeltaSeconds);
         }
         if (now - tick <= MaxSoundDelayTicks)
             _shots.Play(_assets.GetWeaponProfile(profile).FireSound, origin, _localTick, ability ? AudioSettings.AbilitiesBus : null);
@@ -234,12 +243,14 @@ public partial class ShotPresentationController : Node2D
         if (now - tick <= MaxSoundDelayTicks)
             _impacts.Play(shield ? weapon.ShieldImpactSound : weapon.MetalImpactSound, position, _localTick,
                 weapon.ImpactExplosion == null ? null : AudioSettings.ExplosionsBus);
+        // A late projectile confirmation still starts a fresh impact animation.
+        var visualTick = weapon.Projectile == null ? tick : now;
         if (weapon.ImpactExplosion is { } explosion)
             ExplosionRequested?.Invoke(position, explosion);
         else
-            Acquire(_pools[profile * 3 + 2]!, tick, now, local, position, normal.Angle());
+            Acquire(_pools[profile * 3 + 2]!, visualTick, now, local, position, normal.Angle());
         if (!shield) return;
-        Acquire(_pools[^1]!, tick, now, local, position, normal.Angle());
+        Acquire(_pools[^1]!, visualTick, now, local, position, normal.Angle());
         if (impact.Entity > 0) ShieldHit?.Invoke(impact);
     }
 

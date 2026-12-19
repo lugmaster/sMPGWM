@@ -1,5 +1,9 @@
 using Godot;
+using sMPGWM.Scripts.AbilitySystem;
+using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.WorldSystem;
 using sMPGWM.Tests.Support;
@@ -120,6 +124,49 @@ public sealed class WorldPopulationTests
         Assert.That(world.Entities, Has.Count.EqualTo(2));
         world.StepAgentSpawners(15);
         Assert.That(world.Entities, Has.Count.EqualTo(2));
+    }
+
+    [TestCase(3)]
+    [TestCase(4)]
+    public void StationFighterDeathReachesTheClientBeforeRecycling(int deathTick)
+    {
+        using var host = new TestWorldContext();
+        using var client = new TestWorldContext(authoritative: false);
+        var world = host.GameWorld;
+        TestWorldContext.InstallPirateStations(world, 1);
+        world.StepAgentSpawners(15);
+        var topology = world.CaptureTopology();
+        client.GameWorld.ApplyTopology(topology);
+        var id = topology.Entities[0].EntityId;
+        var ship = world.Entities[id];
+        var explosions = 0;
+        client.GameWorld.ExplosionRequested += (_, _) => explosions++;
+        using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var simulation = new GameplaySimulation(world, abilities);
+        using var publisher = new GameplayDeltaState();
+        using var receiver = new GameplayDeltaReceiver();
+        var state = new ShipGameplaySyncState();
+        void Publish()
+        {
+            Assert.That(world.Entities.ContainsKey(id), Is.True);
+            ship.CaptureGameplaySyncState(state);
+            using var rows = new Godot.Collections.Array { publisher.Encode(1, state)! };
+            Assert.That(receiver.Apply(rows, client.GameWorld, GameplayDefinitions.Current, _ => id), Is.True);
+        }
+
+        Publish();
+        for (var tick = 3; tick <= 4; tick++)
+        {
+            simulation.Step(tick, _ => true, (_, _, _) => { });
+            if (tick == deathTick) ship.ShipRuntime.ResolveDamage(1000);
+        }
+        Publish();
+        Assert.That(client.GameWorld.Entities[id].ShipRuntime.IsAlive, Is.False);
+        Assert.That(explosions, Is.EqualTo(1));
+        simulation.Step(5, _ => true, (_, _, _) => { });
+        Assert.That(world.Entities.ContainsKey(id), Is.False);
+        client.GameWorld.ApplyTopology(world.CaptureTopology());
+        Assert.That(explosions, Is.EqualTo(1));
     }
 
     [Test]

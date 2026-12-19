@@ -70,7 +70,7 @@ public sealed class ExplosionPresentationTests
             explosions.Initialize(2);
             shots.Initialize(VfxAssetProvider.Current);
             shots.Clear(0, session);
-            shots.ExplosionRequested += explosions.Play;
+            shots.ExplosionRequested += explosions.PlayImpact;
             var profile = GameplayDefinitions.Current.WeaponPresentations.GetById("rocket_standard");
             var impact = new ProjectileEvent(session, 10, 1, 1, 1, 1, 0, profile.Index,
                 default, default, 0, new(250, -10), Vector2.Left, true, ProjectileEventKind.Impact);
@@ -102,9 +102,58 @@ public sealed class ExplosionPresentationTests
         }
         finally
         {
-            shots.ExplosionRequested -= explosions.Play;
+            shots.ExplosionRequested -= explosions.PlayImpact;
             shots.Free();
             explosions.Free();
+        }
+    }
+
+    [Test]
+    public void WeaponImpactOwnsHullAndShieldSoundWhenTheExplosionAlsoHasAudio()
+    {
+        var data = GameplayDefinitions.Current;
+        var explosion = data.Explosions.GetById("explosion_red");
+        var weapon = data.WeaponPresentations.GetById("rocket_standard") with
+        {
+            Index = 0,
+            ImpactExplosion = explosion,
+            ShieldImpactSound = data.SoundEffects.GetById("shield_hit")
+        };
+        var session = Guid.NewGuid();
+        var world = new GameWorld();
+        var network = new NetworkManager { GameWorld = world };
+        var shots = new ShotPresentationController();
+        var explosions = new ExplosionPresentationController();
+        TestRoot.AddChild(shots);
+        TestRoot.AddChild(explosions);
+        try
+        {
+            explosions.Initialize(3);
+            shots.Initialize(new VfxAssetProvider([], [weapon], []));
+            shots.Clear(0, session);
+            using var binding = new ExplosionPresentationBinding(world, network, shots, explosions);
+            var impact = new ProjectileEvent(session, 10, 1, 1, 1, 1, 0, 0,
+                default, default, 0, new(250, -10), Vector2.Left, false, ProjectileEventKind.Impact);
+            shots.EnqueueProjectile(impact);
+            shots.EnqueueProjectile(impact with { Item = 2, ShieldContact = true });
+            shots.Advance(10);
+            Assert.That(explosions.Metrics(explosion).Active, Is.EqualTo(2));
+            Assert.That(explosions.AudioMetrics.HighWater, Is.Zero);
+            Assert.That(shots.ImpactAudioMetrics.HighWater, Is.EqualTo(2));
+            Assert.That(VfxAssetProvider.Current.GetSound(weapon.MetalImpactSound).Streams,
+                Does.Contain(shots.GetNode<AudioStreamPlayer2D>("ImpactVoice0").Stream));
+            Assert.That(VfxAssetProvider.Current.GetSound(weapon.ShieldImpactSound).Streams,
+                Does.Contain(shots.GetNode<AudioStreamPlayer2D>("ImpactVoice1").Stream));
+
+            explosions.Play(Vector2.Zero, explosion);
+            AssertSingleVoice(explosions, explosion, Vector2.Zero);
+        }
+        finally
+        {
+            explosions.Free();
+            shots.Free();
+            network.Free();
+            world.Free();
         }
     }
 

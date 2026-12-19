@@ -3,8 +3,10 @@ using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.LoadoutSystem;
+using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.SpaceStationSystem;
+using sMPGWM.Scripts.VfxSystem;
 using sMPGWM.Scripts.WeaponSystem;
 using sMPGWM.Scripts.WorldSystem;
 using sMPGWM.Tests.Support;
@@ -27,6 +29,31 @@ public sealed class TurretSimulationTests
         var target = world.Players[1].ControlledShip!;
         target.GlobalPosition = world.SpaceStations[0].Position + Vector2.Right * 500;
         return target;
+    }
+
+    private static void AssertPresentedAim(GameWorld world, AcceptedShot shot, Sprite2D barrel, ShipController? ship = null)
+    {
+        var network = new NetworkManager { GameWorld = world, NetworkStartupData = new(NetworkRole.Host, NetworkType.Lan, 10, 1000) };
+        var effects = new ShotPresentationController();
+        var binding = new WeaponPresentationBinding();
+        world.AddChild(network);
+        world.AddChild(effects);
+        world.AddChild(binding);
+        if (ship != null) Assert.That(network.GetNetworkEntityIndex(ship.EntityId), Is.EqualTo(shot.TurretOwner));
+        var assets = VfxAssetProvider.Current;
+        effects.Initialize(assets);
+        binding.Initialize(network, effects);
+        var packet = ShotEventCodec.Encode([shot], assets.WeaponProfileCount);
+        var decoded = new AcceptedShot[1];
+        Assert.That(ShotEventCodec.TryDecode(packet, decoded, assets.WeaponProfileCount, out _), Is.True);
+        effects.Enqueue(decoded[0]);
+        var angle = (shot.Endpoint - shot.Origin).Angle();
+        barrel.GlobalRotation = angle + 1;
+        effects.Advance(shot.Tick, shot.Tick - 1);
+        Assert.That(Mathf.AngleDifference(angle, barrel.GlobalRotation), Is.EqualTo(1).Within(.0001));
+        effects.Advance(shot.Tick, shot.Tick);
+        Assert.That(Mathf.AngleDifference(angle, barrel.GlobalRotation), Is.EqualTo(0).Within(.0001));
+        Assert.That(effects.MuzzleMetrics(shot.Profile).Active, Is.EqualTo(1));
     }
 
     [Test]
@@ -75,6 +102,8 @@ public sealed class TurretSimulationTests
             Assert.That(shots, Has.Count.EqualTo(8));
             Assert.That(shots[4].Muzzle, Is.EqualTo(1));
             Assert.That(shots[4].Sequence, Is.EqualTo(2));
+            Assert.That(shots[7].TurretOwner, Is.EqualTo(-station.Id));
+            AssertPresentedAim(world, shots[7], world.StationPool.ActiveBody(0).GetNode<Sprite2D>("Turret3"));
             Assert.That(station.Runtime.TrySpendEnergy(station.Runtime.Energy), Is.True);
             weapons.Step(25, _ => true);
             Assert.That(shots, Has.Count.EqualTo(8));
@@ -200,5 +229,6 @@ public sealed class TurretSimulationTests
         Assert.That(shots[0].Origin.DistanceTo(new Vector2(10020, 10005.5f)), Is.LessThan(.01));
         Assert.That(ship.ShipRuntime.Energy.Current, Is.EqualTo(energy - 2));
         Assert.That(ship.ShipPresentation.Turrets, Is.Not.Null);
+        AssertPresentedAim(world, shots[0], ship.GetNode<Sprite2D>("ShipVisuals/Turret0"), ship);
     }
 }

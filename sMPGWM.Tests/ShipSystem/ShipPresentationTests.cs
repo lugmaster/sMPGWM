@@ -191,7 +191,7 @@ public sealed class ShipPresentationTests
         var sample = MovementStateAdapter.Capture(2, player, 0) with { Rotation = Mathf.DegToRad(179) };
         void Render(long tick, ShipManeuver expected)
         {
-            remote.Render(.1, tick, world.Players);
+            remote.RenderEntities(.1, tick, world.Entities);
             presentation.UpdateEngine(.25);
             Assert.That(presentation.Maneuver, Is.EqualTo(expected));
             Assert.That(presentation.Visuals.GetNode<ColorRect>("SouthYawThruster0/Flame").Visible,
@@ -388,6 +388,211 @@ public sealed class ShipPresentationTests
             Assert.That(flash.IsPlaying(), Is.True);
         }
         finally { world.Clear(); world.Free(); }
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void NewLifeClearsThePreviousHitOnTheReusedShipAndItsNewReplica(bool enemy)
+    {
+        using var host = new TestWorldContext();
+        using var client = new TestWorldContext(authoritative: false);
+        var world = host.GameWorld;
+        if (enemy)
+        {
+            world.AgentSpawner.Request = new("alien_fighter", Vector2.Zero, 0, 2);
+            world.AgentSpawner.SpawnInterval = 1;
+            world.AgentSpawner.Step(1);
+        }
+        else world.ApproveSpawn(1, new("fighter"));
+
+        var previousId = world.CaptureTopology().Entities[0].EntityId;
+        var ship = world.Entities[previousId];
+        var flash = ship.GetNode<AnimationPlayer>("ShipVisuals/HitFlash");
+        ship.ShipRuntime.ResolveDamage(1_000_000);
+        Assert.That(ship.ShipRuntime.IsAlive, Is.False);
+        Assert.That(flash.IsPlaying(), Is.True);
+
+        if (enemy) world.AgentSpawner.Step(1);
+        else
+        {
+            Assert.That(world.RequestRespawn(1, previousId, world.Players[1].ControlGeneration), Is.True);
+            world.StepPlayerRespawns(1, _ => true);
+        }
+        Assert.That(ship.EntityId, Is.Not.EqualTo(previousId));
+        Assert.That(world.Entities[ship.EntityId], Is.SameAs(ship));
+        Assert.That(ship.ShipRuntime.LastHitRevision, Is.Zero);
+        Assert.That(flash.IsPlaying(), Is.False);
+        Assert.That(ship.ShipPresentation.Sprite.GetInstanceShaderParameter("hit_flash").AsSingle(), Is.Zero);
+
+        client.GameWorld.ApplyTopology(world.CaptureTopology());
+        var replica = client.GameWorld.Entities[ship.EntityId];
+        var replicaFlash = replica.GetNode<AnimationPlayer>("ShipVisuals/HitFlash");
+        using var publisher = new GameplayDeltaState();
+        using var receiver = new GameplayDeltaReceiver();
+        void Publish()
+        {
+            using var rows = new Godot.Collections.Array { publisher.Encode(1, ship.ShipRuntime.CaptureForSync())! };
+            Assert.That(receiver.Apply(rows, client.GameWorld, GameplayDefinitions.Current, _ => ship.EntityId), Is.True);
+        }
+
+        Publish();
+        Assert.That(replicaFlash.IsPlaying(), Is.False);
+        ship.ShipRuntime.ResolveDamage(1);
+        Publish();
+        Assert.That(flash.IsPlaying() && replicaFlash.IsPlaying(), Is.True);
+    }
+
+    [Test]
+    public void ShieldContactSurvivesRecoveryWithoutReplayingJoinHistoryOrDuplicateShots()
+    {
+        using var host = new TestWorldContext(new DevelopmentLoadout());
+        using var client = new TestWorldContext(authoritative: false);
+        using var publisher = new GameplayDeltaState();
+        using var receiver = new GameplayDeltaReceiver();
+        var id = host.GameWorld.ApproveSpawn(1, PlayerStartupData.Create()).EntityId;
+        var target = host.GameWorld.Entities[id];
+        client.GameWorld.ApplyTopology(host.GameWorld.CaptureTopology());
+        var replica = client.GameWorld.Entities[id];
+        var presentation = replica.ShipPresentation;
+        var shield = presentation.Shield;
+        var state = new ShipGameplaySyncState();
+        var definitions = GameplayDefinitions.Current;
+
+        ShieldContact Hit(Vector2 point)
+        {
+            target.ShipRuntime.AdvanceResources(target.ShipRuntime.AuthoritativeTick + 1);
+            var before = target.ShipRuntime.Revision;
+            Assert.That(target.ShipRuntime.ResolveDamage(1).ShieldDamage, Is.Positive);
+            var impact = target.RecordShieldImpact(1, point, before);
+            target.CaptureGameplaySyncState(state);
+            Assert.That(impact.Revision, Is.GreaterThan(before));
+            Assert.That(state.LatestShieldContact, Is.EqualTo(new ShieldContact(impact.Revision, point)));
+            return state.LatestShieldContact;
+        }
+
+        void Baseline(bool joining)
+        {
+            target.CaptureGameplaySyncState(state);
+            using var row = GameplaySnapshotCodec.Encode(id, state);
+            using var rows = new Godot.Collections.Array { row };
+            Assert.That(GameplaySnapshotCodec.TryDecode(rows, definitions, out var decoded), Is.True);
+            Assert.That(replica.ApplyGameplaySyncState(decoded[0], presentDestruction: !joining), Is.True);
+            receiver.Seed(id, replica);
+        }
+
+        void Publish(bool hasContact)
+        {
+            target.CaptureGameplaySyncState(state);
+            using var rows = new Godot.Collections.Array { publisher.Encode(1, state)! };
+            using var delta = rows[0].AsGodotArray();
+            using var resources = delta[5].AsGodotArray();
+            using var contact = resources[13];
+            Assert.That(contact.VariantType, Is.EqualTo(hasContact ? Variant.Type.Array : Variant.Type.Int));
+            Assert.That(receiver.Apply(rows, client.GameWorld, definitions, _ => id), Is.True);
+        }
+
+        var historical = Hit(new(1, 2));
+        Baseline(joining: true);
+        shield._Process(2);
+        presentation.AdvanceShieldContacts(1);
+        presentation.PresentShieldContact(historical);
+        Assert.That(shield.Visible, Is.False);
+
+        var realtimeFirst = Hit(new(3, 4));
+        Publish(hasContact: true);
+        presentation.PresentShieldContact(realtimeFirst);
+        presentation.AdvanceShieldContacts(2);
+        Assert.That(shield.GetInstanceShaderParameter("hit_a").AsVector2(), Is.EqualTo(realtimeFirst.LocalPoint));
+        Assert.That(shield.GetInstanceShaderParameter("ripples").AsVector4().Y, Is.EqualTo(1));
+
+        var earlier = Hit(new(-5, 6));
+        var latest = Hit(new(7, -8));
+        Publish(hasContact: true);
+        presentation.AdvanceShieldContacts(3.99);
+        Assert.That(shield.GetInstanceShaderParameter("ripples").AsVector4().Y, Is.EqualTo(1));
+        presentation.AdvanceShieldContacts(4);
+        Assert.That(shield.GetInstanceShaderParameter("hit_b").AsVector2(), Is.EqualTo(latest.LocalPoint));
+        presentation.PresentShieldContact(latest);
+        presentation.PresentShieldContact(earlier);
+        presentation.PresentShieldContact(earlier);
+        Assert.That(shield.GetInstanceShaderParameter("hit_b").AsVector2(), Is.EqualTo(latest.LocalPoint));
+        Assert.That(shield.GetInstanceShaderParameter("hit_c").AsVector2(), Is.EqualTo(earlier.LocalPoint));
+        Assert.That(shield.GetInstanceShaderParameter("ripples").AsVector4().W, Is.EqualTo(1));
+
+        target.ShipRuntime.SetFaction(7);
+        Publish(hasContact: false);
+        shield._Process(2);
+        Assert.That(shield.Visible, Is.False);
+        var missed = Hit(new(9, -10));
+        Baseline(joining: false);
+        presentation.AdvanceShieldContacts(4.99);
+        Assert.That(shield.Visible, Is.False);
+        presentation.AdvanceShieldContacts(5);
+        Assert.That(shield.GetInstanceShaderParameter("hit_d").AsVector2(), Is.EqualTo(missed.LocalPoint));
+        shield._Process(2);
+        target.ShipRuntime.SetFaction(8);
+        Baseline(joining: false);
+        presentation.AdvanceShieldContacts(6);
+        Assert.That(shield.Visible, Is.False);
+    }
+
+    [Test]
+    public void EarlyShotWhileCloakedDoesNotConsumeTheReliableContactAfterDecloak()
+    {
+        using var context = new TestWorldContext(new DevelopmentLoadout());
+        var world = context.GameWorld;
+        var ship = world.Entities[world.ApproveSpawn(1, PlayerStartupData.Create()).EntityId];
+        var presentation = ship.ShipPresentation;
+        ship.ShipRuntime.AdvanceResources(0);
+        ship.ShipRuntime.StartCloak("cloak", 1, 40, 0, 1, null);
+        Assert.That(ship.ShipRuntime.IsCloaked, Is.True);
+        var contact = new ShieldContact(ship.ShipRuntime.Revision + 1, new(8, -9));
+        presentation.PresentShieldContact(contact);
+        Assert.That(presentation.Shield.Visible, Is.False);
+        ship.ShipRuntime.Decloak(1);
+        presentation.QueueShieldContact(contact);
+        presentation.AdvanceShieldContacts(1);
+        Assert.That(presentation.Shield.Visible, Is.True);
+        Assert.That(presentation.Shield.GetInstanceShaderParameter("hit_a").AsVector2(), Is.EqualTo(contact.LocalPoint));
+    }
+
+    [Test]
+    public void FullyBlockedHitsQueueOnlyTheFourLatestRipplesAndDoNotFlash()
+    {
+        using var host = new TestWorldContext(new DevelopmentLoadout());
+        using var client = new TestWorldContext(authoritative: false);
+        using var publisher = new GameplayDeltaState();
+        using var receiver = new GameplayDeltaReceiver();
+        var id = host.GameWorld.ApproveSpawn(1, PlayerStartupData.Create()).EntityId;
+        var target = host.GameWorld.Entities[id];
+        client.GameWorld.ApplyTopology(host.GameWorld.CaptureTopology());
+        var replica = client.GameWorld.Entities[id];
+        var presentation = replica.ShipPresentation;
+        var shield = presentation.Shield;
+        var state = new ShipGameplaySyncState();
+        target.ShipRuntime.StartShieldBlock(1, 120, 1);
+        for (var tick = 1; tick <= 5; tick++)
+        {
+            target.ShipRuntime.AdvanceResources(tick);
+            var before = target.ShipRuntime.Revision;
+            var damage = target.ShipRuntime.ResolveDamage(1);
+            Assert.That(damage.ShieldContact, Is.True);
+            Assert.That(damage.ShieldDamage, Is.Zero);
+            var impact = target.RecordShieldImpact(1, new(tick, -tick), before);
+            Assert.That(impact.Revision, Is.GreaterThan(before));
+            target.CaptureGameplaySyncState(state);
+            using var rows = new Godot.Collections.Array { publisher.Encode(1, state)! };
+            Assert.That(receiver.Apply(rows, client.GameWorld, GameplayDefinitions.Current, _ => id), Is.True);
+        }
+        Assert.That(replica.ShipRuntime.LastHitRevision, Is.Zero);
+        Assert.That(replica.GetNode<AnimationPlayer>("ShipVisuals/HitFlash").IsPlaying(), Is.False);
+        shield._Process(2);
+        presentation.AdvanceShieldContacts(1.99);
+        Assert.That(shield.Visible, Is.False);
+        presentation.AdvanceShieldContacts(2);
+        Assert.That(shield.GetInstanceShaderParameter("hit_a").AsVector2(), Is.EqualTo(new Vector2(2, -2)));
+        presentation.AdvanceShieldContacts(5);
+        Assert.That(shield.GetInstanceShaderParameter("hit_d").AsVector2(), Is.EqualTo(new Vector2(5, -5)));
     }
 
     [Test]

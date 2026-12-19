@@ -34,7 +34,7 @@ public class CompatibilityTests
         var local = new Dictionary<string, string>
         {
             ["development"] = "true", ["build"] = Guid.NewGuid().ToString("N"),
-            ["handshake"] = "3", ["protocol"] = "31", ["version"] = "1",
+            ["handshake"] = "3", ["protocol"] = "34", ["version"] = "1",
             ["config"] = "config", ["data"] = "data", ["mode"] = "game", ["game_id"] = "local"
         };
         var remote = new Dictionary<string, string>(local);
@@ -76,6 +76,28 @@ public class CompatibilityTests
     }
 
     [Test, Category("Godot")]
+    [NonParallelizable]
+    public void ShieldPaddingIsLocalAndWeaponDelayStillAffectsCompatibility()
+    {
+        var loader = ConfigLoader.Instance;
+        using var padding = loader.GetValue("shield", "outline_padding_px");
+        using var delay = loader.GetValue("weapons", "idle_reload_delay_ms");
+        var before = ChecksumGenerator.Compute(loader.CaptureValues());
+        try
+        {
+            loader.SetValue("shield", "outline_padding_px", padding.AsInt32() == 0 ? 1 : 0);
+            Assert.That(ChecksumGenerator.Compute(loader.CaptureValues()), Is.EqualTo(before));
+            loader.SetValue("weapons", "idle_reload_delay_ms", delay.AsDouble() == 1000 ? 2000 : 1000);
+            Assert.That(ChecksumGenerator.Compute(loader.CaptureValues()), Is.Not.EqualTo(before));
+        }
+        finally
+        {
+            loader.SetValue("shield", "outline_padding_px", padding);
+            loader.SetValue("weapons", "idle_reload_delay_ms", delay);
+        }
+    }
+
+    [Test, Category("Godot")]
     public void AuthenticationUsesPositionalScalarsAndRejectsOldProtocol()
     {
         GameConfig.EnsureCompatibilityData();
@@ -87,7 +109,8 @@ public class CompatibilityTests
             Assert.That(value.ValueKind, Is.EqualTo(JsonValueKind.String));
         Assert.That(Compatibility.Accept(payload), Is.True);
         var fields = JsonSerializer.Deserialize<string[]>(payload)!;
-        fields[1] = "14";
+        Assert.That(fields[1], Is.EqualTo("34"));
+        fields[1] = "33";
         Assert.That(Compatibility.Accept(JsonSerializer.SerializeToUtf8Bytes(fields)), Is.False);
         Assert.That(Compatibility.Accept(JsonSerializer.SerializeToUtf8Bytes(Compatibility.Capture())), Is.False);
         Assert.That(Compatibility.Accept(JsonSerializer.SerializeToUtf8Bytes(fields[..8])), Is.False);

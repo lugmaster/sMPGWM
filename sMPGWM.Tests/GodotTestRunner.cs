@@ -17,6 +17,7 @@ public static class GodotTestRunner
         switch (Environment.GetEnvironmentVariable("SMPGWM_RENDER_SCENE"))
         {
             case "crafting": return await UiSystem.StationCraftingMenuTests.RenderPreview(reportPath);
+            case "combat-profile": return await CombatPresentationProfile.Run(reportPath);
             case "station": return await SpaceStationRenderingTests.Run(reportPath);
             case "shield": return await ShieldRenderingTests.Run(reportPath);
             case "thruster": return await ThrusterRenderingTests.Run(reportPath);

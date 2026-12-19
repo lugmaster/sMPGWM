@@ -473,6 +473,7 @@ public sealed partial class ShipRuntime : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (IsAlive) throw new InvalidOperationException("Only dead ships can be recycled.");
+        LastHitRevision = 0;
         _conditions.Clear();
         _abilityCooldowns.Clear();
         _enemyWeapon?.ReloadFully(resetCooldown: true);
@@ -490,6 +491,7 @@ public sealed partial class ShipRuntime : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (IsAlive) throw new InvalidOperationException("Respawn requires a dead ship.");
+        LastHitRevision = 0;
         Turrets?.ResetCooldowns();
         ShipEffectState.RemoveAll();
         _conditions.Clear();
@@ -630,7 +632,8 @@ public sealed partial class ShipRuntime : IDisposable
     internal static void ValidateSyncShape(ShipGameplaySyncState state, AbilityDefinitions? abilities = null)
     {
         if (state.Revision < 1) throw new ArgumentException("Invalid gameplay revision.");
-        if (state.LastHitRevision < 0 || state.LastHitRevision > state.Revision) throw new ArgumentException("Invalid hit revision.");
+        if (state.LastHitRevision < 0 || state.LastHitRevision > state.Revision || !state.LatestShieldContact.IsValidFor(state.Revision))
+            throw new ArgumentException("Invalid hit revision or shield contact.");
         if (!ValidWeaponSettings(state.AttackPermissions, state.WeaponReactivationTick)) throw new ArgumentException("Invalid weapon settings.");
         ValidateCooldowns(state.Cooldowns);
         ValidateConfirmation(state.Current, state.Behaviours, state.FactionId, state.Conditions, state.ResolvedShipStats,

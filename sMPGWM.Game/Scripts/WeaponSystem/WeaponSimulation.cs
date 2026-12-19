@@ -96,10 +96,12 @@ public sealed class WeaponSimulation : IDisposable
         {
             var pending = _hits[i];
             var impact = default(ShieldImpact);
+            var previousRevision = 0L;
             if (pending.Target is { } target && !target.ShipRuntime.StationProtectionAvailable &&
                 target.ShipRuntime.ShieldProtectionAvailable)
             {
                 var index = EntityIndex!(target.EntityId);
+                previousRevision = target.ShipRuntime.Revision;
                 if (index > 0) impact = new(index, target.ToLocal(pending.Shot.Endpoint));
             }
             bool shieldContact;
@@ -113,9 +115,12 @@ public sealed class WeaponSimulation : IDisposable
                     : pending.Target?.ShipRuntime.ResolveDamage(pending.Damage, tick) ?? default;
                 shieldContact = damage.ShieldContact;
             }
+            if (!shieldContact) impact = default;
+            else if (impact.Entity > 0)
+                impact = pending.Target!.RecordShieldImpact(impact.Entity, impact.LocalPoint, previousRevision);
             _hits[i] = pending with
             {
-                Shot = pending.Shot with { ShieldContact = shieldContact, ShieldImpact = shieldContact ? impact : default }
+                Shot = pending.Shot with { ShieldContact = shieldContact, ShieldImpact = impact }
             };
         }
     }
@@ -273,7 +278,8 @@ public sealed class WeaponSimulation : IDisposable
                 prepared = true;
             }
             var contact = _query.Cast(origin, origin + direction * (float)binding.Range);
-            QueueHitscan(binding, AcceptedShot.TurretEntity, 0, muzzle, origin, contact, contact.Target,
+            var owner = ship == null ? -station!.Id : EntityIndex!(ship.EntityId);
+            QueueHitscan(binding, AcceptedShot.TurretEntity - i, owner, muzzle, origin, contact, contact.Target,
                 ship?.ControllingPlayer?.Account?.RuntimeId ?? 0);
         }
     }

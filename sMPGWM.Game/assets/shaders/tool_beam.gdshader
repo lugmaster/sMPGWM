@@ -1,7 +1,7 @@
 shader_type canvas_item;
 render_mode unshaded, blend_add;
 
-uniform float phase : hint_range(0.0, 1.0) = 0.0;
+instance uniform float phase = 0.0;
 
 void vertex() {
     UV = vec2(VERTEX.x, (VERTEX.y + 6.0) / 12.0);

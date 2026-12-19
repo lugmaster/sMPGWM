@@ -19,7 +19,7 @@ public sealed class ExplosionPresentationBinding : IDisposable
         _shots = shots;
         _effects = effects;
         world.ExplosionRequested += effects.Play;
-        shots.ExplosionRequested += effects.Play;
+        shots.ExplosionRequested += effects.PlayImpact;
         network.ShotPresentationCleared += Clear;
     }
 
@@ -28,7 +28,7 @@ public sealed class ExplosionPresentationBinding : IDisposable
     public void Dispose()
     {
         _world.ExplosionRequested -= _effects.Play;
-        _shots.ExplosionRequested -= _effects.Play;
+        _shots.ExplosionRequested -= _effects.PlayImpact;
         _network.ShotPresentationCleared -= Clear;
         _effects.Clear();
     }

@@ -35,7 +35,15 @@ public partial class SynchronizationCoordinator : Node
     public int Lead => _clock.Lead;
     public double HostEstimate => _clock.HostEstimate;
     public double PresentationTick => NetworkManager.IsHost() ? CompletedTick : _clock.PresentationTick;
-    public double WeaponLocalPresentationTick => NetworkManager.IsHost() ? CompletedTick : _clock.HostEstimate;
+    internal (double Local, double Remote) EffectPresentationTicks
+    {
+        get
+        {
+            if (!NetworkManager.IsHost()) return (_clock.HostEstimate, _clock.PresentationTick);
+            var tick = CompletedTick + Engine.GetPhysicsInterpolationFraction();
+            return (tick, tick);
+        }
+    }
     private bool _active;
     private Func<int, bool>? _gameplayReady;
     private Action<int, long, AbilityActivationResult>? _abilityCompleted;
@@ -194,7 +202,7 @@ public partial class SynchronizationCoordinator : Node
                 _abilityCompleted ??= NetworkManager.CompleteAbility);
             CompletedTick = tick;
             NetworkManager.PublishGameplay(tick);
-            if (tick % 2 == 0)
+            if (tick % SimulationTiming.StepsPerNetworkTick == 0)
             {
                 NetworkManager.PublishMovement(Snapshot());
                 NetworkManager.PublishShots();
@@ -221,7 +229,7 @@ public partial class SynchronizationCoordinator : Node
         for (int n = 0; n < steps; n++)
         {
             _prediction.Step(Multiplayer.GetUniqueId(), PlayerController.PlayerSession!);
-            if (PredictionTick % 2 == 0)
+            if (PredictionTick % SimulationTiming.StepsPerNetworkTick == 0)
             {
                 var count = _prediction.CopyRecentCommands(_recentCommands);
                 var entity = NetworkManager.GetNetworkEntityIndex(local.EntityId);
@@ -325,16 +333,19 @@ public partial class SynchronizationCoordinator : Node
     public override void _Process(double delta)
     {
         if (!_active) return;
-        if (!NetworkManager.IsHost())
+        var client = !NetworkManager.IsHost();
+        var presentationTick = client ? _clock.PresentationTick : 0;
+        if (client)
         {
             if (!_client.CanPresent) return;
-            NetworkManager.PresentShots(_clock.HostEstimate, _clock.PresentationTick);
-            _remote.RenderEntities(delta, _clock.PresentationTick, GameWorld.Entities);
+            NetworkManager.PresentShots(_clock.HostEstimate, presentationTick);
+            _remote.RenderEntities(delta, presentationTick, GameWorld.Entities);
             PlayerController.PlayerSession?.ControlledShip?.ShipPresentation.RenderLocal(delta);
         }
         GameWorld.StationPool?.AimTurrets(GameWorld);
         foreach (var ship in GameWorld.Ships)
         {
+            if (client) ship.ShipPresentation.AdvanceShieldContacts(presentationTick);
             ship.ShipPresentation.UpdateEngine(delta);
             if (ship.ShipRuntime is { Turrets: not null, WeaponsAvailable: true })
                 ship.ShipPresentation.Turrets?.Aim(GameWorld, ship.ShipRuntime.FactionId);

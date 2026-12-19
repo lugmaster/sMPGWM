@@ -205,10 +205,16 @@ public partial class ShipController : CharacterBody2D
     {
         RefreshDefensePresentation();
         _presentation?.RefreshSystems(!_suppressDamageEffects);
-        if (ShipRuntime.LastHitRevision > _presentedHitRevision)
+        if (ShipRuntime.LastHitRevision != _presentedHitRevision || _explosionPlayed && ShipRuntime.IsAlive)
         {
             _presentedHitRevision = ShipRuntime.LastHitRevision;
-            if (!_suppressDamageEffects) ShipPresentation.FlashHit();
+            if (_presentedHitRevision == 0)
+            {
+                _latestShieldContact = default;
+                _presentation?.IgnoreShieldContactsThrough(ShipRuntime.Revision);
+                _presentation?.ClearHitFlash();
+            }
+            else if (!_suppressDamageEffects) ShipPresentation.FlashHit();
         }
         if (ShipRuntime.ConfigurationRevision > MovementConfigurationRevision) RefreshMovementConfiguration();
         if (ShipRuntime.IsAlive) { _explosionPlayed = false; return; }

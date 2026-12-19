@@ -30,8 +30,8 @@ public partial class ToolPresentationBinding : Node
     public override void _Process(double delta)
     {
         if (_network.SynchronizationCoordinator is not { } synchronization) return;
-        var fraction = _network.IsHost() ? Engine.GetPhysicsInterpolationFraction() : 0;
-        _effects.Advance(synchronization.WeaponLocalPresentationTick + fraction, synchronization.PresentationTick + fraction);
+        var (local, remote) = synchronization.EffectPresentationTicks;
+        _effects.Advance(local, remote);
     }
 
     public override void _ExitTree()

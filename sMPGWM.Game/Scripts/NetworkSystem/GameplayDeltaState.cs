@@ -13,7 +13,7 @@ internal sealed class GameplayDeltaState : IDisposable
 {
     internal static readonly int[] ConfigurationFields = [4, 6, 7, 15];
     internal static readonly int[] EffectFields = [3, 5, 17];
-    internal static readonly int[] ResourceFields = [1, 2, 8, 9, 10, 11, 12, 13, 14, 16, 18, 19, 20];
+    internal static readonly int[] ResourceFields = [1, 2, 8, 9, 10, 11, 12, 13, 14, 16, 18, 19, 20, 21];
     private readonly BehaviourInstance[] _behaviours = new BehaviourInstance[ShipRuntime.MaxBehaviours];
     private readonly string?[] _conditions = new string?[ShipRuntime.MaxConditions];
     private readonly AbilityCooldownState[] _cooldowns = new AbilityCooldownState[ShipRuntime.MaxAbilityCooldowns];
@@ -25,9 +25,9 @@ internal sealed class GameplayDeltaState : IDisposable
     private readonly Array _row = new(), _configuration = new(), _effects = new(), _resources = new(), _empty = new();
     private readonly Array _activeBehaviours = new(), _activeConditions = new();
     private readonly Array[] _behaviourRows = new Array[ShipRuntime.MaxBehaviours];
-    private readonly Array _activeCooldowns = new(), _hightech = new();
+    private readonly Array _activeCooldowns = new(), _hightech = new(), _shieldContact = new();
     private readonly Array[] _cooldownRows = new Array[ShipRuntime.MaxAbilityCooldowns];
-    private readonly Variant _configurationVariant, _effectsVariant, _resourcesVariant, _emptyVariant;
+    private readonly Variant _configurationVariant, _effectsVariant, _resourcesVariant, _emptyVariant, _shieldContactVariant;
     private readonly double[] _statValues = new double[GameplaySnapshotCodec.StatCount];
     internal Variant RowVariant { get; }
 
@@ -47,6 +47,7 @@ internal sealed class GameplayDeltaState : IDisposable
         _configurationVariant = _configuration;
         _effectsVariant = _effects;
         _resourcesVariant = _resources;
+        _shieldContactVariant = _shieldContact;
         _emptyVariant = _empty;
         _row.Resize(6);
         _configuration.Resize(ConfigurationFields.Length);
@@ -132,7 +133,6 @@ internal sealed class GameplayDeltaState : IDisposable
             }
             _effectEpoch = state.Revision;
         }
-        _revision = state.Revision;
         _resources[0] = state.Revision; _resources[1] = state.Current; _resources[2] = state.EnergyCurrent;
         _resources[3] = state.ConfigurationRevision; _resources[4] = state.AuthoritativeTick;
         _resources[5] = state.ShieldDowntimeDeadline; _resources[6] = GameplaySnapshotCodec.ResourceFlags(state);
@@ -140,6 +140,13 @@ internal sealed class GameplayDeltaState : IDisposable
         _resources[10] = state.ToolEnergyConsumption;
         GameplaySnapshotCodec.WriteHightech(_hightech, state.Hightech);
         _resources[12] = state.LastHitRevision;
+        if (state.LatestShieldContact.Revision > _revision)
+        {
+            GameplaySnapshotCodec.WriteShieldContact(_shieldContact, state.LatestShieldContact);
+            _resources[13] = _shieldContactVariant;
+        }
+        else _resources[13] = 0;
+        _revision = state.Revision;
         _row[0] = entity; _row[1] = _configurationEpoch; _row[2] = _effectEpoch;
         _row[3] = configurationChanged ? _configurationVariant : _emptyVariant;
         _row[4] = effectsChanged ? _effectsVariant : _emptyVariant; _row[5] = _resourcesVariant;
@@ -160,10 +167,14 @@ internal sealed class GameplayDeltaState : IDisposable
             var type = i is 1 or 2 or 9 or 10 ? Variant.Type.Float : Variant.Type.Int;
             if (values[i].VariantType != type) return false;
         }
-        update = new(values[0].AsInt64(), values[1].AsDouble(), values[2].AsDouble(), values[3].AsInt64(),
+        using var contactValue = values[13];
+        var revision = values[0].AsInt64();
+        if (!GameplaySnapshotCodec.TryReadShieldContact(contactValue, revision, out var contact)) return false;
+        update = new(revision, values[1].AsDouble(), values[2].AsDouble(), values[3].AsInt64(),
             values[4].AsInt64(), values[5].AsInt64(), depleted, protection, afterburner, values[9].AsDouble())
         {
             ToolEnergyConsumption = values[10].AsDouble(), Hightech = hightech, LastHitRevision = values[12].AsInt64(),
+            LatestShieldContact = contact,
             WeaponReactivationTick = reactivation, AttackPermissions = permissions
         };
         return true;
@@ -175,7 +186,7 @@ internal sealed class GameplayDeltaState : IDisposable
         _configurationVariant.Dispose(); _effectsVariant.Dispose(); _resourcesVariant.Dispose(); _emptyVariant.Dispose();
         _row.Dispose(); _configuration.Dispose(); _effects.Dispose(); _resources.Dispose(); _empty.Dispose();
         _activeBehaviours.Dispose(); _activeConditions.Dispose();
-        _activeCooldowns.Dispose(); _hightech.Dispose();
+        _activeCooldowns.Dispose(); _hightech.Dispose(); _shieldContactVariant.Dispose(); _shieldContact.Dispose();
         foreach (var row in _behaviourRows) row.Dispose();
         foreach (var row in _cooldownRows) row.Dispose();
     }

@@ -9,6 +9,7 @@ internal partial class ShieldFeedback : Sprite2D
     private static readonly StringName Activation = new("activation");
     private static readonly StringName Ripples = new("ripples");
     private static readonly StringName[] Origins = [new("hit_a"), new("hit_b"), new("hit_c"), new("hit_d")];
+    internal static int RippleCapacity => Origins.Length;
     private float _activation = 1;
     private Vector4 _ripples = Vector4.One;
     private int _next;

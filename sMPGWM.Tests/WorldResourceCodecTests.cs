@@ -1,5 +1,5 @@
 using Godot;
-using sMPGWM.Scripts.AsteroidSystem;
+using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.WorldSystem;
@@ -62,6 +62,10 @@ public sealed class WorldResourceCodecTests
         var snapshot = loot.Capture();
         using var packet = WorldResourceCodec.Encode(session, 9, true, 0, 1, snapshot, [], []);
         AssertScalars(packet);
+        using var rows = packet[6].AsGodotArray();
+        using var row = rows[0].AsGodotArray();
+        Assert.That(row[4].VariantType, Is.EqualTo(Variant.Type.Int));
+        Assert.That(row[4].AsInt32(), Is.EqualTo(GameplayDefinitions.Current.Items.GetIndexById("iron_ore")));
         Assert.That(WorldResourceCodec.TryDecode(packet, session, out var decoded), Is.True);
         Assert.That(decoded.Batch, Is.EqualTo(9));
         Assert.That(decoded.Baseline, Is.True);
@@ -72,12 +76,33 @@ public sealed class WorldResourceCodecTests
     }
 
     [Test]
+    public void LootRejectsInvalidIndicesNonResourcesAndOversizedStacks()
+    {
+        using var loot = new WorldLootStore(new ItemStore());
+        Assert.That(loot.Spawn("iron_ore", 1, Vector2.Zero, Vector2.Zero), Is.True);
+        using var packet = WorldResourceCodec.Encode("session", 1, false, 0, 1, loot.Capture(), [], []);
+        using var rows = packet[6].AsGodotArray();
+        using var row = rows[0].AsGodotArray();
+        var items = GameplayDefinitions.Current.Items;
+        foreach (var index in new[] { -1, items.All.Count, items.GetIndexById("laser_mk1") })
+        {
+            row[4] = index;
+            Assert.That(WorldResourceCodec.TryDecode(packet, "session", out _), Is.False, $"Item index {index}");
+        }
+        row[4] = "iron_ore";
+        Assert.That(WorldResourceCodec.TryDecode(packet, "session", out _), Is.False);
+        row[4] = items.GetIndexById("iron_ore");
+        row[5] = items.GetById("iron_ore").StackLimit + 1L;
+        Assert.That(WorldResourceCodec.TryDecode(packet, "session", out _), Is.False);
+    }
+
+    [Test]
     public void BaselineRequiresMatchingSessionValidHeaderAndNoRemovals()
     {
         const string session = "session";
         using var packet = WorldResourceCodec.Encode(session, 1, true, 0, 1, [], [], []);
         Assert.That(WorldResourceCodec.TryDecode(packet, "other", out _), Is.False);
-        foreach (var (index, value) in new[] { (0, WorldResourceCodec.Version + 1), (2, 0), (4, 1) })
+        foreach (var (index, value) in new[] { (0, WorldResourceCodec.Version - 1), (0, WorldResourceCodec.Version + 1), (2, 0), (4, 1) })
         {
             var original = packet[index];
             packet[index] = value;

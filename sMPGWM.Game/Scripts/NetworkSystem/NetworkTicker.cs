@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using sMPGWM.Scripts.GamePlaySystem;
 
 namespace sMPGWM.Scripts.NetworkSystem;
 
@@ -10,7 +11,8 @@ public partial class NetworkTicker : Node
     public override void _PhysicsProcess(double delta)
     {
         _tickNumber++;
-        if (_tickNumber % 2 == 0) HostDelta?.Invoke((float)(delta * 2));
+        if (_tickNumber % SimulationTiming.StepsPerNetworkTick == 0)
+            HostDelta?.Invoke((float)(delta * SimulationTiming.StepsPerNetworkTick));
     }
     public static long GetTicksSinceStart() => _tickNumber;
     public static long GetUncorrectedTick() => _tickNumber;

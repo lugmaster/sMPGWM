@@ -36,7 +36,7 @@ ShipPresentations:
   - [22, 7]
   - [27, 1]
 - Id: fighter_m
-  TexturePath: res://assets/mocks/fighter_128x128V2.png
+  TexturePath: res://assets/mocks/Fighter_128x128V2.png
   ExplosionId: explosion_red
   EngineMode: complex
   EngineIdleId: engine_c_low

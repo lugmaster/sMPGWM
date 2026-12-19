@@ -1,4 +1,5 @@
 using System;
+using Godot;
 using sMPGWM.Scripts.WorldSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using System.Collections.Generic;
@@ -12,31 +13,65 @@ namespace sMPGWM.Scripts.ShipSystem;
 
 public partial class ShipController
 {
-    internal void CaptureGameplaySyncState(ShipGameplaySyncState destination) => ShipRuntime.CaptureSyncState(destination);
+    private ShieldContact _latestShieldContact;
+
+    internal ShieldImpact RecordShieldImpact(int entity, Vector2 localPoint, long previousRevision)
+    {
+        // A fully blocked shield hit changes the gameplay revision without triggering a damage flash.
+        var revision = ShipRuntime.LastHitRevision > previousRevision ? ShipRuntime.LastHitRevision : ShipRuntime.Revision;
+        if (revision <= previousRevision) return new(entity, localPoint);
+        _latestShieldContact = new(revision, localPoint);
+        return new(entity, localPoint) { Revision = revision };
+    }
+
+    internal void CaptureGameplaySyncState(ShipGameplaySyncState destination)
+    {
+        ShipRuntime.CaptureSyncState(destination);
+        destination.LatestShieldContact = _latestShieldContact;
+    }
+
+    private void ConfirmShieldContact(ShieldContact contact)
+    {
+        if (contact.Revision <= _latestShieldContact.Revision) return;
+        _latestShieldContact = contact;
+        ShipPresentation.QueueShieldContact(contact);
+    }
 
     internal bool ApplyGameplaySyncState(GameplaySnapshotEntry entry, bool presentDestruction = true, GameplayCatalogues? definitions = null)
     {
         _suppressDamageEffects = !presentDestruction;
         try
         {
-            return ShipRuntime.Confirm(entry.Revision,
+            var applied = ShipRuntime.Confirm(entry.Revision,
                 entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.Stats, entry.EnergyCurrent,
                 entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline,
                 entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent,
                 entry.InstalledShipConfiguration, entry.Cooldowns, entry.ToolEnergyConsumption,
                 (definitions ?? GameplayDefinitions.Current).AbilityDefinitions, entry.Hightech, entry.LastHitRevision,
                 entry.AttackPermissions, entry.WeaponReactivationTick);
+            if (applied)
+            {
+                _latestShieldContact = entry.LatestShieldContact;
+                if (_suppressDamageEffects) ShipPresentation.IgnoreShieldContactsThrough(entry.Revision);
+                else ShipPresentation.QueueShieldContact(entry.LatestShieldContact, baseline: true);
+            }
+            return applied;
         }
         finally { _suppressDamageEffects = false; }
     }
 
-    internal bool ApplyGameplaySyncState(ShipGameplaySyncState entry, GameplayCatalogues? definitions = null) => ShipRuntime.Confirm(entry.Revision,
-        entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.ResolvedShipStats, entry.EnergyCurrent,
-        entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline,
-        entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent,
-        entry.InstalledShipConfiguration, entry.Cooldowns, entry.ToolEnergyConsumption,
-        (definitions ?? GameplayDefinitions.Current).AbilityDefinitions, entry.Hightech, entry.LastHitRevision,
-        entry.AttackPermissions, entry.WeaponReactivationTick);
+    internal bool ApplyGameplaySyncState(ShipGameplaySyncState entry, GameplayCatalogues? definitions = null)
+    {
+        var applied = ShipRuntime.Confirm(entry.Revision,
+            entry.Current, entry.Behaviours, entry.FactionId, entry.Conditions, entry.ResolvedShipStats, entry.EnergyCurrent,
+            entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline,
+            entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent,
+            entry.InstalledShipConfiguration, entry.Cooldowns, entry.ToolEnergyConsumption,
+            (definitions ?? GameplayDefinitions.Current).AbilityDefinitions, entry.Hightech, entry.LastHitRevision,
+            entry.AttackPermissions, entry.WeaponReactivationTick);
+        if (applied) ConfirmShieldContact(entry.LatestShieldContact);
+        return applied;
+    }
 
     private readonly ShipGameplaySyncState _incomingGameplayState = new();
 
@@ -60,6 +95,7 @@ public partial class ShipController
         state.ToolEnergyConsumption = entry.ToolEnergyConsumption;
         state.Hightech = entry.Hightech;
         state.LastHitRevision = entry.LastHitRevision;
+        state.LatestShieldContact = entry.LatestShieldContact;
         state.AttackPermissions = entry.AttackPermissions;
         state.WeaponReactivationTick = entry.WeaponReactivationTick;
         state.Behaviours.Clear(); state.Conditions.Clear(); state.Cooldowns.Clear();
@@ -79,7 +115,9 @@ public partial class ShipController
         if (update.Revision <= ShipRuntime.Revision) return ShipSyncApplyResult.Stale;
         if (!baselineAvailable) return ShipSyncApplyResult.MissingBaseline;
         if (!CanApplyResourceSyncState(update) || !ShipRuntime.ValidResources(update)) return ShipSyncApplyResult.Invalid;
-        return ShipRuntime.ConfirmResources(update) ? ShipSyncApplyResult.Applied : ShipSyncApplyResult.Stale;
+        if (!ShipRuntime.ConfirmResources(update)) return ShipSyncApplyResult.Stale;
+        ConfirmShieldContact(update.LatestShieldContact);
+        return ShipSyncApplyResult.Applied;
     }
 
     internal MovementSample CaptureMovementSyncState(int peer, long generation, long arrival) =>

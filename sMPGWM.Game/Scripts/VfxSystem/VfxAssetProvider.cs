@@ -7,6 +7,8 @@ namespace sMPGWM.Scripts.VfxSystem;
 
 public sealed class VfxAssetProvider
 {
+    internal const int MaxPoolNodes = 8192;
+    internal int PoolNodeCount { get; }
     private static VfxAssetProvider? _current;
     private readonly Dictionary<string, Resource> _resources = new(StringComparer.Ordinal);
     private readonly Dictionary<SoundEffectDefinition, PreparedSoundEffect> _sounds = new(ReferenceEqualityComparer.Instance);
@@ -23,12 +25,24 @@ public sealed class VfxAssetProvider
         if (_current != null) return;
         var assets = new VfxAssetProvider(data.Explosions.All, data.WeaponPresentations.All, data.ToolPresentations.All);
         foreach (var sound in data.SoundEffects.All) assets.PrepareSound(sound);
+        foreach (var turret in data.TurretPresentations.All) assets.Load<Texture2D>(turret.TexturePath);
         _current = assets;
     }
 
     public VfxAssetProvider(IReadOnlyList<ExplosionDefinition> explosions,
         IReadOnlyList<WeaponPresentationDefinition> presentations, IReadOnlyList<ToolPresentationDefinition> tools)
     {
+        var nodes = ShotPresentationController.ShieldCapacity +
+            (long)explosions.Count * ExplosionPresentationController.CapacityPerAnimation;
+        foreach (var weapon in presentations)
+        {
+            nodes += weapon.MuzzleCapacity;
+            nodes += weapon.Projectile == null ? weapon.TracerCapacity : weapon.ProjectileCapacity;
+            if (weapon.Impact != null) nodes += weapon.ImpactCapacity;
+        }
+        // Every beam has a root and a polygon. Count extra scene children during validation.
+        nodes += 2L * tools.Count * ToolPresentationController.Capacity;
+        ValidateBudget(nodes);
         _weapons = new WeaponPresentationProfile[presentations.Count];
         for (var i = 0; i < _weapons.Length; i++)
         {
@@ -54,7 +68,10 @@ public sealed class VfxAssetProvider
             var definition = tools[i];
             _tools[i] = new(definition, Load<PackedScene>(definition.BeamScenePath), LoadCanvasShader(definition.BeamShaderPath),
                 definition.PulseSound == null ? null : PrepareSound(definition.PulseSound));
+            nodes += (long)(_tools[i].NodesPerBeam - 2) * ToolPresentationController.Capacity;
+            ValidateBudget(nodes);
         }
+        PoolNodeCount = (int)nodes;
         var animations = new PreparedExplosionAnimation[explosions.Count];
         for (var i = 0; i < animations.Length; i++)
         {
@@ -66,9 +83,17 @@ public sealed class VfxAssetProvider
         Explosions = Array.AsReadOnly(animations);
     }
 
+    private static void ValidateBudget(long nodes)
+    {
+        if (nodes > MaxPoolNodes)
+            throw new InvalidOperationException($"Effect pools require at least {nodes} nodes. The session limit is {MaxPoolNodes}. " +
+                "Reduce weapon capacities, beam scene complexity or the number of presentation profiles.");
+    }
+
     public WeaponPresentationProfile GetWeaponProfile(int index) => _weapons[index];
     public ToolPresentationProfile GetToolProfile(int index) => _tools[index];
     public PreparedSoundEffect GetSound(SoundEffectDefinition definition) => _sounds[definition];
+    internal Texture2D GetTurretTexture(TurretPresentationDefinition definition) => (Texture2D)_resources[definition.TexturePath];
 
     private PreparedSoundEffect PrepareSound(SoundEffectDefinition definition)
     {

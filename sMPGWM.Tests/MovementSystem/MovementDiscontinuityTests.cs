@@ -27,7 +27,7 @@ public sealed class MovementDiscontinuityTests
             sample = sample with { Position = new(-600000, -600000), Arrival = 1 };
             if (transition == "revision") sample = sample with { Revision = sample.Revision + 1 };
             if (transition == "generation") sample = sample with { Generation = sample.Generation + 1 };
-            if (transition == "empty_buffer") remote.Remove(1);
+            if (transition == "empty_buffer") remote.Reset(0);
 
             remote.Apply(1, ship, 1, sample, transition == "baseline");
 

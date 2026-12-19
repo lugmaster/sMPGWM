@@ -52,6 +52,9 @@ public class GodotIntegrationTests
     [Category("Graphics")]
     public Task Rendering(string scene) => RunInsideGodot(scene);
 
+    [Test, Explicit("Measure rendered combat and host encoding in an isolated process.")]
+    public Task CombatProfile() => RunInsideGodot("combat-profile");
+
     private static async Task RunInsideGodot(string group, string? fixtures = null)
     {
         using var project = new GodotProject();
@@ -62,6 +65,16 @@ public class GodotIntegrationTests
         var start = fixtures == null
             ? project.StartInfo("--position", "-32000,-32000", "--resolution", "1024x768", "--audio-driver", "Dummy")
             : project.StartInfo("--headless");
+        if (group == "combat-profile")
+        {
+            start.ArgumentList.Add("--rendering-method");
+            start.ArgumentList.Add("forward_plus");
+            if (OperatingSystem.IsWindows())
+            {
+                start.ArgumentList.Add("--rendering-driver");
+                start.ArgumentList.Add("d3d12");
+            }
+        }
         start.ArgumentList.Add("--");
         start.ArgumentList.Add(typeof(GodotTestRunner).Assembly.Location);
         start.ArgumentList.Add(report);
@@ -79,6 +92,8 @@ public class GodotIntegrationTests
             foreach (var test in results.Descendants("test-case"))
                 if ((string?)test.Attribute("result") != "Passed") failures.AppendLine(test.ToString());
             Assert.That(exitCode, Is.Zero, $"{failures}\n{output}");
+            if (results.Root!.Element("measurements") is { } measurements)
+                TestContext.Progress.WriteLine(measurements.Value);
             TestContext.Progress.WriteLine($"Godot {group} passed {results.Root!.Attribute("passed")?.Value} tests.");
         }
         catch (OperationCanceledException)

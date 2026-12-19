@@ -10,17 +10,22 @@ public sealed class ShotReplicationTests
 {
     private const int ProfileCount = 4;
 
-    [Test]
-    public void TurretEventsUseWorldSpaceMuzzlesWithoutShipControl()
+    [TestCase(-5000000000L, 3)]
+    [TestCase(7L, 15)]
+    public void TurretEventsPreserveOwnerMountAndWorldSpaceMuzzle(long owner, int mount)
     {
-        var shot = Shot(Guid.NewGuid()) with { Entity = AcceptedShot.TurretEntity, Generation = 0, Muzzle = 1 };
+        var shot = Shot(Guid.NewGuid()) with { Entity = AcceptedShot.TurretEntity - mount, Generation = owner, Muzzle = 1 };
         var bytes = ShotEventCodec.Encode([shot], ProfileCount);
         var received = new AcceptedShot[1];
         Assert.That(ShotEventCodec.TryDecode(bytes, received, ProfileCount, out var count), Is.True);
         Assert.That(count, Is.EqualTo(1));
         Assert.That(received[0], Is.EqualTo(shot));
-        Assert.That(ShotEventCodec.IsValid(shot with { Entity = -2 }, ProfileCount), Is.False);
-        Assert.That(ShotEventCodec.IsValid(shot with { Generation = 1 }, ProfileCount), Is.False);
+        Assert.That(received[0].TurretIndex, Is.EqualTo(mount));
+        Assert.That(received[0].TurretOwner, Is.EqualTo(owner));
+        Assert.That(ShotEventCodec.IsValid(shot with { Entity = -17 }, ProfileCount), Is.False);
+        Assert.That(ShotEventCodec.IsValid(shot with { Generation = 0 }, ProfileCount), Is.False);
+        Assert.That(ShotEventCodec.IsValid(shot with { Generation = long.MinValue }, ProfileCount), Is.False);
+        Assert.That(ShotEventCodec.IsValid(shot with { Generation = int.MaxValue + 1L }, ProfileCount), Is.False);
         Assert.That(ShotEventCodec.IsValid(shot with { Muzzle = 16 }, ProfileCount), Is.False);
     }
 
@@ -62,7 +67,7 @@ public sealed class ShotReplicationTests
 
     private static AcceptedShot Shot(Guid session, long sequence = 1) => new(session, 10, 123, 2, 1, sequence,
         1, 0, Vector2.Zero, new Vector2(10, 20), Vector2.Up, true, true)
-        { ShieldImpact = new(7, new(-8.5f, 4)) };
+        { ShieldImpact = new(7, new(-8.5f, 4)) { Revision = sequence + 100 } };
 
     [Test]
     public void ExactMaximumBatchPreservesIndependentShieldContactAndFitsBudget()
@@ -71,7 +76,7 @@ public sealed class ShotReplicationTests
         var source = new AcceptedShot[ShotEventCodec.MaxEvents];
         for (var i = 0; i < source.Length; i++) source[i] = Shot(session, i + 1);
         var bytes = ShotEventCodec.Encode(source, ProfileCount);
-        Assert.That(bytes.Length, Is.EqualTo(1187));
+        Assert.That(bytes.Length, Is.EqualTo(1135));
         Assert.That(bytes.Length, Is.LessThanOrEqualTo(ShotEventCodec.MaxBytes));
         var destination = new AcceptedShot[source.Length];
         Assert.That(ShotEventCodec.TryDecode(bytes, destination, ProfileCount, out var count), Is.True);
@@ -111,6 +116,7 @@ public sealed class ShotReplicationTests
         Assert.That(ShotEventCodec.IsValid(shot with { ShieldContact = false }, ProfileCount), Is.False);
         Assert.That(ShotEventCodec.IsValid(shot with { ShieldImpact = new(-1, default) }, ProfileCount), Is.False);
         Assert.That(ShotEventCodec.IsValid(shot with { ShieldImpact = new(7, new(float.NaN, 1)) }, ProfileCount), Is.False);
+        Assert.That(ShotEventCodec.IsValid(shot with { ShieldImpact = shot.ShieldImpact with { Revision = -1 } }, ProfileCount), Is.False);
         Assert.That(ShotEventCodec.IsValid(shot with { ShieldImpact = default }, ProfileCount), Is.True);
         Assert.That(ShotEventCodec.IsValid(shot with { Entity = 0 }, ProfileCount), Is.False);
         Assert.That(ShotEventCodec.IsValid(shot with { Item = ulong.MaxValue }, ProfileCount), Is.False);

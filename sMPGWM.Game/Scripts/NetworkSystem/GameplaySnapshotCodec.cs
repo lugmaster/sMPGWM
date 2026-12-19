@@ -11,7 +11,7 @@ namespace sMPGWM.Scripts.NetworkSystem;
 
 internal static class GameplaySnapshotCodec
 {
-    internal const int FieldCount = 21;
+    internal const int FieldCount = 22;
     internal const int StatCount = 15;
     internal const int BehaviourFields = 12;
     internal const int CasterField = 10;
@@ -81,11 +81,41 @@ internal static class GameplaySnapshotCodec
         var systems = SystemFlags(state.InstalledShipConfiguration);
         using var hightech = new Godot.Collections.Array();
         WriteHightech(hightech, state.Hightech);
+        using var contactValue = EncodeShieldContact(state.LatestShieldContact);
         return new() { entity, state.Revision, state.Current, behaviours,
             state.FactionId, conditions, values, systems, state.EnergyCurrent, state.ConfigurationRevision,
             state.AuthoritativeTick, state.ShieldDowntimeDeadline, ResourceFlags(state), (int)state.AttackPermissions, state.WeaponReactivationTick,
             checked((long)state.InstalledShipConfiguration.BatteryIdentity), state.HealthCurrent, cooldowns, state.ToolEnergyConsumption,
-            hightech, state.LastHitRevision };
+            hightech, state.LastHitRevision, contactValue };
+    }
+
+    // Zero for idle rows, otherwise [contact revision, local x, local y].
+    private static Variant EncodeShieldContact(ShieldContact contact)
+    {
+        if (contact.Revision == 0) return 0;
+        using var row = new Godot.Collections.Array();
+        WriteShieldContact(row, contact);
+        return row;
+    }
+
+    internal static void WriteShieldContact(Godot.Collections.Array row, ShieldContact contact)
+    {
+        if (row.Count == 0) row.Resize(3);
+        row[0] = contact.Revision;
+        row[1] = contact.LocalPoint.X;
+        row[2] = contact.LocalPoint.Y;
+    }
+
+    internal static bool TryReadShieldContact(Variant value, long confirmedRevision, out ShieldContact contact)
+    {
+        contact = default;
+        if (value.VariantType == Variant.Type.Int) return value.AsInt64() == 0;
+        if (value.VariantType != Variant.Type.Array) return false;
+        using var row = value.AsGodotArray();
+        if (row.Count != 3 || row[0].VariantType != Variant.Type.Int || row[1].VariantType != Variant.Type.Float ||
+            row[2].VariantType != Variant.Type.Float || row[0].AsInt64() <= 0) return false;
+        contact = new(row[0].AsInt64(), new(row[1].AsSingle(), row[2].AsSingle()));
+        return contact.IsValidFor(confirmedRevision);
     }
 
     internal static int ResourceFlags(ShipGameplaySyncState state) =>
@@ -269,6 +299,8 @@ internal static class GameplaySnapshotCodec
         if (!TryReadHightech(hightechValue, out var hightech)) return false;
         decoded.Hightech = hightech;
         decoded.LastHitRevision = row[20].AsInt64();
+        using var contactValue = row[21];
+        if (!TryReadShieldContact(contactValue, decoded.Revision, out decoded.LatestShieldContact)) return false;
         decoded.WeaponReactivationTick = reactivation;
         decoded.AttackPermissions = permissions;
         using var cooldownRows = row[17].AsGodotArray();

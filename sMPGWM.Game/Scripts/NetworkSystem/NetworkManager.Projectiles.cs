@@ -9,7 +9,7 @@ namespace sMPGWM.Scripts.NetworkSystem;
 public partial class NetworkManager
 {
     private readonly ProjectileEvent[] _stagedProjectiles = new ProjectileEvent[ProjectilePool.Capacity * 2];
-    private readonly ProjectileEvent[] _decodedProjectiles = new ProjectileEvent[ProjectileEventCodec.MaxTerminals];
+    private readonly ProjectileEvent[] _decodedProjectiles = new ProjectileEvent[ProjectileEventCodec.MaxEvents];
     private readonly ProjectileEventQueue _projectileQueue = new();
     private readonly byte[][] _flightPackets = CreateProjectilePackets(ProjectileEventCodec.MaxFlights, ProjectileEventCodec.FlightBytes);
     private readonly byte[][] _terminalPackets = CreateProjectilePackets(ProjectileEventCodec.MaxTerminals, ProjectileEventCodec.TerminalBytes);

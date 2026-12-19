@@ -1,6 +1,7 @@
 using System;
 using Godot;
 using sMPGWM.Scripts.AudioSystem;
+using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ToolSystem;
 
@@ -15,6 +16,7 @@ public partial class ToolPresentationController : Node2D
     private Guid _session;
     private double _localTick, _remoteTick;
     private bool _initialized;
+    public SoundPoolMetrics AudioMetrics => _sounds?.Metrics ?? default;
     public long CapacityDrops
     {
         get
@@ -60,11 +62,12 @@ public partial class ToolPresentationController : Node2D
         if (now >= pulse.Tick + pulse.DurationTicks ||
             !_sequences.Accept(pulse.Session, pulse.Item, pulse.Sequence, pulse.Tick, (long)now)) return;
         var pool = _pools[pulse.Profile];
-        var effect = pool.Acquire(pulse.Tick / 60d, now / 60, local, pulse.Origin,
-            (pulse.Endpoint - pulse.Origin).Angle(), pulse.DurationTicks / 60d);
+        var seconds = now * SimulationTiming.DeltaSeconds;
+        var effect = pool.Acquire(pulse.Tick * SimulationTiming.DeltaSeconds, seconds, local, pulse.Origin,
+            (pulse.Endpoint - pulse.Origin).Angle(), pulse.DurationTicks * SimulationTiming.DeltaSeconds);
         if (effect == null) return;
         ((ToolBeamEffect)effect.Node).SetPulse(pulse);
-        pool.Refresh(effect, now / 60);
+        pool.Refresh(effect, seconds);
     }
 
     public void Advance(double localTick, double remoteTick)
@@ -72,7 +75,9 @@ public partial class ToolPresentationController : Node2D
         if (!_initialized || !double.IsFinite(localTick) || !double.IsFinite(remoteTick)) return;
         _localTick = Math.Max(_localTick, localTick);
         _remoteTick = Math.Max(_remoteTick, remoteTick);
-        foreach (var pool in _pools) pool.Advance(_localTick / 60, _remoteTick / 60);
+        var localSeconds = _localTick * SimulationTiming.DeltaSeconds;
+        var remoteSeconds = _remoteTick * SimulationTiming.DeltaSeconds;
+        foreach (var pool in _pools) pool.Advance(localSeconds, remoteSeconds);
     }
 
     public void Clear(long cutoff, Guid session)

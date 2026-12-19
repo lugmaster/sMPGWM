@@ -9,7 +9,7 @@ public static class ShotEventCodec
 {
     public const int MaxBytes = 1200;
     public const int HeaderBytes = 17;
-    public const int EventBytes = 78;
+    public const int EventBytes = 86;
     public const int MaxEvents = (MaxBytes - HeaderBytes) / EventBytes;
     public const int MaxProfiles = byte.MaxValue + 1;
 
@@ -44,6 +44,7 @@ public static class ShotEventCodec
             WriteVector(bytes, ref offset, shot.Normal);
             BinaryPrimitives.WriteInt32LittleEndian(bytes[offset..], shot.ShieldImpact.Entity); offset += 4;
             WriteVector(bytes, ref offset, shot.ShieldImpact.LocalPoint);
+            WriteLong(bytes, ref offset, shot.ShieldImpact.Revision);
             bytes[offset++] = (byte)((shot.Hit ? 1 : 0) | (shot.ShieldContact ? 2 : 0));
         }
     }
@@ -71,10 +72,11 @@ public static class ShotEventCodec
             var normal = ReadVector(bytes, ref offset);
             var target = BinaryPrimitives.ReadInt32LittleEndian(bytes[offset..]); offset += 4;
             var point = ReadVector(bytes, ref offset);
+            var revision = ReadLong(bytes, ref offset);
             var flags = bytes[offset++];
             var shot = new AcceptedShot(session, tick, unchecked((ulong)item), entity, generation, sequence,
                 profile, muzzle, origin, endpoint, normal, (flags & 1) != 0, (flags & 2) != 0)
-                { ShieldImpact = new(target, point) };
+                { ShieldImpact = new(target, point) { Revision = revision } };
             if (flags > 3 || !IsValid(shot, profileCount)) return false;
             destination[i] = shot;
         }
@@ -86,7 +88,9 @@ public static class ShotEventCodec
         profileCount is > 0 and <= MaxProfiles && shot.Profile >= 0 && shot.Profile < profileCount &&
         shot.Session != Guid.Empty && shot.Tick >= 0 && shot.Tick <= SnapshotEnvelope.MaxTick &&
         shot.Item is > 0 and <= long.MaxValue &&
-        (shot.IsTurret ? shot.Generation == 0 && shot.Muzzle < VfxSystem.TurretPresentationDefinition.MaxMuzzles :
+        (shot.IsTurret ? shot.TurretIndex < TurretLoadout.MaxTurrets &&
+            shot.TurretOwner is > -long.MaxValue and <= int.MaxValue and not 0 &&
+            shot.Muzzle < VfxSystem.TurretPresentationDefinition.MaxMuzzles :
             shot.Entity > 0 && shot.Generation >= 0 && shot.Generation <= SnapshotEnvelope.MaxTick) &&
         shot.Sequence > 0 && shot.Sequence < long.MaxValue && shot.Muzzle >= 0 &&
         shot.Origin.IsFinite() && shot.Endpoint.IsFinite() && shot.Normal.IsFinite() && (!shot.ShieldContact || shot.Hit) &&

@@ -146,14 +146,14 @@ public partial class NetworkManager
             ShipController? ship = null;
             if (!shot.IsTurret && ResolveNetworkEntity(shot.Entity) is { } entity) GameWorld.Entities.TryGetValue(entity, out ship);
             var timeline = ship?.LocallyControlled == true ? localTick : remoteTick;
-            var unresolved = ship == null && !shot.IsTurret;
-            var expired = shot.Tick <= WeaponBaselineCutoff || (unresolved ? localTick : timeline) - shot.Tick > 30;
-            if (!expired && (unresolved || timeline < shot.Tick)) continue;
+            var expired = shot.Tick <= WeaponBaselineCutoff || timeline - shot.Tick > 30;
+            if (!expired && timeline < shot.Tick) continue;
             _pendingShots[i] = _pendingShots[--_pendingShotCount];
             _pendingShots[_pendingShotCount] = default;
             if (expired) continue;
-            if (shot.IsTurret) ShotReceived?.Invoke(shot, null, timeline);
-            else ship!.ApplyAcceptedShotEvent(shot, timeline, ShotReceived);
+            // The host's world-space shot remains valid after its shooter leaves the topology.
+            if (ship == null) ShotReceived?.Invoke(shot, null, timeline);
+            else ship.ApplyAcceptedShotEvent(shot, timeline, ShotReceived);
         }
     }
 

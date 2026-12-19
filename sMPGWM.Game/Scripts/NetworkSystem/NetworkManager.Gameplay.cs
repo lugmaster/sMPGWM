@@ -97,7 +97,7 @@ public partial class NetworkManager
 
     public void PublishGameplay(long tick)
     {
-        if (!IsHost() || tick % 2 != 0) return;
+        if (!IsHost() || tick % SimulationTiming.StepsPerNetworkTick != 0) return;
         PublishWorldResources();
         PublishAsteroidDiscovery();
         PublishWorldTopology();

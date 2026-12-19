@@ -11,7 +11,7 @@ namespace sMPGWM.Scripts.NetworkSystem;
 
 internal static class WorldResourceCodec
 {
-    internal const int Version = 4, RowsPerChunk = 32, MaxDrops = 16384;
+    internal const int Version = 5, RowsPerChunk = 32, MaxDrops = 16384;
     internal const int MaxChunks = MaxDrops / RowsPerChunk;
     private const int HeaderLength = 9, LootLength = 11, StationLength = 13;
 
@@ -27,7 +27,7 @@ internal static class WorldResourceCodec
             var d = loot[i];
             var item = d.Items.Slots[0]!;
             using var row = new Array { d.Id, checked((long)d.Items.Id.Value), d.Items.Revision,
-                checked((long)item.Id.Value), item.DefinitionId, item.Count,
+                checked((long)item.Id.Value), GameplayDefinitions.Current.Items.GetIndexById(item.DefinitionId), item.Count,
                 d.Position.X, d.Position.Y, d.Drift.X, d.Drift.Y, d.Revision };
             lootRows.Add(row);
         }
@@ -47,7 +47,7 @@ internal static class WorldResourceCodec
     internal static bool TryDecode(Array payload, string expectedSession, out WorldResourcePacket packet)
     {
         packet = null!;
-        if (payload.Count != HeaderLength || !Int(payload[0], 1, Version, out var version) || version != Version ||
+        if (payload.Count != HeaderLength || !Int(payload[0], Version, Version, out _) ||
             payload[1].VariantType != Variant.Type.String || payload[1].AsString() != expectedSession ||
             !Int(payload[2], 1, long.MaxValue - 1, out var batch) || payload[3].VariantType != Variant.Type.Bool ||
             !Int(payload[4], 0, MaxChunks - 1, out var index) || !Int(payload[5], 1, MaxChunks, out var chunks) || index >= chunks ||
@@ -65,15 +65,14 @@ internal static class WorldResourceCodec
         {
             if (lootRows[i].VariantType != Variant.Type.Array) return false;
             using var row = lootRows[i].AsGodotArray();
+            var items = GameplayDefinitions.Current.Items.All;
             if (row.Count != LootLength || !Int(row[0], 1, long.MaxValue - 1, out var id) ||
                 !Int(row[1], 1, long.MaxValue - 1, out var container) || !Int(row[2], 1, long.MaxValue - 1, out var containerRevision) ||
-                !Int(row[3], 1, long.MaxValue - 1, out var itemId) || row[4].VariantType != Variant.Type.String ||
-                row[4].AsString().Length > 128 || !Int(row[5], 1, int.MaxValue, out var quantity) ||
+                !Int(row[3], 1, long.MaxValue - 1, out var itemId) || !Int(row[4], 0, items.Count - 1, out var itemIndex) ||
+                items[(int)itemIndex] is not ResourceItemDefinition definition || !Int(row[5], 1, definition.StackLimit, out var quantity) ||
                 !Number(row[6], out var x) || !Number(row[7], out var y) ||
                 !Number(row[8], out var dx) || !Number(row[9], out var dy) ||
-                !Int(row[10], 1, long.MaxValue - 1, out var revision) ||
-                !GameplayDefinitions.Current.Items.TryGetById(row[4].AsString(), out var definition) ||
-                definition is not ResourceItemDefinition || quantity > definition.StackLimit) return false;
+                !Int(row[10], 1, long.MaxValue - 1, out var revision)) return false;
             var position = new Vector2((float)x, (float)y);
             var drift = new Vector2((float)dx, (float)dy);
             if (!position.IsFinite() || !drift.IsFinite()) return false;

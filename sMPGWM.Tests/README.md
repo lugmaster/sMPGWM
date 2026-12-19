@@ -17,11 +17,19 @@ dotnet test sMPGWM.Tests --filter 'FullyQualifiedName~GodotIntegrationTests.Rend
 
 ## Optional integrations
 
-Run the four local ENet station scenarios or the designer export check separately. The latter requires Python and `tools/gameplay-validation-requirements.txt`. These commands clear the default category filter so NUnit can select explicit cases.
+Run the local ENet station and combat presentation scenarios or the designer export check separately. The latter requires Python and `tools/gameplay-validation-requirements.txt`. These commands clear the default category filter so NUnit can select explicit cases.
 
 ```powershell
 dotnet test sMPGWM.Tests -p:RunSettingsFilePath= --filter 'FullyQualifiedName~StationTransportTests'
 dotnet test sMPGWM.Tests -p:RunSettingsFilePath= --filter 'FullyQualifiedName~DesignerAbilityExportTests'
+```
+
+The presentation transport scenario checks a live shot, then deliberately drops another shot while requesting movement recovery. It verifies the client sees each shield contact once and that the HUD effect expires.
+
+Run the combat profile on its own for timing measurements. The test uses Forward+ with D3D12 on Windows and the dummy audio driver. Ten ship controllers fire a combined 30 shots every four simulation steps alongside four active pirate stations. The report separates initial pool setup, loading draw, engine startup, first volley, frame intervals, turret aim and host encoding. It also reports effect and audio peaks and dropped sounds. The timing covers one rendering process with simulated players. It excludes transport and physical audio output.
+
+```powershell
+dotnet test sMPGWM.Tests -p:RunSettingsFilePath= --filter 'FullyQualifiedName~GodotIntegrationTests.CombatProfile' --logger "console;verbosity=normal"
 ```
 
 ## Python tools

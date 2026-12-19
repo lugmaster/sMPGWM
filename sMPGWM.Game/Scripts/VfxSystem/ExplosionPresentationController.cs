@@ -7,17 +7,21 @@ namespace sMPGWM.Scripts.VfxSystem;
 
 public partial class ExplosionPresentationController : Node2D
 {
-    private readonly Dictionary<ExplosionDefinition, VfxEffectPool> _byDefinition = new(ReferenceEqualityComparer.Instance);
+    internal const int CapacityPerAnimation = 64;
+    private readonly Dictionary<ExplosionDefinition, (VfxEffectPool Pool, PreparedSoundEffect? Sound)> _byDefinition =
+        new(ReferenceEqualityComparer.Instance);
     private VfxEffectPool[] _pools = [];
     private PositionalSoundPool? _sounds;
     private double _time;
     private bool _initialized;
     public int ActiveEffects { get; private set; }
+    public SoundPoolMetrics AudioMetrics => _sounds?.Metrics ?? default;
 
-    public void Initialize(int capacityPerAnimation = 64)
+    public void Initialize(int capacityPerAnimation = CapacityPerAnimation)
     {
         if (_initialized) throw new InvalidOperationException("Explosion presentation is already initialized.");
-        if (capacityPerAnimation <= 0) throw new ArgumentOutOfRangeException(nameof(capacityPerAnimation));
+        if (capacityPerAnimation is <= 0 or > CapacityPerAnimation)
+            throw new ArgumentOutOfRangeException(nameof(capacityPerAnimation));
         var animations = VfxAssetProvider.Current.Explosions;
         _pools = new VfxEffectPool[animations.Count];
         for (var i = 0; i < animations.Count; i++)
@@ -28,25 +32,28 @@ public partial class ExplosionPresentationController : Node2D
                 definition.FrameCount / definition.FramesPerSecond, texture: animation.Texture,
                 explosion: definition, namePrefix: "Explosion" + i + "_", zIndex: 100);
             _pools[i] = pool;
-            _byDefinition.Add(definition, pool);
-            if (animation.Audio is { } sound)
-            {
+            _byDefinition.Add(definition, (pool, animation.Audio));
+            if (animation.Audio != null)
                 _sounds ??= new PositionalSoundPool(this, "ExplosionVoice", AudioSettings.ExplosionsBus);
-                _sounds.Bind(pool, sound);
-            }
         }
         _initialized = true;
         SetProcess(false);
     }
 
-    public EffectPoolMetrics Metrics(ExplosionDefinition definition) => _byDefinition[definition].Metrics;
+    public EffectPoolMetrics Metrics(ExplosionDefinition definition) => _byDefinition[definition].Pool.Metrics;
 
-    public void Play(Vector2 position, ExplosionDefinition? definition)
+    public void Play(Vector2 position, ExplosionDefinition? definition) => Present(position, definition, true);
+
+    // The weapon chooses the shield or hull impact sound.
+    internal void PlayImpact(Vector2 position, ExplosionDefinition definition) => Present(position, definition, false);
+
+    private void Present(Vector2 position, ExplosionDefinition? definition, bool playSound)
     {
         if (!_initialized || definition == null || !IsInsideTree() || !position.IsFinite()) return;
-        if (!_byDefinition.TryGetValue(definition, out var pool))
+        if (!_byDefinition.TryGetValue(definition, out var animation))
             throw new InvalidOperationException("Explosion animation has not been prepared: " + definition.TexturePath);
-        if (pool.Acquire(_time, _time, true, position, 0) == null) return;
+        if (animation.Pool.Acquire(_time, _time, true, position, 0) == null) return;
+        if (playSound && animation.Sound != null) _sounds!.Play(animation.Sound, position);
         ActiveEffects++;
         SetProcess(true);
     }

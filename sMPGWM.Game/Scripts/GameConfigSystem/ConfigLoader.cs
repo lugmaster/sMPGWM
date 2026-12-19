@@ -155,6 +155,7 @@ public partial class ConfigLoader : AbstractSingleton<ConfigLoader>
                     if (section == ConfigSection && key == ReloadConfigOnStartKey) continue;
                     // Verbosity is local diagnostics, not multiplayer gameplay configuration.
                     if (section == "general" && key == "log_level_value") continue;
+                    if (section == "shield" && key == "outline_padding_px") continue;
                     // The host synchronizes generated records; its seed override is a local preference.
                     // The host supplies the session's celestial projection in the universe manifest.
                     if (section == "universe" && key == "celestial_parallax_factor") continue;

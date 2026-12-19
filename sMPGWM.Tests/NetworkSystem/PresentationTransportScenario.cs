@@ -1,0 +1,113 @@
+using Godot;
+using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.WeaponSystem;
+using Session = sMPGWM.Tests.NetworkSystem.TradingTransportScenario.Session;
+
+namespace sMPGWM.Tests.NetworkSystem;
+
+internal static class PresentationTransportScenario
+{
+    internal static async Task Run(Node host, string output, string mode, int port)
+    {
+        using var session = await Session.Start(host, mode != "server", port);
+        var network = session.Network;
+        var world = network.GameWorld;
+        var sync = network.SynchronizationCoordinator!;
+        var shooterFile = Path.Combine(output, "shooter");
+        var ready = Path.Combine(output, "client.ready");
+        var recovering = Path.Combine(output, "client.recovering");
+        var done = Path.Combine(output, "client.done");
+        var point = new Vector2(26, -3);
+        var lostPoint = new Vector2(-21, 7);
+        if (mode == "server")
+        {
+            var player = world.LocalParticipant!.ControlledShip!;
+            var shooter = world.SpawnHostileShip("alien_fighter", player.Position + Vector2.Right * 1500, 0, 2);
+            File.WriteAllText(shooterFile, shooter.EntityId);
+            File.WriteAllText(Path.Combine(output, "server.ready"), "");
+            await session.Until(() => File.Exists(ready), "client sees the moving fighter");
+            var peer = 0;
+            foreach (var id in world.Players.Keys) if (id != 1) peer = id;
+            var target = world.Players[peer].ControlledShip!;
+            ShieldImpact Hit(Vector2 localPoint)
+            {
+                var previous = target.ShipRuntime.Revision;
+                if (target.ShipRuntime.ResolveDamage(2).ShieldDamage <= 0)
+                    throw new InvalidOperationException("The remote player's shield was offline.");
+                return target.RecordShieldImpact(network.GetNetworkEntityIndex(target.EntityId), localPoint, previous);
+            }
+
+            target.ShipRuntime.StartShieldBlock(sync.CompletedTick, 180, .5);
+            var profile = GameplayDefinitions.Current.WeaponPresentations.GetById("laser_standard").Index;
+            network.StageShot(new AcceptedShot(sync.Session, sync.CompletedTick, 123, network.GetNetworkEntityIndex(shooter.EntityId),
+                0, 1, profile, 0, shooter.GlobalPosition, target.ToGlobal(point), Vector2.Right, true, true)
+                { ShieldImpact = Hit(point) });
+            world.DestroyEntity(shooter.EntityId);
+            await session.Until(() => File.Exists(recovering), "client requests movement recovery");
+
+            // Drop this staged shot before publication while leaving reliable gameplay updates intact.
+            network.StageShot(new AcceptedShot(sync.Session, sync.CompletedTick, 124, network.GetNetworkEntityIndex(player.EntityId),
+                world.LocalParticipant!.ControlGeneration, 1, profile, 0, player.GlobalPosition, target.ToGlobal(lostPoint), Vector2.Left, true, true)
+                { ShieldImpact = Hit(lostPoint) });
+            network.ClearShotPresentation(sync.Session, sync.CompletedTick);
+            await session.Until(() => File.Exists(done), "client presentation and expiry");
+            return;
+        }
+
+        var shooterId = File.ReadAllText(shooterFile);
+        var visuals = world.Entities[shooterId].ShipPresentation.Visuals;
+        // A recovery baseline during initial movement prediction clears all pending shots.
+        await session.Until(() => sync.CompletedTick >= network.WeaponBaselineCutoff + 60,
+            "stable movement timeline");
+        await session.Until(() =>
+            visuals.GetNodeOrNull<ColorRect>("Thruster0/Flame") is { Visible: true } flame &&
+            flame.GetInstanceShaderParameter("throttle").AsVector3().X > 0 &&
+            visuals.GetNode<AudioStreamPlayer2D>("EngineCruising").Playing, "remote thruster and engine voice");
+        var ship = world.LocalParticipant!.ControlledShip!;
+        var panel = session.Canvas.GetNode("%PlayerHud/StatsAnchor/PlayerStatsPanel");
+        var grid = panel.GetNode<GridContainer>("%ActiveEffects");
+        var shield = ship.ShipPresentation.Shield;
+        var flash = ship.GetNode<AnimationPlayer>("ShipVisuals/HitFlash");
+        var sawHit = false;
+        var sawRipple = false;
+        var sawHud = false;
+        var sawTint = false;
+        var sawLiveShot = false;
+        var sawLostShot = false;
+        network.ShotReceived += (shot, _, _) =>
+        {
+            sawLiveShot |= shot.Item == 123 && shot.ShieldImpact.LocalPoint == point;
+            sawLostShot |= shot.Item == 124 && shot.ShieldImpact.LocalPoint == lostPoint;
+        };
+        var deadline = Time.GetTicksMsec() + 8000;
+        File.WriteAllText(ready, "");
+        await session.Until(() =>
+        {
+            sawHit |= flash.IsPlaying();
+            sawRipple |= shield.Visible && shield.GetInstanceShaderParameter("hit_a").AsVector2() == point;
+            sawTint |= ship.ShipPresentation.Visuals.Modulate.B > 1;
+            sawHud |= grid.IsVisibleInTree() && grid.GetChildCount() != 0 &&
+                grid.GetChild<Control>(0).TooltipText.StartsWith("Shield Block", StringComparison.Ordinal);
+            if (Time.GetTicksMsec() > deadline)
+                throw new TimeoutException($"Client presentation failed. Shot={sawLiveShot}, hit={sawHit}, ripple={sawRipple}, tint={sawTint}, HUD={sawHud}.");
+            return sawLiveShot && sawHit && sawRipple && sawTint && sawHud && !world.Entities.ContainsKey(shooterId);
+        }, "confirmed flash, shield ripple, block tint and HUD icon");
+
+        var previousHit = ship.ShipRuntime.LastHitRevision;
+        var clears = 0;
+        network.ShotPresentationCleared += _ => clears++;
+        sync.BindingChanged(world.LocalParticipant!.ControllingPeerId);
+        File.WriteAllText(recovering, "");
+        var recoveredRipple = false;
+        await session.Until(() =>
+        {
+            recoveredRipple |= shield.Visible && shield.GetInstanceShaderParameter("hit_b").AsVector2() == lostPoint;
+            return clears >= 2 && recoveredRipple && ship.ShipRuntime.LastHitRevision > previousHit;
+        }, "movement baseline and reliable ripple after a dropped shot");
+        await session.Until(() => !grid.IsVisibleInTree() && !shield.Visible &&
+            ship.ShipPresentation.Visuals.Modulate == Colors.White, "shield block expiry");
+        if (sawLostShot || shield.GetInstanceShaderParameter("hit_c").AsVector2() != Vector2.Zero)
+            throw new InvalidOperationException("The dropped shot arrived or a shield contact was presented twice.");
+        File.WriteAllText(done, "");
+    }
+}

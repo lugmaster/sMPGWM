@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using Godot;
 using sMPGWM.Scripts.ItemSystem;
@@ -19,15 +18,19 @@ internal sealed class TurretVisuals
         for (var i = 0; i < _sprites.Length; i++)
         {
             var presentation = _weapons[i].TurretPresentation!;
-            var texture = ResourceLoader.Load<Texture2D>(presentation.TexturePath)
-                ?? throw new InvalidOperationException("Turret texture unavailable: " + presentation.TexturePath);
             _sprites[i] = new Sprite2D
             {
-                Name = "Turret" + i, Texture = texture, Centered = false, Offset = -presentation.Pivot,
+                Name = "Turret" + i, Texture = VfxAssetProvider.Current.GetTurretTexture(presentation),
+                Centered = false, Offset = -presentation.Pivot,
                 Position = turrets.Points[i], Rotation = turrets.Points[i].Angle()
             };
             parent.AddChild(_sprites[i]);
         }
+    }
+
+    internal void AimShot(int index, float angle)
+    {
+        if ((uint)index < _sprites.Length) _sprites[index].GlobalRotation = angle;
     }
 
     internal void Aim(GameWorld world, int faction)

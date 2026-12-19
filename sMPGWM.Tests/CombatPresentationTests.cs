@@ -61,6 +61,73 @@ public sealed class CombatPresentationTests
     }
 
     [Test]
+    public void PositionalSoundsPreferIdleVoicesBeforeInterruptingOlderSounds()
+    {
+        var parent = new Node2D();
+        ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(parent);
+        try
+        {
+            var pool = new PositionalSoundPool(parent, "Voice", AudioSettings.WeaponsBus);
+            var sound = VfxAssetProvider.Current.GetWeaponProfile(0).FireSound;
+            for (var i = 0; i < PositionalSoundPool.Capacity; i++) pool.Play(sound, Vector2.Zero, 0);
+            pool.Play(sound, Vector2.Up, 14);
+            Assert.That(pool.Drops, Is.EqualTo(1));
+
+            var free = parent.GetNode<AudioStreamPlayer2D>("Voice1");
+            free.Stop();
+            pool.Play(sound, Vector2.Right, 15);
+            Assert.That(parent.GetNode<AudioStreamPlayer2D>("Voice0").GlobalPosition, Is.EqualTo(Vector2.Zero));
+            Assert.That(free.GlobalPosition, Is.EqualTo(Vector2.Right));
+            Assert.That(free.Playing, Is.True);
+
+            pool.Play(sound, Vector2.Down, 15);
+            Assert.That(parent.GetNode<AudioStreamPlayer2D>("Voice2").GlobalPosition, Is.EqualTo(Vector2.Down));
+            Assert.That(pool.Drops, Is.EqualTo(1));
+        }
+        finally { parent.Free(); }
+    }
+
+    [Test]
+    public void DistantVolleyYieldsToNearbySoundAndTracksDropsByRoutedBus()
+    {
+        var viewport = new SubViewport { Size = new(800, 600), AudioListenerEnable2D = true };
+        ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(viewport);
+        try
+        {
+            var listener = new AudioListener2D { Position = new(10400, 20200) };
+            viewport.AddChild(listener);
+            listener.MakeCurrent();
+            var pool = new PositionalSoundPool(viewport, "Voice", AudioSettings.WeaponsBus);
+            var sound = VfxAssetProvider.Current.GetWeaponProfile(0).FireSound;
+            pool.Play(sound, Vector2.Zero, 10);
+            Assert.That(pool.Metrics.Culled, Is.EqualTo(1));
+            Assert.That(pool.Metrics.HighWater, Is.Zero);
+
+            var distant = listener.Position + Vector2.Right * 1400;
+            for (var i = 0; i < PositionalSoundPool.Capacity; i++) pool.Play(sound, distant, 10);
+            pool.Play(sound, listener.Position, 10, AudioSettings.AbilitiesBus);
+            var nearest = viewport.GetNode<AudioStreamPlayer2D>("Voice0");
+            Assert.That(nearest.GlobalPosition, Is.EqualTo(listener.Position));
+            Assert.That(nearest.Bus, Is.EqualTo(AudioSettings.AbilitiesBus));
+            Assert.That(pool.Metrics.HighWater, Is.EqualTo(pool.Metrics.Capacity));
+            Assert.That(pool.Metrics.Preempted, Is.EqualTo(1));
+            Assert.That(pool.Drops, Is.Zero);
+
+            pool.Play(sound, distant, 10);
+            pool.Play(sound, distant, 10, AudioSettings.AbilitiesBus);
+            pool.Play(sound, distant, 10, AudioSettings.ExplosionsBus);
+            pool.Play(sound, distant, 10, AudioSettings.ImpactsBus);
+            Assert.That(pool.Drops, Is.EqualTo(4));
+            Assert.That(pool.Metrics.WeaponsDropped, Is.EqualTo(1));
+            Assert.That(pool.Metrics.AbilitiesDropped, Is.EqualTo(1));
+            Assert.That(pool.Metrics.ExplosionsDropped, Is.EqualTo(1));
+            Assert.That(pool.Metrics.ImpactsDropped, Is.EqualTo(1));
+            Assert.That(nearest.GlobalPosition, Is.EqualTo(listener.Position));
+        }
+        finally { viewport.Free(); }
+    }
+
+    [Test]
     public void ShieldRipplesFollowAcceptedImpactTimingWithoutRepeatingOrReplacingProjectileEffects()
     {
         var session = Guid.NewGuid();
@@ -69,11 +136,11 @@ public sealed class CombatPresentationTests
         effects.ShieldHit += hits.Add;
         try
         {
-            var shot = Shot(session) with { ShieldImpact = new(7, new(-10, 5)) };
+            var shot = Shot(session) with { ShieldImpact = new(7, new(-10, 5)) { Revision = 100 } };
             var impact = Flight(session) with
             {
                 Tick = 12, Item = 2, Kind = ProjectileEventKind.Impact, Normal = Vector2.Up,
-                ShieldContact = true, ShieldImpact = new(9, new(5, -15))
+                ShieldContact = true, ShieldImpact = new(9, new(5, -15)) { Revision = 101 }
             };
             effects.Enqueue(shot);
             effects.Enqueue(shot);
@@ -588,6 +655,7 @@ public sealed class CombatPresentationTests
             effects.Advance(120);
             Assert.That(effects.ImpactMetrics(profile).Active, Is.EqualTo(1));
             Assert.That(effects.ShieldMetrics.Active, Is.Zero);
+            Assert.That(effects.GetNode<AudioStreamPlayer2D>("ImpactVoice0").Stream, Is.Null);
             effects.Clear(120, session);
             effects.EnqueueProjectile(flight with { Tick = 125, Kind = ProjectileEventKind.Expire });
             effects.EnqueueProjectile(flight with { Tick = 123 });

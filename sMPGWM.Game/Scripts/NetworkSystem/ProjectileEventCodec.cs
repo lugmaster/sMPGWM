@@ -6,9 +6,10 @@ namespace sMPGWM.Scripts.NetworkSystem;
 
 public static class ProjectileEventCodec
 {
-    public const int HeaderBytes = 25, FlightBytes = 66, TerminalBytes = 67;
+    public const int HeaderBytes = 25, FlightBytes = 66, TerminalBytes = 75;
     public const int MaxFlights = (1200 - HeaderBytes) / FlightBytes;
     public const int MaxTerminals = (1200 - HeaderBytes) / TerminalBytes;
+    public const int MaxEvents = MaxFlights > MaxTerminals ? MaxFlights : MaxTerminals;
     public const long Live = -1;
 
     internal static bool IsFlight(ProjectileEventKind kind) =>
@@ -64,6 +65,7 @@ public static class ProjectileEventCodec
             {
                 writer.Vector(value.Position); writer.Vector(value.Normal);
                 writer.Int(value.ShieldImpact.Entity); writer.Vector(value.ShieldImpact.LocalPoint);
+                writer.Long(value.ShieldImpact.Revision);
                 writer.Byte((byte)(value.ShieldContact ? 1 : 0));
             }
         }
@@ -97,7 +99,7 @@ public static class ProjectileEventCodec
             else
             {
                 var position = reader.Vector(); var normal = reader.Vector();
-                var impact = new ShieldImpact(reader.Int(), reader.Vector());
+                var impact = new ShieldImpact(reader.Int(), reader.Vector()) { Revision = reader.Long() };
                 var shield = reader.Byte();
                 if (shield > 1) return false;
                 value = new(session, tick, item, sequence, entity, generation, 0, profile, default, default, 0,

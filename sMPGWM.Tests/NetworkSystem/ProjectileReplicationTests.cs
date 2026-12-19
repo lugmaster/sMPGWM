@@ -16,10 +16,10 @@ public sealed class ProjectileReplicationTests
 
     private static ProjectileEvent End(Guid session, long sequence = 1) =>
         new(session, 121, 11, sequence, 23, 12, 0, 2, default, default, 0, new(275, 6), Vector2.Left,
-            true, ProjectileEventKind.Impact) { ShieldImpact = new(19, new(-26, 3.25f)) };
+            true, ProjectileEventKind.Impact) { ShieldImpact = new(19, new(-26, 3.25f)) { Revision = sequence + 200 } };
 
     [TestCase(true, 1147)]
-    [TestCase(false, 1164)]
+    [TestCase(false, 1150)]
     public void FullBatchesFitTheRealtimeBudgetAndRejectPartialOrMalformedRows(bool launch, int length)
     {
         var session = Guid.NewGuid();
@@ -61,6 +61,7 @@ public sealed class ProjectileReplicationTests
             flight with { DurationTicks = -1 }, flight with { ShieldContact = true },
             flight with { ShieldImpact = hit.ShieldImpact }, hit with { ShieldContact = false },
             hit with { ShieldImpact = new(0, Vector2.One) }, hit with { ShieldImpact = new(1, new(0, float.NaN)) },
+            hit with { ShieldImpact = hit.ShieldImpact with { Revision = -1 } },
             hit with { Normal = default }, hit with { Position = new(float.PositiveInfinity, 0) },
             hit with { Kind = ProjectileEventKind.Expire, Normal = default }
         }) Assert.That(ProjectileEventCodec.IsValid(value, Profiles), Is.False, value.ToString());
@@ -203,7 +204,7 @@ public sealed class ProjectileReplicationTests
         var count = players * 3;
         var launches = new ProjectileEvent[count];
         var impacts = new ProjectileEvent[count];
-        var decoded = new ProjectileEvent[ProjectileEventCodec.MaxTerminals];
+        var decoded = new ProjectileEvent[ProjectileEventCodec.MaxEvents];
         var queue = new ProjectileEventQueue();
         queue.Clear(session, 0);
         var delivered = 0;

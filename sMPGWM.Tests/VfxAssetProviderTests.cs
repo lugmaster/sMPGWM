@@ -8,9 +8,34 @@ namespace sMPGWM.Tests;
 public sealed class VfxAssetProviderTests
 {
     [Test]
+    public void AggregateLimitCountsOnlyActiveRolesAndIncludesBeamChildrenShieldArcsAndExplosions()
+    {
+        var data = GameplayDefinitions.Current;
+        var weapon = data.WeaponPresentations.GetById("smg_standard") with
+        {
+            MuzzleCapacity = 512, TracerCapacity = 512, ImpactCapacity = 512
+        };
+        WeaponPresentationDefinition[] profiles = [weapon, weapon, weapon, weapon, weapon with { ImpactCapacity = 256 }];
+        VfxAssetProvider Prepare() => new([data.Explosions.All[0]], profiles, [data.ToolPresentations.All[0]]);
+        Assert.That(Prepare().PoolNodeCount, Is.EqualTo(VfxAssetProvider.MaxPoolNodes));
+        profiles[^1] = profiles[^1] with { ImpactCapacity = 257 };
+        var error = Assert.Throws<InvalidOperationException>(() => Prepare());
+        Assert.That(error!.Message, Does.Contain("8193").And.Contain("8192"));
+
+        var assets = VfxAssetProvider.Current;
+        Assert.That(assets.PoolNodeCount, Is.EqualTo(3360));
+    }
+
+    [Test]
     public void StartupPreparesEveryAuthoredExplosionAndWeaponProfile()
     {
         var provider = VfxAssetProvider.Current;
+        foreach (var turret in GameplayDefinitions.Current.TurretPresentations.All)
+        {
+            var texture = provider.GetTurretTexture(turret);
+            Assert.That(texture.ResourcePath, Is.EqualTo(turret.TexturePath));
+            Assert.That(provider.GetTurretTexture(turret), Is.SameAs(texture));
+        }
         foreach (var sound in GameplayDefinitions.Current.SoundEffects.All)
         {
             var prepared = provider.GetSound(sound);
@@ -48,7 +73,7 @@ public sealed class VfxAssetProviderTests
         {
             var profile = provider.GetToolProfile(index);
             Assert.That(profile.Beam.ResourcePath, Is.EqualTo(tools[index].BeamScenePath));
-            Assert.That(profile.Shader.ResourcePath, Is.EqualTo(tools[index].BeamShaderPath));
+            Assert.That(profile.Material.Shader.ResourcePath, Is.EqualTo(tools[index].BeamShaderPath));
             var sound = tools[index].PulseSound;
             Assert.That(profile.Audio, Is.SameAs(sound == null ? null : provider.GetSound(sound)));
         }

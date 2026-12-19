@@ -12,19 +12,30 @@ public partial class WeaponPresentationBinding : Node
 
     public void Initialize(NetworkManager network, ShotPresentationController effects)
     {
+        // Apply confirmed shots after the coordinator interpolates ships and aims idle turrets.
+        ProcessPriority = 1;
         _network = network;
         _effects = effects;
+        effects.TurretFired += AimTurret;
         effects.ShieldHit += RippleShield;
         network.ShotReceived += Receive;
         network.ProjectileReceived += ReceiveProjectile;
         network.ShotPresentationCleared += Clear;
     }
 
+    private void AimTurret(long owner, int mount, float angle)
+    {
+        var world = _network.GameWorld;
+        if (owner < 0) world.StationPool?.AimShot(-owner, mount, angle);
+        else if (_network.ResolveNetworkEntity((int)owner) is { } id && world.Entities.TryGetValue(id, out var ship))
+            ship.ShipPresentation.Turrets?.AimShot(mount, angle);
+    }
+
     private void RippleShield(ShieldImpact impact)
     {
         if (_network.ResolveNetworkEntity(impact.Entity) is { } id &&
             _network.GameWorld.Entities.TryGetValue(id, out var ship))
-            ship.ShipPresentation.RippleShield(impact.LocalPoint);
+            ship.ShipPresentation.PresentShieldContact(new(impact.Revision, impact.LocalPoint));
     }
 
     private void Receive(AcceptedShot shot, ShipController? ship, double tick)
@@ -37,18 +48,17 @@ public partial class WeaponPresentationBinding : Node
 
     private void Clear(long cutoff) => _effects.Clear(cutoff, _network.SynchronizationCoordinator?.Session ?? default);
 
-    private void Advance()
+    public override void _Process(double delta)
     {
         if (_network.SynchronizationCoordinator is not { } synchronization) return;
-        var fraction = _network.IsHost() ? Engine.GetPhysicsInterpolationFraction() : 0;
-        _effects.Advance(synchronization.WeaponLocalPresentationTick + fraction, synchronization.PresentationTick + fraction);
+        var (local, remote) = synchronization.EffectPresentationTicks;
+        _effects.Advance(local, remote);
     }
-
-    public override void _Process(double delta) => Advance();
 
     public override void _ExitTree()
     {
         if (_network == null) return;
+        _effects.TurretFired -= AimTurret;
         _effects.ShieldHit -= RippleShield;
         _network.ShotReceived -= Receive;
         _network.ProjectileReceived -= ReceiveProjectile;

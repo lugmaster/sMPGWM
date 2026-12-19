@@ -3,7 +3,6 @@ using Godot;
 using sMPGWM.Scripts.MovementSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ShipSystem;
-using sMPGWM.Scripts.VfxSystem;
 
 namespace sMPGWM.Tests;
 
@@ -33,8 +32,7 @@ public static class ThrusterRenderingTests
                 viewport.AddChild(ship);
                 var visuals = ship.ShipPresentation;
                 visuals.Visuals.Scale = Vector2.One * 2;
-                var engine = new EngineFeedback(visuals.Visuals, visuals.Sprite.Texture.GetSize(), definition);
-                engine.Update(state, maneuver, .3, true);
+                visuals.Engine.Update(state, maneuver, .3, true);
                 // Compare the states at the same point in the flame's flicker.
                 visuals.Visuals.GetNode<ColorRect>("Thruster0/Flame").SetInstanceShaderParameter("phase", 0f);
                 visuals.Visuals.GetNode<ColorRect>("Thruster1/Flame").SetInstanceShaderParameter("phase", 1f);

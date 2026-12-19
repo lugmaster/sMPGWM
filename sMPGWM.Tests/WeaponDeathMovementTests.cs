@@ -30,7 +30,7 @@ public sealed class WeaponDeathMovementTests
             Assert.That(ship.ShipInputState.Direction, Is.EqualTo(Vector2.Zero));
             Assert.That(ship.MovementEnabled, Is.False);
             presentation.Apply(1, ship, 1, alive with { Position = position + Vector2.One * 100 }, false);
-            presentation.Render(1, 10, world.Players);
+            presentation.RenderEntities(1, 10, world.Entities);
             ship.Simulate(1d / 60);
             Assert.That(ship.GlobalPosition, Is.EqualTo(position));
             Assert.That(ship.ShipPresentation.Position, Is.EqualTo(position));

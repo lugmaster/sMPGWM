@@ -9,7 +9,9 @@ public readonly record struct AcceptedShot(Guid Session, long Tick, ulong Item, 
 {
     internal ShieldImpact ShieldImpact { get; init; }
 
-    // Turrets provide a world-space muzzle independent of a ship's fixed weapon fixtures.
+    // Negative entity slots identify turrets. Their generation slot holds a ship index or negated station ID.
     public const int TurretEntity = -1;
-    public bool IsTurret => Entity == TurretEntity;
+    public bool IsTurret => Entity < 0;
+    internal int TurretIndex => TurretEntity - Entity;
+    internal long TurretOwner => Generation;
 }

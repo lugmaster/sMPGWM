@@ -9,6 +9,7 @@ public sealed partial class ShipRuntime
         var dead = !IsAlive;
         return update.Revision > 0 && update.ConfigurationRevision > 0 && update.Tick >= 0 && update.ShieldDeadline >= 0 &&
             update.LastHitRevision >= LastHitRevision && update.LastHitRevision <= update.Revision &&
+            update.LatestShieldContact.IsValidFor(update.Revision) &&
             ValidWeaponSettings(update.AttackPermissions, update.WeaponReactivationTick) &&
             ShieldSystem.ShieldSystem.IsValid(update.Shield, ResolvedShipStats.ShieldCapacity, update.ShieldDeadline) &&
             EnergySystem.EnergySystem.IsValid(update.Energy, ResolvedShipStats.EnergyStorage) &&

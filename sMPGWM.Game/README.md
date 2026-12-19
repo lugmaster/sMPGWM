@@ -118,6 +118,8 @@ Set `TurretPoints` on a ship or station presentation and assign one item from [t
 
 Each turret tracks the nearest living, uncloaked hostile ship in range. The host resolves shots using the weapon's cadence, energy cost and hitscan collision rules. The pirate station mounts four `laser_turret_mk1` items. Their `TurretPresentationId` selects the sprite, pivot and muzzle offsets in [turret_presentations.yml](assets/game_data/entities/turret_presentations.yml). The `gun_tower` pivot at `[11, 16]` lies between the four center pixels of the rotating base. Its muzzle offsets are relative to that pivot. The weapon's `PresentationId` selects muzzle, tracer and impact effects in [weapon_presentations.yml](assets/game_data/entities/weapon_presentations.yml).
 
+Idle turret tracking uses displayed positions. On the firing frame the host and clients use the accepted shot direction for that mount, including weapon spread. Shots identify the firing ship or station and the mount index.
+
 Stations start with a full `EnergyStorage` reserve. Each second, the pirate station produces 60 energy, spends 10 on base consumption and spends 5 per mounted turret. The remaining 30 charges the shared reserve up to 100. Each laser pulse costs another 2 energy. Sustained fire from all four lasers draws 40 per second, so the battery drains and turrets must wait for enough charge to fire.
 
 ### Music and volume
@@ -144,6 +146,8 @@ Set `ExplosionId` on a ship or station presentation to choose a row in [explosio
 Omit `SoundId` for a silent animation or `ExplosionId` to disable both destruction effects. Station presentations, explosion definitions and sound effects use local overrides under `user://config/gameplay/`.
 
 Each sound group has a unique `Id` and a list of Godot resources in `SoundPaths`. The game loads each resource once at startup and plays it through positional audio players. Groups with several recordings skip the last clip on each play. Optional `PitchScales` work the same way for pitch. The SMG and heavy cannon each have one recording and use `[0.96, 1, 1.04]` to vary their shots.
+
+Each positional one-shot pool has 24 voices. Sounds at least 1,600 pixels from the listener are culled. When the pool fills, a nearer sound can replace a voice in a more distant 400-pixel band. Sounds in the same band prefer idle voices. Weapon and impact voices in that band can be reused after 15 ticks. Pool metrics report peaks, culling, preemptions and dropped cues by audio bus.
 
 The `ShipSounds` section assigns `ShieldDownId`, `ShieldRechargeId`, `ShieldUpId` and `WeaponSystemToggleId`. Ship and station shields repeat the recharge sound during downtime. Shield recovery, destruction or removal stops it. Weapon systems play the toggle sound on both activation and deactivation.
 
@@ -192,7 +196,7 @@ Each weapon or tool uses its own `PresentationId` to select a profile in [weapon
 | `WeaponPresentations` | Light, medium and heavy weapons, automatic turrets and `Weapon` in `enemies.yml` | `FireSoundId`, `MetalImpactSoundId`, `ShieldImpactSoundId`, `Muzzle`, `Tracer` or `Projectile`, `Impact` or `ImpactExplosionId` |
 | `ToolPresentations` | Mining and repairing lasers | `BeamScenePath`, `BeamShaderPath`, optional `PulseSoundId` |
 
-The host's contact result selects the shield or metal sound, including the hit that drains the last shield charge. Rockets and heavy cannons assign the same group to both fields. The rocket's `explosion_cremation` animation omits `SoundId` so the weapon plays the impact sound only once.
+The host's contact result selects the shield or metal sound, including the hit that drains the last shield charge. Rockets and heavy cannons assign the same group to both fields. An `ImpactExplosionId` contributes only the animation to a weapon hit. Its own `SoundId` still plays when that explosion is used for ship or station destruction.
 
 Every weapon sprite uses the same settings. For example, the `heavy_canon_standard` profile uses this block for its 352×32 projectile sheet.
 
@@ -213,9 +217,13 @@ Projectile:
 
 Optional profile fields `MuzzleShaderPath`, `TracerShaderPath`, `ProjectileShaderPath` and `ImpactShaderPath` select a `canvas_item` shader for the matching sprite. Use `MuzzleCapacity`, `TracerCapacity`, `ProjectileCapacity` and `ImpactCapacity` to set the number of simultaneous effects for each role in the profile.
 
-The shared `shader` tool profile uses a `ToolBeamEffect` scene with a `Polygon2D` child named `Beam`. The shader receives the pulse's progress from 0 to 1 in the `phase` uniform. `MiningColor` and `RepairingColor` supply RGB tints with each channel between 0 and 1.
+The shared `shader` tool profile uses a `ToolBeamEffect` scene with a `Polygon2D` child named `Beam`. Declare `instance uniform float phase` in the beam shader. Each pulse advances from 0 to 1 independently while all beams in the profile share a material. `MiningColor` and `RepairingColor` supply RGB tints with each channel between 0 and 1.
 
 For local overrides, set `reload_config_on_start` to `false` and edit `user://config/gameplay/weapon_presentations.yml`. Restart the game to load changes. Multiplayer peers need matching YAML and schemas. Each collection supports up to 256 profiles because events carry the row index in one byte.
+
+Startup rejects catalogues requiring more than **8,192 pooled visual nodes**. Count the muzzle, tracer or projectile, and optional impact sprite capacities for each weapon profile. Add 320 shield arcs, 64 sprites per explosion and 192 copies of each beam scene including all its children. The bundled definitions use 3,360 nodes across 3,168 effect slots. The limit covers visual nodes. Texture sizes and audio memory vary independently.
+
+During loading, an offscreen viewport draws the ship, shield, thruster, weapon, explosion and beam samples once while the camera settles. It uses shared materials and leaves live effects and sound playback untouched. Beams and weapons use the same local and remote presentation clocks.
 
 ### Enemy ships
 
@@ -425,7 +433,7 @@ The shield briefly lights up in a clockwise sweep when protection comes online. 
 
 Set `outline_padding_px` in the `[shield]` section of [config.cfg](config/config.cfg) to an integer from 0 to 32. The default is 10 sprite pixels. At startup the game expands the opaque silhouette and merges overlapping regions into a single outline. This setting only affects rendering. Collision geometry and weapon range stay unchanged.
 
-**Synced: Yes.** The host advances shield resources during the 60 Hz gameplay simulation. Changed shield charge, capacity, protection availability, recovery timing, and relevant ship stats are included in reliable gameplay snapshots on the 30 Hz network cadence. Clients apply the host's confirmed state for their shield displays. Joining players receive the current shield state during initial synchronization.
+**Synced: Yes.** The host advances shield resources during the 60 Hz gameplay simulation. Changed shield charge, capacity, protection availability, recovery timing and relevant ship stats are included in reliable gameplay updates at 30 Hz. The latest direct shield contact in each update carries a revision and a ship-local point. Clients use it to recover the ripple if a shot is lost, and suppress duplicate contacts from the live shot and reliable update. Joining players receive the current shield state without replaying old hits. Earlier contacts in the same interval, individual tracers and tool pulses can still be lost.
 
 **Responsibilities during Initialization Phase:** Establish each ship's shield resource and derive its capacity, recharge time, and downtime from equipment and modifiers. Newly initialized ships start with full shields at their initial capacity, although protection still depends on power availability. In-memory session restoration recovers shield charge and recovery timing with the ship's state. Joining clients apply the host's initial shield state before gameplay becomes ready.
 

@@ -94,7 +94,7 @@ internal sealed class TestSessionContext : IDisposable
             if (station.Definition.Id != stationType) continue;
             ship.GlobalPosition = station.Position;
             Assert.That(network.RequestStationPermission(station.Id), Is.True);
-            ship.GlobalPosition = station.GetHubPosition(ship.Docking.HubIndex);
+            ship.Teleport(station.GetHubPosition(ship.Docking.HubIndex), ship.GlobalRotation, Vector2.Zero);
             Assert.That(network.RequestStationLanding(), Is.True);
             tick = ship.Docking.LandingStartTick + StationDockingRules.LandingDurationTicks;
             world.StepStationDocking(new(tick));
