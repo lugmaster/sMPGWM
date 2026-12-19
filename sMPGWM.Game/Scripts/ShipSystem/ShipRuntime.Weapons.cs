@@ -65,6 +65,7 @@ public sealed partial class ShipRuntime
             for (var i = 0; i < slots.Count; i++)
                 slots[i]?.WeaponRuntimeState?.ReloadFully(resetCooldown: false);
         Revision = revision;
+        if (IsCloaked) EndCloak(tick);
         PublishChanges();
         return true;
     }

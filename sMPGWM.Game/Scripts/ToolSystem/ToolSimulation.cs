@@ -40,8 +40,7 @@ public sealed class ToolSimulation(GameWorld world) : IDisposable
             if ((ship.SelectedTools & required) == 0) continue;
             if (required == ToolSelection.Mining) mining = !mining;
             else repair = !repair;
-            if (mining || repair) runtime.Decloak(tick);
-            UpdateDemand(ship, mining, repair);
+            UpdateDemand(ship, mining, repair, tick);
         }
         foreach (var ship in world.Ships)
         {
@@ -52,12 +51,12 @@ public sealed class ToolSimulation(GameWorld world) : IDisposable
             {
                 var mining = runtime.MiningActive && (ship.SelectedTools & ToolSelection.Mining) != 0;
                 var repair = runtime.RepairActive && (ship.SelectedTools & ToolSelection.Repair) != 0;
-                if (mining != runtime.MiningActive || repair != runtime.RepairActive) UpdateDemand(ship, mining, repair);
+                if (mining != runtime.MiningActive || repair != runtime.RepairActive) UpdateDemand(ship, mining, repair, tick);
             }
         }
     }
 
-    private static void UpdateDemand(ShipController ship, bool mining, bool repair)
+    private static void UpdateDemand(ShipController ship, bool mining, bool repair, long tick)
     {
         var slots = ship.EquipmentController.EquipmentSnapshot.Slots;
         var demand = 0d;
@@ -71,7 +70,7 @@ public sealed class ToolSimulation(GameWorld world) : IDisposable
             else continue;
             demand += tool.EnergyPerSec;
         }
-        ship.ShipRuntime.SetTools(hasMining, hasRepair, demand);
+        ship.ShipRuntime.SetTools(hasMining, hasRepair, demand, activationTick: tick);
     }
 
     public void Step(long tick, Func<int, bool> ready)

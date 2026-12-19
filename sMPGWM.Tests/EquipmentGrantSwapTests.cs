@@ -2,6 +2,9 @@ using sMPGWM.Scripts.GameplayDataSystem;
 using Godot;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.LoadoutSystem;
+using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Tests.Support;
 using sMPGWM.Scripts.WorldSystem;
 using GameWorld = sMPGWM.Scripts.WorldSystem.GameWorld;
 
@@ -10,6 +13,34 @@ namespace sMPGWM.Tests;
 [Category("Godot")]
 public sealed class EquipmentGrantSwapTests
 {
+    [Test]
+    public void ChangingInstalledEquipmentDuringGraceRevealsShipAndStartsDeviceCooldown()
+    {
+        using var context = new TestWorldContext(new StartLoadout());
+        var world = context.GameWorld;
+        world.ApproveSpawn(1, PlayerStartupData.Create());
+        var ship = world.Players[1].ControlledShip!;
+        var equipment = ship.EquipmentController;
+        var runtime = ship.ShipRuntime;
+        var device = ItemFixture.Place(world.ItemStore, equipment.ItemContainer,
+            equipment.FindSlot("hightech_slot_1"), "cloaking_device");
+        runtime.AdvanceResources(0);
+        runtime.StartCloak("cloak", 1, 40, 360, (long)device.Id.Value, device);
+
+        var slot = equipment.FindSlot("weapon_1");
+        var weapon = equipment.EquipmentSnapshot.Slots[slot]!;
+        Assert.That(equipment.SetWeaponGroups(slot, weapon.Id, equipment.Revision, false, true), Is.EqualTo(TransferResult.Success));
+        Assert.That(runtime.IsCloaked, Is.True);
+        var transfer = new TransferRequest(0, ItemCellAddress.Equipment("weapon_1"), weapon.Id, ItemCellAddress.Inventory(0),
+            null, ship.InventoryController.Revision, equipment.Revision);
+        Assert.That(world.Players[1].Transfer(transfer with { EquipmentRevision = 0 }, 2), Is.EqualTo(TransferResult.StaleRevision));
+        Assert.That(runtime.IsCloaked, Is.True);
+        Assert.That(world.Players[1].Transfer(transfer, 3), Is.EqualTo(TransferResult.Success));
+        Assert.That(runtime.IsCloaked, Is.False);
+        Assert.That(device.CooldownDeadlineTicks[0], Is.EqualTo(363));
+        Assert.That(runtime.Deadline("cloak", (long)device.Id.Value), Is.EqualTo(363));
+    }
+
     [Test]
     public void SwappingGrantBearingSlotsRetainsBothSources()
     {

@@ -55,10 +55,16 @@ public partial class ShipController
         if (!ReferenceEquals(inventory.ItemStore, equipment.ItemStore) ||
             !ItemCellResolver.TryResolve(request.Source, inventory, equipment, out var from) ||
             !ItemCellResolver.TryResolve(request.Destination, inventory, equipment, out var to)) return TransferResult.InvalidLocation;
-        if (request.RuntimeSlot.HasValue)
-            return request.TransferRuntime(inventory.ItemStore, from, to, tick, true);
-        return inventory.ItemStore.TransferItem(request.SourceEntity, from, to,
-            request.Source.InventoryAddress.HasValue ? request.InventoryRevision : request.EquipmentRevision,
-            request.Destination.InventoryAddress.HasValue ? request.InventoryRevision : request.EquipmentRevision, request.DestinationEntity, quantity: request.Quantity);
+        // Transfers commit before the ship advances to this simulation tick.
+        _equipmentTransferTick = tick;
+        try
+        {
+            if (request.RuntimeSlot.HasValue)
+                return request.TransferRuntime(inventory.ItemStore, from, to, tick, true);
+            return inventory.ItemStore.TransferItem(request.SourceEntity, from, to,
+                request.Source.InventoryAddress.HasValue ? request.InventoryRevision : request.EquipmentRevision,
+                request.Destination.InventoryAddress.HasValue ? request.InventoryRevision : request.EquipmentRevision, request.DestinationEntity, quantity: request.Quantity);
+        }
+        finally { _equipmentTransferTick = 0; }
     }
 }

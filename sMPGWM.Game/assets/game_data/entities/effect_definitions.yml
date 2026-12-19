@@ -137,7 +137,7 @@ EffectDefinitions:
   PresentationId: emp_ball
 - Id: cloak
   DisplayName: Cloak
-  Description: "Hide from hostile targeting and drop shields. Activate again to decloak."
+  Description: "Hide from hostile targeting. Shields and afterburner shut off. Using weapons, abilities, tools or equipment reveals you. Hits reveal you after 1.5 s. Activate again to decloak."
   Kind: Cloak
   EnergyPerSec: 40
 - Id: shieldBlock

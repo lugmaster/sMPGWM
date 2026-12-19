@@ -22,8 +22,7 @@ public static class GameConfig
     public static int ConnectionTimeout { get; private set; }
     /// <summary>Automatic player respawn delay, in milliseconds.</summary>
     public static double RespawnInterval { get; private set; } = 90000;
-    public static double CloakDamageFraction { get; private set; } = .10;
-    public static int CloakDamageWindowTicks { get; private set; } = SimulationTiming.StepsPerSecond / 2;
+    public static long CloakDamageGraceTicks { get; private set; } = SimulationTiming.MillisecondsToTicks(1500);
     public static int ShieldOutlinePadding { get; private set; } = 10;
     public static long WeaponIdleReloadDelayTicks { get; private set; } = 2 * SimulationTiming.StepsPerSecond;
     public static long WeaponReactivationCooldownTicks { get; private set; } = SimulationTiming.StepsPerSecond;
@@ -63,8 +62,7 @@ public static class GameConfig
             RespawnInterval = GetConfigValue("general", "respawn_interval").AsDouble();
             if (!double.IsFinite(RespawnInterval) || RespawnInterval <= 0 || RespawnInterval > 86400000)
                 throw new InvalidOperationException("respawn_interval must be greater than 0 and at most 86400000 milliseconds.");
-            (CloakDamageFraction, CloakDamageWindowTicks) = ParseCloakDamage(
-                GetConfigValue("cloak", "damage_percent").AsDouble(), GetConfigValue("cloak", "damage_window_ms").AsDouble());
+            CloakDamageGraceTicks = ParseCloakDamageGrace(GetConfigValue("cloak", "damage_grace_ms").AsDouble());
             var padding = GetConfigValue("shield", "outline_padding_px");
             if (padding.VariantType != Variant.Type.Int || padding.AsInt64() is < 0 or > 32)
                 throw new InvalidOperationException("[shield] outline_padding_px must be an integer within 0..32.");
@@ -122,13 +120,11 @@ public static class GameConfig
         return error;
     }
 
-    internal static (double Fraction, int WindowTicks) ParseCloakDamage(double percent, double milliseconds)
+    internal static long ParseCloakDamageGrace(double milliseconds)
     {
-        if (!double.IsFinite(percent) || percent <= 0 || percent > 100)
-            throw new InvalidOperationException("[cloak] damage_percent must be greater than 0 and at most 100.");
-        if (!double.IsFinite(milliseconds) || milliseconds < 1 || milliseconds > 60000)
-            throw new InvalidOperationException("[cloak] damage_window_ms must be within 1..60000.");
-        return (percent / 100, checked((int)SimulationTiming.MillisecondsToTicks(milliseconds)));
+        if (!double.IsFinite(milliseconds) || milliseconds < 0 || milliseconds > 60000)
+            throw new InvalidOperationException("[cloak] damage_grace_ms must be within 0..60000.");
+        return SimulationTiming.MillisecondsToTicks(milliseconds);
     }
 
     internal static float ParseCelestialParallaxPercent(double value)

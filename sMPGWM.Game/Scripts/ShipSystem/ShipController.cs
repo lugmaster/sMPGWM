@@ -143,7 +143,7 @@ public partial class ShipController : CharacterBody2D
     }
     private ShipInputState _input;
     private (bool Thrusting, bool Afterburning) RequestedThrust =>
-        MovementPhysics.ResolveThrust(_input, !ShipRuntime.IsEnemy);
+        MovementPhysics.ResolveThrust(_input, ShipRuntime.AllowsAfterburner);
     public FlightState FlightState { get; private set; }
     internal byte BelowMaxSpeedTicks { get; private set; }
     private ShipPresentation? _presentation;

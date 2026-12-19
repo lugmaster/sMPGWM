@@ -202,6 +202,8 @@ Each enemy has one built-in hitscan weapon that alternates between the fixture p
 
 The bundled fighter fires 15 laser pulses per second for 2.8 damage and 2 energy each. Shield recharge and downtime use milliseconds.
 
+Fighters wait 250 ms before firing at a new target. They aim at the position they saw 15 physics steps ago, giving players time to strafe out of the line of fire. Losing or switching targets resets this delay. Fighters immediately stop tracking cloaked ships and ignore their radar blips.
+
 ```yaml
 AbilityIds:
   - ability: shieldCapacityBoost
@@ -299,7 +301,11 @@ Player ships start with empty energy storage. Enemy ships and stations start ful
 
 Open **Ship Management** and drag equipment from cargo to a compatible cell. The Ship tab includes two high-tech slots. Each accepts a different module type. Drag an equipped active module or shield generator to the hotbar to assign its ability.
 
-The Cloaking Device turns off the shield and adds 40 energy per second while active. Toggle it again to decloak. Firing, using a tool or ability, landing, exhausting the battery or taking enough hull damage also breaks cloak. Shield recharge starts from zero immediately. Allies retain support targeting. Hostiles can still hit the ship and may see a radar blip every two seconds.
+The Cloaking Device drops shields, stops active tools and draws 40 extra energy per second. Normal thrust and steering still work. The afterburner key has no effect until the cloak ends. Allies can still target the ship for support. Hostile players with radar in range see a brief blip every two seconds.
+
+Hits still damage the hull. For the first 1,500 ms after activation, the ship stays cloaked through nonlethal hits. After that, the first damaging hit reveals it. The `damage_grace_ms` setting under `[cloak]` in `config/config.cfg` controls this interval.
+
+Firing, switching weapon power, using an ability or tool, or changing installed equipment reveals the ship immediately, even during the grace period. Toggling the device again, landing or exhausting the battery also ends cloak. Shield recharge resumes from zero.
 
 The Shield Blocker requires an operational shield and cuts incoming damage by 70% for 300 ms, including damage that reaches the hull. The Short Range Teleporter previews the destination and range. Click an empty location to jump, or cancel with right-click or Escape. A blocked or out-of-range destination costs no energy or cooldown.
 

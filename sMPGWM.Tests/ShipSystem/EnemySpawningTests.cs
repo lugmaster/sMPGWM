@@ -12,6 +12,44 @@ namespace sMPGWM.Tests.ShipSystem;
 [Category("Godot")]
 public class EnemySpawningTests
 {
+    [TestCase(-6)]
+    [TestCase(6)]
+    public void AgentFireAndTrackingLagStrafingTargetsByAQuarterSecond(int strafePerTick)
+    {
+        using var host = new TestWorldContext();
+        using var abilities = new AbilityRuntime(GameplayTestData.Load());
+        var world = host.GameWorld;
+        world.ApproveSpawn(1, new("fighter"));
+        var target = world.Players[1].ControlledShip!;
+        var enemy = world.AgentSpawner.Spawn("alien_fighter", Vector2.Zero, 0, 2);
+        target.GlobalPosition = new(400, 0);
+        var delay = SimulationTiming.MillisecondsToTicks(250);
+        for (var tick = 0; tick < delay; tick++)
+        {
+            enemy.Agent!.Step(world, abilities, tick);
+            Assert.That(enemy.ShipInputState.FireMask, Is.Zero);
+        }
+        enemy.Agent!.Step(world, abilities, delay);
+        Assert.That(enemy.ShipInputState.FireMask, Is.EqualTo(1));
+
+        for (var tick = 1; tick <= delay; tick++)
+        {
+            target.GlobalPosition += new Vector2(0, strafePerTick);
+            enemy.Agent.Step(world, abilities, delay + tick);
+            Assert.That(enemy.ShipInputState.AimAngle, Is.Zero);
+            Assert.That(enemy.ShipInputState.FireMask, Is.EqualTo(1));
+        }
+
+        using var resumed = new TestWorldContext();
+        resumed.GameWorld.RestoreState(world.CaptureState(2 * delay, 0));
+        var restored = resumed.GameWorld.Entities[enemy.EntityId];
+        for (var tick = 1; tick <= delay; tick++)
+        {
+            restored.Agent!.Step(resumed.GameWorld, abilities, 2 * delay + tick);
+            Assert.That(restored.ShipInputState.AimAngle, Is.EqualTo(new Vector2(400, tick * strafePerTick).Angle()));
+        }
+    }
+
     [Test]
     public void AlienFighterUsesItsMassClassForSteeringAndPatrolBraking()
     {

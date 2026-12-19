@@ -6,7 +6,7 @@ Items:
   Tier: 1
   CategoryId: hightech_slot
   Icon: IconsTwo.Lorc.CloakDagger
-  Description: "Conceals the ship from hostile targeting and suppresses shields. Drains extra energy while active."
+  Description: "Conceals the ship from hostile targeting, disables shields and afterburner, and draws extra energy. Hits still damage the hull."
   Mass: 15
   EnergyConsumption: 5
   Abilities:

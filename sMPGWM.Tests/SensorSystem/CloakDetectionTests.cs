@@ -17,7 +17,7 @@ namespace sMPGWM.Tests.SensorSystem;
 public sealed class CloakDetectionTests
 {
     [Test]
-    public void HostilesLoseLocksButReceiveFixedRadarSamplesAndAlliesKeepSupportTargeting()
+    public void HostilePlayersLoseLocksButReceiveFixedRadarSamplesAndAlliesKeepSupportTargeting()
     {
         using var context = new TestWorldContext(new StartLoadout());
         var world = context.GameWorld;
@@ -67,7 +67,7 @@ public sealed class CloakDetectionTests
             var restoredTarget = restored.GameWorld.Players[2].ControlledShip!;
             Assert.That(restoredTarget.CloakPing, Is.EqualTo(target.CloakPing));
             Assert.That(restoredTarget.ShipRuntime.Hightech, Is.EqualTo(target.ShipRuntime.Hightech));
-            Assert.That(restoredTarget.ShipRuntime.CaptureState().CloakDamage, Has.Count.EqualTo(1));
+            Assert.That(restoredTarget.ShipRuntime.Health.Current, Is.EqualTo(target.ShipRuntime.Health.Current));
         }
         target.AdvanceResources(new SimulationStep(1 + CloakRadarSample.Duration));
         sensors.Refresh();
@@ -138,14 +138,18 @@ public sealed class CloakDetectionTests
         tools.QueueToggle(1, player.ControlGeneration, equipment.Revision - 1, slot, (long)laser.Id.Value);
         tools.PrepareEnergy(2, _ => true);
         Assert.That(ship.ShipRuntime.IsCloaked, Is.True);
+        var changes = 0;
+        ship.ShipRuntime.Changed += () => changes++;
         tools.QueueToggle(1, player.ControlGeneration, equipment.Revision, slot, (long)laser.Id.Value);
         tools.PrepareEnergy(3, _ => true);
+        Assert.That(changes, Is.EqualTo(1));
         Assert.That(ship.ShipRuntime.IsCloaked, Is.False);
         Assert.That(ship.ShipRuntime.MiningActive, Is.True);
+        Assert.That(ship.ShipRuntime.Deadline("cloak", 1), Is.EqualTo(363));
     }
 
     [Test]
-    public void AgentsFireOnlyAfterTwoStationarySamplesAndStopWhenTheShipMoves()
+    public void AgentsDropCloakedTargetsAndIgnoreRepeatedStationaryRadarPings()
     {
         using var context = new TestWorldContext(new StartLoadout());
         var world = context.GameWorld;
@@ -153,30 +157,31 @@ public sealed class CloakDetectionTests
         var target = world.Players[1].ControlledShip!;
         var enemy = world.AgentSpawner.Spawn("alien_fighter", Vector2.Zero, 0, 2);
         using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
-        target.GlobalPosition = new Vector2(200, 0);
-        target.AdvanceResources(new SimulationStep(0));
-        target.ShipRuntime.StartCloak("cloak", 1, 40, 360, 1, null);
-        void Step(long tick)
-        {
-            target.AdvanceResources(new SimulationStep(tick));
-            enemy.Agent!.Step(world, abilities, tick);
-        }
-        Step(1);
-        Assert.That(enemy.ShipInputState.FireMask, Is.Zero);
-        Step(2);
-        Assert.That(enemy.ShipInputState.FireMask, Is.Zero);
-        Step(1 + CloakRadarSample.Interval);
-        Assert.That(enemy.ShipInputState.FireMask, Is.EqualTo(1));
-        target.Velocity = new Vector2(0, 100);
         target.GlobalPosition = new Vector2(0, 200);
-        Step(2 + CloakRadarSample.Interval);
-        Assert.That(enemy.ShipInputState.FireMask, Is.Zero);
-        Assert.That(enemy.ShipInputState.AimAngle, Is.Zero);
-        target.Velocity = Vector2.Zero;
         enemy.GlobalRotation = Mathf.Pi / 2;
-        Step(1 + 2 * CloakRadarSample.Interval);
+        target.AdvanceResources(new SimulationStep(0));
+        enemy.Agent!.Step(world, abilities, 0);
+        enemy.Agent.Step(world, abilities, 30);
+        Assert.That(enemy.ShipInputState.FireMask, Is.EqualTo(1));
+
+        const long start = 31;
+        target.ShipRuntime.StartCloak("cloak", start, 40, 360, 1, null);
+        for (var i = 0; i < 3; i++)
+        {
+            var tick = start + i * CloakRadarSample.Interval;
+            target.AdvanceResources(new SimulationStep(tick));
+            Assert.That(target.CloakPing?.Position, Is.EqualTo(target.GlobalPosition));
+            enemy.Agent.Step(world, abilities, tick);
+            Assert.That(enemy.ShipInputState.FireMask, Is.Zero);
+            Assert.That(enemy.ShipInputState.AimAngle, Is.Zero);
+            Assert.That(enemy.ShipInputState.Direction.Rotated(enemy.GlobalRotation).X, Is.EqualTo(1).Within(.0001));
+        }
+
+        var reveal = start + 2 * CloakRadarSample.Interval + 1;
+        target.ShipRuntime.Decloak(reveal);
+        enemy.Agent.Step(world, abilities, reveal);
         Assert.That(enemy.ShipInputState.FireMask, Is.Zero);
-        Step(1 + 3 * CloakRadarSample.Interval);
+        enemy.Agent.Step(world, abilities, reveal + 30);
         Assert.That(enemy.ShipInputState.FireMask, Is.EqualTo(1));
     }
 }

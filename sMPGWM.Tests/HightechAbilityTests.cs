@@ -34,6 +34,19 @@ public sealed class HightechAbilityTests
     }
 
     [Test]
+    public void AcceptedAbilityRevealsCasterDuringDamageGrace()
+    {
+        using var abilities = new AbilityRuntime(GameplayTestData.Load());
+        using var ship = ShipRuntimeFixture.WithCombatSystems();
+        var context = new AbilityActivationContext(ship, ship, 0);
+        Charge(ship);
+        Assert.That(abilities.Cast("cloak", context, 401), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(abilities.Cast("energyProductionSurge", context, 402), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(ship.IsCloaked, Is.False);
+        Assert.That(ship.Deadline("cloak", 1), Is.EqualTo(762));
+    }
+
+    [Test]
     public void BlockRequiresPowerAndShieldsAndChargesOnlyOnce()
     {
         using var abilities = new AbilityRuntime(GameplayTestData.Load());

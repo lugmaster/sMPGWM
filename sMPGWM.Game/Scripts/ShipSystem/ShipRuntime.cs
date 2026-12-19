@@ -5,6 +5,7 @@ using Godot;
 using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.CombatSystem;
 using sMPGWM.Scripts.ConditionSystem;
+using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.StatSystem;
 
@@ -39,6 +40,7 @@ public sealed partial class ShipRuntime : IDisposable
     public ResolvedShipStats ResolvedShipStats => _stats.ResolvedShipStats;
     public bool EnergyDepleted => _energySystem.Depleted;
     public bool AfterburnerActive { get; private set; }
+    internal bool AllowsAfterburner => !IsEnemy && !IsCloaked;
     public double EnergyConsumption => ResolvedShipStats.GetEnergyConsumption(AfterburnerActive) + ToolEnergyConsumption + _hightech.CloakEnergyConsumption;
     internal bool IsDisrupted => _conditions.Contains("disrupted");
     public bool PoweredSystemsAvailable => IsAlive && !EnergyDepleted && !IsDisrupted;
@@ -105,7 +107,6 @@ public sealed partial class ShipRuntime : IDisposable
                 CloakAbilityId = _cloakAbilityId,
                 CloakOwner = _cloakOwner,
                 CloakCooldownTicks = _cloakCooldownTicks,
-                CloakDamage = CaptureDamageWindow(),
                 Cooldowns = CaptureCooldowns(),
                 StatSources = Array.AsReadOnly(_stats.CaptureSources(includeEffects: false)) };
     }
@@ -266,7 +267,7 @@ public sealed partial class ShipRuntime : IDisposable
     public void SetAfterburner(bool active)
     {
         if (_disposed) return;
-        active &= !IsEnemy && IsAlive && InstalledShipConfiguration.HasEngine;
+        active &= AllowsAfterburner && IsAlive && InstalledShipConfiguration.HasEngine;
         if (AfterburnerActive == active) return;
         ValidateReloadCancellation();
         var beforeMovement = MovementAvailable;
@@ -417,7 +418,7 @@ public sealed partial class ShipRuntime : IDisposable
         var revision = checked(Revision + 1);
         var configurationRevision = dies ? checked(ConfigurationRevision + 1) : ConfigurationRevision;
         _healthSystem.Install(current);
-        if (dies) EnterDeath(configurationRevision);
+        if (dies) EnterDeath(configurationRevision, AuthoritativeTick);
         Revision = revision;
         PublishChanges();
         return true;
@@ -427,9 +428,9 @@ public sealed partial class ShipRuntime : IDisposable
 
     public DamageResult ResolveDamage(double amount) => ResolveDamage(DamageRequest.Neutral(amount));
 
-    public DamageResult ResolveDamage(DamageRequest request) => ResolveDamage(request, true);
+    public DamageResult ResolveDamage(DamageRequest request) => ResolveDamage(request, AuthoritativeTick);
 
-    private DamageResult ResolveDamage(DamageRequest request, bool publish)
+    internal DamageResult ResolveDamage(DamageRequest request, long tick, bool publish = true)
     {
         if (!request.IsValid) throw new ArgumentOutOfRangeException(nameof(request));
         if (StationProtectionAvailable) return new(0, 0, true, false);
@@ -456,8 +457,12 @@ public sealed partial class ShipRuntime : IDisposable
         var configurationRevision = dies ? checked(ConfigurationRevision + 1) : ConfigurationRevision;
         if (absorbed > 0) ChangeShield(_shieldSystem.Current - absorbed);
         _healthSystem.Install(health);
-        if (dies) EnterDeath(configurationRevision);
-        else if (IsCloaked && healthDamage > 0) RecordCloakDamage(healthDamage);
+        if (dies) EnterDeath(configurationRevision, tick);
+        else if (IsCloaked && remaining > 0 && tick - _hightech.CloakStartTick >= GameConfig.CloakDamageGraceTicks)
+        {
+            EndCloak(tick);
+            RefreshPower();
+        }
         Revision = revision;
         if (absorbed > 0 || healthDamage > 0) LastHitRevision = revision;
         if (publish) PublishChanges();
@@ -499,9 +504,9 @@ public sealed partial class ShipRuntime : IDisposable
         PublishChanges();
     }
 
-    private void EnterDeath(long configurationRevision)
+    private void EnterDeath(long configurationRevision, long tick)
     {
-        if (IsCloaked) EndCloak(AuthoritativeTick);
+        if (IsCloaked) EndCloak(tick);
         InstallHightech(default);
         _conditions.Add("dead");
         AfterburnerActive = false;
@@ -676,7 +681,7 @@ public sealed partial class ShipRuntime : IDisposable
             behaviours.Count > MaxBehaviours || factionId < 0 || conditions.Count > MaxConditions ||
             afterburnerActive && !configuration.HasEngine ||
             !double.IsFinite(toolEnergyConsumption) || toolEnergyConsumption < 0 ||
-            !hightech.IsValid(authoritativeTick, dead, energyCurrent, current, shieldDowntimeDeadline, toolEnergyConsumption) ||
+            !hightech.IsValid(authoritativeTick, dead, energyCurrent, current, shieldDowntimeDeadline, toolEnergyConsumption, afterburnerActive) ||
             energyDepleted != EnergySystem.EnergySystem.IsDepleted(energyCurrent, stats.EnergyProduction,
                 stats.GetEnergyConsumption(afterburnerActive) + toolEnergyConsumption + hightech.CloakEnergyConsumption) ||
             shieldProtectionAvailable != ShieldSystem.ShieldSystem.ProtectionAvailable(configuration.HasShieldGenerator, !dead && !energyDepleted && !shieldsDisabled, current, authoritativeTick, shieldDowntimeDeadline))
@@ -698,7 +703,6 @@ public sealed partial class ShipRuntime : IDisposable
         if (_disposed) return;
         _disposed = true;
         _hightech = default;
-        _cloakDamage = Array.Empty<CloakDamageSample>();
         _stats.Clear();
         _stats.Confirm(default, default);
         _shieldSystem.Install(0, 0);

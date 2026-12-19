@@ -1,7 +1,5 @@
 using System;
-using System.Collections.Generic;
 using sMPGWM.Scripts.AbilitySystem;
-using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 
 namespace sMPGWM.Scripts.ShipSystem;
@@ -13,9 +11,6 @@ public sealed partial class ShipRuntime
     private long _cloakCooldownTicks;
     private long _cloakOwner;
     private ItemSystem.ItemEntity? _cloakItem;
-    private CloakDamageSample[] _cloakDamage = Array.Empty<CloakDamageSample>();
-    private int _firstHit, _hitCount;
-    private double _damageTaken;
 
     public HightechState Hightech => _hightech with { MiningActive = MiningActive, RepairActive = RepairActive };
     public bool IsCloaked => _hightech.IsCloaked;
@@ -31,12 +26,12 @@ public sealed partial class ShipRuntime
         _cloakOwner = owner;
         _cloakItem = item;
         AuthoritativeTick = tick;
-        ShutDownTools();
+        SetTools(false, false, 0, publish: false);
+        AfterburnerActive = false;
         _shieldSystem.Install(0, 0);
         _hightech = _hightech with { CloakStartTick = tick, CloakEnergyConsumption = extraDemand };
         _cloakAbilityId = abilityId;
         _cloakCooldownTicks = cooldownTicks;
-        ResetDamageWindow();
         RefreshPower();
         Revision = checked(Revision + 1);
         PublishChanges();
@@ -62,8 +57,6 @@ public sealed partial class ShipRuntime
         _hightech = _hightech with { CloakStartTick = 0, CloakEnergyConsumption = 0 };
         _cloakAbilityId = "";
         _cloakCooldownTicks = 0;
-        _firstHit = _hitCount = 0;
-        _damageTaken = 0;
     }
 
     internal void StartShieldBlock(long tick, long durationTicks, double reduction)
@@ -89,62 +82,14 @@ public sealed partial class ShipRuntime
         ApplyReplicaTools(hightech.MiningActive, hightech.RepairActive);
     }
 
-    private void ResetDamageWindow()
-    {
-        if (_cloakDamage.Length != GameConfig.CloakDamageWindowTicks)
-            _cloakDamage = new CloakDamageSample[GameConfig.CloakDamageWindowTicks];
-        _firstHit = _hitCount = 0;
-        _damageTaken = 0;
-    }
-
-    private void DiscardExpiredDamage(long tick)
-    {
-        while (_hitCount > 0 && _cloakDamage[_firstHit].Tick <= tick - _cloakDamage.Length)
-        {
-            _damageTaken -= _cloakDamage[_firstHit].Damage;
-            _firstHit = (_firstHit + 1) % _cloakDamage.Length;
-            _hitCount--;
-        }
-        if (_hitCount == 0) _damageTaken = 0;
-    }
-
-    private void RecordCloakDamage(double damage)
-    {
-        DiscardExpiredDamage(AuthoritativeTick);
-        var index = (_firstHit + _hitCount) % _cloakDamage.Length;
-        var last = (index + _cloakDamage.Length - 1) % _cloakDamage.Length;
-        if (_hitCount > 0 && _cloakDamage[last].Tick == AuthoritativeTick)
-            _cloakDamage[last] = new(AuthoritativeTick, _cloakDamage[last].Damage + damage);
-        else
-        {
-            _cloakDamage[index] = new(AuthoritativeTick, damage);
-            _hitCount++;
-        }
-        _damageTaken += damage;
-        if (_damageTaken < ResolvedShipStats.HealthCapacity * GameConfig.CloakDamageFraction) return;
-        EndCloak(AuthoritativeTick);
-        RefreshPower();
-    }
-
-    private IReadOnlyList<CloakDamageSample> CaptureDamageWindow()
-    {
-        DiscardExpiredDamage(AuthoritativeTick);
-        if (_hitCount == 0) return Array.Empty<CloakDamageSample>();
-        var samples = new CloakDamageSample[_hitCount];
-        for (var i = 0; i < samples.Length; i++)
-            samples[i] = _cloakDamage[(_firstHit + i) % _cloakDamage.Length];
-        return Array.AsReadOnly(samples);
-    }
-
     private void RestoreHightech(ShipRuntimeState state, bool dead, GameplayCatalogues definitions)
     {
         var hightech = state.Hightech;
         if (!hightech.IsValid(state.AuthoritativeTick, dead, state.EnergyCurrent, state.ShieldCurrent,
-                state.ShieldDowntimeDeadline, state.ToolEnergyConsumption) ||
-            state.CloakDamage == null || state.CloakDamage.Count > GameConfig.CloakDamageWindowTicks ||
+                state.ShieldDowntimeDeadline, state.ToolEnergyConsumption, state.AfterburnerActive) ||
             state.CloakCooldownTicks < 0 || state.CloakCooldownTicks > long.MaxValue - state.AuthoritativeTick ||
             hightech.IsCloaked != (state.CloakOwner > 0) || !hightech.IsCloaked && state.CloakCooldownTicks != 0 ||
-            !hightech.IsCloaked && (state.CloakDamage.Count > 0 || state.CloakAbilityId != "") ||
+            !hightech.IsCloaked && state.CloakAbilityId != "" ||
             IsEnemy && hightech != default)
             throw new ArgumentException("Invalid restored high-tech state.");
         if (hightech.IsCloaked)
@@ -156,17 +101,6 @@ public sealed partial class ShipRuntime
                 throw new ArgumentException("Missing cooldown capacity for cloak.");
             foreach (var cooldown in state.Cooldowns)
                 if (cooldown.AbilityId == state.CloakAbilityId && cooldown.Owner == state.CloakOwner) throw new ArgumentException("Cloak cannot be on cooldown while active.");
-            ResetDamageWindow();
-            var previous = Math.Max(hightech.CloakStartTick - 1, state.AuthoritativeTick - _cloakDamage.Length);
-            foreach (var sample in state.CloakDamage)
-            {
-                if (sample.Tick <= previous || sample.Tick > state.AuthoritativeTick ||
-                    !double.IsFinite(sample.Damage) || sample.Damage <= 0 || !double.IsFinite(_damageTaken + sample.Damage))
-                    throw new ArgumentException("Invalid restored cloak damage.");
-                _cloakDamage[_hitCount++] = sample;
-                _damageTaken += sample.Damage;
-                previous = sample.Tick;
-            }
         }
         _cloakOwner = state.CloakOwner;
         if (hightech.IsCloaked && _coordinatedEquipment != null)

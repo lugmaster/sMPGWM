@@ -37,7 +37,7 @@ public sealed partial class ShipRuntime
         SetTools(mining, repair, demand, publish: false);
     }
 
-    internal void SetTools(bool mining, bool repair, double demand, bool publish = true)
+    internal void SetTools(bool mining, bool repair, double demand, bool publish = true, long? activationTick = null)
     {
         if (!double.IsFinite(demand) || demand < 0) throw new ArgumentOutOfRangeException(nameof(demand));
         if (_disposed) return;
@@ -49,6 +49,7 @@ public sealed partial class ShipRuntime
         if (ToolEnergyConsumption == demand && MiningActive == mining && RepairActive == repair) return;
         ValidateReloadCancellation();
         var movement = MovementAvailable;
+        if (IsCloaked && (mining || repair)) EndCloak(activationTick ?? AuthoritativeTick);
         ApplyReplicaTools(mining, repair);
         ToolEnergyConsumption = demand;
         RefreshPower();

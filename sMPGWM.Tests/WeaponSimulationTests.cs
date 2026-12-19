@@ -1396,6 +1396,43 @@ public sealed class WeaponSimulationTests
         finally { world.Clear(); world.Free(); PhysicsServer2D.FreeRid(shape); }
     }
 
+    [TestCase(-1)]
+    [TestCase(1)]
+    public void StrafingDodgesEnemyLaserUntilTheFighterCatchesUp(int direction)
+    {
+        using var context = new TestWorldContext(new StartLoadout());
+        var world = context.GameWorld;
+        world.ApproveSpawn(1, new("fighter"));
+        var target = world.Players[1].ControlledShip!;
+        var origin = new Vector2(10000, 10000);
+        var enemy = world.AgentSpawner.Spawn("alien_fighter", origin, 0, 2);
+        using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, abilities);
+        var shots = new List<AcceptedShot>();
+        Configure(weapons, shots.Add);
+        var shape = PhysicsServer2D.CircleShapeCreate();
+        try
+        {
+            PhysicsServer2D.ShapeSetData(shape, 30f);
+            PhysicsServer2D.BodySetMode(target.GetRid(), PhysicsServer2D.BodyMode.Static);
+            PhysicsServer2D.BodyAddShape(target.GetRid(), shape);
+            for (var tick = 0; tick <= 32; tick++)
+            {
+                target.GlobalPosition = origin + new Vector2(200, direction * 6 * Math.Min(tick, 15));
+                target.ForceUpdateTransform();
+                PhysicsServer2D.BodySetState(target.GetRid(), PhysicsServer2D.BodyState.Transform, target.GlobalTransform);
+                enemy.Agent!.Step(world, abilities, tick);
+                enemy.Simulate(new SimulationStep(tick));
+                weapons.Step(tick, _ => false);
+            }
+            Assert.That(shots.Count, Is.GreaterThan(1));
+            Assert.That(shots[0].Tick, Is.EqualTo(15));
+            Assert.That(shots[0].Hit, Is.False);
+            Assert.That(shots[^1].Hit, Is.True);
+        }
+        finally { PhysicsServer2D.FreeRid(shape); }
+    }
+
     [Test]
     public void EnemyLaserCadenceAndShotIdentitySurviveWorldRestorationWithoutItems()
     {

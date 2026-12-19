@@ -26,7 +26,8 @@ public sealed partial class ShipRuntime
         return _stats.Preview(EquipmentStats(definition, equipment, slots, WeaponSystemsEnabled), InstalledShipConfiguration.FromEquipment(slots)).Mass;
     }
 
-    internal Action PrepareEquipmentChange(ShipDefinition definition, EquipmentController equipment, ItemEntity?[] slots, bool authoritative)
+    internal Action PrepareEquipmentChange(ShipDefinition definition, EquipmentController equipment, ItemEntity?[] slots,
+        bool authoritative, long transferTick = 0)
     {
         var stats = authoritative ? EquipmentStats(definition, equipment, slots, WeaponSystemsEnabled) : default;
         var configuration = authoritative ? InstalledShipConfiguration.FromEquipment(slots) : default;
@@ -55,18 +56,17 @@ public sealed partial class ShipRuntime
             _stats.SetWeaponEquipment(authoritative ? slots : null);
             _coordinatedEquipment = authoritative ? equipment : null;
             _equipmentDefinition = authoritative ? definition : null;
+            if (authoritative && IsCloaked)
+            {
+                _cloakItem = FindProvider(slots, _cloakAbilityId, _cloakOwner, out _) ?? _cloakItem;
+                if (!_abilityEquipment.AsSpan().SequenceEqual(slots)) EndCloak(Math.Max(AuthoritativeTick, transferTick));
+            }
             _abilityEquipment = slots;
             if (!authoritative) return;
             if (reactivation != WeaponReactivationTick)
             {
                 WeaponReactivationTick = reactivation;
                 Revision++;
-            }
-            if (IsCloaked)
-            {
-                var provider = FindProvider(slots, _cloakAbilityId, _cloakOwner, out _);
-                if (provider == null) EndCloak(AuthoritativeTick);
-                else _cloakItem = provider;
             }
             // Detached providers carry their own deadlines in the inventory snapshot.
             var before = _abilityCooldowns.Count;

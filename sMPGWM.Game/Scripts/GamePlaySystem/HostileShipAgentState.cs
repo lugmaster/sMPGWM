@@ -1,3 +1,4 @@
+using System;
 using Godot;
 
 namespace sMPGWM.Scripts.GamePlaySystem;
@@ -5,5 +6,7 @@ namespace sMPGWM.Scripts.GamePlaySystem;
 public sealed record HostileShipAgentState(Vector2 Origin, Vector2 Destination, int Waypoint)
 {
     public int SquadId { get; init; }
-    internal AgentRadarContact? RadarContact { get; init; }
+    internal Guid TargetInstance { get; init; }
+    internal Vector2? AimPosition { get; init; }
+    internal (long Tick, Vector2 Position)[] Observations { get; init; } = [];
 }

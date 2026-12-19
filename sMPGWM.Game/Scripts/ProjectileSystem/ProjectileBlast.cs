@@ -57,7 +57,7 @@ internal static class ProjectileBlast
             var runtime = ship.ShipRuntime;
             if (damage.Damage > 0)
             {
-                var result = runtime.ResolveDamage(damage);
+                var result = runtime.ResolveDamage(damage, tick);
                 if (ReferenceEquals(ship, directShip)) shieldContact = result.ShieldContact;
             }
             if (runtime.IsAlive) recipients[survivors++] = ship;

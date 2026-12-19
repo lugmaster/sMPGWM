@@ -56,6 +56,17 @@ public sealed class MovementInputTests
             Assert.That(boost.Playing, Is.True);
             Assert.That(jet.GetInstanceShaderParameter("throttle").AsVector3().Y, Is.EqualTo(1));
 
+            runtime.StartCloak("cloak", tick, 40, 360, 1, null);
+            Step();
+            Assert.That(runtime.IsCloaked, Is.True);
+            Assert.That(runtime.AfterburnerActive, Is.False);
+            Assert.That(runtime.EnergyConsumption, Is.EqualTo(demand + 40));
+            Assert.That(ship.FlightState, Is.EqualTo(FlightState.Accelerating));
+            runtime.Decloak(tick);
+            Step();
+            Assert.That(ship.FlightState, Is.EqualTo(FlightState.Afterburning));
+            Assert.That(runtime.AfterburnerActive, Is.True);
+
             SendKey(Key.Space, false);
             Step();
             Assert.That(ship.FlightState, Is.EqualTo(FlightState.Accelerating));

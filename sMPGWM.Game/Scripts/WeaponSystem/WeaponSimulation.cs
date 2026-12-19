@@ -110,7 +110,7 @@ public sealed class WeaponSimulation : IDisposable
                 var damage = pending.StationId > 0
                     ? _world.DamageSpaceStation(pending.StationId, pending.Damage,
                         tick * GamePlaySystem.SimulationTiming.DeltaSeconds, pending.AttackerAccountId)
-                    : pending.Target?.ShipRuntime.ResolveDamage(pending.Damage) ?? default;
+                    : pending.Target?.ShipRuntime.ResolveDamage(pending.Damage, tick) ?? default;
                 shieldContact = damage.ShieldContact;
             }
             _hits[i] = pending with

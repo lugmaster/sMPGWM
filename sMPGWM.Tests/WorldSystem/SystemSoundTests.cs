@@ -124,7 +124,7 @@ public sealed class SystemSoundTests
     }
 
     [Test]
-    public void DisruptionHasNoRechargeLoopAndCloakHidesEnemySystemChanges()
+    public void DisruptionHasNoRechargeLoopAndWeaponPowerToggleRevealsCloakedEnemy()
     {
         using var context = new TestWorldContext(new StartLoadout());
         var world = context.GameWorld;
@@ -145,8 +145,12 @@ public sealed class SystemSoundTests
         shields.Clear();
         runtime.StartCloak("cloak", 1, 40, 360, 1, null);
         Assert.That(runtime.IsCloaked, Is.True);
-        Assert.That(runtime.TryToggleWeaponSystems(2), Is.True);
+        Assert.That(runtime.TryToggleWeaponSystems(0), Is.False);
+        Assert.That(runtime.IsCloaked, Is.True);
         Assert.That(toggles, Is.Zero);
+        Assert.That(runtime.TryToggleWeaponSystems(2), Is.True);
+        Assert.That(runtime.IsCloaked, Is.False);
+        Assert.That(toggles, Is.EqualTo(1));
         Assert.That(shields, Is.Empty);
     }
 

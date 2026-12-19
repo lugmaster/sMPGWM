@@ -1,3 +1,4 @@
+using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.StatSystem;
@@ -61,39 +62,75 @@ public sealed class HightechCombatTests
     }
 
     [Test]
-    public void DamageWindowUsesActualHullLossAcrossTicksAndRestoration()
+    public void DamageRevealsAtExactlyNinetyTicksEvenAfterRestoration()
     {
         using var ship = Create(100);
-        ship.StartCloak("cloak", 1, 40, 360, 1, null);
-        ship.ResolveDamage(8);
-        ship.ResolveDamage(4);
+        ship.StartCloak("cloak", 100, 40, 360, 1, null);
+        Assert.That(ship.ResolveDamage(60).HealthDamage, Is.EqualTo(30));
         Assert.That(ship.IsCloaked, Is.True);
-        ship.AdvanceResources(30);
-        ship.ResolveDamage(6);
-        Assert.That(ship.IsCloaked, Is.True);
+        ship.AdvanceResources(150);
         var saved = ship.CaptureState();
-        Assert.That(saved.CloakDamage, Has.Count.EqualTo(2));
         var catalogues = GameplayTestData.Load();
         using var invalid = Create(100, false);
         Assert.Throws<ArgumentException>(() => invalid.RestoreState(saved with { CloakAbilityId = "shieldBlock" }, catalogues));
+        Assert.Throws<ArgumentException>(() => invalid.RestoreState(saved with { AfterburnerActive = true }, catalogues));
         using var restored = Create(100, false);
         restored.RestoreState(saved, catalogues);
-        restored.ResolveDamage(2);
+        restored.AdvanceResources(189);
+        Assert.That(restored.ResolveDamage(60).HealthDamage, Is.EqualTo(30));
+        Assert.That(restored.IsCloaked, Is.True);
+        restored.AdvanceResources(190);
+        restored.ResolveDamage(0);
+        Assert.That(restored.IsCloaked, Is.True);
+        Assert.That(restored.ResolveDamage(1).HealthDamage, Is.EqualTo(.5));
         Assert.That(restored.IsCloaked, Is.False);
-        Assert.That(restored.IsAbilityOnCooldown("cloak", new(Scripts.AbilitySystem.AbilitySourceKind.Equipment, "fixture", 1), 389), Is.True);
-        Assert.That(restored.IsAbilityOnCooldown("cloak", new(Scripts.AbilitySystem.AbilitySourceKind.Equipment, "fixture", 1), 390), Is.False);
-        ship.AdvanceResources(31);
-        ship.ResolveDamage(2);
-        Assert.That(ship.IsCloaked, Is.True);
-        ship.ResolveDamage(12);
+        Assert.That(restored.EnergyConsumption, Is.EqualTo(5));
+        Assert.That(restored.Deadline("cloak", 1), Is.EqualTo(550));
+
+        restored.AdvanceResources(550);
+        restored.StartCloak("cloak", 550, 40, 360, 1, null);
+        restored.ResolveDamage(1);
+        Assert.That(restored.IsCloaked, Is.True);
+        restored.ResolveDamage(1000);
+        Assert.That(restored.IsAlive, Is.False);
+        Assert.That(restored.IsCloaked, Is.False);
+    }
+
+    [Test]
+    public void ExplosionUsesImpactTickEvenBeforeTargetsResourceStep()
+    {
+        var catalogues = GameplayTestData.Load();
+        using var abilities = new AbilityRuntime(catalogues);
+        using var ship = Create(100);
+        ship.StartCloak("cloak", 1, 40, 360, 1, null);
+        ship.AdvanceResources(90);
+        abilities.Execute(ship, catalogues.Effects.GetById("physicalExplosionDamage"), 91, 1, null, 2);
+        Assert.That(ship.IsAlive, Is.True);
         Assert.That(ship.IsCloaked, Is.False);
-        ship.AdvanceResources(391);
-        ship.StartCloak("cloak", 391, 40, 360, 1, null);
-        ship.ResolveDamage(2);
+        Assert.That(ship.Deadline("cloak", 1), Is.EqualTo(451));
+    }
+
+    [Test]
+    public void CloakCancelsBoostAndRejectsAfterburnerRequestsWithoutRevealing()
+    {
+        using var ship = Create();
+        ship.SetAfterburner(true);
+        Assert.That(ship.AfterburnerActive, Is.True);
+        ship.StartCloak("cloak", 1, 40, 360, 1, null);
+        Assert.That(ship.AfterburnerActive, Is.False);
+        ship.AdvanceResources(91);
+        var revision = ship.Revision;
+        ship.SetAfterburner(true);
+        Assert.That(ship.AfterburnerActive, Is.False);
         Assert.That(ship.IsCloaked, Is.True);
-        ship.ResolveDamage(1000);
-        Assert.That(ship.IsCloaked, Is.False);
-        Assert.That(ship.CaptureState().CloakDamage, Is.Empty);
+        Assert.That(ship.Revision, Is.EqualTo(revision));
+        var state = ship.CaptureForSync();
+        state.AfterburnerActive = true;
+        Assert.Throws<ArgumentException>(() => ShipRuntime.ValidateSyncShape(state));
+        var update = new ShipResourceUpdate(revision, 0, ship.Energy.Current, ship.ConfigurationRevision,
+            91, 0, false, false, false, ship.Health.Current) { Hightech = ship.Hightech };
+        Assert.That(ship.ValidResources(update), Is.True);
+        Assert.That(ship.ValidResources(update with { Afterburner = true }), Is.False);
     }
 
     [Test]
@@ -129,13 +166,13 @@ public sealed class HightechCombatTests
     }
 
     [Test]
-    public void CloakConfigNormalizesPercentAndRoundsTheWindowUpToPhysicsSteps()
+    public void CloakDamageGraceRoundsUpToPhysicsSteps()
     {
-        Assert.That(GameConfig.ParseCloakDamage(10, 500), Is.EqualTo((.1, 30)));
-        Assert.That(GameConfig.ParseCloakDamage(25, 501), Is.EqualTo((.25, 31)));
-        Assert.Throws<InvalidOperationException>(() => GameConfig.ParseCloakDamage(0, 500));
-        Assert.Throws<InvalidOperationException>(() => GameConfig.ParseCloakDamage(101, 500));
-        Assert.Throws<InvalidOperationException>(() => GameConfig.ParseCloakDamage(10, double.NaN));
-        Assert.Throws<InvalidOperationException>(() => GameConfig.ParseCloakDamage(10, 60001));
+        Assert.That(GameConfig.ParseCloakDamageGrace(0), Is.Zero);
+        Assert.That(GameConfig.ParseCloakDamageGrace(1500), Is.EqualTo(90));
+        Assert.That(GameConfig.ParseCloakDamageGrace(1501), Is.EqualTo(91));
+        Assert.Throws<InvalidOperationException>(() => GameConfig.ParseCloakDamageGrace(-1));
+        Assert.Throws<InvalidOperationException>(() => GameConfig.ParseCloakDamageGrace(double.NaN));
+        Assert.Throws<InvalidOperationException>(() => GameConfig.ParseCloakDamageGrace(60001));
     }
 }

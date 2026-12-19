@@ -11,6 +11,7 @@ public partial class ShipController
     private bool _authoritativeEquipment;
     private bool _equipmentReleased;
     private bool _publishEquipmentGameplay;
+    private long _equipmentTransferTick;
     public EquipmentController EquipmentController => _equipment ?? throw new InvalidOperationException("Ship equipment has not been configured.");
 
     public void ConfigureEquipment(ItemStore store, bool authoritative)
@@ -52,7 +53,8 @@ public partial class ShipController
 
     private Action PrepareEquipmentChange(ItemEntity?[] slots)
     {
-        var install = ShipRuntime.PrepareEquipmentChange(Definition, EquipmentController, slots, _authoritativeEquipment);
+        var install = ShipRuntime.PrepareEquipmentChange(Definition, EquipmentController, slots, _authoritativeEquipment,
+            _equipmentTransferTick);
         return () =>
         {
             install();
