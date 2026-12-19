@@ -6,6 +6,10 @@ namespace sMPGWM.Scripts.UtilitySystem.UiComponents;
 public partial class IconWithLabel : BoxContainer
 {
     private bool _labelBelow;
+    internal LiveTooltip? LiveTooltip { get; set; }
+
+    public override string _GetTooltip(Vector2 atPosition) => LiveTooltip?.Text ?? TooltipText;
+    public override GodotObject _MakeCustomTooltip(string forText) => LiveTooltip?.Create()!;
 
     [Export]
     public bool LabelBelow

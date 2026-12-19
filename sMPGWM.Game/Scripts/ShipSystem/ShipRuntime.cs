@@ -46,7 +46,7 @@ public sealed partial class ShipRuntime : IDisposable
     public bool PoweredSystemsAvailable => IsAlive && !EnergyDepleted && !IsDisrupted;
     public bool WeaponsAvailable => WeaponSystemsEnabled && !DockingControlsLocked && PoweredSystemsAvailable && !ShipEffectState.Disables(DisabledCapability.Weapons);
     public bool MovementAvailable => InstalledShipConfiguration.HasEngine && PoweredSystemsAvailable && !ShipEffectState.Disables(DisabledCapability.Movement);
-    private bool ShieldsAvailable => PoweredSystemsAvailable && !ShipEffectState.Disables(DisabledCapability.Shields);
+    internal bool ShieldsAvailable => PoweredSystemsAvailable && !ShipEffectState.Disables(DisabledCapability.Shields);
     public bool ShieldProtectionAvailable => !IsCloaked && ShieldSystem.ShieldSystem.ProtectionAvailable(InstalledShipConfiguration.HasShieldGenerator, ShieldsAvailable,
         _shieldSystem.Current, AuthoritativeTick, ShieldDowntimeDeadline);
     public long ShieldDowntimeDeadline => _shieldSystem.DowntimeDeadline;

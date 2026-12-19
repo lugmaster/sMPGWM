@@ -169,6 +169,7 @@ public static class StationUiRenderingTests
             canvas.BindHotbar(hotbar, Array.Empty<IconDefinition>());
             canvas.SetNavigationEnabled(true);
             await VerifyToolbar(tree, viewport, canvas);
+            await VerifyPlayerStats(tree, viewport, canvas.GetNode<PlayerStatsPanel>("%PlayerHud/%PlayerStatsPanel"));
             canvas.OpenMenu(UiWindowId.InventoryMenu);
             await DrawFrame(tree);
             Capture(viewport, "equipment");
@@ -297,6 +298,53 @@ public static class StationUiRenderingTests
         ItemFixture.Place(store, slots, equipment.FindSlot("tool_2"), "repairing_laser_mk1");
         foreach (var id in new[] { "mining_kit", "weapon_kit", "repair_drone", "shield_stabilizing_drone", "battery_drones" })
             Assert.That(equipment.SetConsumable(id, true, equipment.Revision), Is.EqualTo(TransferResult.Success));
+    }
+
+    private static async Task VerifyPlayerStats(SceneTree tree, SubViewport viewport, PlayerStatsPanel stats)
+    {
+        Capture(viewport, "player-stats", (Rect2I)stats.GetGlobalRect());
+        var capture = !string.IsNullOrWhiteSpace(System.Environment.GetEnvironmentVariable("SMPGWM_STATION_UI_CAPTURE"));
+        var embed = viewport.GuiEmbedSubwindows;
+        if (capture) viewport.GuiEmbedSubwindows = true;
+        viewport.NotifyMouseEntered();
+        foreach (Control bar in stats.GetNode<Container>("%BarContainer").GetChildren())
+        {
+            VerifyHover(bar, bar.GetNode<Label>("%NameLabel"));
+            VerifyHover(bar, bar.GetNode<Label>("%ValueLabel"));
+            if (capture) await CaptureTooltip(bar.Name.ToString());
+        }
+        var row = stats.GetNode<GridContainer>("%GridContainer");
+        Assert.That(row.GetChildCount(), Is.EqualTo(row.Columns));
+        foreach (Control entry in row.GetChildren())
+        {
+            var icon = entry.GetNode<Control>("Icon");
+            var value = entry.GetNode<Label>("Value");
+            Assert.That(icon.Position.X, Is.Zero);
+            Assert.That(value.Position.X, Is.GreaterThanOrEqualTo(icon.Size.X));
+            Assert.That(value.HorizontalAlignment, Is.EqualTo(HorizontalAlignment.Left));
+            Assert.That(stats.GetGlobalRect().Encloses(entry.GetGlobalRect()), Is.True);
+            VerifyHover(entry, icon);
+            VerifyHover(entry, value);
+            if (capture) await CaptureTooltip(entry.GetIndex().ToString());
+        }
+        viewport.NotifyMouseExited();
+        if (capture) viewport.GuiEmbedSubwindows = embed;
+
+        async Task CaptureTooltip(string name)
+        {
+            await tree.ToSignal(tree.CreateTimer(.65), Godot.Timer.SignalName.Timeout);
+            await DrawFrame(tree);
+            Capture(viewport, "player-stats-" + name, new Rect2I(0, 0, 720, 300));
+        }
+
+        void VerifyHover(Control owner, Control part)
+        {
+            var point = part.GetGlobalRect().GetCenter();
+            using var motion = new InputEventMouseMotion { Position = point, GlobalPosition = point };
+            viewport.PushInput(motion, true);
+            Assert.That(viewport.GuiGetHoveredControl(), Is.SameAs(owner), part.GetPath().ToString());
+            Assert.That(owner.GetTooltip(), Is.Not.Empty);
+        }
     }
 
     private static async Task VerifyToolbar(SceneTree tree, SubViewport viewport, UiCanvas canvas)

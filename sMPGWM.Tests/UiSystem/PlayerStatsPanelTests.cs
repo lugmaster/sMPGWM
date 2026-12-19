@@ -9,6 +9,7 @@ using sMPGWM.Scripts.UiSystem;
 using sMPGWM.Scripts.UiSystem.HudSystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
 using sMPGWM.Scripts.WorldSystem;
+using sMPGWM.Tests.Support;
 using GameWorld = sMPGWM.Scripts.WorldSystem.GameWorld;
 using PlayerController = sMPGWM.Scripts.PlayerControllerSystem.PlayerController;
 using StatBar = sMPGWM.Scripts.UtilitySystem.UiComponents.StatBar;
@@ -18,6 +19,70 @@ namespace sMPGWM.Tests.UiSystem;
 [Category("Godot")]
 public sealed class PlayerStatsPanelTests
 {
+    [Test]
+    public void HoverDetailsTrackFlightArmorRechargeAndNetEnergy()
+    {
+        using var context = new TestWorldContext();
+        var world = context.GameWorld;
+        world.BindLocalPeer(1);
+        world.ApproveSpawn(1, new("fighter"));
+        var ship = world.LocalParticipant!.ControlledShip!;
+        var state = ship.ShipRuntime;
+        state.ApplyTestStats(new(200, 320, 1, 50, 80, 10, 100, 100, 5000, 3000, 25, 20, 100)
+            { HealthCapacity = ship.Definition.Health, EngineEnergyConsumption = 12 }, 1);
+        state.InitializeResources();
+        state.SetShieldCurrent(100);
+        ship.Velocity = new Vector2(30, 40);
+        var network = new NetworkManager { GameWorld = world };
+        var panel = GD.Load<PackedScene>("res://scenes/ui/player_hud/player_stats_panel.tscn").Instantiate<PlayerStatsPanel>();
+        world.AddChild(panel);
+        try
+        {
+            panel.Bind(network);
+            var shield = panel.GetNode<StatBar>("%BarContainer/ShieldBar");
+            var energy = panel.GetNode<StatBar>("%BarContainer/EnergyBar");
+            var grid = panel.GetNode<GridContainer>("%GridContainer");
+            var speed = grid.GetChild<IconWithLabel>(0);
+            var armor = grid.GetChild<IconWithLabel>(1);
+            var balance = grid.GetChild<IconWithLabel>(2);
+            Assert.That(speed.GetTooltip(), Does.Contain("50 units/s").And.Contain("200 units/s").And.Contain("320 units/s (inactive)"));
+            Assert.That(armor.GetNode<Label>("Value").Text, Is.EqualTo("50%"));
+            Assert.That(armor.GetTooltip(), Does.Contain("100").And.Contain("50%").And.Contain("penetration"));
+            Assert.That(energy.GetTooltip(), Does.Contain("+5/s"));
+            Assert.That(balance.GetNode<Label>("Value").Text, Is.EqualTo("+5 /s"));
+            var speedPopup = (Label)speed._MakeCustomTooltip(speed.GetTooltip());
+            var shieldPopup = (Label)shield._MakeCustomTooltip(shield.GetTooltip());
+            world.AddChild(speedPopup);
+            world.AddChild(shieldPopup);
+
+            state.SetAfterburner(true);
+            ship.SetInput(new(Vector2.Right, 0, false, true, false, false));
+            ship.Simulate(SimulationTiming.DeltaSeconds);
+            Assert.That(state.SetShieldCurrent(0), Is.True);
+            panel._Process(0);
+            Assert.That(speedPopup.Text, Does.Contain("320 units/s (active)"));
+            Assert.That(speedPopup.Text, Is.EqualTo(speed.GetTooltip()));
+            Assert.That(energy.GetTooltip(), Does.Contain("+2/s"));
+            Assert.That(balance.GetNode<Label>("Value").Text, Is.EqualTo("+2 /s"));
+            Assert.That(shieldPopup.Text, Does.Contain("20/s").And.Contain("paused during downtime"));
+
+            state.AdvanceResources(state.ShieldDowntimeDeadline);
+            state.SetStationDocking(true, true, null);
+            panel._Process(0);
+            Assert.That(shieldPopup.Text, Does.Contain("20/s").And.Not.Contain("paused"));
+            Assert.That(energy.GetTooltip(), Does.Contain("+25/s"));
+            panel.Bind(null);
+            Assert.That(speedPopup.Text, Does.Not.Contain("320"));
+            Assert.That(shieldPopup.Text, Does.Contain("No shield generator"));
+            Assert.That(armor.GetNode<Label>("Value").Text, Is.EqualTo("0%"));
+        }
+        finally
+        {
+            panel.Free();
+            network.Free();
+        }
+    }
+
     [Test]
     public void FractionalBarChangesKeepProgressWithoutAllocatingIdenticalLabels()
     {
@@ -67,7 +132,6 @@ public sealed class PlayerStatsPanelTests
             world.BindLocalPeer(1);
             world.ApproveSpawn(1, new("fighter"));
             var owner = world.Players[1];
-            owner.Account = new sMPGWM.Scripts.EconomySystem.CurrencyAccount(1, 9007199254740993);
             var ship = owner.ControlledShip!;
             ship.ShipRuntime.ApplyTestStats(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 3000, 0, 0, 0) { HealthCapacity = ship.Definition.Health }, 0);
             ship.ShipRuntime.InitializeResources();
@@ -75,7 +139,6 @@ public sealed class PlayerStatsPanelTests
             if (bindBeforeReady) panel.Bind(network);
             parent.AddChild(panel);
             if (!bindBeforeReady) panel.Bind(network);
-            Assert.That(panel.GetNode<Label>("%GridContainer/Currency/Value").Text, Is.EqualTo("9007199254740993"));
             var bar = panel.GetNode<StatBar>("%BarContainer/ShieldBar");
             var value = bar.GetNode<Label>("%ValueLabel");
             var progress = bar.GetNode<ProgressBar>("%ProgressBar");
@@ -83,7 +146,11 @@ public sealed class PlayerStatsPanelTests
             var healthValue = healthBar.GetNode<Label>("%ValueLabel");
             var healthProgress = healthBar.GetNode<ProgressBar>("%ProgressBar");
             Assert.That(panel.GetNode<Container>("%BarContainer").GetChildCount(), Is.EqualTo(3));
-            Assert.That(panel.GetNode<Container>("%GridContainer").GetChildCount(), Is.EqualTo(5));
+            var grid = panel.GetNode<GridContainer>("%GridContainer");
+            Assert.That(grid.GetChildCount(), Is.EqualTo(3));
+            Assert.That(grid.GetChild<Control>(2).GetTooltip(), Is.EqualTo("Energy per second\nEnergy produced minus ongoing consumption."));
+            Assert.That(healthBar.GetTooltip(), Does.Contain("0 HP/s"));
+            Assert.That(bar.GetTooltip(), Does.Contain("20/s"));
             Assert.That(healthBar.Title, Is.EqualTo("Health"));
             Assert.That(healthValue.Text, Is.EqualTo("150/150"));
             Assert.That(healthProgress.Value, Is.EqualTo(150));
@@ -103,6 +170,7 @@ public sealed class PlayerStatsPanelTests
             ship.ShipRuntime.PublishChanges();
             panel._Process(1d / 60);
             Assert.That(value.Text, Is.EqualTo("18/150"));
+            Assert.That(bar.GetTooltip(), Does.Contain("30/s"));
             Assert.That(healthValue.Text, Is.EqualTo("82/150"));
             Assert.That(progress.MaxValue, Is.EqualTo(150));
 
@@ -124,6 +192,7 @@ public sealed class PlayerStatsPanelTests
             Assert.That(apply.Invoke(network, new object[] { snapshot, false }), Is.True);
             panel._Process(1d / 60);
             Assert.That(value.Text, Is.EqualTo("125/160"));
+            Assert.That(bar.GetTooltip(), Does.Contain("32/s"));
             Assert.That(healthValue.Text, Is.EqualTo("100/150"));
             Assert.That(healthProgress.Value, Is.EqualTo(100));
             Assert.That(healthProgress.MaxValue, Is.EqualTo(150));
@@ -137,7 +206,6 @@ public sealed class PlayerStatsPanelTests
             Assert.That(idleBytes, Is.Zero);
 
             panel.Bind(null);
-            Assert.That(panel.GetNode<Label>("%GridContainer/Currency/Value").Text, Is.EqualTo("..."));
             Assert.That(healthValue.Text, Is.EqualTo("0/0"));
             Assert.That(value.Text, Is.EqualTo("0/0"));
             ship.ShipRuntime.SetShieldCurrent(9);
@@ -157,7 +225,6 @@ public sealed class PlayerStatsPanelTests
             panel.Bind(network);
             owner.AssignShip(null);
             panel._Process(1d / 60);
-            Assert.That(panel.GetNode<Label>("%GridContainer/Currency/Value").Text, Is.EqualTo("9007199254740993"));
             Assert.That(value.Text, Is.EqualTo("0/0"));
             Assert.That(progress.Value, Is.Zero);
             Assert.That(progress.MaxValue, Is.Zero);

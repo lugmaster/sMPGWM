@@ -8,13 +8,15 @@ public partial class StatBar : Control
 {
     private static readonly ContextLogger Log = new(nameof(StatBar));
 
-    // public StatType Type { get; private set; }
-
     private ProgressBar _progressBar = null!;
     private Label _nameLabel = null!;
     private Label _valueLabel = null!;
     private double _displayedCurrent = double.NaN;
     private double _displayedMaximum = double.NaN;
+    internal LiveTooltip? LiveTooltip { get; set; }
+
+    public override string _GetTooltip(Vector2 atPosition) => LiveTooltip?.Text ?? TooltipText;
+    public override GodotObject _MakeCustomTooltip(string forText) => LiveTooltip?.Create()!;
 
     public override void _EnterTree()
     {
@@ -24,12 +26,6 @@ public partial class StatBar : Control
         _valueLabel = GetNode<Label>("%ValueLabel");
     }
 
-    // public void Configure(StatType type, string title)
-    // {
-    //     Type = type;
-    //     Title = title;
-    // }
-
     public string Title
     {
         get => _nameLabel.Text;
@@ -37,6 +33,13 @@ public partial class StatBar : Control
     }
 
     public void SetTitle(string title) => Title = title;
+
+    public void SetFillColor(Color color)
+    {
+        var fill = (StyleBoxFlat)_progressBar.GetThemeStylebox("fill").Duplicate();
+        fill.BgColor = color;
+        _progressBar.AddThemeStyleboxOverride("fill", fill);
+    }
 
     public void Setup(double current, double maximum)
     {

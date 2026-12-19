@@ -31,10 +31,13 @@ public sealed class ShieldSystem
         Install(current, deadline);
     }
 
+    internal static double RechargePerStep(in ResolvedShipStats stats) =>
+        stats.ShieldCapacity * Math.Min(1, 1000d * SimulationTiming.DeltaSeconds / stats.RechargeTime);
+
     internal void Advance(ResolvedShipStats stats, bool installed, bool powered, SimulationStep step)
     {
         if (!installed || stats.ShieldCapacity <= 0) return;
-        var amount = stats.ShieldCapacity * Math.Min(1, 1000d * step.DeltaSeconds / stats.RechargeTime);
+        var amount = RechargePerStep(stats);
         var current = !powered ? Math.Max(0, Current - amount) :
             step.Tick >= DowntimeDeadline ? Current + Math.Min(amount, stats.ShieldCapacity - Current) : Current;
         Change(current, stats, installed, step.Tick);
