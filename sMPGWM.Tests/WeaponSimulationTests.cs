@@ -283,6 +283,7 @@ public sealed class WeaponSimulationTests
             var shots = new List<AcceptedShot>();
             var flights = new List<ProjectileEvent>();
             Configure(weapons, shots.Add);
+            weapons.EntityIndex = id => id == target.EntityId ? 2 : 1;
             weapons.ProjectileChanged = flights.Add;
             ship.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, equipment.Revision));
             weapons.Step(0, _ => true);
@@ -305,6 +306,7 @@ public sealed class WeaponSimulationTests
             Assert.That(flights[1].Kind, Is.EqualTo(ProjectileEventKind.Impact));
             Assert.That(flights[1].Position.DistanceTo(origin + heading * 90), Is.LessThan(.01));
             Assert.That(flights[1].ShieldContact, Is.True);
+            Assert.That(flights[1].ShieldImpact, Is.EqualTo(new ShieldImpact(2, target.ToLocal(flights[1].Position))));
             Assert.That(world.Projectiles.Count, Is.Zero);
             weapons.Step(60, _ => true);
             Assert.That(flights.Count, Is.EqualTo(2));
@@ -1326,6 +1328,8 @@ public sealed class WeaponSimulationTests
             PhysicsServer2D.BodyAttachObjectInstanceId(body, target.GetInstanceId());
             var shots = new List<AcceptedShot>();
             Configure(weapons, shots.Add);
+            weapons.EntityIndex = id => id == target.EntityId ? 2 : 1;
+            target.GlobalRotation = .65f;
             var shield = target.ShipRuntime.Shield.Current;
             var health = target.ShipRuntime.Health.Current;
             var downtime = target.ShipRuntime.ShieldDowntimeDeadline;
@@ -1334,6 +1338,8 @@ public sealed class WeaponSimulationTests
             Assert.That(shots.Count, Is.EqualTo(1));
             Assert.That(shots[0].Hit, Is.True);
             Assert.That(shots[0].ShieldContact, Is.EqualTo(charged && powered));
+            Assert.That(shots[0].ShieldImpact, Is.EqualTo(charged && powered
+                ? new ShieldImpact(2, target.ToLocal(shots[0].Endpoint)) : default));
             Assert.That(target.ShipRuntime.Shield.Current, Is.EqualTo(charged && powered ? shield - damage : shield));
             Assert.That(target.ShipRuntime.Health.Current, Is.EqualTo(charged && powered ? health : health - damage * 100 / (100 + target.ShipRuntime.ResolvedShipStats.Armor)).Within(1e-9));
             Assert.That(target.ShipRuntime.ShieldDowntimeDeadline, Is.EqualTo(downtime));

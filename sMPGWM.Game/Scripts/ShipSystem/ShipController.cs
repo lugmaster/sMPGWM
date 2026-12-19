@@ -195,6 +195,7 @@ public partial class ShipController : CharacterBody2D
     private void OnRuntimeChanged()
     {
         RefreshDefensePresentation();
+        _presentation?.RefreshShield();
         if (ShipRuntime.LastHitRevision > _presentedHitRevision)
         {
             _presentedHitRevision = ShipRuntime.LastHitRevision;

@@ -273,6 +273,9 @@ internal static class GameSessionFactory
                 {
                     bindings.VerifyReady();
                     gameWorld.StationSpawningPaused = false;
+                    // Spawn-time sweeps can finish behind the loading screen.
+                    foreach (var ship in gameWorld.Ships)
+                        if (ship.ShipRuntime.ShieldProtectionAvailable) ship.ShipPresentation.Shield.SetOnline(true);
                 });
             }
             catch (Exception error)

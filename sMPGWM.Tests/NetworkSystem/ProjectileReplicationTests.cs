@@ -16,17 +16,18 @@ public sealed class ProjectileReplicationTests
 
     private static ProjectileEvent End(Guid session, long sequence = 1) =>
         new(session, 121, 11, sequence, 23, 12, 0, 2, default, default, 0, new(275, 6), Vector2.Left,
-            true, ProjectileEventKind.Impact);
+            true, ProjectileEventKind.Impact) { ShieldImpact = new(19, new(-26, 3.25f)) };
 
     [TestCase(true, 1147)]
-    [TestCase(false, 1180)]
+    [TestCase(false, 1164)]
     public void FullBatchesFitTheRealtimeBudgetAndRejectPartialOrMalformedRows(bool launch, int length)
     {
         var session = Guid.NewGuid();
         var source = new ProjectileEvent[launch ? ProjectileEventCodec.MaxFlights : ProjectileEventCodec.MaxTerminals];
         for (var i = 0; i < source.Length; i++)
             source[i] = launch ? Launch(session, i + 1) : End(session, i + 1);
-        if (!launch) source[0] = source[0] with { Kind = ProjectileEventKind.Expire, Normal = default, ShieldContact = false, Entity = 0 };
+        if (!launch) source[0] = source[0] with
+            { Kind = ProjectileEventKind.Expire, Normal = default, ShieldContact = false, ShieldImpact = default, Entity = 0 };
         var buffer = new byte[length];
         ProjectileEventCodec.EncodeInto(session, ProjectileEventCodec.Live, source, buffer, Profiles);
         var decoded = new ProjectileEvent[source.Length];
@@ -58,6 +59,8 @@ public sealed class ProjectileReplicationTests
             flight with { Velocity = new(1e20f, 0) }, flight with { Velocity = new(0, 1e-30f) },
             flight with { DurationTicks = double.NaN }, flight with { DurationTicks = double.PositiveInfinity },
             flight with { DurationTicks = -1 }, flight with { ShieldContact = true },
+            flight with { ShieldImpact = hit.ShieldImpact }, hit with { ShieldContact = false },
+            hit with { ShieldImpact = new(0, Vector2.One) }, hit with { ShieldImpact = new(1, new(0, float.NaN)) },
             hit with { Normal = default }, hit with { Position = new(float.PositiveInfinity, 0) },
             hit with { Kind = ProjectileEventKind.Expire, Normal = default }
         }) Assert.That(ProjectileEventCodec.IsValid(value, Profiles), Is.False, value.ToString());

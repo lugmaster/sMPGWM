@@ -10,9 +10,12 @@ public sealed class ShipPresentation(ShipController ship)
     private static readonly StringName HitAnimation = new("hit");
     private Node2D? _visuals;
     private Sprite2D? _sprite;
+    private VfxSystem.ShieldFeedback? _shield;
+    private bool _shieldOnline;
     private AnimationPlayer? _hitFlash;
     internal Node2D Visuals => _visuals ??= ship.GetNode<Node2D>("ShipVisuals");
     internal Sprite2D Sprite => _sprite ??= Visuals.GetNode<Sprite2D>("Sprite2D");
+    internal VfxSystem.ShieldFeedback Shield => _shield ??= Visuals.GetNode<VfxSystem.ShieldFeedback>("Shield");
     internal VfxSystem.TurretVisuals? Turrets { get; private set; }
 
     internal void InstallTurrets(WeaponSystem.MountedTurrets turrets) => Turrets = new(Visuals, turrets);
@@ -31,6 +34,24 @@ public sealed class ShipPresentation(ShipController ship)
         if (animation.IsPlaying()) return;
         animation.Play(HitAnimation);
         animation.Advance(0);
+    }
+
+    internal void RefreshShield()
+    {
+        var runtime = ship.ShipRuntime;
+        var online = runtime.ShieldProtectionAvailable;
+        if (_shieldOnline != online)
+        {
+            _shieldOnline = online;
+            Shield.SetOnline(online);
+        }
+        if (!runtime.IsAlive || runtime.IsCloaked) _shield?.Clear();
+    }
+
+    internal void RippleShield(Vector2 localPoint)
+    {
+        // The impact that drained the last charge still produces a ripple.
+        if (ship.ShipRuntime.IsAlive && !ship.ShipRuntime.IsCloaked) Shield.Impact(localPoint);
     }
 
     internal void ShowDefenses(ShipController? observer)

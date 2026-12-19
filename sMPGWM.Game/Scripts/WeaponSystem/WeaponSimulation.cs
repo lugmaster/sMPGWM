@@ -95,6 +95,13 @@ public sealed class WeaponSimulation : IDisposable
         for (var i = 0; i < _hitCount; i++)
         {
             var pending = _hits[i];
+            var impact = default(ShieldImpact);
+            if (pending.Target is { } target && !target.ShipRuntime.StationProtectionAvailable &&
+                target.ShipRuntime.ShieldProtectionAvailable)
+            {
+                var index = EntityIndex!(target.EntityId);
+                if (index > 0) impact = new(index, target.ToLocal(pending.Shot.Endpoint));
+            }
             bool shieldContact;
             if (pending.Projectile != null)
                 shieldContact = ResolveImpact(pending, tick);
@@ -106,7 +113,10 @@ public sealed class WeaponSimulation : IDisposable
                     : pending.Target?.ShipRuntime.ResolveDamage(pending.Damage) ?? default;
                 shieldContact = damage.ShieldContact;
             }
-            _hits[i] = pending with { Shot = pending.Shot with { ShieldContact = shieldContact } };
+            _hits[i] = pending with
+            {
+                Shot = pending.Shot with { ShieldContact = shieldContact, ShieldImpact = shieldContact ? impact : default }
+            };
         }
     }
 
@@ -138,7 +148,8 @@ public sealed class WeaponSimulation : IDisposable
                 var shot = _hits[i].Shot;
                 ProjectileChanged(new(session, tick, shot.Item, shot.Sequence, shot.Entity, shot.Generation,
                     shot.Muzzle, shot.Profile, shot.Origin, default, 0, shot.Endpoint, shot.Normal,
-                    shot.ShieldContact, shot.Hit ? ProjectileEventKind.Impact : ProjectileEventKind.Expire));
+                    shot.ShieldContact, shot.Hit ? ProjectileEventKind.Impact : ProjectileEventKind.Expire)
+                    { ShieldImpact = shot.ShieldImpact });
             }
             foreach (ref readonly var flight in _world.Projectiles.Active[..firstLaunch])
                 if (flight.CorrectionDue(tick))

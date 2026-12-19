@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using Godot;
+using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.GamePlaySystem;
+using sMPGWM.Scripts.VfxSystem;
 
 namespace sMPGWM.Scripts.ShipSystem;
 
@@ -19,10 +21,12 @@ public static class ShipPreparation
             if (Assets.TryGetValue(definition, out _)) continue;
             var texture = ResourceLoader.Load<Texture2D>(definition.TexturePath)
                 ?? throw new InvalidOperationException("Texture unavailable: " + definition.TexturePath);
+            using var image = texture.GetImage();
+            if (image.IsCompressed() && image.Decompress() != Error.Ok)
+                throw new InvalidOperationException("Cannot read ship texture: " + definition.TexturePath);
             Vector2[] collider;
             if (definition.ColliderType == "generated")
             {
-                using var image = texture.GetImage();
                 using var bitmap = new Bitmap();
                 bitmap.CreateFromImageAlpha(image, 0.5f);
                 var contours = bitmap.OpaqueToPolygons(new Rect2I(Vector2I.Zero, image.GetSize()), 1.5f);
@@ -37,7 +41,8 @@ public static class ShipPreparation
                 collider = new Vector2[definition.ColliderPoints.Count];
                 for (var i = 0; i < collider.Length; i++) collider[i] = definition.ColliderPoints[i];
             }
-            Assets.Add(definition, new PreparedShipAssets(texture, collider));
+            var shield = ShieldMask.Create(image, GameConfig.ShieldOutlinePadding);
+            Assets.Add(definition, new PreparedShipAssets(texture, collider, shield));
         }
     }
 

@@ -24,6 +24,7 @@ public static class GameConfig
     public static double RespawnInterval { get; private set; } = 90000;
     public static double CloakDamageFraction { get; private set; } = .10;
     public static int CloakDamageWindowTicks { get; private set; } = SimulationTiming.StepsPerSecond / 2;
+    public static int ShieldOutlinePadding { get; private set; } = 10;
     public static long WeaponIdleReloadDelayTicks { get; private set; } = 2 * SimulationTiming.StepsPerSecond;
     public static long WeaponReactivationCooldownTicks { get; private set; } = SimulationTiming.StepsPerSecond;
     /// <summary>Normalized celestial projection ratio; the host config supplies a percentage (40 becomes 0.40).</summary>
@@ -64,6 +65,10 @@ public static class GameConfig
                 throw new InvalidOperationException("respawn_interval must be greater than 0 and at most 86400000 milliseconds.");
             (CloakDamageFraction, CloakDamageWindowTicks) = ParseCloakDamage(
                 GetConfigValue("cloak", "damage_percent").AsDouble(), GetConfigValue("cloak", "damage_window_ms").AsDouble());
+            var padding = GetConfigValue("shield", "outline_padding_px");
+            if (padding.VariantType != Variant.Type.Int || padding.AsInt64() is < 0 or > 32)
+                throw new InvalidOperationException("[shield] outline_padding_px must be an integer within 0..32.");
+            ShieldOutlinePadding = padding.AsInt32();
             WeaponIdleReloadDelayTicks = WeaponDelay("idle_reload_delay_ms");
             WeaponReactivationCooldownTicks = WeaponDelay("reactivation_cooldown_ms");
             CelestialParallaxFactor = ParseCelestialParallaxPercent(GetConfigValue("universe", "celestial_parallax_factor").AsDouble());

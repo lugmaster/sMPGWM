@@ -45,6 +45,7 @@ public class GodotIntegrationTests
     }
 
     [TestCase("station")]
+    [TestCase("shield")]
     [TestCase("asteroid")]
     [TestCase("crafting")]
     [Category("Graphics")]

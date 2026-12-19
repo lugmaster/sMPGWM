@@ -14,9 +14,17 @@ public partial class WeaponPresentationBinding : Node
     {
         _network = network;
         _effects = effects;
+        effects.ShieldHit += RippleShield;
         network.ShotReceived += Receive;
         network.ProjectileReceived += ReceiveProjectile;
         network.ShotPresentationCleared += Clear;
+    }
+
+    private void RippleShield(ShieldImpact impact)
+    {
+        if (_network.ResolveNetworkEntity(impact.Entity) is { } id &&
+            _network.GameWorld.Entities.TryGetValue(id, out var ship))
+            ship.ShipPresentation.RippleShield(impact.LocalPoint);
     }
 
     private void Receive(AcceptedShot shot, ShipController? ship, double tick)
@@ -41,6 +49,7 @@ public partial class WeaponPresentationBinding : Node
     public override void _ExitTree()
     {
         if (_network == null) return;
+        _effects.ShieldHit -= RippleShield;
         _network.ShotReceived -= Receive;
         _network.ProjectileReceived -= ReceiveProjectile;
         _network.ShotPresentationCleared -= Clear;

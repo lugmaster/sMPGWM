@@ -13,6 +13,7 @@ using sMPGWM.Scripts.UiSystem;
 using sMPGWM.Scripts.UiSystem.HudSystem.Hotbar;
 using sMPGWM.Scripts.UtilitySystem.Mocks;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
+using sMPGWM.Scripts.VfxSystem;
 
 namespace sMPGWM.Tests;
 
@@ -103,6 +104,20 @@ public sealed class ShieldGameplayIntegrationTests
             var allyBaseShield = ally.ShipRuntime.Shield.Capacity;
             var allyIndex = network.GetNetworkEntityIndex(ally.EntityId);
             var generation = session.PlayerController.PlayerSession.ControlGeneration;
+            var effects = world.GetNode<ShotPresentationController>("WeaponEffects");
+            effects.Advance(sync.CompletedTick);
+            ship.ShipPresentation.Shield._Process(2);
+            ally.ShipPresentation.Shield._Process(2);
+            var point = new Vector2(26, -3);
+            var profile = GameplayDefinitions.Current.WeaponPresentations.GetById("laser_standard").Index;
+            network.StageShot(new(sync.Session, sync.CompletedTick, 123, shipIndex, generation, 1, profile, 0,
+                ship.GlobalPosition, ally.ToGlobal(point), Vector2.Right, true, true) { ShieldImpact = new(allyIndex, point) });
+            ally.ShipPresentation.Present(new(200, 30), .9f);
+            effects.Advance(sync.CompletedTick);
+            Assert.That(ship.ShipPresentation.Shield.Visible, Is.False);
+            Assert.That(ally.ShipPresentation.Shield.Visible, Is.True);
+            Assert.That(ally.ShipPresentation.Shield.GetInstanceShaderParameter("hit_a").AsVector2(), Is.EqualTo(point));
+            ally.ShipPresentation.Snap();
             foreach (var invalid in new[]
                      {
                          (Caster: 0, Target: shipIndex, Generation: generation, Session: sync.SessionWireIdentity),

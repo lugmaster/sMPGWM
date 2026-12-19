@@ -29,6 +29,7 @@ public static class ShipFactory
             ship.Velocity = velocity;
             ship.CollisionPolygon.Polygon = assets.Collider;
             ship.ShipPresentation.Sprite.Texture = assets.Texture;
+            ship.ShipPresentation.Shield.Texture = assets.ShieldMask;
             if (ship.ShipRuntime.Turrets is { } turrets) ship.ShipPresentation.InstallTurrets(turrets);
             ship.SetLocalControl(false);
             initialize?.Invoke(ship);

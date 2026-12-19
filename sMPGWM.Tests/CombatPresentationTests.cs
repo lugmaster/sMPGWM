@@ -19,6 +19,39 @@ public sealed class CombatPresentationTests
 
     private static int ShieldPool => VfxAssetProvider.Current.WeaponProfileCount * 3;
 
+    [Test]
+    public void ShieldRipplesFollowAcceptedImpactTimingWithoutRepeatingOrReplacingProjectileEffects()
+    {
+        var session = Guid.NewGuid();
+        var effects = Create(session);
+        var hits = new List<ShieldImpact>();
+        effects.ShieldHit += hits.Add;
+        try
+        {
+            var shot = Shot(session) with { ShieldImpact = new(7, new(-10, 5)) };
+            var impact = Flight(session) with
+            {
+                Tick = 12, Item = 2, Kind = ProjectileEventKind.Impact, Normal = Vector2.Up,
+                ShieldContact = true, ShieldImpact = new(9, new(5, -15))
+            };
+            effects.Enqueue(shot);
+            effects.Enqueue(shot);
+            effects.EnqueueProjectile(impact);
+            effects.EnqueueProjectile(impact);
+            effects.Enqueue(Shot(session, shield: false) with { Item = 3 });
+            effects.Enqueue(Shot(session) with { Item = 4 });
+            effects.Advance(9);
+            Assert.That(hits, Is.Empty);
+            effects.Advance(10);
+            Assert.That(hits, Is.EqualTo(new[] { shot.ShieldImpact }));
+            effects.Advance(12);
+            Assert.That(hits, Is.EqualTo(new[] { shot.ShieldImpact, impact.ShieldImpact }));
+            Assert.That(effects.ShieldMetrics.Active, Is.EqualTo(3));
+            Assert.That(effects.ImpactMetrics(impact.Profile).Active, Is.EqualTo(1));
+        }
+        finally { effects.Free(); }
+    }
+
     private static ShotPresentationController Create(Guid session, VfxAssetProvider? provider = null)
     {
         var effects = new ShotPresentationController();

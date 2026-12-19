@@ -34,6 +34,7 @@ public partial class ShotPresentationController : Node2D
     public long AudioDrops { get; private set; }
     public long IdentityDrops => _dedup.CapacityDrops + _terminations.CapacityDrops;
     public event Action<Vector2, ExplosionDefinition>? ExplosionRequested;
+    internal event Action<ShieldImpact>? ShieldHit;
     public int ActiveEffects
     {
         get
@@ -167,7 +168,8 @@ public partial class ShotPresentationController : Node2D
             tracer.Endpoint = shot.Endpoint;
             tracerPool.Refresh(tracer, now / 60);
         }
-        if (shot.Hit) PlayImpact(shot.Profile, shot.Tick, now, pending.Local, shot.Endpoint, shot.Normal, shot.ShieldContact);
+        if (shot.Hit) PlayImpact(shot.Profile, shot.Tick, now, pending.Local, shot.Endpoint, shot.Normal,
+            shot.ShieldContact, shot.ShieldImpact);
     }
 
     private void PlayProjectile(in ProjectileEvent flight, ShipController? shooter, bool local, double now)
@@ -177,7 +179,8 @@ public partial class ShotPresentationController : Node2D
         {
             pool.EndProjectile(flight.Item, flight.Sequence);
             if (flight.Kind == ProjectileEventKind.Impact)
-                PlayImpact(flight.Profile, now, now, local, flight.Position, flight.Normal, flight.ShieldContact);
+                PlayImpact(flight.Profile, now, now, local, flight.Position, flight.Normal,
+                    flight.ShieldContact, flight.ShieldImpact);
             return;
         }
         var angle = flight.Velocity.Angle();
@@ -235,13 +238,16 @@ public partial class ShotPresentationController : Node2D
         AudioDrops++;
     }
 
-    private void PlayImpact(int profile, double tick, double now, bool local, Vector2 position, Vector2 normal, bool shield)
+    private void PlayImpact(int profile, double tick, double now, bool local, Vector2 position, Vector2 normal,
+        bool shield, ShieldImpact impact)
     {
         if (_assets.GetWeaponProfile(profile).ImpactExplosion is { } explosion)
             ExplosionRequested?.Invoke(position, explosion);
         else
             Acquire(_pools[profile * 3 + 2]!, tick, now, local, position, normal.Angle());
-        if (shield) Acquire(_pools[^1]!, tick, now, local, position, normal.Angle());
+        if (!shield) return;
+        Acquire(_pools[^1]!, tick, now, local, position, normal.Angle());
+        if (impact.Entity > 0) ShieldHit?.Invoke(impact);
     }
 
     private static VfxEffectInstance? Acquire(VfxEffectPool pool, double startTick, double now, bool local, Vector2 position, float angle) =>
