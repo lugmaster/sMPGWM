@@ -7,9 +7,9 @@ public sealed class PreparedExplosionAnimation
 {
     public ExplosionDefinition Definition { get; }
     public Texture2D Texture { get; }
-    public AudioStream? Audio { get; }
+    public PreparedSoundEffect? Audio { get; }
 
-    internal PreparedExplosionAnimation(ExplosionDefinition definition, Texture2D texture, AudioStream? audio)
+    internal PreparedExplosionAnimation(ExplosionDefinition definition, Texture2D texture, PreparedSoundEffect? audio)
     {
         if (definition.Columns <= 0 || definition.Rows <= 0 || definition.FrameCount <= 0 ||
             definition.FrameCount > (long)definition.Columns * definition.Rows ||

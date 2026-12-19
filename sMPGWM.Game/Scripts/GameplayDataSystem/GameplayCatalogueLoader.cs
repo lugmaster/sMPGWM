@@ -26,9 +26,6 @@ public static class GameplayCatalogueLoader
 {
     private static readonly Catalogue<MassClassDefinition> MassClasses = new(
         new("mass_classes.yml", "mass_classes.schema.yml", "MassClasses"), MassClassDefinition.Parse);
-    private static readonly Catalogue<SoundEffectDefinition> Sounds = new(
-        new("sound_effects.yml", "sound_effects.schema.yml", "SoundEffects"),
-        row => new(Text(row, "Id"), Text(row, "SoundPath")));
     internal static readonly CatalogueSource ExplosionSource = new("explosion_definitions.yml",
         "explosion_definitions.schema.yml", "ExplosionDefinitions");
     internal static readonly CatalogueSource SpaceStationPresentationSource = new("space_station_presentations.yml",
@@ -45,10 +42,11 @@ public static class GameplayCatalogueLoader
     internal static readonly CatalogueSource EnemySource = new("enemies.yml", "enemies.schema.yml", "Enemies",
         IdentityField: "Name", UserDirectory: "ships/");
 
-    internal static (DefinitionSet<SoundEffectDefinition> Sounds, DefinitionSet<ExplosionDefinition> Explosions)
+    internal static (SoundEffectDefinitions Sounds, DefinitionSet<ExplosionDefinition> Explosions)
         LoadExplosions(Func<CatalogueSource, JObject> read, Func<string, bool> textureAvailable)
     {
-        var sounds = new DefinitionSet<SoundEffectDefinition>(CatalogueParser.Load(Sounds, read), Sounds.Source);
+        var sounds = CatalogueParser.WithSource(SoundEffectDefinitions.Source,
+            () => new SoundEffectDefinitions(read(SoundEffectDefinitions.Source)));
         var explosions = CatalogueParser.Load(new Catalogue<ExplosionDefinition>(ExplosionSource,
             row => ExplosionDefinition.Parse(row, textureAvailable, sounds)), read);
         return (sounds, new DefinitionSet<ExplosionDefinition>(explosions, ExplosionSource));
@@ -123,7 +121,7 @@ public static class GameplayCatalogueLoader
         DamageSourceDefinition.Parse);
 
     internal static WeaponCatalogues LoadWeapons(Func<CatalogueSource, JObject> read,
-        DefinitionSet<ExplosionDefinition> explosions, Func<string, bool> textureAvailable)
+        DefinitionSet<ExplosionDefinition> explosions, SoundEffectDefinitions sounds, Func<string, bool> textureAvailable)
     {
         var sources = new DefinitionSet<DamageSourceDefinition>(CatalogueParser.Load(DamageSources, read), DamageSources.Source);
         var document = read(ProjectileSource);
@@ -133,7 +131,7 @@ public static class GameplayCatalogueLoader
         var projectiles = CatalogueParser.Parse(document, ProjectileSource, row => ProjectileDefinition.Parse(row, flights));
         var turrets = CatalogueParser.Load(new Catalogue<TurretPresentationDefinition>(TurretPresentationSource,
             row => TurretPresentationDefinition.Parse(row, textureAvailable)), read);
-        return new(new PresentationCatalogues(read(PresentationCatalogues.Source), explosions),
+        return new(new PresentationCatalogues(read(PresentationCatalogues.Source), explosions, sounds),
             new DefinitionSet<TurretPresentationDefinition>(turrets, TurretPresentationSource),
             new DefinitionSet<ProjectileDefinition>(projectiles, ProjectileSource), sources);
     }
@@ -142,7 +140,7 @@ public static class GameplayCatalogueLoader
     {
         Abilities.Source, Effects.Source, Behaviours.Source, Targeting.Source, Classifications.Source,
         Stats.Source, MassClasses.Source, Conditions.Source, ProjectileSource, DamageSources.Source, PresentationCatalogues.Source,
-        Sounds.Source, ExplosionSource, ShipPresentationSource, SpaceStationPresentationSource, EnemySource,
+        SoundEffectDefinitions.Source, ExplosionSource, ShipPresentationSource, SpaceStationPresentationSource, EnemySource,
         AgentSpawnerSource, TurretPresentationSource,
         EquipmentCatalogueLoader.ModifierSource, EquipmentCatalogueLoader.CategorySource, EquipmentCatalogueLoader.TierSource,
         EquipmentCatalogueLoader.ShardQualitySource, EquipmentCatalogueLoader.StardustQualitySource,
@@ -170,7 +168,7 @@ public static class GameplayCatalogueLoader
             return true;
         });
         var (sounds, explosions) = LoadExplosions(read, textureAvailable);
-        var weapons = LoadWeapons(read, explosions, textureAvailable);
+        var weapons = LoadWeapons(read, explosions, sounds, textureAvailable);
         var items = ItemCatalogueLoader.LoadItems(read, categories, resolveIcon, weapons);
         var (ships, shipPresentations) = LoadShips(read, textureAvailable, weapons, explosions, items);
         var spawners = new DefinitionSet<AgentSpawnerDefinition>(CatalogueParser.Load(

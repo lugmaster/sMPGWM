@@ -2,7 +2,7 @@ Version: "4.0"
 SchemaVersion: "4.0"
 ExplosionDefinitions:
 - Id: explosion_red
-  SoundId: explosion_long
+  SoundId: explosion_destruction_ship
   TexturePath: res://assets/vfx/explosions/explosion_red.png
   Columns: 12
   Rows: 1
@@ -10,7 +10,7 @@ ExplosionDefinitions:
   FramesPerSecond: 20
   Scale: 1
 - Id: explosion_big
-  SoundId: explosion
+  SoundId: explosion_destruction_space_station
   TexturePath: res://assets/vfx/explosions/explosion_big.png
   Columns: 6
   Rows: 6
@@ -18,7 +18,6 @@ ExplosionDefinitions:
   FramesPerSecond: 20
   Scale: 3
 - Id: explosion_cremation
-  SoundId: explosion
   TexturePath: res://assets/vfx/explosions/explosion_cremation.png
   Columns: 60
   Rows: 1

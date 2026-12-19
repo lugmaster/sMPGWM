@@ -1,0 +1,190 @@
+using Godot;
+using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.GamePlaySystem;
+using sMPGWM.Scripts.LoadoutSystem;
+using sMPGWM.Scripts.NetworkSystem;
+using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.VfxSystem;
+using sMPGWM.Scripts.WorldSystem;
+using sMPGWM.Tests.Support;
+
+namespace sMPGWM.Tests.WorldSystem;
+
+[Category("Godot")]
+public sealed class SystemSoundTests
+{
+    [Test]
+    public void SystemVoicesFollowDowntimeAndClearWithoutReplayingTransitions()
+    {
+        using var context = new TestWorldContext(new DevelopmentLoadout());
+        var world = context.GameWorld;
+        var network = new NetworkManager { GameWorld = world };
+        var effects = new ShipSoundPresentation();
+        world.AddChild(effects);
+        try
+        {
+            effects.Initialize(network);
+            var sounds = GameplayDefinitions.Current.SoundEffects;
+            var ship = world.Entities[world.ApproveSpawn(1, PlayerStartupData.Create()).EntityId];
+            var runtime = ship.ShipRuntime;
+            var first = effects.GetNode<AudioStreamPlayer2D>("SystemVoice0");
+            var loop = effects.GetNode<AudioStreamPlayer2D>("RechargeVoice0");
+            Assert.That(first.Stream, Is.Null);
+            runtime.SetShieldCurrent(0);
+            Assert.That(first.Stream.ResourcePath, Is.EqualTo(sounds.ShieldDown.SoundPaths[0]));
+            Assert.That(loop.Stream.ResourcePath, Is.EqualTo(sounds.ShieldRecharge.SoundPaths[0]));
+            Assert.That(loop.Playing, Is.True);
+            ship.ShipPresentation.Present(new Vector2(30, 50), 0);
+            loop.Stop();
+            effects._Process(.02);
+            Assert.That(loop.GlobalPosition, Is.EqualTo(ship.DisplayedPosition));
+            Assert.That(loop.Playing, Is.True);
+            network.ClearShotPresentation(Guid.NewGuid(), 5);
+            Assert.That(first.Stream, Is.Null);
+            Assert.That(loop.Playing, Is.True);
+            runtime.AdvanceResources(runtime.ShieldDowntimeDeadline);
+            Assert.That(first.Stream.ResourcePath, Is.EqualTo(sounds.ShieldUp.SoundPaths[0]));
+            Assert.That(loop.Playing, Is.False);
+            Assert.That(loop.Stream, Is.Null);
+            Assert.That(effects.IsProcessing(), Is.False);
+            Assert.That(runtime.TryToggleWeaponSystems(runtime.AuthoritativeTick), Is.True);
+            Assert.That(runtime.TryToggleWeaponSystems(runtime.WeaponReactivationTick), Is.True);
+            for (var i = 1; i <= 2; i++)
+            {
+                var toggle = effects.GetNode<AudioStreamPlayer2D>("SystemVoice" + i);
+                Assert.That(toggle.Stream.ResourcePath, Is.EqualTo(sounds.WeaponSystemToggle.SoundPaths[0]));
+                Assert.That(toggle.GlobalPosition, Is.EqualTo(ship.DisplayedPosition));
+            }
+            runtime.SetShieldCurrent(0);
+            Assert.That(loop.Playing, Is.True);
+            world.Despawn(1);
+            Assert.That(loop.Stream, Is.Null);
+        }
+        finally { effects.Free(); network.Free(); }
+    }
+
+    [Test]
+    public void ShipSignalsOnlyCommittedChangesAndCancelsRechargeOnDeathAndDespawn()
+    {
+        using var context = new TestWorldContext(new DevelopmentLoadout());
+        var world = context.GameWorld;
+        var shields = new List<ShieldSoundState>();
+        var toggles = new List<Vector2>();
+        world.ShieldStateChanged += (_, _, state) => shields.Add(state);
+        world.WeaponSystemsToggled += toggles.Add;
+        var ship = world.Entities[world.ApproveSpawn(1, PlayerStartupData.Create()).EntityId];
+        var runtime = ship.ShipRuntime;
+        Assert.That(runtime.TryToggleWeaponSystems(1), Is.True);
+        Assert.That(runtime.TryToggleWeaponSystems(2), Is.False);
+        Assert.That(runtime.TryToggleWeaponSystems(runtime.WeaponReactivationTick), Is.True);
+        Assert.That(toggles, Is.EqualTo(new[] { ship.DisplayedPosition, ship.DisplayedPosition }));
+        runtime.ResolveDamage(1);
+        Assert.That(shields, Is.Empty);
+        runtime.SetShieldCurrent(0);
+        runtime.AdvanceResources(runtime.ShieldDowntimeDeadline - 1);
+        Assert.That(shields, Is.EqualTo(new[] { ShieldSoundState.Down, ShieldSoundState.Recharging }));
+        runtime.AdvanceResources(runtime.ShieldDowntimeDeadline);
+        runtime.AdvanceResources(runtime.AuthoritativeTick + 1);
+        Assert.That(shields, Is.EqualTo(new[] { ShieldSoundState.Down, ShieldSoundState.Recharging, ShieldSoundState.Up }));
+        shields.Clear();
+        runtime.SetShieldCurrent(0);
+        runtime.SetHealthCurrent(0);
+        ship.ResetForRespawn(Vector2.Zero, 0);
+        Assert.That(shields, Is.EqualTo(new[] { ShieldSoundState.Down, ShieldSoundState.Recharging, ShieldSoundState.Silent }));
+        shields.Clear();
+        runtime.SetShieldCurrent(0);
+        world.Despawn(1);
+        Assert.That(shields, Is.EqualTo(new[] { ShieldSoundState.Down, ShieldSoundState.Recharging, ShieldSoundState.Silent }));
+    }
+
+    [Test]
+    public void DisruptionHasNoRechargeLoopAndCloakHidesEnemySystemChanges()
+    {
+        using var context = new TestWorldContext(new StartLoadout());
+        var world = context.GameWorld;
+        world.BindLocalPeer(1);
+        world.ApproveSpawn(1, PlayerStartupData.Create());
+        var ship = world.Entities[world.ApproveSpawn(2, PlayerStartupData.Create()).EntityId];
+        var runtime = ship.ShipRuntime;
+        runtime.SetFaction(2);
+        runtime.AdvanceResources(0);
+        var shields = new List<ShieldSoundState>();
+        var toggles = 0;
+        world.ShieldStateChanged += (_, _, state) => shields.Add(state);
+        world.WeaponSystemsToggled += _ => toggles++;
+        var disrupted = GameplayDefinitions.Current.Conditions.GetById("disrupted");
+        runtime.SetCondition(disrupted, true);
+        runtime.SetCondition(disrupted, false);
+        Assert.That(shields, Is.EqualTo(new[] { ShieldSoundState.Down, ShieldSoundState.Up }));
+        shields.Clear();
+        runtime.StartCloak("cloak", 1, 40, 360, 1, null);
+        Assert.That(runtime.IsCloaked, Is.True);
+        Assert.That(runtime.TryToggleWeaponSystems(2), Is.True);
+        Assert.That(toggles, Is.Zero);
+        Assert.That(shields, Is.Empty);
+    }
+
+    [Test]
+    public void ShipBaselineStartsOnlyOngoingRechargeAndDeltasPlayOnce()
+    {
+        using var host = new TestWorldContext(new DevelopmentLoadout());
+        using var client = new TestWorldContext(authoritative: false);
+        host.GameWorld.ApproveSpawn(1, PlayerStartupData.Create());
+        client.GameWorld.ApplyTopology(host.GameWorld.CaptureTopology());
+        var source = host.GameWorld.Players[1].ControlledShip!.ShipRuntime;
+        var ship = client.GameWorld.Players[1].ControlledShip!;
+        var shields = new List<ShieldSoundState>();
+        var toggles = 0;
+        client.GameWorld.ShieldStateChanged += (sender, _, state) =>
+        {
+            Assert.That(sender, Is.SameAs(ship));
+            shields.Add(state);
+        };
+        client.GameWorld.WeaponSystemsToggled += _ => toggles++;
+        Assert.That(source.TryToggleWeaponSystems(1), Is.True);
+        source.SetShieldCurrent(0);
+        using var row = GameplaySnapshotCodec.Encode(ship.EntityId, source.CaptureForSync());
+        using var rows = new Godot.Collections.Array { row };
+        Assert.That(GameplaySnapshotCodec.TryDecode(rows, GameplayDefinitions.Current, out var baseline), Is.True);
+        Assert.That(ship.ApplyGameplaySyncState(baseline[0], presentDestruction: false), Is.True);
+        Assert.That(toggles, Is.Zero);
+        Assert.That(shields, Is.EqualTo(new[] { ShieldSoundState.Recharging }));
+        source.AdvanceResources(source.ShieldDowntimeDeadline);
+        Assert.That(source.TryToggleWeaponSystems(Math.Max(source.AuthoritativeTick, source.WeaponReactivationTick)), Is.True);
+        var delta = source.CaptureForSync();
+        Assert.That(ship.ApplyGameplaySyncState(delta), Is.True);
+        Assert.That(ship.ApplyGameplaySyncState(delta), Is.False);
+        Assert.That(shields, Is.EqualTo(new[] { ShieldSoundState.Recharging, ShieldSoundState.Up }));
+        Assert.That(toggles, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void StationCooldownIsPositionalAndStopsWhenTheStationLeavesTheActiveArea()
+    {
+        using var host = new TestWorldContext();
+        using var client = new TestWorldContext(authoritative: false);
+        var world = host.GameWorld;
+        TestWorldContext.InstallPirateStations(world, 1);
+        var station = world.SpaceStations[0];
+        var replica = client.GameWorld;
+        replica.InstallUniverse(world.Universe!);
+        Assert.That(replica.ApplySpaceStations(world.CaptureSpaceStations(), true), Is.True);
+        var hostStates = new List<ShieldSoundState>();
+        var clientStates = new List<ShieldSoundState>();
+        world.ShieldStateChanged += (sender, position, state) =>
+        {
+            Assert.That(sender, Is.SameAs(station));
+            Assert.That(position, Is.EqualTo(station.Position));
+            hostStates.Add(state);
+        };
+        replica.ShieldStateChanged += (_, _, state) => clientStates.Add(state);
+        world.DamageSpaceStation(station.Id, station.Runtime.Shield, 0);
+        Assert.That(replica.ApplySpaceStations(world.CaptureSpaceStations(), false), Is.True);
+        Assert.That(hostStates, Is.EqualTo(new[] { ShieldSoundState.Down, ShieldSoundState.Recharging }));
+        Assert.That(clientStates, Is.EqualTo(hostStates));
+        world.StepSpaceStations(new SimulationStep(1));
+        Assert.That(replica.ApplySpaceStations(world.CaptureSpaceStations(), false), Is.True);
+        Assert.That(hostStates, Is.EqualTo(new[] { ShieldSoundState.Down, ShieldSoundState.Recharging, ShieldSoundState.Silent }));
+        Assert.That(clientStates, Is.EqualTo(hostStates));
+    }
+}

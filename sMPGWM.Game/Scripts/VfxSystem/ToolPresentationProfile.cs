@@ -8,9 +8,9 @@ public sealed class ToolPresentationProfile
     public ToolPresentationDefinition Definition { get; }
     public PackedScene Beam { get; }
     public Shader Shader { get; }
-    public AudioStream? Audio { get; }
+    public PreparedSoundEffect? Audio { get; }
 
-    internal ToolPresentationProfile(ToolPresentationDefinition definition, PackedScene beam, Shader shader, AudioStream? audio)
+    internal ToolPresentationProfile(ToolPresentationDefinition definition, PackedScene beam, Shader shader, PreparedSoundEffect? audio)
     {
         Definition = definition;
         Beam = beam;

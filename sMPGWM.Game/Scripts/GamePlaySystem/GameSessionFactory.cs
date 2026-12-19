@@ -179,6 +179,10 @@ internal static class GameSessionFactory
         scope.Defer(() => ReleaseNode(weaponPresentation));
         world.AddChild(weaponPresentation);
         weaponPresentation.Initialize(network, effects);
+        var shipSounds = new VfxSystem.ShipSoundPresentation { Name = "ShipSounds" };
+        scope.Defer(() => ReleaseNode(shipSounds));
+        world.AddChild(shipSounds);
+        shipSounds.Initialize(network);
         var toolEffects = new VfxSystem.ToolPresentationController { Name = "ToolEffects" };
         scope.Defer(() => ReleaseNode(toolEffects));
         world.AddChild(toolEffects);

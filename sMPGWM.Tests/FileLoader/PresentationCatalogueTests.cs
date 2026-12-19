@@ -16,11 +16,20 @@ public sealed class PresentationCatalogueTests
         {
             switch (file)
             {
+                case "sound_effects.yml":
+                    ((JArray)document["SoundEffects"]!).Add(new JObject
+                    {
+                        ["Id"] = "burst_sound",
+                        ["SoundPaths"] = new JArray("res://custom/burst.wav", "res://custom/burst.ogg"),
+                        ["PitchScales"] = new JArray(0.75, 1.25)
+                    });
+                    document["ShipSounds"]!["WeaponSystemToggleId"] = "burst_sound";
+                    break;
                 case "weapon_presentations.yml":
                     var weapons = (JArray)document["WeaponPresentations"]!;
                     var custom = (JObject)weapons[0]!.DeepClone();
                     custom["Id"] = "burst";
-                    custom["FireSoundPath"] = weapons[1]!["FireSoundPath"];
+                    custom["FireSoundId"] = "burst_sound";
                     custom["TracerShaderPath"] = "res://custom/accent.gdshader";
                     custom["Muzzle"]!["TexturePath"] = "res://custom/burst.png";
                     custom["Tracer"]!["Region"] = new JArray(2, 1, 12, 4);
@@ -31,7 +40,7 @@ public sealed class PresentationCatalogueTests
                     var tools = (JArray)document["ToolPresentations"]!;
                     var beam = (JObject)tools[0]!.DeepClone();
                     beam["Id"] = "pulse";
-                    beam["PulseSoundPath"] = custom["FireSoundPath"];
+                    beam["PulseSoundId"] = custom["FireSoundId"];
                     tools.Add(beam);
                     break;
                 case "heavy_weapon.yml":
@@ -55,7 +64,10 @@ public sealed class PresentationCatalogueTests
 
         var burst = data.WeaponPresentations.GetById("burst");
         Assert.That(burst.Index, Is.EqualTo(data.WeaponPresentations.All.Count - 1));
-        Assert.That(burst.FireSoundPath, Is.EqualTo(data.WeaponPresentations.GetById("laser_standard").FireSoundPath));
+        Assert.That(burst.FireSound, Is.SameAs(data.SoundEffects.GetById("burst_sound")));
+        Assert.That(burst.FireSound.SoundPaths, Is.EqualTo(new[] { "res://custom/burst.wav", "res://custom/burst.ogg" }));
+        Assert.That(burst.FireSound.PitchScales, Is.EqualTo(new[] { 0.75f, 1.25f }));
+        Assert.That(data.SoundEffects.WeaponSystemToggle, Is.SameAs(burst.FireSound));
         Assert.That(burst.TracerShaderPath, Is.EqualTo("res://custom/accent.gdshader"));
         Assert.That(burst.Muzzle.TexturePath, Is.EqualTo("res://custom/burst.png"));
         Assert.That(burst.Tracer!.Region, Is.EqualTo(new Rect2I(2, 1, 12, 4)));
@@ -73,7 +85,7 @@ public sealed class PresentationCatalogueTests
         Assert.That(runtime.BindEnemyWeapon(ship.Enemy!.Weapon).Profile, Is.EqualTo(burst.Index));
         var pulse = data.ToolPresentations.GetById("pulse");
         Assert.That(pulse.Index, Is.EqualTo(1));
-        Assert.That(pulse.PulseSoundPath, Is.EqualTo(burst.FireSoundPath));
+        Assert.That(pulse.PulseSound, Is.SameAs(burst.FireSound));
         foreach (var id in new[] { "mining_laser_mk1", "repairing_laser_mk1" })
             Assert.That(((ToolItemDefinition)data.Items.GetById(id)).Presentation, Is.SameAs(pulse));
     }
@@ -118,17 +130,105 @@ public sealed class PresentationCatalogueTests
     }
 
     [Test]
-    public void RocketImpactResolvesTheSharedExplosionAndItsSound()
+    public void BundledWeaponsResolveFireAndBothImpactSounds()
+    {
+        var data = GameplayTestData.Load();
+        Check("smg_standard", "shooting_smg_standard", "metall_impact_smg", "shield_hit");
+        Check("laser_standard", "shooting_laser_standard", "metal_impact_energy_weapon", "shield_hit");
+        Check("plasma_standard", "shooting_plasma_standard", "metal_impact_energy_weapon", "shield_hit");
+        Check("emp_ball", "shooting_plasma_standard", "metal_impact_energy_weapon", "shield_hit");
+        Check("heavy_canon_standard", "shooting_heavy_canon_standard", "metall_impact_heavy_canon", "metall_impact_heavy_canon");
+        Check("rocket_standard", "shooting_rocket_launcher", "explosion_impact_rocket", "explosion_impact_rocket");
+
+        void Check(string id, string fire, string metal, string shield)
+        {
+            var profile = data.WeaponPresentations.GetById(id);
+            Assert.That(profile.FireSound, Is.SameAs(data.SoundEffects.GetById(fire)), id);
+            Assert.That(profile.MetalImpactSound, Is.SameAs(data.SoundEffects.GetById(metal)), id);
+            Assert.That(profile.ShieldImpactSound, Is.SameAs(data.SoundEffects.GetById(shield)), id);
+            if (profile.FireSound.SoundPaths.Count == 1)
+                Assert.That(profile.FireSound.PitchScales, Has.Count.GreaterThan(1), id);
+        }
+    }
+
+    [Test]
+    public void BundledShipEventsResolveTheirOwnClips()
+    {
+        var sounds = GameplayTestData.Load().SoundEffects;
+        const string root = "res://assets/audio/sound_effects/";
+        Assert.That(sounds.ShieldDown.SoundPaths, Is.EqualTo(new[] { root + "shield/shield_down_002.wav" }));
+        Assert.That(sounds.ShieldRecharge.SoundPaths, Is.EqualTo(new[] { root + "shield/shield_recharge.wav" }));
+        Assert.That(sounds.ShieldUp.SoundPaths, Is.EqualTo(new[] { root + "shield/shield_up_001.wav" }));
+        Assert.That(sounds.WeaponSystemToggle.SoundPaths, Is.EqualTo(new[] { root + "weapon_system/weapon_system_toggle.wav" }));
+    }
+
+    [Test]
+    public void RocketExplosionLeavesSoundSelectionToTheWeapon()
     {
         var data = GameplayTestData.Load();
         var rocket = data.WeaponPresentations.GetById("rocket_standard");
         Assert.That(rocket.Impact, Is.Null);
         Assert.That(rocket.ImpactExplosion, Is.SameAs(data.Explosions.GetById("explosion_cremation")));
-        Assert.That(rocket.ImpactExplosion!.Sound, Is.SameAs(data.SoundEffects.GetById("explosion")));
+        Assert.That(rocket.ImpactExplosion!.Sound, Is.Null);
         Assert.That(rocket.Projectile!.TexturePath,
             Is.EqualTo("res://assets/vfx/projectiles/projectile_rocket_standard/proectile_rocket_standard.png"));
-        Assert.That(rocket.FireSoundPath,
-            Is.EqualTo("res://assets/audio/sound_effects/shooting_rocket_launcher/shooting_rocket_launcher.wav"));
+        Assert.That(rocket.FireSound.SoundPaths, Is.EqualTo(new[]
+        {
+            "res://assets/audio/sound_effects/shooting_rocket_launcher/weapon_missile_003.wav",
+            "res://assets/audio/sound_effects/shooting_rocket_launcher/weapon_missile_009.wav"
+        }));
+    }
+
+    [TestCase("rocket_standard")]
+    [TestCase("heavy_canon_standard")]
+    public void ShieldImpactSoundCanChangeIndependentlyOfMetalImpact(string id)
+    {
+        var data = GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != "weapon_presentations.yml") return;
+            var row = GameplayTestData.Find((JArray)document["WeaponPresentations"]!, id);
+            row["ShieldImpactSoundId"] = "shield_hit";
+        });
+        var profile = data.WeaponPresentations.GetById(id);
+        Assert.That(profile.ShieldImpactSound, Is.SameAs(data.SoundEffects.GetById("shield_hit")));
+        Assert.That(profile.MetalImpactSound, Is.Not.SameAs(profile.ShieldImpactSound));
+    }
+
+    [TestCase("WeaponPresentations", "FireSoundId")]
+    [TestCase("WeaponPresentations", "MetalImpactSoundId")]
+    [TestCase("WeaponPresentations", "ShieldImpactSoundId")]
+    [TestCase("ToolPresentations", "PulseSoundId")]
+    [TestCase("ShipSounds", "ShieldDownId")]
+    [TestCase("ShipSounds", "ShieldRechargeId")]
+    [TestCase("ShipSounds", "ShieldUpId")]
+    [TestCase("ShipSounds", "WeaponSystemToggleId")]
+    public void UnknownSoundReportsItsSourceAndField(string root, string field)
+    {
+        var source = root == "ShipSounds" ? "sound_effects.yml" : "weapon_presentations.yml";
+        var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != source) return;
+            var row = root == "ShipSounds" ? document[root]! : document[root]![0]!;
+            row[field] = "unknown_sound";
+        }));
+        Assert.That(error!.CatalogueSource.FileName, Is.EqualTo(source));
+        Assert.That(error.Message, Does.Contain(field).And.Contain("unknown_sound"));
+    }
+
+    [TestCase("SoundPaths", "[]")]
+    [TestCase("SoundPaths", "[\"res://../outside.wav\"]")]
+    [TestCase("SoundPaths", "[\"res://a.wav\", \"res://a.wav\"]")]
+    [TestCase("PitchScales", "[]")]
+    [TestCase("PitchScales", "[1, 1]")]
+    [TestCase("PitchScales", "[0]")]
+    [TestCase("PitchScales", "[4.1]")]
+    public void InvalidSoundVariantsFailSchemaValidation(string field, string json)
+    {
+        var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file == "sound_effects.yml") document["SoundEffects"]![0]![field] = JToken.Parse(json);
+        }));
+        Assert.That(error!.Message, Does.Contain("sound_effects.yml").And.Contain(field));
     }
 
     [TestCase("missing")]
@@ -232,7 +332,9 @@ public sealed class PresentationCatalogueTests
         Assert.That(error!.Message, Does.Contain("weapon_presentations.yml").And.Contain("heavy_canon_standard"));
     }
 
-    [TestCase("WeaponPresentations", "FireSoundPath", "shot.wav")]
+    [TestCase("WeaponPresentations", "FireSoundId", "shot.wav")]
+    [TestCase("WeaponPresentations", "MetalImpactSoundId", null)]
+    [TestCase("WeaponPresentations", "ShieldImpactSoundId", null)]
     [TestCase("ToolPresentations", "BeamShaderPath", null)]
     public void InvalidResourcesFailSchemaValidation(string collection, string field, string? value)
     {

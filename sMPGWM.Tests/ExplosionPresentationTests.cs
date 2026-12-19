@@ -89,7 +89,11 @@ public sealed class ExplosionPresentationTests
             Assert.That(sprite.Hframes, Is.EqualTo(60));
             Assert.That(sprite.Vframes, Is.EqualTo(1));
             Assert.That(sprite.GetRect().Size, Is.EqualTo(new Vector2(128, 128)));
-            AssertSingleVoice(explosions, profile.ImpactExplosion!, impact.Position);
+            var voice = shots.GetNode<AudioStreamPlayer2D>("ImpactVoice0");
+            Assert.That(VfxAssetProvider.Current.GetSound(profile.ShieldImpactSound).Streams, Does.Contain(voice.Stream));
+            Assert.That(voice.GlobalPosition, Is.EqualTo(impact.Position));
+            Assert.That(shots.GetNode<AudioStreamPlayer2D>("ImpactVoice1").Stream, Is.Null);
+            Assert.That(explosions.GetNode<AudioStreamPlayer2D>("ExplosionVoice0").Stream, Is.Null);
             explosions.Advance(.25);
             Assert.That(sprite.Frame, Is.EqualTo(15));
             explosions.Advance(.75);
@@ -266,10 +270,14 @@ public sealed class ExplosionPresentationTests
         var count = 0;
         foreach (var child in effects.GetChildren())
         {
-            if (child is not AudioStreamPlayer2D voice || voice.Stream != sound) continue;
-            Assert.That(voice.Playing, Is.True);
-            Assert.That(voice.GlobalPosition, Is.EqualTo(position));
-            count++;
+            if (child is not AudioStreamPlayer2D voice || voice.Stream == null) continue;
+            foreach (var stream in sound!.Streams)
+            {
+                if (stream != voice.Stream) continue;
+                Assert.That(voice.Playing, Is.True);
+                Assert.That(voice.GlobalPosition, Is.EqualTo(position));
+                count++;
+            }
         }
         Assert.That(count, Is.EqualTo(1));
     }

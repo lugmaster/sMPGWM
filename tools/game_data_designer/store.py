@@ -23,7 +23,7 @@ from .yaml_io import at_pointer, encode, parse_yaml, render_yaml, schema_valid, 
 
 
 class Store:
-    DATABASE_FORMAT = "6"
+    DATABASE_FORMAT = "7"
     EXPORT_MAJOR = 4
     EXPORT_DIRECTORY = re.compile(rf"game_data_v{EXPORT_MAJOR}\.([0-9]+)")
 
@@ -334,6 +334,12 @@ class Store:
         with self._lock:
             return [self._export_result(row) for row in self._db.execute("SELECT * FROM exports WHERE state = 'complete' ORDER BY id")]
 
+    @staticmethod
+    def _settings_pointer(document, has_records):
+        if document == 'sound_effects.yml':
+            return ['ShipSounds']
+        return None if has_records else []
+
     def snapshot(self):
         with self._lock, self._transaction():
             documents = self._documents()
@@ -342,11 +348,12 @@ class Store:
             for record in records:
                 by_document.setdefault(record["document"], []).append(record)
             for path, value in documents.items():
-                if path not in by_document:
-                    record = {"id": "document:" + path, "kind": "settings", "key": path,
-                              "document": path, "pointer": [], "key_field": None, "value": value}
+                pointer = self._settings_pointer(path, path in by_document)
+                if pointer is not None:
+                    record = {"id": "document:" + path, "kind": "settings", "key": pointer[-1] if pointer else path,
+                              "document": path, "pointer": pointer, "key_field": None, "value": at_pointer(value, pointer)}
                     records.append(record)
-                    by_document[path] = [record]
+                    by_document.setdefault(path, []).append(record)
             references = []
             for row in self._db.execute("SELECT * FROM entity_references ORDER BY document, pointer"):
                 pointer = json.loads(row["pointer"])
@@ -398,9 +405,10 @@ class Store:
             if isinstance(record_id, str) and record_id.startswith("document:"):
                 document = record_id[len("document:"):]
                 self._file(document, editable=True)
-                if self._db.execute("SELECT 1 FROM entities WHERE document = ?", (document,)).fetchone():
+                has_records = self._db.execute("SELECT 1 FROM entities WHERE document = ?", (document,)).fetchone()
+                pointer = self._settings_pointer(document, has_records)
+                if pointer is None:
                     raise DesignerError("Use the record IDs for this document", 422)
-                pointer = []
             else:
                 if type(record_id) is not int:
                     raise DesignerError("Invalid draft record ID", 422)

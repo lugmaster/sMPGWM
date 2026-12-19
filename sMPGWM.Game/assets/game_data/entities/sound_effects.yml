@@ -1,7 +1,86 @@
 Version: "4.0"
 SchemaVersion: "4.0"
+ShipSounds:
+  ShieldDownId: shield_down
+  ShieldRechargeId: shield_recharge
+  ShieldUpId: shield_up
+  WeaponSystemToggleId: weapon_system_toggle
 SoundEffects:
-- Id: explosion_long
-  SoundPath: res://assets/audio/sound_effects/explosion_long.wav
-- Id: explosion
-  SoundPath: res://assets/audio/sound_effects/explosion.wav
+- Id: shooting_smg_standard
+  PitchScales: [0.96, 1, 1.04]
+  SoundPaths:
+  - res://assets/audio/sound_effects/shooting_smg_standard/weapon_gatling_013.wav
+- Id: shooting_laser_standard
+  SoundPaths:
+  - res://assets/audio/sound_effects/shooting_laser_standard/weapon_laser_006.wav
+  - res://assets/audio/sound_effects/shooting_laser_standard/weapon_laser_007.wav
+  - res://assets/audio/sound_effects/shooting_laser_standard/weapon_laser_008.wav
+  - res://assets/audio/sound_effects/shooting_laser_standard/weapon_laser_009.wav
+- Id: shooting_heavy_canon_standard
+  PitchScales: [0.96, 1, 1.04]
+  SoundPaths:
+  - res://assets/audio/sound_effects/shooting_heavy_canon_standard/shooting_heavy_canon_standard.wav
+- Id: shooting_plasma_standard
+  SoundPaths:
+  - res://assets/audio/sound_effects/shooting_plasma_standard/weapon_blaster_002.wav
+  - res://assets/audio/sound_effects/shooting_plasma_standard/weapon_blaster_003.wav
+  - res://assets/audio/sound_effects/shooting_plasma_standard/weapon_blaster_004.wav
+- Id: shooting_rocket_launcher
+  SoundPaths:
+  - res://assets/audio/sound_effects/shooting_rocket_launcher/weapon_missile_003.wav
+  - res://assets/audio/sound_effects/shooting_rocket_launcher/weapon_missile_009.wav
+- Id: metall_impact_smg
+  SoundPaths:
+  - res://assets/audio/sound_effects/metall_impact_smg/impact_metal_009.wav
+  - res://assets/audio/sound_effects/metall_impact_smg/impact_metal_010.wav
+  - res://assets/audio/sound_effects/metall_impact_smg/impact_projectile_001.wav
+  - res://assets/audio/sound_effects/metall_impact_smg/impact_projectile_002.wav
+  - res://assets/audio/sound_effects/metall_impact_smg/impact_projectile_003.wav
+  - res://assets/audio/sound_effects/metall_impact_smg/impact_projectile_metal_001.wav
+  - res://assets/audio/sound_effects/metall_impact_smg/impact_projectile_metal_002.wav
+- Id: metal_impact_energy_weapon
+  SoundPaths:
+  - res://assets/audio/sound_effects/metal_impact_energy_weapon/impact_blaster_001.wav
+  - res://assets/audio/sound_effects/metal_impact_energy_weapon/impact_blaster_003.wav
+  - res://assets/audio/sound_effects/metal_impact_energy_weapon/impact_blaster_005.wav
+  - res://assets/audio/sound_effects/metal_impact_energy_weapon/impact_blaster_ice.wav
+- Id: metall_impact_heavy_canon
+  SoundPaths:
+  - res://assets/audio/sound_effects/metall_impact_heavy_canon/impact_metal_001.wav
+  - res://assets/audio/sound_effects/metall_impact_heavy_canon/impact_metal_002.wav
+  - res://assets/audio/sound_effects/metall_impact_heavy_canon/impact_metal_003.wav
+  - res://assets/audio/sound_effects/metall_impact_heavy_canon/impact_metal_004.wav
+- Id: explosion_impact_rocket
+  SoundPaths:
+  - res://assets/audio/sound_effects/explosion_impact_rocket/explosion_med_010.wav
+  - res://assets/audio/sound_effects/explosion_impact_rocket/explosion_med_015.wav
+  - res://assets/audio/sound_effects/explosion_impact_rocket/explosion_small_011.wav
+- Id: explosion_destruction_ship
+  SoundPaths:
+  - res://assets/audio/sound_effects/explosion_destruction_ship/explosion_med_008.wav
+  - res://assets/audio/sound_effects/explosion_destruction_ship/explosion_med_009.wav
+  - res://assets/audio/sound_effects/explosion_destruction_ship/explosion_med_010.wav
+- Id: explosion_destruction_space_station
+  SoundPaths:
+  - res://assets/audio/sound_effects/explosion_destruction_space_station/explosion_large_001.wav
+  - res://assets/audio/sound_effects/explosion_destruction_space_station/explosion_large_002.wav
+  - res://assets/audio/sound_effects/explosion_destruction_space_station/explosion_med_002.wav
+- Id: shield_hit
+  SoundPaths:
+  - res://assets/audio/sound_effects/shield/shield_hit/shield_hit_001.wav
+  - res://assets/audio/sound_effects/shield/shield_hit/shield_hit_002.wav
+  - res://assets/audio/sound_effects/shield/shield_hit/shield_hit_003.wav
+  - res://assets/audio/sound_effects/shield/shield_hit/shield_hit_004.wav
+  - res://assets/audio/sound_effects/shield/shield_hit/shield_hit_005.wav
+- Id: shield_down
+  SoundPaths:
+  - res://assets/audio/sound_effects/shield/shield_down_002.wav
+- Id: shield_recharge
+  SoundPaths:
+  - res://assets/audio/sound_effects/shield/shield_recharge.wav
+- Id: shield_up
+  SoundPaths:
+  - res://assets/audio/sound_effects/shield/shield_up_001.wav
+- Id: weapon_system_toggle
+  SoundPaths:
+  - res://assets/audio/sound_effects/weapon_system/weapon_system_toggle.wav

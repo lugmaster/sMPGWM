@@ -11,11 +11,18 @@ public sealed class VfxAssetProviderTests
     public void StartupPreparesEveryAuthoredExplosionAndWeaponProfile()
     {
         var provider = VfxAssetProvider.Current;
+        foreach (var sound in GameplayDefinitions.Current.SoundEffects.All)
+        {
+            var prepared = provider.GetSound(sound);
+            Assert.That(prepared.Streams, Has.Count.EqualTo(sound.SoundPaths.Count));
+            for (var i = 0; i < prepared.Streams.Count; i++)
+                Assert.That(prepared.Streams[i].ResourcePath, Is.EqualTo(sound.SoundPaths[i]));
+        }
         foreach (var explosion in GameplayDefinitions.Current.Explosions.All)
         {
             var prepared = provider.GetExplosion(explosion);
             Assert.That(prepared.Texture.ResourcePath, Is.EqualTo(explosion.TexturePath));
-            Assert.That(prepared.Audio?.ResourcePath, Is.EqualTo(explosion.Sound?.SoundPath));
+            Assert.That(prepared.Audio, Is.SameAs(explosion.Sound == null ? null : provider.GetSound(explosion.Sound)));
         }
         var definitions = GameplayDefinitions.Current.WeaponPresentations.All;
         Assert.That(provider.WeaponProfileCount, Is.EqualTo(definitions.Count));
@@ -29,7 +36,9 @@ public sealed class VfxAssetProviderTests
             Assert.That(profile.Projectile?.Texture.ResourcePath, Is.EqualTo(definitions[index].Projectile?.TexturePath));
             Assert.That(profile.Impact?.Texture.ResourcePath, Is.EqualTo(definitions[index].Impact?.TexturePath));
             Assert.That(profile.ImpactExplosion, Is.SameAs(definitions[index].ImpactExplosion));
-            Assert.That(profile.Audio.ResourcePath, Is.EqualTo(definitions[index].FireSoundPath));
+            Assert.That(profile.FireSound, Is.SameAs(provider.GetSound(definitions[index].FireSound)));
+            Assert.That(profile.MetalImpactSound, Is.SameAs(provider.GetSound(definitions[index].MetalImpactSound)));
+            Assert.That(profile.ShieldImpactSound, Is.SameAs(provider.GetSound(definitions[index].ShieldImpactSound)));
             Assert.That(profile.MuzzleDuration, Is.GreaterThan(0));
             Assert.That(profile.ImpactDuration, Is.GreaterThan(0));
         }
@@ -40,7 +49,8 @@ public sealed class VfxAssetProviderTests
             var profile = provider.GetToolProfile(index);
             Assert.That(profile.Beam.ResourcePath, Is.EqualTo(tools[index].BeamScenePath));
             Assert.That(profile.Shader.ResourcePath, Is.EqualTo(tools[index].BeamShaderPath));
-            Assert.That(profile.Audio?.ResourcePath, Is.EqualTo(tools[index].PulseSoundPath));
+            var sound = tools[index].PulseSound;
+            Assert.That(profile.Audio, Is.SameAs(sound == null ? null : provider.GetSound(sound)));
         }
     }
 
@@ -51,10 +61,10 @@ public sealed class VfxAssetProviderTests
         var ship = data.ShipPresentations.GetById("fighter").Explosion!;
         var station = data.SpaceStations.GetById("trading_station").Presentation.Explosion!;
         var provider = VfxAssetProvider.Current;
-        Assert.That(provider.GetExplosion(ship).Audio?.ResourcePath,
-            Is.EqualTo("res://assets/audio/sound_effects/explosion_long.wav"));
-        Assert.That(provider.GetExplosion(station).Audio?.ResourcePath,
-            Is.EqualTo("res://assets/audio/sound_effects/explosion.wav"));
+        Assert.That(provider.GetExplosion(ship).Audio,
+            Is.SameAs(provider.GetSound(data.SoundEffects.GetById("explosion_destruction_ship"))));
+        Assert.That(provider.GetExplosion(station).Audio,
+            Is.SameAs(provider.GetSound(data.SoundEffects.GetById("explosion_destruction_space_station"))));
     }
 
     [Test]
@@ -63,7 +73,7 @@ public sealed class VfxAssetProviderTests
         var original = GameplayDefinitions.Current.Explosions.GetById("explosion_red");
         var silent = original with { Sound = null };
         Assert.That(new VfxAssetProvider([silent], [], []).GetExplosion(silent).Audio, Is.Null);
-        var invalid = original with { Sound = new("wrong_type", original.TexturePath) };
+        var invalid = original with { Sound = new("wrong_type", [original.Sound!.SoundPaths[0], original.TexturePath], []) };
         var error = Assert.Throws<InvalidOperationException>(() => new VfxAssetProvider([invalid], [], []));
         Assert.That(error!.Message, Does.Contain("AudioStream").And.Contain(original.TexturePath));
     }
@@ -77,10 +87,11 @@ public sealed class VfxAssetProviderTests
         Reject(projectile with { Tracer = source.Tracer }, projectile.Id);
         Reject(projectile with { Impact = null }, projectile.Id);
         Reject(projectile with { ImpactExplosion = GameplayDefinitions.Current.Explosions.All[0] }, projectile.Id);
-        Reject(source with { Muzzle = source.Muzzle with { TexturePath = source.FireSoundPath } }, source.FireSoundPath);
-        Reject(source with { FireSoundPath = source.Muzzle.TexturePath }, source.Muzzle.TexturePath);
-        Reject(source with { ImpactShaderPath = source.FireSoundPath }, source.FireSoundPath);
-        Reject(projectile with { ProjectileShaderPath = source.FireSoundPath }, source.FireSoundPath);
+        var path = source.FireSound.SoundPaths[0];
+        Reject(source with { Muzzle = source.Muzzle with { TexturePath = path } }, path);
+        Reject(source with { FireSound = new("wrong_type", [source.Muzzle.TexturePath], []) }, source.Muzzle.TexturePath);
+        Reject(source with { ImpactShaderPath = path }, path);
+        Reject(projectile with { ProjectileShaderPath = path }, path);
         var tool = GameplayDefinitions.Current.ToolPresentations.All[0] with { BeamScenePath = source.Tracer!.TexturePath };
         Assert.That(() => new VfxAssetProvider([], [], [tool]),
             Throws.InvalidOperationException.With.Message.Contains(tool.BeamScenePath));
@@ -132,6 +143,26 @@ public sealed class VfxAssetProviderTests
         var original = GameplayDefinitions.Current.Explosions.GetById("explosion_red");
         var changed = original with { Columns = columns, Rows = rows, FrameCount = frameCount };
         Assert.That(() => new VfxAssetProvider([changed], [], []), Throws.ArgumentException);
+    }
+
+    [Test]
+    public void RepeatedSoundSelectionUsesOnlyPreparedStreamsWithoutAllocating()
+    {
+        var provider = VfxAssetProvider.Current;
+        var fire = GameplayDefinitions.Current.WeaponPresentations.GetById("laser_standard").FireSound;
+        var smg = GameplayDefinitions.Current.WeaponPresentations.GetById("smg_standard").FireSound;
+        for (var i = 0; i < 100; i++)
+        {
+            provider.GetSound(fire).Next();
+            provider.GetSound(smg).Next();
+        }
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 10000; i++)
+        {
+            provider.GetSound(fire).Next();
+            provider.GetSound(smg).Next();
+        }
+        Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.Zero);
     }
 
     [Test]

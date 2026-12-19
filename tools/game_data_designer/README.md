@@ -77,7 +77,9 @@ Select an `ExplosionId` in a ship or station presentation. The bundled ships use
 
 In `explosion_definitions`, set the sprite sheet's `TexturePath`, grid dimensions (`Columns` and `Rows`), `FrameCount`, `FramesPerSecond` and `Scale`. Pick a `SoundId` to play audio at the explosion position, or omit it for a silent animation.
 
-Add a unique `Id` and a Godot `res://` audio resource path in `SoundPath` under `sound_effects`. Several explosions can use the same sound. Updating its path changes the sound for all of them.
+In `sound_effects`, give each sound a unique `Id` and add one or more distinct Godot `res://` audio resources to `SoundPaths`. The game loads the clips at startup and avoids playing the same clip twice in a row when there are alternatives. For a single clip, use `PitchScales` to vary its pitch, as in the SMG's `[0.96, 1, 1.04]`. A scale of 1 keeps the recording's original pitch.
+
+Edit the `ShipSounds` node in the same document to choose `ShieldDownId`, `ShieldRechargeId`, `ShieldUpId` and `WeaponSystemToggleId`. Recharge plays during shield downtime. Activating and deactivating the weapon system use the same sound.
 
 ## Configure weapon and tool presentations
 
@@ -87,7 +89,9 @@ After creating a presentation, click **Refresh**. The `PresentationId` picker on
 
 ### WeaponPresentations
 
-Set `FireSoundPath`, `Muzzle` and `Impact` for every profile. Choose **Hitscan** to configure `Tracer` and set `TracerDurationMs` to the travel time in whole milliseconds. Choose **Projectile** to configure the projectile sprite. Muzzle and impact animations play once. Tracers and projectiles loop during travel.
+Choose `FireSoundId`, `MetalImpactSoundId` and `ShieldImpactSoundId` for every profile. Use the same ID in both impact fields to play the same sound on metal and shields. The rocket uses `explosion_impact_rocket` for both and a silent `explosion_cremation` animation.
+
+Set `Muzzle` and either `Impact` or `ImpactExplosionId`. Choose **Hitscan** to configure `Tracer` and set `TracerDurationMs` to the travel time in whole milliseconds. Choose **Projectile** to configure the projectile sprite. Muzzle and impact animations play once. Tracers and projectiles loop during travel.
 
 Each sprite uses the same fields. Set `TexturePath` to the sprite sheet. To use only part of the image, add `Region` as `[x, y, width, height]` in pixels from the top left. Divide the selected area into equal cells with `Columns` and `Rows`. Set `FrameCount` to the number of occupied cells in reading order, left to right and then down. Set `FramesPerSecond` for playback speed and `Offset` to shift the centered image by `[x, y]` pixels in local sprite coordinates.
 
@@ -99,7 +103,7 @@ The designer reads schemas when it initializes a database. If you see the old sc
 
 ### ToolPresentations
 
-Set `BeamScenePath` and `BeamShaderPath` for mining and repairing lasers. Enter `MiningColor` and `RepairingColor` as red, green and blue values from 0 to 1. Add `PulseSoundPath` to play a sound with each pulse.
+Set `BeamScenePath` and `BeamShaderPath` for mining and repairing lasers. Enter `MiningColor` and `RepairingColor` as red, green and blue values from 0 to 1. Add `PulseSoundId` to play a sound with each pulse.
 
 ## Choose direct and area targets
 
@@ -196,7 +200,7 @@ To use a copied backup, place its complete version folder under `tools/game_data
 
 | Location | Purpose |
 | --- | --- |
-| Podman named volume `designer-data-v6` (prefixed by the Compose project) | SQLite database at `/data/designer.sqlite3` with format marker `6` |
+| Podman named volume `designer-data-v7` (prefixed by the Compose project) | SQLite database at `/data/designer.sqlite3` with format marker `7` |
 | `sMPGWM.Game/assets/game_data` → `/seed` | Read-only initial import source |
 | `tools/game_data_designer/exports` → `/exports` | Exported version folders available on Windows |
 
@@ -204,7 +208,7 @@ The database stores editable documents, indexed records and references, imported
 
 Validation covers the imported version 4 schemas, duplicate identifiers, and known references. Integer fields reject fractional, string, and boolean values. Numeric values must be finite. The same schema validator protects API writes and SQLite document constraints. Validation also checks ability dependencies and targeting, runtime slots, mass class thresholds at movement precision, equipment category/tier requirements, unique quality slot tiers, total slot capacity, ingredient modifier operations, and modifier tier coverage.
 
-Authoring database format 6 uses a fresh volume seeded from the current bundled YAML and schemas. Earlier volumes stay untouched. Edits and browser drafts remain tied to their original database. A fresh database reserves existing `game_data_v4.<minor>` folder numbers so the first export uses the next available revision after the highest existing one.
+Authoring database format 7 uses a fresh volume seeded from the current bundled YAML and schemas. Earlier volumes stay untouched. Edits and browser drafts remain tied to their original database. A fresh database reserves existing `game_data_v4.<minor>` folder numbers so the first export uses the next available revision after the highest existing one.
 
 ## REST operations
 

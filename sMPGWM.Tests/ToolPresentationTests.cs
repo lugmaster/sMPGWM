@@ -19,7 +19,7 @@ public sealed class ToolPresentationTests
             Index = 1,
             MiningColor = Colors.Red,
             RepairingColor = Colors.Gold,
-            PulseSoundPath = data.WeaponPresentations.All[0].FireSoundPath
+            PulseSound = data.WeaponPresentations.All[0].FireSound
         };
         var assets = new VfxAssetProvider([], [], [original, custom]);
         var effects = new ToolPresentationController();
@@ -43,7 +43,7 @@ public sealed class ToolPresentationTests
             Assert.That(mining.IsVisibleInTree(), Is.True);
             Assert.That(mining.Modulate, Is.EqualTo(custom.MiningColor));
             Assert.That(((ShaderMaterial)mining.Material).Shader.ResourcePath, Is.EqualTo(custom.BeamShaderPath));
-            Assert.That(voice.Stream.ResourcePath, Is.EqualTo(custom.PulseSoundPath));
+            Assert.That(custom.PulseSound.SoundPaths, Does.Contain(voice.Stream.ResourcePath));
             Assert.That(voice.GlobalPosition, Is.EqualTo(pulse.Origin));
             effects.Enqueue(pulse with { Item = 2, Kind = ToolKind.Repairing }, true);
             var repair = effects.GetNode<Polygon2D>("ToolEffect1_1/Beam");

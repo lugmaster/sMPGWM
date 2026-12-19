@@ -31,7 +31,7 @@ public sealed class GameplayCatalogues
     public DefinitionSet<AgentSpawnerDefinition> AgentSpawners { get; internal init; } = null!;
     public DefinitionSet<TurretPresentationDefinition> TurretPresentations { get; internal init; } = null!;
     public DefinitionSet<SpaceStationPresentationDefinition> SpaceStationPresentations { get; internal init; } = null!;
-    public DefinitionSet<SoundEffectDefinition> SoundEffects { get; internal init; } = null!;
+    public SoundEffectDefinitions SoundEffects { get; internal init; } = null!;
     public DefinitionSet<ExplosionDefinition> Explosions { get; internal init; } = null!;
     public DefinitionSet<LoadoutDefinition> Loadouts { get; internal init; } = null!;
     public DefinitionSet<StartingInventoryDefinition> StartingInventories { get; internal init; } = null!;

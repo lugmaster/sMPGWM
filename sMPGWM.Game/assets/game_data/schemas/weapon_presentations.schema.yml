@@ -17,7 +17,7 @@ properties:
     items:
       type: object
       additionalProperties: false
-      required: [Id, FireSoundPath, Muzzle]
+      required: [Id, FireSoundId, MetalImpactSoundId, ShieldImpactSoundId, Muzzle]
       oneOf:
       - title: Hitscan
         required: [Tracer, TracerDurationMs]
@@ -41,8 +41,12 @@ properties:
       properties:
         Id:
           $ref: '#/definitions/id'
-        FireSoundPath:
-          $ref: '#/definitions/sound'
+        FireSoundId:
+          $ref: '#/definitions/id'
+        MetalImpactSoundId:
+          $ref: '#/definitions/id'
+        ShieldImpactSoundId:
+          $ref: '#/definitions/id'
         Muzzle:
           $ref: '#/definitions/sprite'
         Tracer:
@@ -100,8 +104,8 @@ properties:
           $ref: '#/definitions/scene'
         BeamShaderPath:
           $ref: '#/definitions/shader'
-        PulseSoundPath:
-          $ref: '#/definitions/sound'
+        PulseSoundId:
+          $ref: '#/definitions/id'
         MiningColor:
           $ref: '#/definitions/color'
         RepairingColor:
@@ -156,9 +160,6 @@ definitions:
   shader:
     type: string
     pattern: ^res://(?!.*\.\./)[^\r\n\\]+\.(gdshader|tres|res)(?![\s\S])
-  sound:
-    type: string
-    pattern: ^res://(?!.*\.\./)[^\r\n\\]+\.(wav|ogg|mp3|tres|res)(?![\s\S])
   color:
     type: array
     minItems: 3

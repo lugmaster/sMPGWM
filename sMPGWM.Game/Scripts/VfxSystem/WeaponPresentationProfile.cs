@@ -1,5 +1,3 @@
-using Godot;
-
 namespace sMPGWM.Scripts.VfxSystem;
 
 public sealed class WeaponPresentationProfile
@@ -11,20 +9,25 @@ public sealed class WeaponPresentationProfile
     public PreparedWeaponSprite? Projectile { get; }
     public PreparedWeaponSprite? Impact { get; }
     public ExplosionDefinition? ImpactExplosion => Definition.ImpactExplosion;
-    public AudioStream Audio { get; }
+    public PreparedSoundEffect FireSound { get; }
+    public PreparedSoundEffect MetalImpactSound { get; }
+    public PreparedSoundEffect ShieldImpactSound { get; }
     public double MuzzleDuration => Muzzle.Duration;
     public double TracerDuration => Definition.TracerDurationMs / 1000d;
     public double ImpactDuration => ImpactExplosion is { } explosion
         ? explosion.FrameCount / explosion.FramesPerSecond : Impact!.Duration;
 
     internal WeaponPresentationProfile(WeaponPresentationDefinition definition, PreparedWeaponSprite muzzle,
-        PreparedWeaponSprite? tracer, PreparedWeaponSprite? projectile, PreparedWeaponSprite? impact, AudioStream audio)
+        PreparedWeaponSprite? tracer, PreparedWeaponSprite? projectile, PreparedWeaponSprite? impact,
+        PreparedSoundEffect fireSound, PreparedSoundEffect metalImpactSound, PreparedSoundEffect shieldImpactSound)
     {
         Definition = definition;
         Muzzle = muzzle;
         Tracer = tracer;
         Projectile = projectile;
         Impact = impact;
-        Audio = audio;
+        FireSound = fireSound;
+        MetalImpactSound = metalImpactSound;
+        ShieldImpactSound = shieldImpactSound;
     }
 }

@@ -5,7 +5,9 @@ namespace sMPGWM.Scripts.VfxSystem;
 
 public sealed record WeaponPresentationDefinition(string Id, int Index) : GameplayDefinition(Id, Id, "", null)
 {
-    public required string FireSoundPath { get; init; }
+    public required SoundEffectDefinition FireSound { get; init; }
+    public required SoundEffectDefinition MetalImpactSound { get; init; }
+    public required SoundEffectDefinition ShieldImpactSound { get; init; }
     public required WeaponSpriteDefinition Muzzle { get; init; }
     public WeaponSpriteDefinition? Tracer { get; init; }
     public int TracerDurationMs { get; init; }

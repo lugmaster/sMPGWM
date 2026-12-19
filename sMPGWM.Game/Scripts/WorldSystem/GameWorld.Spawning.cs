@@ -14,6 +14,8 @@ public partial class GameWorld
     private readonly HashSet<HostileShipAgent> _agents = new();
     internal event Action<ShipController>? EntityInactivated;
     public event Action<Vector2, ExplosionDefinition>? ExplosionRequested;
+    internal event Action<object, Vector2, ShieldSoundState>? ShieldStateChanged;
+    internal event Action<Vector2>? WeaponSystemsToggled;
     internal SquadMembershipIndex SquadMembershipIndex { get; } = new();
 
     internal void RegisterAgent(HostileShipAgent agent)
@@ -40,8 +42,7 @@ public partial class GameWorld
         TopologyChanged();
         EntityInactivated?.Invoke(ship);
         if (ship.Agent is { } agent) SquadMembershipIndex.Remove(agent);
-        ship.Releasing -= OnShipReleasing;
-        ship.Destroyed -= OnShipDestroyed;
+        UnwireEntityLifetime(ship);
         ship.ClearInput();
         ship.Velocity = Godot.Vector2.Zero;
         ship.Hide();
@@ -52,6 +53,49 @@ public partial class GameWorld
     {
         ship.Releasing += OnShipReleasing;
         ship.Destroyed += OnShipDestroyed;
+        ship.ShipPresentation.ShieldChanged += OnShipShieldChanged;
+        ship.ShipPresentation.WeaponSystemsToggled += OnWeaponSystemsToggled;
+        if (ship.ShipPresentation.ShieldState == ShieldSoundState.Recharging)
+            ShieldStateChanged?.Invoke(ship, ship.DisplayedPosition, ShieldSoundState.Recharging);
+    }
+
+    private void UnwireEntityLifetime(ShipController ship)
+    {
+        ship.Releasing -= OnShipReleasing;
+        ship.Destroyed -= OnShipDestroyed;
+        ship.ShipPresentation.ShieldChanged -= OnShipShieldChanged;
+        ship.ShipPresentation.WeaponSystemsToggled -= OnWeaponSystemsToggled;
+        if (ship.ShipPresentation.ShieldState == ShieldSoundState.Recharging)
+            ShieldStateChanged?.Invoke(ship, default, ShieldSoundState.Silent);
+    }
+
+    private void OnWeaponSystemsToggled(Vector2 position) => WeaponSystemsToggled?.Invoke(position);
+
+    private void OnShipShieldChanged(ShipController ship, ShieldSoundState previous, bool presentChanges) =>
+        PresentShieldChange(ship, ship.DisplayedPosition, previous, ship.ShipPresentation.ShieldState, presentChanges);
+
+    private void PresentShieldChange(object source, Vector2 position, ShieldSoundState previous, ShieldSoundState current,
+        bool presentChanges)
+    {
+        if (previous == current || ShieldStateChanged == null) return;
+        if (presentChanges && previous == ShieldSoundState.Up && current != ShieldSoundState.Silent)
+            ShieldStateChanged(source, position, ShieldSoundState.Down);
+        if (current == ShieldSoundState.Recharging)
+            ShieldStateChanged(source, position, ShieldSoundState.Recharging);
+        else if (presentChanges && current == ShieldSoundState.Up && previous != ShieldSoundState.Silent)
+            ShieldStateChanged(source, position, ShieldSoundState.Up);
+        else if (previous == ShieldSoundState.Recharging)
+            ShieldStateChanged(source, position, ShieldSoundState.Silent);
+    }
+
+    internal void ResumeShieldSounds()
+    {
+        foreach (var ship in Ships)
+            if (ship.ShipPresentation.ShieldState == ShieldSoundState.Recharging)
+                ShieldStateChanged?.Invoke(ship, ship.DisplayedPosition, ShieldSoundState.Recharging);
+        foreach (var station in _spaceStations)
+            if (StationShieldState(station) == ShieldSoundState.Recharging)
+                ShieldStateChanged?.Invoke(station, station.Position, ShieldSoundState.Recharging);
     }
 
     private void OnShipDestroyed(ShipController ship)
@@ -71,8 +115,7 @@ public partial class GameWorld
 
     private void OnShipReleasing(ShipController ship)
     {
-        ship.Releasing -= OnShipReleasing;
-        ship.Destroyed -= OnShipDestroyed;
+        UnwireEntityLifetime(ship);
         ReleaseAgent(ship.Agent);
         if (_entities.TryGetValue(ship.EntityId, out var registered) && ReferenceEquals(registered, ship))
         {

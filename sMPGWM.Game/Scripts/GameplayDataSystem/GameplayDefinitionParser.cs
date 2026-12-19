@@ -19,6 +19,9 @@ internal static class GameplayDefinitionParser
         return value;
     }
     public static double? OptionalNumber(JToken row, string field) => row[field] == null ? null : Number(row, field);
+    internal static T RequiredReference<T>(JToken row, string field, DefinitionSet<T> definitions) where T : GameplayDefinition =>
+        OptionalReference(row, field, definitions) ?? throw new ArgumentException($"{row.Path}.{field}: required reference.");
+
     internal static T? OptionalReference<T>(JToken row, string field, DefinitionSet<T> definitions) where T : GameplayDefinition
     {
         if (row[field] is not { } token) return null;

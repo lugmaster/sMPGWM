@@ -273,12 +273,42 @@ class CatalogTests(unittest.TestCase):
                 row.pop(field, None)
         self.assertEqual([], validate_documents(documents, self.schemas))
 
+    def test_ship_weapon_and_tool_sound_pickers_reject_unknown_sounds(self):
+        documents = copy.deepcopy(self.documents)
+        rules = reference_rules(documents)
+        sounds = documents['sound_effects.yml']['ShipSounds']
+        presentations = documents['weapon_presentations.yml']
+        for root, values, fields in (
+                ('ShipSounds', sounds, ('ShieldDownId', 'ShieldRechargeId', 'ShieldUpId', 'WeaponSystemToggleId')),
+                ('WeaponPresentations', presentations['WeaponPresentations'][0],
+                 ('FireSoundId', 'MetalImpactSoundId', 'ShieldImpactSoundId')),
+                ('ToolPresentations', presentations['ToolPresentations'][0], ('PulseSoundId',))):
+            for field in fields:
+                document = 'sound_effects.yml' if root == 'ShipSounds' else 'weapon_presentations.yml'
+                path = ['**', field] if root == 'ShipSounds' else [root, '*', field]
+                self.assertIn({'document': document, 'path': path, 'target_kind': 'sound_effects'}, rules)
+                values[field] = 'missing_sound'
+        errors = validate_documents(documents, self.schemas)
+        self.assertEqual(8, len(errors), errors)
+        self.assertTrue(all('unknown sound_effects reference' in error for error in errors))
+
+    def test_sound_groups_require_distinct_resource_paths_and_valid_pitch_scales(self):
+        path = 'sound_effects.yml'
+        sound_path = 'res://test.wav'
+        for field, value in (('SoundPaths', []), ('SoundPaths', ['test.wav']),
+                             ('SoundPaths', [sound_path, sound_path]), ('PitchScales', [0])):
+            with self.subTest(field=field, value=value):
+                document = copy.deepcopy(self.documents[path])
+                document['SoundEffects'][0][field] = value
+                errors = schema_errors(document, self.schemas['sound_effects.schema.yml'], path)
+                self.assertTrue(any(field in error for error in errors), errors)
+
     def test_weapon_presentation_requires_unique_ids_and_resource_paths(self):
         documents = copy.deepcopy(self.documents)
         profiles = documents['weapon_presentations.yml']['WeaponPresentations']
         profiles.append(profiles[0].copy())
         self.assertTrue(any('duplicate weapon_presentations' in e for e in validate_documents(documents, self.schemas)))
-        for field in ('FireSoundPath', 'TracerShaderPath'):
+        for field in ('MuzzleShaderPath', 'TracerShaderPath'):
             with self.subTest(field=field):
                 profiles[-1] = dict(profiles[0], Id='custom_profile', **{field: 'invalid'})
                 self.assertTrue(any(field in e for e in validate_documents(documents, self.schemas)))

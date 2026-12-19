@@ -3,7 +3,7 @@ title: Sound effects
 Version: "4.0"
 type: object
 additionalProperties: false
-required: [Version, SchemaVersion, SoundEffects]
+required: [Version, SchemaVersion, SoundEffects, ShipSounds]
 properties:
   Version:
     type: string
@@ -11,16 +11,41 @@ properties:
   SchemaVersion:
     type: string
     const: "4.0"
+  ShipSounds:
+    type: object
+    additionalProperties: false
+    required: [ShieldDownId, ShieldRechargeId, ShieldUpId, WeaponSystemToggleId]
+    properties:
+      ShieldDownId: {$ref: '#/definitions/id'}
+      ShieldRechargeId: {$ref: '#/definitions/id'}
+      ShieldUpId: {$ref: '#/definitions/id'}
+      WeaponSystemToggleId: {$ref: '#/definitions/id'}
   SoundEffects:
     type: array
+    minItems: 1
     items:
       type: object
       additionalProperties: false
-      required: [Id, SoundPath]
+      required: [Id, SoundPaths]
       properties:
         Id:
-          type: string
-          pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
-        SoundPath:
-          type: string
-          pattern: ^res://(?!.*\.\./)[^\r\n\\]+\.(wav|ogg|mp3|tres|res)(?![\s\S])
+          $ref: '#/definitions/id'
+        SoundPaths:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+            pattern: ^res://(?!.*\.\./)[^\r\n\\]+\.(wav|ogg|mp3|tres|res)(?![\s\S])
+        PitchScales:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: number
+            exclusiveMinimum: 0
+            maximum: 4
+definitions:
+  id:
+    type: string
+    pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])

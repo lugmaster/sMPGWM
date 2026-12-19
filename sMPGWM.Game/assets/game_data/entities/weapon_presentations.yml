@@ -5,7 +5,9 @@ WeaponPresentations:
 # Frames play left to right, then top to bottom. Offset [x, y] shifts the centered sprite in pixels.
 # Muzzle and Impact play once. Projectile and Tracer loop for their travel time.
 - Id: smg_standard
-  FireSoundPath: res://assets/audio/sound_effects/shooting_smg_standard/shooting_smg_standard.wav
+  FireSoundId: shooting_smg_standard
+  MetalImpactSoundId: metall_impact_smg
+  ShieldImpactSoundId: shield_hit
   Muzzle:
     TexturePath: res://assets/vfx/muzzle_flashes/muzzle_smg_standard/muzzle_smg_standard.png
     Columns: 2
@@ -33,7 +35,9 @@ WeaponPresentations:
   TracerCapacity: 224
   ImpactCapacity: 416
 - Id: laser_standard
-  FireSoundPath: res://assets/audio/sound_effects/shooting_laser_standard/shooting_laser_standard.wav
+  FireSoundId: shooting_laser_standard
+  MetalImpactSoundId: metal_impact_energy_weapon
+  ShieldImpactSoundId: shield_hit
   Muzzle:
     TexturePath: res://assets/vfx/muzzle_flashes/muzzle_laser_standard/muzzle_laser_standard.png
     Columns: 4
@@ -61,7 +65,9 @@ WeaponPresentations:
   TracerCapacity: 128
   ImpactCapacity: 224
 - Id: heavy_canon_standard
-  FireSoundPath: res://assets/audio/sound_effects/shooting_heavy_canon_standard/shooting_heavy_canon_standard.wav
+  FireSoundId: shooting_heavy_canon_standard
+  MetalImpactSoundId: metall_impact_heavy_canon
+  ShieldImpactSoundId: metall_impact_heavy_canon
   Muzzle:
     TexturePath: res://assets/vfx/muzzle_flashes/muzzle_heavy_canon_standard/muzzle_heavy_canon_standard.png
     Columns: 4
@@ -87,7 +93,9 @@ WeaponPresentations:
   ProjectileCapacity: 320
   ImpactCapacity: 128
 - Id: plasma_standard
-  FireSoundPath: res://assets/audio/sound_effects/shooting_plasma_standard/shooting_plasma_stanard.wav
+  FireSoundId: shooting_plasma_standard
+  MetalImpactSoundId: metal_impact_energy_weapon
+  ShieldImpactSoundId: shield_hit
   Muzzle:
     TexturePath: res://assets/vfx/muzzle_flashes/muzzle_plasma_standard/muzzle_plasma_standard.png
     Columns: 4
@@ -114,7 +122,9 @@ WeaponPresentations:
   TracerCapacity: 64
   ImpactCapacity: 96
 - Id: rocket_standard
-  FireSoundPath: res://assets/audio/sound_effects/shooting_rocket_launcher/shooting_rocket_launcher.wav
+  FireSoundId: shooting_rocket_launcher
+  MetalImpactSoundId: explosion_impact_rocket
+  ShieldImpactSoundId: explosion_impact_rocket
   Muzzle:
     TexturePath: res://assets/vfx/muzzle_flashes/muzzle_heavy_canon_standard/muzzle_heavy_canon_standard.png
     Columns: 4
@@ -133,7 +143,9 @@ WeaponPresentations:
   MuzzleCapacity: 64
   ProjectileCapacity: 128
 - Id: emp_ball
-  FireSoundPath: res://assets/audio/sound_effects/shooting_plasma_standard/shooting_plasma_stanard.wav
+  FireSoundId: shooting_plasma_standard
+  MetalImpactSoundId: metal_impact_energy_weapon
+  ShieldImpactSoundId: shield_hit
   Muzzle:
     TexturePath: res://assets/vfx/muzzle_flashes/muzzle_heavy_canon_standard/muzzle_heavy_canon_standard.png
     Columns: 4

@@ -122,14 +122,18 @@ Stations start with a full `EnergyStorage` reserve. Each second, the pirate stat
 
 ### Explosions and sound effects
 
-Set `ExplosionId` on a ship or station presentation to choose a row in [explosion_definitions.yml](assets/game_data/entities/explosion_definitions.yml). Each row defines the sprite sheet, frame timing, scale and optional `SoundId`. The ID selects a Godot audio resource in [sound_effects.yml](assets/game_data/entities/sound_effects.yml).
+Set `ExplosionId` on a ship or station presentation to choose a row in [explosion_definitions.yml](assets/game_data/entities/explosion_definitions.yml). Each row defines the sprite sheet, frame timing, scale and optional `SoundId`. The ID selects a group in [sound_effects.yml](assets/game_data/entities/sound_effects.yml).
 
-| Presentation | ExplosionId | SoundId | File |
-|---|---|---|---|
-| All bundled ships and enemies | `explosion_red` | `explosion_long` | `explosion_long.wav` |
-| `standard_station` and `pirate_station` | `explosion_big` | `explosion` | `explosion.wav` |
+| Presentation | ExplosionId | SoundId |
+|---|---|---|
+| All bundled ships and enemies | `explosion_red` | `explosion_destruction_ship` |
+| `standard_station` and `pirate_station` | `explosion_big` | `explosion_destruction_space_station` |
 
-Change a sound's `SoundPath` to replace it everywhere. To change only one animation's audio, assign that explosion a different `SoundId`. Omit `SoundId` for a silent animation or `ExplosionId` to disable both effects. The game loads the resources at startup and plays the sound once at the destruction position. Station presentations, explosion definitions and sound effects use local overrides under `user://config/gameplay/`.
+Each sound group has a unique `Id` and a list of Godot resources in `SoundPaths`. The game loads each resource once at startup and plays it through pooled positional audio players. Groups with several recordings skip the last clip on each play. Optional `PitchScales` work the same way for pitch. The SMG and heavy cannon each have one recording and use `[0.96, 1, 1.04]` to vary their shots.
+
+The `ShipSounds` section assigns `ShieldDownId`, `ShieldRechargeId`, `ShieldUpId` and `WeaponSystemToggleId`. Ship and station shields repeat the recharge sound during downtime. Shield recovery, destruction or removal stops it. Weapon systems play the toggle sound on both activation and deactivation.
+
+Omit `SoundId` for a silent animation or `ExplosionId` to disable both destruction effects. Station presentations, explosion definitions and sound effects use local overrides under `user://config/gameplay/`.
 
 ### Weapon and tool presentations
 
@@ -137,8 +141,10 @@ Each weapon or tool uses its own `PresentationId` to select a profile in [weapon
 
 | Collection | Used by | Resources |
 |---|---|---|
-| `WeaponPresentations` | Light, medium and heavy weapons, automatic turrets and `Weapon` in `enemies.yml` | `FireSoundPath`, `Muzzle`, `Tracer` or `Projectile`, `Impact` |
-| `ToolPresentations` | Mining and repairing lasers | `BeamScenePath`, `BeamShaderPath`, optional `PulseSoundPath` |
+| `WeaponPresentations` | Light, medium and heavy weapons, automatic turrets and `Weapon` in `enemies.yml` | `FireSoundId`, `MetalImpactSoundId`, `ShieldImpactSoundId`, `Muzzle`, `Tracer` or `Projectile`, `Impact` or `ImpactExplosionId` |
+| `ToolPresentations` | Mining and repairing lasers | `BeamScenePath`, `BeamShaderPath`, optional `PulseSoundId` |
+
+The host's contact result selects the shield or metal sound, including the hit that drains the last shield charge. Rockets and heavy cannons assign the same group to both fields. The rocket's `explosion_cremation` animation omits `SoundId` so the weapon plays the impact sound only once.
 
 Every weapon sprite uses the same settings. For example, the `heavy_canon_standard` profile uses this block for its 352×32 projectile sheet.
 

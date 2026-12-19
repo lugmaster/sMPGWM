@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using sMPGWM.Scripts.GameplayDataSystem;
 
 namespace sMPGWM.Scripts.VfxSystem;
 
@@ -8,6 +9,7 @@ public sealed class VfxAssetProvider
 {
     private static VfxAssetProvider? _current;
     private readonly Dictionary<string, Resource> _resources = new(StringComparer.Ordinal);
+    private readonly Dictionary<SoundEffectDefinition, PreparedSoundEffect> _sounds = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<ExplosionDefinition, PreparedExplosionAnimation> _explosions = new(ReferenceEqualityComparer.Instance);
     private readonly WeaponPresentationProfile[] _weapons;
     private readonly ToolPresentationProfile[] _tools;
@@ -16,10 +18,12 @@ public sealed class VfxAssetProvider
     public int WeaponProfileCount => _weapons.Length;
     public IReadOnlyList<PreparedExplosionAnimation> Explosions { get; }
 
-    public static void Prepare(IReadOnlyList<ExplosionDefinition> explosions,
-        IReadOnlyList<WeaponPresentationDefinition> presentations, IReadOnlyList<ToolPresentationDefinition> tools)
+    public static void Prepare(GameplayCatalogues data)
     {
-        _current ??= new VfxAssetProvider(explosions, presentations, tools);
+        if (_current != null) return;
+        var assets = new VfxAssetProvider(data.Explosions.All, data.WeaponPresentations.All, data.ToolPresentations.All);
+        foreach (var sound in data.SoundEffects.All) assets.PrepareSound(sound);
+        _current = assets;
     }
 
     public VfxAssetProvider(IReadOnlyList<ExplosionDefinition> explosions,
@@ -41,21 +45,22 @@ public sealed class VfxAssetProvider
                     PrepareSprite($"{definition.Id}.Projectile", definition.Projectile, definition.ProjectileShaderPath),
                 definition.Impact == null ? null :
                     PrepareSprite($"{definition.Id}.Impact", definition.Impact, definition.ImpactShaderPath),
-                Load<AudioStream>(definition.FireSoundPath));
+                PrepareSound(definition.FireSound), PrepareSound(definition.MetalImpactSound),
+                PrepareSound(definition.ShieldImpactSound));
         }
         _tools = new ToolPresentationProfile[tools.Count];
         for (var i = 0; i < _tools.Length; i++)
         {
             var definition = tools[i];
             _tools[i] = new(definition, Load<PackedScene>(definition.BeamScenePath), LoadCanvasShader(definition.BeamShaderPath),
-                definition.PulseSoundPath == null ? null : Load<AudioStream>(definition.PulseSoundPath));
+                definition.PulseSound == null ? null : PrepareSound(definition.PulseSound));
         }
         var animations = new PreparedExplosionAnimation[explosions.Count];
         for (var i = 0; i < animations.Length; i++)
         {
             var definition = explosions[i];
             animations[i] = new(definition, Load<Texture2D>(definition.TexturePath),
-                definition.Sound == null ? null : Load<AudioStream>(definition.Sound.SoundPath));
+                definition.Sound == null ? null : PrepareSound(definition.Sound));
             _explosions.Add(definition, animations[i]);
         }
         Explosions = Array.AsReadOnly(animations);
@@ -63,6 +68,17 @@ public sealed class VfxAssetProvider
 
     public WeaponPresentationProfile GetWeaponProfile(int index) => _weapons[index];
     public ToolPresentationProfile GetToolProfile(int index) => _tools[index];
+    public PreparedSoundEffect GetSound(SoundEffectDefinition definition) => _sounds[definition];
+
+    private PreparedSoundEffect PrepareSound(SoundEffectDefinition definition)
+    {
+        if (_sounds.TryGetValue(definition, out var sound)) return sound;
+        var streams = new AudioStream[definition.SoundPaths.Count];
+        for (var i = 0; i < streams.Length; i++) streams[i] = Load<AudioStream>(definition.SoundPaths[i]);
+        sound = new PreparedSoundEffect(streams, definition.PitchScales);
+        _sounds.Add(definition, sound);
+        return sound;
+    }
 
     public PreparedExplosionAnimation GetExplosion(ExplosionDefinition definition) =>
         _explosions.TryGetValue(definition, out var animation) ? animation :

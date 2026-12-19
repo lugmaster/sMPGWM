@@ -98,7 +98,13 @@ ROW_REFERENCES = {
     'agent_spawners.yml': {('AgentSpawners', 'ShipId'): 'enemies'},
     'items/turrets.yml': {('Items', 'TurretPresentationId'): 'turret_presentations'},
     'explosion_definitions.yml': {('ExplosionDefinitions', 'SoundId'): 'sound_effects'},
-    'weapon_presentations.yml': {('WeaponPresentations', 'ImpactExplosionId'): 'explosions'},
+    'weapon_presentations.yml': {
+        ('WeaponPresentations', 'ImpactExplosionId'): 'explosions',
+        ('WeaponPresentations', 'FireSoundId'): 'sound_effects',
+        ('WeaponPresentations', 'MetalImpactSoundId'): 'sound_effects',
+        ('WeaponPresentations', 'ShieldImpactSoundId'): 'sound_effects',
+        ('ToolPresentations', 'PulseSoundId'): 'sound_effects',
+    },
     'ship_presentations.yml': {('ShipPresentations', 'ExplosionId'): 'explosions'},
     'space_station_presentations.yml': {('SpaceStationPresentations', 'ExplosionId'): 'explosions'},
     'ship_definitions.yml': {('Ships', 'PresentationId'): 'ship_presentations'},
@@ -111,6 +117,9 @@ ROW_REFERENCES = {
 
 
 def gameplay_references(document):
+    if document == 'sound_effects.yml':
+        return {'ShieldDownId': 'sound_effects', 'ShieldRechargeId': 'sound_effects',
+                'ShieldUpId': 'sound_effects', 'WeaponSystemToggleId': 'sound_effects'}, {}
     if document in ('items/light_weapon.yml', 'items/medium_weapon.yml', 'items/heavy_weapon.yml',
                     'items/turrets.yml', 'effect_definitions.yml'):
         return _WEAPON_SCALARS, _GAMEPLAY_ARRAYS

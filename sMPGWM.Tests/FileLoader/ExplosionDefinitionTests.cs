@@ -6,6 +6,18 @@ namespace sMPGWM.Tests.FileLoader;
 public sealed class ExplosionDefinitionTests
 {
     [Test]
+    public void BundledShipsAndStationsResolveSeparateDestructionSounds()
+    {
+        var data = GameplayTestData.Load();
+        var shipSound = data.SoundEffects.GetById("explosion_destruction_ship");
+        var stationSound = data.SoundEffects.GetById("explosion_destruction_space_station");
+        foreach (var ship in data.ShipPresentations.All)
+            Assert.That(ship.Explosion!.Sound, Is.SameAs(shipSound), ship.Id);
+        foreach (var station in data.SpaceStationPresentations.All)
+            Assert.That(station.Explosion!.Sound, Is.SameAs(stationSound), station.Id);
+    }
+
+    [Test]
     public void ShipAndStationPresentationsCanShareAnExplosionAndReuseItsSound()
     {
         var data = GameplayTestData.Load(edit: (file, document) =>
@@ -13,12 +25,15 @@ public sealed class ExplosionDefinitionTests
             if (file == "space_station_presentations.yml")
                 document["SpaceStationPresentations"]![0]!["ExplosionId"] = "explosion_red";
             if (file == "explosion_definitions.yml")
-                GameplayTestData.Find((JArray)document["ExplosionDefinitions"]!, "explosion_red")["SoundId"] = "explosion";
+            {
+                var explosions = (JArray)document["ExplosionDefinitions"]!;
+                GameplayTestData.Find(explosions, "explosion_red")["SoundId"] = "explosion_destruction_space_station";
+            }
         });
         var shared = data.Explosions.GetById("explosion_red");
         Assert.That(data.Ships.GetById("fighter").Presentation.Explosion, Is.SameAs(shared));
         Assert.That(data.SpaceStations.GetById("trading_station").Presentation.Explosion, Is.SameAs(shared));
-        Assert.That(shared.Sound, Is.SameAs(data.SoundEffects.GetById("explosion")));
+        Assert.That(shared.Sound, Is.SameAs(data.SoundEffects.GetById("explosion_destruction_space_station")));
         Assert.That(shared.Sound, Is.SameAs(data.Explosions.GetById("explosion_big").Sound));
     }
 

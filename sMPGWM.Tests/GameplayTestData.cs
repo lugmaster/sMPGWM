@@ -101,17 +101,25 @@ internal static class GameplayTestData
             return Read(source.FileName, source.SchemaName);
         }, _ => true, LoadWeapons(), LoadExplosions()).Ships;
 
-    internal static DefinitionSet<ExplosionDefinition> LoadExplosions() =>
-        GameplayCatalogueLoader.LoadExplosions(source => Read(source.FileName, source.SchemaName), _ => true).Explosions;
+    private static (SoundEffectDefinitions Sounds, DefinitionSet<ExplosionDefinition> Explosions) LoadEffects() =>
+        GameplayCatalogueLoader.LoadExplosions(source => Read(source.FileName, source.SchemaName), _ => true);
+
+    internal static DefinitionSet<ExplosionDefinition> LoadExplosions() => LoadEffects().Explosions;
 
     internal static DefinitionSet<SpaceStationPresentationDefinition> LoadStationPresentations() =>
         GameplayCatalogueLoader.LoadStationPresentations(source => Read(source.FileName, source.SchemaName), _ => true, LoadExplosions());
 
-    internal static WeaponCatalogues LoadWeapons() =>
-        GameplayCatalogueLoader.LoadWeapons(source => Read(source.FileName, source.SchemaName), LoadExplosions(), _ => true);
+    internal static WeaponCatalogues LoadWeapons()
+    {
+        var (sounds, explosions) = LoadEffects();
+        return GameplayCatalogueLoader.LoadWeapons(source => Read(source.FileName, source.SchemaName), explosions, sounds, _ => true);
+    }
 
-    internal static PresentationCatalogues LoadPresentations() =>
-        new(Read(PresentationCatalogues.Source.FileName, PresentationCatalogues.Source.SchemaName), LoadExplosions());
+    internal static PresentationCatalogues LoadPresentations()
+    {
+        var (sounds, explosions) = LoadEffects();
+        return new(Read(PresentationCatalogues.Source.FileName, PresentationCatalogues.Source.SchemaName), explosions, sounds);
+    }
 
     internal static JObject ReadItems()
     {

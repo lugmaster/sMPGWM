@@ -11,6 +11,7 @@ public partial class ShotPresentationController : Node2D
 {
     public const int QueueCapacity = 512;
     public const double ShieldDuration = .15;
+    private const int MaxSoundDelayTicks = 6;
     private readonly NodePath _shipVisualPath = new("ShipVisuals");
     private readonly Pending[] _pending = new Pending[QueueCapacity];
     private readonly (ProjectileEvent Event, ShipController? Shooter, bool Local)[] _flights =
@@ -18,8 +19,8 @@ public partial class ShotPresentationController : Node2D
     private readonly ShotSequenceWindow _dedup = new();
     private readonly ShotSequenceWindow _terminations = new();
     private VfxEffectPool?[] _pools = [];
-    private readonly AudioStreamPlayer2D[] _voices = new AudioStreamPlayer2D[24];
-    private readonly double[] _voiceTicks = new double[24];
+    private PositionalSoundPool _shots = null!;
+    private PositionalSoundPool _impacts = null!;
     private VfxAssetProvider _assets = null!;
     private int _pendingCount;
     private int _flightCount;
@@ -31,7 +32,7 @@ public partial class ShotPresentationController : Node2D
     public int PendingCount => _pendingCount + _flightCount;
     public int QueueHighWater { get; private set; }
     public long QueueDrops { get; private set; }
-    public long AudioDrops { get; private set; }
+    public long AudioDrops => _initialized ? _shots.Drops + _impacts.Drops : 0;
     public long IdentityDrops => _dedup.CapacityDrops + _terminations.CapacityDrops;
     public event Action<Vector2, ExplosionDefinition>? ExplosionRequested;
     internal event Action<ShieldImpact>? ShieldHit;
@@ -79,11 +80,8 @@ public partial class ShotPresentationController : Node2D
                     profile.Impact, namePrefix: $"Effect{first + 2}_");
         }
         _pools[^1] = new(this, 320, VfxEffectKind.Shield, ShieldDuration, namePrefix: $"Effect{_pools.Length - 1}_", zIndex: 11);
-        for (var i = 0; i < _voices.Length; i++)
-        {
-            var voice = _voices[i] = new() { Name = "ShotVoice" + i, MaxDistance = 1600, VolumeDb = -16, MaxPolyphony = 1 };
-            AddChild(voice);
-        }
+        _shots = new(this, "ShotVoice");
+        _impacts = new(this, "ImpactVoice");
         _initialized = true;
     }
 
@@ -224,24 +222,16 @@ public partial class ShotPresentationController : Node2D
             muzzle.Offset = shooter.ShipRuntime.WeaponFixturePoints[fixture];
             pool.Refresh(muzzle, now / 60);
         }
-        if (now - tick > 6) return;
-        for (var i = 0; i < _voices.Length; i++)
-        {
-            if (_voices[i].Playing && _voiceTicks[i] > _localTick - 15) continue;
-            _voices[i].Stop();
-            _voices[i].Stream = _assets.GetWeaponProfile(profile).Audio;
-            _voices[i].GlobalPosition = origin;
-            _voices[i].Play();
-            _voiceTicks[i] = _localTick;
-            return;
-        }
-        AudioDrops++;
+        if (now - tick <= MaxSoundDelayTicks) _shots.Play(_assets.GetWeaponProfile(profile).FireSound, origin, _localTick);
     }
 
     private void PlayImpact(int profile, double tick, double now, bool local, Vector2 position, Vector2 normal,
         bool shield, ShieldImpact impact)
     {
-        if (_assets.GetWeaponProfile(profile).ImpactExplosion is { } explosion)
+        var weapon = _assets.GetWeaponProfile(profile);
+        if (now - tick <= MaxSoundDelayTicks)
+            _impacts.Play(shield ? weapon.ShieldImpactSound : weapon.MetalImpactSound, position, _localTick);
+        if (weapon.ImpactExplosion is { } explosion)
             ExplosionRequested?.Invoke(position, explosion);
         else
             Acquire(_pools[profile * 3 + 2]!, tick, now, local, position, normal.Angle());
@@ -266,7 +256,8 @@ public partial class ShotPresentationController : Node2D
         _terminations.Clear();
         if (!_initialized) return;
         for (var i = 0; i < _pools.Length; i++) _pools[i]?.Clear();
-        for (var i = 0; i < _voices.Length; i++) { _voices[i].Stop(); _voices[i].Stream = null; _voiceTicks[i] = 0; }
+        _shots.Clear();
+        _impacts.Clear();
     }
 
     public override void _ExitTree() => Clear(long.MaxValue);

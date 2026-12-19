@@ -96,6 +96,22 @@ class DesignerBackendTests(StoreTest):
         explosions = parse_yaml((folder / explosion['document']).read_bytes())
         self.assertEqual('loud_blast', at_pointer(explosions, explosion['pointer'])['SoundId'])
 
+    def test_ship_sound_settings_and_sound_group_renames_export_together(self):
+        snapshot = self.store.snapshot()
+        settings = self.record(snapshot, 'settings', 'ShipSounds')
+        rocket = self.record(snapshot, 'weapon_presentations', 'rocket_standard')
+        blast = self.record(snapshot, 'sound_effects', rocket['value']['MetalImpactSoundId'])
+        settings['value']['WeaponSystemToggleId'] = blast['key']
+        blast['value']['Id'] = 'custom_blast'
+        result = self.commit(snapshot, [settings, blast])
+        folder = self.exports / result['export']['directory']
+        sounds = parse_yaml((folder / 'sound_effects.yml').read_bytes())
+        self.assertEqual('custom_blast', sounds['ShipSounds']['WeaponSystemToggleId'])
+        self.assertEqual(blast['value'], at_pointer(sounds, blast['pointer']))
+        profile = at_pointer(parse_yaml((folder / rocket['document']).read_bytes()), rocket['pointer'])
+        for field in ('MetalImpactSoundId', 'ShieldImpactSoundId'):
+            self.assertEqual('custom_blast', profile[field])
+
     def test_pirate_station_preserves_ordered_turrets_and_spawner_references_on_rename(self):
         snapshot = self.store.snapshot()
         station = self.record(snapshot, 'stations', 'pirate_station')

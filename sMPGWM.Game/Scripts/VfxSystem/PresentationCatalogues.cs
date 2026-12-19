@@ -14,14 +14,16 @@ internal sealed class PresentationCatalogues
     internal DefinitionSet<WeaponPresentationDefinition> Weapons { get; }
     internal DefinitionSet<ToolPresentationDefinition> Tools { get; }
 
-    internal PresentationCatalogues(JObject document, DefinitionSet<ExplosionDefinition> explosions)
+    internal PresentationCatalogues(JObject document, DefinitionSet<ExplosionDefinition> explosions, SoundEffectDefinitions sounds)
     {
         var toolSource = Source with { RootKey = "ToolPresentations" };
         // The row order in each collection defines its one-byte network indices.
         var weaponIndex = 0;
         var weapons = CatalogueParser.Parse(document, Source, row => new WeaponPresentationDefinition(Text(row, "Id"), weaponIndex++)
         {
-            FireSoundPath = Text(row, "FireSoundPath"),
+            FireSound = RequiredReference(row, "FireSoundId", sounds),
+            MetalImpactSound = RequiredReference(row, "MetalImpactSoundId", sounds),
+            ShieldImpactSound = RequiredReference(row, "ShieldImpactSoundId", sounds),
             Muzzle = Sprite(row["Muzzle"]!),
             Tracer = row["Tracer"] is { } tracer ? Sprite(tracer) : null,
             TracerDurationMs = (int?)row["TracerDurationMs"] ?? 0,
@@ -40,7 +42,7 @@ internal sealed class PresentationCatalogues
         var toolIndex = 0;
         var tools = CatalogueParser.Parse(document, toolSource, row => new ToolPresentationDefinition(
             Text(row, "Id"), Text(row, "BeamScenePath"), Text(row, "BeamShaderPath"),
-            Tint(row["MiningColor"]!), Tint(row["RepairingColor"]!), (string?)row["PulseSoundPath"], toolIndex++));
+            Tint(row["MiningColor"]!), Tint(row["RepairingColor"]!), OptionalReference(row, "PulseSoundId", sounds), toolIndex++));
         Weapons = new(weapons, Source);
         Tools = new(tools, toolSource);
     }

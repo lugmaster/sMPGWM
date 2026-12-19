@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using sMPGWM.Scripts.WorldSystem;
 
 namespace sMPGWM.Scripts.ShipSystem;
 
@@ -11,7 +12,10 @@ public sealed class ShipPresentation(ShipController ship)
     private Node2D? _visuals;
     private Sprite2D? _sprite;
     private VfxSystem.ShieldFeedback? _shield;
-    private bool _shieldOnline;
+    private bool? _weaponsEnabled;
+    internal ShieldSoundState ShieldState { get; private set; }
+    internal event Action<ShipController, ShieldSoundState, bool>? ShieldChanged;
+    internal event Action<Vector2>? WeaponSystemsToggled;
     private AnimationPlayer? _hitFlash;
     internal Node2D Visuals => _visuals ??= ship.GetNode<Node2D>("ShipVisuals");
     internal Sprite2D Sprite => _sprite ??= Visuals.GetNode<Sprite2D>("Sprite2D");
@@ -21,6 +25,7 @@ public sealed class ShipPresentation(ShipController ship)
     internal void InstallTurrets(WeaponSystem.MountedTurrets turrets) => Turrets = new(Visuals, turrets);
     private Vector2 _offset;
     private float _angleOffset;
+    private bool _hiddenByCloak;
     private Color _defenseTint = Colors.White;
 
     internal void SetHovered(bool hovered)
@@ -36,16 +41,34 @@ public sealed class ShipPresentation(ShipController ship)
         animation.Advance(0);
     }
 
-    internal void RefreshShield()
+    internal void RefreshSystems(bool presentChanges)
     {
         var runtime = ship.ShipRuntime;
-        var online = runtime.ShieldProtectionAvailable;
-        if (_shieldOnline != online)
+        presentChanges &= !_hiddenByCloak;
+        if (runtime.IsInitialized && _weaponsEnabled != runtime.WeaponSystemsEnabled)
         {
-            _shieldOnline = online;
-            Shield.SetOnline(online);
+            var toggled = _weaponsEnabled.HasValue && presentChanges && runtime.IsAlive;
+            _weaponsEnabled = runtime.WeaponSystemsEnabled;
+            if (toggled) WeaponSystemsToggled?.Invoke(Position);
+        }
+
+        var previous = ShieldState;
+        ShieldState = GetShieldState(runtime);
+        if (previous != ShieldState)
+        {
+            if (previous == ShieldSoundState.Up || ShieldState == ShieldSoundState.Up)
+                Shield.SetOnline(ShieldState == ShieldSoundState.Up);
+            ShieldChanged?.Invoke(ship, previous, presentChanges);
         }
         if (!runtime.IsAlive || runtime.IsCloaked) _shield?.Clear();
+    }
+
+    private static ShieldSoundState GetShieldState(ShipRuntime runtime)
+    {
+        if (!runtime.IsInitialized || !runtime.IsAlive || !runtime.InstalledShipConfiguration.HasShieldGenerator)
+            return ShieldSoundState.Silent;
+        if (runtime.AuthoritativeTick < runtime.ShieldDowntimeDeadline) return ShieldSoundState.Recharging;
+        return runtime.ShieldProtectionAvailable ? ShieldSoundState.Up : ShieldSoundState.Down;
     }
 
     internal void RippleShield(Vector2 localPoint)
@@ -57,8 +80,8 @@ public sealed class ShipPresentation(ShipController ship)
     internal void ShowDefenses(ShipController? observer)
     {
         var tint = ship.ShipRuntime.IsBlocking ? new Color(.6f, 1.25f, 1.6f) : Colors.White;
-        if (ship.ShipRuntime.IsCloaked)
-            tint.A = ship.LocallyControlled || ship.ShipRuntime.IsVisibleTo(observer?.ShipRuntime) ? .4f : 0f;
+        _hiddenByCloak = !ship.LocallyControlled && !ship.ShipRuntime.IsVisibleTo(observer?.ShipRuntime);
+        if (ship.ShipRuntime.IsCloaked) tint.A = _hiddenByCloak ? 0f : .4f;
         if (tint == _defenseTint) return;
         _defenseTint = tint;
         Visuals.Modulate = tint;

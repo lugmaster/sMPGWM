@@ -20,6 +20,46 @@ public sealed class CombatPresentationTests
     private static int ShieldPool => VfxAssetProvider.Current.WeaponProfileCount * 3;
 
     [Test]
+    public void ConsecutiveLaunchesVaryTheClipOrPitchAndReuseVoices()
+    {
+        var session = Guid.NewGuid();
+        var effects = Create(session);
+        try
+        {
+            var nodes = effects.GetChildCount();
+            foreach (var profile in GameplayDefinitions.Current.WeaponPresentations.All)
+            {
+                effects.Clear(0, session);
+                var sound = VfxAssetProvider.Current.GetSound(profile.FireSound);
+                AudioStream? previous = null;
+                var pitch = 0f;
+                for (var i = 0; i < 12; i++)
+                {
+                    if (profile.Projectile != null)
+                        effects.EnqueueProjectile(Flight(session) with { Profile = profile.Index, Sequence = i + 1 });
+                    else
+                        effects.Enqueue(Shot(session, profile.Index, false, false) with { Sequence = i + 1 });
+                    effects.Advance(10);
+                    var voice = effects.GetNode<AudioStreamPlayer2D>("ShotVoice" + i);
+                    Assert.That(sound.Streams, Does.Contain(voice.Stream));
+                    if (sound.Streams.Count > 1)
+                        Assert.That(voice.Stream, Is.Not.SameAs(previous), profile.Id);
+                    else
+                    {
+                        Assert.That(profile.FireSound.PitchScales, Does.Contain(voice.PitchScale));
+                        Assert.That(voice.PitchScale, Is.Not.EqualTo(pitch), profile.Id);
+                    }
+                    previous = voice.Stream;
+                    pitch = voice.PitchScale;
+                }
+            }
+            Assert.That(effects.GetChildCount(), Is.EqualTo(nodes));
+            Assert.That(effects.AudioDrops, Is.Zero);
+        }
+        finally { effects.Free(); }
+    }
+
+    [Test]
     public void ShieldRipplesFollowAcceptedImpactTimingWithoutRepeatingOrReplacingProjectileEffects()
     {
         var session = Guid.NewGuid();
@@ -132,7 +172,7 @@ public sealed class CombatPresentationTests
         {
             Id = "custom",
             Index = 2,
-            FireSoundPath = laser.FireSoundPath,
+            FireSound = laser.FireSound,
             Tracer = laser.Tracer,
             TracerDurationMs = 200,
             MuzzleShaderPath = shader,
@@ -148,7 +188,7 @@ public sealed class CombatPresentationTests
         Assert.That(profile.Muzzle.Texture, Is.SameAs(provider.GetWeaponProfile(0).Muzzle.Texture));
         Assert.That(profile.Tracer!.Texture, Is.SameAs(provider.GetWeaponProfile(1).Tracer!.Texture));
         Assert.That(profile.Impact!.Texture, Is.SameAs(provider.GetWeaponProfile(0).Impact!.Texture));
-        Assert.That(profile.Audio, Is.SameAs(provider.GetWeaponProfile(1).Audio));
+        Assert.That(profile.FireSound, Is.SameAs(provider.GetWeaponProfile(1).FireSound));
 
         var session = Guid.NewGuid();
         var effects = Create(session, provider);
@@ -163,7 +203,7 @@ public sealed class CombatPresentationTests
             Assert.That(effects.TracerMetrics(2).Capacity, Is.EqualTo(2));
             Assert.That(effects.ImpactMetrics(2).Capacity, Is.EqualTo(3));
             Assert.That(effects.ShieldMetrics.Active, Is.EqualTo(1));
-            Assert.That(effects.GetNode<AudioStreamPlayer2D>("ShotVoice0").Stream, Is.SameAs(profile.Audio));
+            Assert.That(profile.FireSound.Streams, Does.Contain(effects.GetNode<AudioStreamPlayer2D>("ShotVoice0").Stream));
             Assert.That(ShaderPath(6), Is.EqualTo(custom.MuzzleShaderPath));
             Assert.That(ShaderPath(7), Is.EqualTo(custom.TracerShaderPath));
             Assert.That(ShaderPath(8), Is.EqualTo(custom.ImpactShaderPath));
@@ -203,9 +243,18 @@ public sealed class CombatPresentationTests
             Assert.That(effects.TracerMetrics(profile).Active, Is.EqualTo(1));
             Assert.That(effects.ImpactMetrics(profile).Active, Is.EqualTo(hit ? 1 : 0));
             Assert.That(effects.ShieldMetrics.Active, Is.EqualTo(shield ? 1 : 0));
-            Assert.That(effects.GetNode<AudioStreamPlayer2D>("ShotVoice0").Stream,
-                Is.SameAs(VfxAssetProvider.Current.GetWeaponProfile(profile).Audio));
+            var art = VfxAssetProvider.Current.GetWeaponProfile(profile);
+            Assert.That(art.FireSound.Streams, Does.Contain(effects.GetNode<AudioStreamPlayer2D>("ShotVoice0").Stream));
             Assert.That(effects.GetNode<AudioStreamPlayer2D>("ShotVoice1").Stream, Is.Null);
+            var impactVoice = effects.GetNode<AudioStreamPlayer2D>("ImpactVoice0");
+            if (hit)
+            {
+                var sound = shield ? art.ShieldImpactSound : art.MetalImpactSound;
+                Assert.That(sound.Streams, Does.Contain(impactVoice.Stream));
+                Assert.That(impactVoice.GlobalPosition, Is.EqualTo(shot.Endpoint));
+                Assert.That(effects.GetNode<AudioStreamPlayer2D>("ImpactVoice1").Stream, Is.Null);
+            }
+            else Assert.That(impactVoice.Stream, Is.Null);
             for (var i = 0; i < VfxAssetProvider.Current.WeaponProfileCount; i++)
                 if (i != profile) Assert.That(effects.ImpactMetrics(i).Active, Is.Zero);
             var activeImpact = FindVisible(effects, profile * 3 + 2);
@@ -409,7 +458,8 @@ public sealed class CombatPresentationTests
             Assert.That(effects.ProjectileMetrics(profile).Active, Is.EqualTo(1));
             Assert.That(effects.TracerMetrics(profile).Active, Is.Zero);
             Assert.That(effects.ImpactMetrics(profile).Active, Is.Zero);
-            Assert.That(effects.GetNode<AudioStreamPlayer2D>("ShotVoice0").Stream, Is.SameAs(art.Audio));
+            Assert.That(art.FireSound.Streams, Does.Contain(effects.GetNode<AudioStreamPlayer2D>("ShotVoice0").Stream));
+            Assert.That(effects.GetNode<AudioStreamPlayer2D>("ImpactVoice0").Stream, Is.Null);
             Assert.That(((Sprite2D)FindVisible(effects, profile * 3)!).Hframes, Is.EqualTo(4));
             var dummy = (Sprite2D)FindVisible(effects, profile * 3 + 1)!;
             Assert.That(dummy.Hframes, Is.EqualTo(11));
@@ -432,6 +482,7 @@ public sealed class CombatPresentationTests
             Assert.That(dummy.Visible, Is.False);
             Assert.That(effects.ProjectileMetrics(profile).Active, Is.Zero);
             Assert.That(effects.ImpactMetrics(profile).Active, Is.EqualTo(1));
+            Assert.That(art.ShieldImpactSound.Streams, Does.Contain(effects.GetNode<AudioStreamPlayer2D>("ImpactVoice0").Stream));
             Assert.That(effects.ShieldMetrics.Active, Is.EqualTo(1));
             var hit = FindVisible(effects, profile * 3 + 2)!;
             Assert.That(hit.GlobalPosition, Is.EqualTo(impact.Position));
@@ -458,8 +509,8 @@ public sealed class CombatPresentationTests
             Assert.That(rocket.Hframes, Is.EqualTo(16));
             Assert.That(rocket.GetRect().Size, Is.EqualTo(new Vector2(120, 36)));
             Assert.That(rocket.ToGlobal(rocket.GetRect().Position + new Vector2(102, 18)), Is.EqualTo(launch.Origin));
-            Assert.That(effects.GetNode<AudioStreamPlayer2D>("ShotVoice0").Stream,
-                Is.SameAs(VfxAssetProvider.Current.GetWeaponProfile(profile).Audio));
+            Assert.That(VfxAssetProvider.Current.GetWeaponProfile(profile).FireSound.Streams,
+                Does.Contain(effects.GetNode<AudioStreamPlayer2D>("ShotVoice0").Stream));
 
             var correction = launch with { Kind = ProjectileEventKind.Correction, Tick = 22,
                 Origin = new Vector2(130, 40), Velocity = Vector2.Down * 750, DurationTicks = 48 };

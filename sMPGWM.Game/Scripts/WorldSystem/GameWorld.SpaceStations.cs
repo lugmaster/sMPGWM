@@ -59,10 +59,20 @@ public partial class GameWorld
     public DamageResult DamageSpaceStation(long id, double amount, double simulationTime) =>
         DamageSpaceStation(id, DamageRequest.Neutral(amount), simulationTime);
 
+    private static ShieldSoundState StationShieldState(SpaceStationInstance station)
+    {
+        var runtime = station.Runtime;
+        if (!station.Active || runtime.Destroyed || station.Definition.ShieldCapacity <= 0) return ShieldSoundState.Silent;
+        if (runtime.ShieldDowntimeRemaining > 0) return ShieldSoundState.Recharging;
+        return runtime.Shield > 0 ? ShieldSoundState.Up : ShieldSoundState.Down;
+    }
+
     public DamageResult DamageSpaceStation(long id, DamageRequest request, double simulationTime, long attackerAccountId = 0)
     {
         if (!AuthoritativeItems || !_stationById.TryGetValue(id, out var station) || !IsSelectableSpaceStation(station)) return default;
+        var previousShield = StationShieldState(station);
         var result = station.Runtime.Damage(request, simulationTime);
+        PresentShieldChange(station, station.Position, previousShield, StationShieldState(station), true);
         if (result.ShieldDamage == 0 && result.HealthDamage == 0) return result;
         station.Revision = checked(station.Revision + 1);
         if (station.Runtime.Destroyed)
@@ -91,6 +101,7 @@ public partial class GameWorld
             var active = !runtime.Destroyed && (StationHasDockedShips(station.Id) ||
                 UniverseChunks.CachedChunks.Contains(UniverseChunkCoordinator.ChunkAt(station.Position)));
             var changed = active != station.Active;
+            var previousShield = StationShieldState(station);
             if (active || station.Active)
             {
                 var health = runtime.Health;
@@ -103,7 +114,9 @@ public partial class GameWorld
             }
             reconcile |= active != station.Active;
             station.Active = active;
-            if (changed) station.Revision = checked(station.Revision + 1);
+            if (!changed) continue;
+            station.Revision = checked(station.Revision + 1);
+            PresentShieldChange(station, station.Position, previousShield, StationShieldState(station), true);
         }
         if (reconcile) QueueStationReconcile();
     }
@@ -164,9 +177,11 @@ public partial class GameWorld
             }
             if (!baseline && !station.Runtime.Destroyed && snapshot.Destroyed && station.Definition.Presentation.Explosion is { } explosion)
                 ExplosionRequested?.Invoke(station.Position, explosion);
+            var previousShield = StationShieldState(station);
             station.Runtime.Restore(snapshot.Health, snapshot.Shield, snapshot.Energy, snapshot.ShieldDowntimeRemaining, snapshot.LastRefreshTime);
             station.Active = snapshot.Active;
             station.Revision = snapshot.Revision;
+            PresentShieldChange(station, station.Position, previousShield, StationShieldState(station), !baseline);
             if (!station.Active) _stationPool?.Suppress(station.Id);
         }
         if (baseline) PopulateTraders();
@@ -226,6 +241,9 @@ public partial class GameWorld
         _stationPool = null;
         StationAssets = null;
         ClearStationSpawners();
+        foreach (var station in _spaceStations)
+            if (StationShieldState(station) == ShieldSoundState.Recharging)
+                ShieldStateChanged?.Invoke(station, station.Position, ShieldSoundState.Silent);
         _spaceStations.Clear();
         _stationById.Clear();
         _physicalStations.Clear();
