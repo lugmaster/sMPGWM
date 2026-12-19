@@ -17,6 +17,7 @@ properties:
       additionalProperties: false
       required:
       - Name
+      - Tier
       - Description
       - PresentationId
       - Health
@@ -56,6 +57,12 @@ properties:
           type: string
           maxLength: 64
           pattern: \S
+        Tier:
+          description: Enemy rank. Tier 1 has no icon.
+          type: integer
+          minimum: 1
+          maximum: 5
+          default: 1
         Description:
           type: string
           pattern: \S

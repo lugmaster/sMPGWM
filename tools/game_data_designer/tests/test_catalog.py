@@ -437,6 +437,7 @@ class CatalogTests(unittest.TestCase):
 
     def test_form_and_database_agree_on_integer_counts_and_tiers(self):
         cases = [
+            ('enemies.yml', ('Enemies', 0, 'Tier')),
             ('items/engine.yml', ('Items', 0, 'Tier')),
             ('equipment_tier_definitions.yml', ('EquipmentTierDefinitions', 0, 'ShardSlots')),
             ('equipment_tier_definitions.yml', ('EquipmentTierDefinitions', 0, 'StardustSlots')),

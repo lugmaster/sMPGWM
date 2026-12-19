@@ -171,6 +171,10 @@ For a temporary cloud, choose a `Point` targeting profile with a positive `MaxRa
 
 Open `enemies` to edit `alien_fighter` or create a new enemy. Use a unique `Name` across enemies and player ships. Set health, armor, movement and shield values directly. Enter the ship's total `Mass` as a nonnegative number. Its mass class affects turning, acceleration and braking.
 
+Set `Tier` to an integer from 1 to 5. Tier 1 has no icon. Tiers 2 through 4 show increasing ranks, and tier 5 shows a laurel crown. The scanner shows the selected enemy's rank. A smaller icon stays at the lower left of its targeting brackets even when unselected.
+
+Set stats separately for each enemy. To spawn a stronger fighter, set the spawner's `ShipId` to `alien_fighter_t2`, `alien_fighter_t3`, `alien_fighter_t4` or `alien_fighter_t5`.
+
 Shield recharge and downtime use milliseconds. Set all three shield fields to zero for an unshielded ship. Set `Mechanical` on ships and enemies for mechanical-only abilities. An enemy starts with full `EnergyStorage`. Its passive energy change per second is `EnergyProduction` minus `EnergyConsumption`. Every admitted shot spends `Weapon.EnergyPerShot`.
 
 Each enemy has one inline `Weapon`. Choose its presentation, damage source and firing rate in shots per second. Set `SupplyMode` separately.

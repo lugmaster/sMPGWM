@@ -4,7 +4,7 @@ using sMPGWM.Scripts.StatSystem;
 
 namespace sMPGWM.Scripts.ShipSystem;
 
-public sealed record EnemyDefinition(ResolvedShipStats Stats, IReadOnlyList<AbilitySourceEntry> Abilities,
+public sealed record EnemyDefinition(int Tier, ResolvedShipStats Stats, IReadOnlyList<AbilitySourceEntry> Abilities,
     IReadOnlyList<EnemyDrop> Drops, EnemyWeaponDefinition Weapon)
 {
     internal bool TryGetAbility(string id, out AbilitySourceEntry ability)

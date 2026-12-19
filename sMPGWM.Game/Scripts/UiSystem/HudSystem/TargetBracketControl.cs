@@ -103,8 +103,10 @@ public partial class TargetBracketControl : Control
         }
         var width = TargetIndicatorGeometry.ShipBracketWidth(relation, selected);
         if (width == 0) return;
-        TargetIndicatorGeometry.WriteCorners(rect.Grow(4), transform, _corners);
+        var bounds = TargetIndicatorGeometry.ProjectBounds(rect.Grow(4), transform, _corners);
         DrawBrackets(color, width);
+        if (SensorPalette.RankIcon(ship.Definition.Enemy) is { } icon)
+            DrawTextureRect(icon, TargetIndicatorGeometry.RankIconRect(bounds, _corners), false);
     }
 
     private void DrawIndicator(Vector2 target, Rect2 viewport, Color color, bool selected)

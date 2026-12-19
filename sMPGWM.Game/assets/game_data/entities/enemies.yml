@@ -2,6 +2,7 @@ Version: "4.0"
 SchemaVersion: "4.0"
 Enemies:
 - Name: alien_fighter
+  Tier: 1
   Description: "An agile hostile fighter with a rapid-fire laser."
   PresentationId: alien_fighter
   Health: 75
@@ -32,3 +33,131 @@ Enemies:
   Drops:
   - ItemId: iron_ore
     Quantity: 1
+- Name: alien_fighter_t2
+  Tier: 2
+  Description: "A reinforced fighter with a higher-output laser."
+  PresentationId: alien_fighter
+  Health: 100
+  Armor: 5
+  Mass: 200
+  Speed: 465
+  RotationSpeed: 33
+  Acceleration: 1.35
+  ShieldCapacity: 65
+  RechargeTime: 1950
+  DownTime: 2000
+  Mechanical: true
+  EnergyProduction: 40
+  EnergyConsumption: 10
+  EnergyStorage: 20
+  Abilities: []
+  Weapon:
+    DeliveryType: HitScan
+    Targets: [Enemy]
+    SupplyMode: Energy
+    PresentationId: laser_standard
+    DamageSource: laser
+    Damage: 3.4
+    AttackSpeed: 15
+    EnergyPerShot: 2
+    Range: 800
+    SpreadDegrees: 0
+  Drops:
+  - ItemId: iron_ore
+    Quantity: 2
+- Name: alien_fighter_t3
+  Tier: 3
+  Description: "A veteran fighter with heavier shielding and a rapid-fire laser."
+  PresentationId: alien_fighter
+  Health: 130
+  Armor: 7
+  Mass: 200
+  Speed: 480
+  RotationSpeed: 34
+  Acceleration: 1.4
+  ShieldCapacity: 85
+  RechargeTime: 2550
+  DownTime: 2000
+  Mechanical: true
+  EnergyProduction: 40
+  EnergyConsumption: 10
+  EnergyStorage: 20
+  Abilities: []
+  Weapon:
+    DeliveryType: HitScan
+    Targets: [Enemy]
+    SupplyMode: Energy
+    PresentationId: laser_standard
+    DamageSource: laser
+    Damage: 4
+    AttackSpeed: 15
+    EnergyPerShot: 2
+    Range: 800
+    SpreadDegrees: 0
+  Drops:
+  - ItemId: iron_ore
+    Quantity: 3
+- Name: alien_fighter_t4
+  Tier: 4
+  Description: "An elite fighter with reinforced armor and a powerful laser."
+  PresentationId: alien_fighter
+  Health: 165
+  Armor: 9
+  Mass: 200
+  Speed: 495
+  RotationSpeed: 35
+  Acceleration: 1.45
+  ShieldCapacity: 110
+  RechargeTime: 3300
+  DownTime: 2000
+  Mechanical: true
+  EnergyProduction: 40
+  EnergyConsumption: 10
+  EnergyStorage: 20
+  Abilities: []
+  Weapon:
+    DeliveryType: HitScan
+    Targets: [Enemy]
+    SupplyMode: Energy
+    PresentationId: laser_standard
+    DamageSource: laser
+    Damage: 4.8
+    AttackSpeed: 15
+    EnergyPerShot: 2
+    Range: 800
+    SpreadDegrees: 0
+  Drops:
+  - ItemId: iron_ore
+    Quantity: 4
+- Name: alien_fighter_t5
+  Tier: 5
+  Description: "A command fighter with heavy shields and a high-energy laser."
+  PresentationId: alien_fighter
+  Health: 210
+  Armor: 12
+  Mass: 200
+  Speed: 510
+  RotationSpeed: 36
+  Acceleration: 1.5
+  ShieldCapacity: 140
+  RechargeTime: 4200
+  DownTime: 2000
+  Mechanical: true
+  EnergyProduction: 40
+  EnergyConsumption: 10
+  EnergyStorage: 20
+  Abilities: []
+  Weapon:
+    DeliveryType: HitScan
+    Targets: [Enemy]
+    SupplyMode: Energy
+    PresentationId: laser_standard
+    DamageSource: laser
+    Damage: 5.6
+    AttackSpeed: 15
+    EnergyPerShot: 2
+    Range: 800
+    SpreadDegrees: 0
+  Drops:
+  - ItemId: iron_ore
+    Quantity: 5

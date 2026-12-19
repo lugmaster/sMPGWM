@@ -38,7 +38,7 @@ internal static class ShipDefinitionParser
             {
                 "Name" or "Description" or "PresentationId" or "Health" or "Mass" or "Mechanical" or "TurretIds" => true,
                 "StatModifiers" => !enemy,
-                "Speed" or "RotationSpeed" or "Acceleration" or "Armor" or "ShieldCapacity" or
+                "Tier" or "Speed" or "RotationSpeed" or "Acceleration" or "Armor" or "ShieldCapacity" or
                     "RechargeTime" or "DownTime" or "Weapon" or "Drops" or "Abilities" or "EnergyConsumption" or "EnergyStorage" or "EnergyProduction" => enemy,
                 _ => false
             }, property.Name);
@@ -90,6 +90,8 @@ internal static class ShipDefinitionParser
 
     private static EnemyDefinition ParseEnemy(JToken row, double health, double mass, WeaponCatalogues weapons, double turretDemand)
     {
+        if (row["Tier"] is not { Type: JTokenType.Integer } tier || (long)tier is < 1 or > 5)
+            throw new ArgumentException("Enemy Tier must be an integer from 1 to 5.");
         var speed = (float)Number(row, "Speed");
         var acceleration = (float)Number(row, "Acceleration");
         var stats = new ResolvedShipStats(speed, speed, (float)Number(row, "RotationSpeed"), acceleration, acceleration,
@@ -120,7 +122,7 @@ internal static class ShipDefinitionParser
             throw new ArgumentException("Unsupported enemy Weapon delivery.");
         try { WeaponValueResolver.Resolve(attack); }
         catch (InvalidOperationException error) { throw new ArgumentException(error.Message, error); }
-        return new(stats, Abilities(abilities),
+        return new((int)tier, stats, Abilities(abilities),
             List(drops, drop => new EnemyDrop(Text(drop, "ItemId"), (int)drop["Quantity"]!)), attack);
     }
 }

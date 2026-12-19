@@ -54,6 +54,8 @@ See [Choose direct and area targets](../../../tools/game_data_designer/README.md
 
 Visible hostile ships have thin red brackets. Selection doubles the bracket width. Offscreen contacts within powered scanner range use the radar colors of red for hostiles, orange for neutrals, and blue for allies. The selected ship has a larger arrow. Shield or hull damage triggers a short white flash, and the latest hit revision travels with the gameplay snapshot and resource updates.
 
+Tier 1 enemies have no rank icon. Tiers 2, 3 and 4 use Skoll's Rank1, Rank2 and Rank3 icons respectively. Tier 5 uses Lorc's LaurelCrown. The icon appears in the scanner preview and stays upright at the lower left of the hostile ship's brackets even when unselected.
+
 ## Window behavior
 
 `MainGame` keeps the world in a window-filling `SubViewport` and renders UI through the single `UiCanvas` CanvasLayer in the root viewport. The project's `canvas_items` stretch mode keeps UI rendering at the window resolution. Inside `UiCanvas/Root`, scene-tree order defines the UI draw order: `Hudlayer` (including the hotbar), `MenuLayer`, then `ItemPointerOverlay`. These branches are Controls; individual HUD widgets and pointer visuals do not create CanvasLayers or override ordering with Z indices. Pointer visuals and their children ignore mouse input.

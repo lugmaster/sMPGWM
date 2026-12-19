@@ -101,9 +101,10 @@ public sealed class SpaceStationSensorCombatTests
             Assert.That(sensors.ScanTarget, Is.Null);
             Assert.That(sensors.ContactCount, Is.Zero);
             var image = scanner.GetNode<TextureRect>("ScannerImage");
-            var icon = scanner.GetNode<TextureRect>("StationIcon");
+            var icon = scanner.GetNode<TextureRect>("ScannerImage/TargetIcon");
             var stats = scanner.GetNode<Label>("Stats");
             Assert.That(image.Texture, Is.SameAs(world.StationAssets!.Get(0).Texture));
+            Assert.That(icon.Texture, Is.SameAs(station.Definition.Icon!.IconTexture));
             Assert.That(icon.Visible, Is.True);
             Assert.That(stats.Text, Does.Contain("Trading Station (Neutral)").And.Contain("Health 1500/1500").And.Contain("Shield 1000/1000"));
             Assert.That(stats.Text, Does.Not.Contain("Energy").And.Not.Contain("Speed"));

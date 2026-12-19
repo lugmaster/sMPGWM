@@ -19,7 +19,8 @@ def field(container, pointer):
 def check_expanded_editor(page):
     page.locator('#entity-select').select_option('enemies.yml')
     page.locator('#zoom-out').click()
-    node = page.get_by_role('article', name='enemies: alien_fighter')
+    node = page.get_by_role('article', name='enemies: alien_fighter', exact=True)
+    expect(field(node, ['Enemies', 0, 'Tier'])).to_have_value('1')
     relation = node.locator('.graph-relation').filter(has_text='DamageSource')
     relation.click()
     scene = page.locator('.graph-scene')

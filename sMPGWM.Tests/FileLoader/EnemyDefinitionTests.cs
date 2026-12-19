@@ -23,6 +23,7 @@ public sealed class EnemyDefinitionTests
             Assert.That(ship.Presentation.TexturePath, Is.EqualTo("res://assets/mocks/ship_hostile_reference.png"));
             Assert.That(ship.Presentation.ColliderPoints, Has.Count.EqualTo(35));
             Assert.That(ship.Presentation.WeaponFixturePoints, Has.Count.EqualTo(2));
+            Assert.That(enemy.Tier, Is.EqualTo(1));
             Assert.That(enemy.Stats.HealthCapacity, Is.EqualTo(source.Value<double>("Health")));
             Assert.That(enemy.Stats.Armor, Is.EqualTo(source.Value<double>("Armor")));
             Assert.That(ship.Mass, Is.EqualTo(source.Value<double>("Mass")));
@@ -43,6 +44,34 @@ public sealed class EnemyDefinitionTests
                 { EnergyPerShot = 2, Targets = TargetCategories.Enemy }));
             Assert.That(ship.Mechanical, Is.True);
         });
+    }
+
+    [Test]
+    public void AlienFighterTiersShareTheirPresentationAndIncreaseInStrength()
+    {
+        var ships = GameplayTestData.Load().Ships;
+        var fighter = ships.GetById("alien_fighter");
+        var previous = fighter.Enemy!;
+        for (var tier = 2; tier <= 5; tier++)
+        {
+            var ship = ships.GetById($"alien_fighter_t{tier}");
+            var enemy = ship.Enemy!;
+            Assert.That(ship.Presentation, Is.SameAs(fighter.Presentation));
+            Assert.That(enemy.Tier, Is.EqualTo(tier));
+            Assert.That(enemy.Stats.HealthCapacity, Is.GreaterThan(previous.Stats.HealthCapacity));
+            Assert.That(enemy.Stats.ShieldCapacity, Is.GreaterThan(previous.Stats.ShieldCapacity));
+            Assert.That(enemy.Weapon.Damage, Is.GreaterThan(previous.Weapon.Damage));
+            previous = enemy;
+        }
+    }
+
+    [Test]
+    public void EnemiesRequireAnIntegerTierFromOneToFive()
+    {
+        Reject(row => row.Remove("Tier"), "missing tier");
+        Reject(row => row["Tier"] = 0, "tier below minimum");
+        Reject(row => row["Tier"] = 6, "tier above maximum");
+        Reject(row => row["Tier"] = 2.5, "fractional tier");
     }
 
     [Test]

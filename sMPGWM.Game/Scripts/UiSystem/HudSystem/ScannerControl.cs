@@ -20,7 +20,7 @@ public partial class ScannerControl : Panel
     private SubViewport _viewport = null!;
     private Camera2D _camera = null!;
     private TextureRect _image = null!;
-    private TextureRect _stationIcon = null!;
+    private TextureRect _targetIcon = null!;
     private Label _stats = null!;
     private PanelContainer _dropdown = null!;
     private Label _details = null!;
@@ -42,14 +42,7 @@ public partial class ScannerControl : Panel
         _viewport = GetNode<SubViewport>("ScannerViewport");
         _camera = GetNode<Camera2D>("ScannerViewport/ScannerCamera");
         _image = GetNode<TextureRect>("ScannerImage");
-        _stationIcon = new TextureRect
-        {
-            Name = "StationIcon", Position = new Vector2(6, 6), Size = new Vector2(24, 24),
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            MouseFilter = MouseFilterEnum.Ignore, Visible = false
-        };
-        AddChild(_stationIcon);
+        _targetIcon = GetNode<TextureRect>("ScannerImage/TargetIcon");
         _stats = GetNode<Label>("Stats");
         _stats.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _dropdown = GetNode<PanelContainer>("DetailsPanel");
@@ -92,13 +85,16 @@ public partial class ScannerControl : Panel
         Hide();
         _image.Texture = null; _image.Hide(); _stats.Hide(); _dropdown.Hide();
         _details.Text = "";
-        _stationIcon.Texture = null; _stationIcon.Hide();
+        _targetIcon.Texture = null; _targetIcon.Hide();
         _shownSummary = null; _framePending = false;
         _renderTime = 0; _readoutTime = 0;
     }
     private void ShowDisplay()
     {
         if (Visible) return;
+        _targetIcon.Texture = _target?.Station?.Definition.Icon?.IconTexture
+            ?? SensorPalette.RankIcon(_target?.Ship?.Definition.Enemy);
+        _targetIcon.Visible = _targetIcon.Texture != null;
         _image.Show(); _stats.Show();
         Show();
     }
@@ -193,8 +189,6 @@ public partial class ScannerControl : Panel
         var texture = assets.Get(station.DefinitionIndex).Texture;
         if (_image.Texture != texture) _image.Texture = texture;
         ShowDisplay();
-        _stationIcon.Texture = station.Definition.Icon?.IconTexture;
-        _stationIcon.Visible = _stationIcon.Texture != null;
         _readoutTime -= delta;
         if (_readoutTime <= 0)
         {

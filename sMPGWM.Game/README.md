@@ -223,7 +223,9 @@ Each entry in a station’s optional `SpawnerIds` list references [agent_spawner
 
 `ShipId` selects an enemy by `Name` in [enemies.yml](assets/game_data/entities/enemies.yml). The ship takes the station’s faction and the configured `SquadId`. `IntervalMs` controls time between launches, `MaximumPopulation` caps live ships per spawner, and `Radius` adds scatter beyond the two hulls. User overrides live at `user://config/gameplay/agent_spawners.yml` and `user://config/ships/enemies.yml`. Players can only request ships from `ship_definitions.yml`.
 
-Each enemy defines its own health, armor, mass, movement and shield values. `Mass` is the total ship mass. The movement system uses it for turning and braking. `RotationSpeed` is the base turn rate in radians per second before applying mass. With the default settings, the alien fighter's mass of 200 reduces its base rate of 32 to about 10.3 radians per second.
+Each enemy requires an integer `Tier` from 1 to 5. The tier sets the rank icon. Combat stats and drops come directly from the same entry. The bundled fighters share one presentation. Use `alien_fighter` for tier 1 or `alien_fighter_t2` through `alien_fighter_t5` for higher tiers.
+
+Each enemy defines its own health, armor, mass, movement and shield values. `Mass` is the total ship mass. The movement system uses it for turning and braking. `RotationSpeed` is the base turn rate in radians per second before applying mass. With the default settings, the tier 1 fighter's mass of 200 reduces its base rate of 32 to about 10.3 radians per second.
 
 Each enemy has one built-in hitscan weapon that alternates between the fixture points in its ship presentation. `AttackSpeed` sets shots per second. `Weapon.PresentationId` selects the weapon effects and `DamageSource` identifies the damage type. Agents have no equipment or cargo containers. Their definitions set `EnergyProduction`, `EnergyConsumption` and `EnergyStorage` directly. Both supply modes charge `Weapon.EnergyPerShot` on each shot.
 
@@ -232,7 +234,7 @@ Each enemy has one built-in hitscan weapon that alternates between the fixture p
 | `Ammunition` | Positive integer `AmmoCapacity` and positive `ReloadDuration` in milliseconds | Each fighter automatically reloads after the last round. |
 | `Energy` | Omit both magazine fields or set them to zero | Each fighter can fire without reloading while it has enough charge. |
 
-The bundled fighter fires 15 laser pulses per second for 2.8 damage and 2 energy each. Shield recharge and downtime use milliseconds.
+The bundled fighters fire 15 laser pulses per second at 2 energy each. Damage per pulse increases from 2.8 at tier 1 to 5.6 at tier 5. Shield recharge and downtime use milliseconds. Recharge time scales with shield capacity to keep regeneration at about 33 points per second across all five tiers.
 
 Fighters wait 250 ms before firing at a new target. They aim at the position they saw 15 physics steps ago, giving players time to strafe out of the line of fire. Losing or switching targets resets this delay. Fighters immediately stop tracking cloaked ships and ignore their radar blips.
 

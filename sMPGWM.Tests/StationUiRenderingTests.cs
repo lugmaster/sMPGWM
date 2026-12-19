@@ -129,6 +129,7 @@ public static class StationUiRenderingTests
         }
         finally { viewport.Free(); network.Free(); world.Free(); }
         await VerifyMenus(tree);
+        await VerifyEnemyRanks(tree);
         await UiSystem.TradingGestureInputTests.Verify(tree);
     }
 
@@ -279,6 +280,73 @@ public static class StationUiRenderingTests
     private sealed class ScanSource : IScannerSummarySource
     {
         public ScannerSummary? ScannerSummary { get; set; }
+    }
+
+    private static async Task VerifyEnemyRanks(SceneTree tree)
+    {
+        var viewport = new SubViewport { Size = new(1050, 300), TransparentBg = true, World2D = new World2D(),
+            RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
+        tree.Root.GetNode("Tests").AddChild(viewport);
+        try
+        {
+            var world = new GameWorld { AuthoritativeItems = true, Loadout = new DevelopmentLoadout() };
+            viewport.AddChild(world);
+            world.ApproveSpawn(1, PlayerStartupData.Create());
+            var observer = world.Players[1].ControlledShip!;
+            observer.Teleport(new(385, 500), 0, Vector2.Zero);
+            using var sensors = new ShipSensorController(world);
+            sensors.Bind(observer);
+            var hud = new CanvasLayer();
+            viewport.AddChild(hud);
+            hud.AddChild(new TargetBracketControl { ShipSensorController = sensors, Size = viewport.Size });
+            var scanner = GD.Load<PackedScene>("res://scenes/ui/player_hud/scanner_control.tscn").Instantiate<ScannerControl>();
+            hud.AddChild(scanner);
+            scanner.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopLeft);
+            scanner.Position = new(770, 22);
+            scanner.Size = new(256, 256);
+            var source = new ScanSource();
+            scanner.Bind(sensors, source);
+            var icon = scanner.GetNode<TextureRect>("ScannerImage/TargetIcon");
+            var summaries = new ScannerSummaryService();
+            IconDefinition?[] ranks = [null, IconsTwo.Skoll.Rank1, IconsTwo.Skoll.Rank2, IconsTwo.Skoll.Rank3, IconsTwo.Lorc.LaurelCrown];
+            var fighters = new ShipController[ranks.Length];
+            for (var i = 0; i < fighters.Length; i++)
+                fighters[i] = world.SpawnHostileShip(i == 0 ? "alien_fighter" : $"alien_fighter_t{i + 1}",
+                    new(85 + i * 150, 140), i * Mathf.Pi / 4, 2);
+
+            for (var i = fighters.Length - 1; i >= 0; i--)
+            {
+                var target = fighters[i];
+                sensors.SelectAt(target.DisplayedPosition);
+                Assert.That(sensors.ScanTarget, Is.SameAs(target));
+                source.ScannerSummary = summaries.GetSummary(target);
+                await DrawFrame(tree);
+                Assert.That(scanner.IsVisibleInTree(), Is.True);
+                Assert.That(icon.Texture, Is.SameAs(ranks[i]?.IconTexture));
+                Assert.That(icon.IsVisibleInTree(), Is.EqualTo(i != 0));
+                if (i == fighters.Length - 1)
+                {
+                    Capture(viewport, "enemy-ranks");
+                    AssertBracketRanks(viewport, fighters);
+                }
+            }
+        }
+        finally { viewport.Free(); }
+    }
+
+    private static void AssertBracketRanks(SubViewport viewport, ShipController[] fighters)
+    {
+        using var image = viewport.GetTexture().GetImage();
+        foreach (var fighter in fighters)
+        {
+            var whitePixels = 0;
+            var center = (Vector2I)fighter.DisplayedPosition;
+            for (var y = center.Y + 38; y < center.Y + 58; y++)
+                for (var x = center.X - 36; x < center.X - 16; x++)
+                    if (image.GetPixel(x, y) is { A: > .5f, R: > .6f, G: > .6f, B: > .6f }) whitePixels++;
+            if (fighter.Definition.Enemy!.Tier == 1) Assert.That(whitePixels, Is.Zero);
+            else Assert.That(whitePixels, Is.GreaterThan(10), fighter.Definition.Id);
+        }
     }
 
     private static async Task VerifyShipScanner(SceneTree tree, SubViewport viewport, UiCanvas canvas,
