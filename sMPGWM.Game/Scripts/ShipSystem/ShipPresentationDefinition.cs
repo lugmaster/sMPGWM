@@ -11,16 +11,25 @@ public sealed record ShipPresentationDefinition : GameplayDefinition
 {
     public string TexturePath { get; }
     public ExplosionDefinition? Explosion { get; init; }
+    public EngineMode EngineMode { get; }
+    public SoundEffectDefinition? EngineIdle { get; private init; }
+    public SoundEffectDefinition? EngineAccelerating { get; private init; }
+    public SoundEffectDefinition EngineCruising { get; }
+    public SoundEffectDefinition? EngineAfterburner { get; private init; }
     public string ColliderType { get; }
     public IReadOnlyList<Vector2> ColliderPoints { get; }
     public IReadOnlyList<Vector2> WeaponFixturePoints { get; }
     public IReadOnlyList<Vector2> TurretPoints { get; private init; } = Array.Empty<Vector2>();
+    public IReadOnlyList<(Vector2 Start, Vector2 End)> Thrusters { get; private init; } = Array.Empty<(Vector2, Vector2)>();
     public Vector2 ToolFixturePoint { get; }
 
     private ShipPresentationDefinition(string id, string texturePath, string colliderType, Vector2[] colliderPoints,
-        Vector2[] weaponFixturePoints, Vector2 toolFixturePoint) : base(id, id, "", null)
+        Vector2[] weaponFixturePoints, Vector2 toolFixturePoint, EngineMode engineMode,
+        SoundEffectDefinition engineCruising) : base(id, id, "", null)
     {
         TexturePath = texturePath;
+        EngineMode = engineMode;
+        EngineCruising = engineCruising;
         ColliderType = colliderType;
         ColliderPoints = Array.AsReadOnly(colliderPoints);
         WeaponFixturePoints = Array.AsReadOnly(weaponFixturePoints);
@@ -28,12 +37,13 @@ public sealed record ShipPresentationDefinition : GameplayDefinition
     }
 
     internal static ShipPresentationDefinition Parse(JToken token, Func<string, bool> textureAvailable,
-        DefinitionSet<ExplosionDefinition> explosions)
+        DefinitionSet<ExplosionDefinition> explosions, SoundEffectDefinitions sounds)
     {
         if (token is not JObject row) throw new ArgumentException("Expected a ship presentation object.");
         foreach (var property in row.Properties())
             if (property.Name is not ("Id" or "TexturePath" or "ExplosionId" or "ColliderType" or "ColliderPoints" or
-                "WeaponFixturePoints" or "ToolFixturePoint" or "TurretPoints"))
+                "EngineMode" or "EngineIdleId" or "EngineAcceleratingId" or "EngineCruisingId" or "EngineAfterburnerId" or
+                "WeaponFixturePoints" or "ToolFixturePoint" or "TurretPoints" or "Thrusters"))
                 throw new ArgumentException("Unknown ship presentation field: " + property.Name);
 
         string Text(string field) => row[field]?.Type == JTokenType.String &&
@@ -48,14 +58,41 @@ public sealed record ShipPresentationDefinition : GameplayDefinition
         var colliderPoints = colliderType == "provided" ? GameplayDefinitionParser.Points(row, "ColliderPoints", 3) : Array.Empty<Vector2>();
         if (colliderType == "provided" && !IsUsablePolygon(colliderPoints))
             throw new ArgumentException("Invalid ColliderPoints (duplicate, degenerate or intersecting polygon).");
+        var engineMode = Text("EngineMode") switch
+        {
+            "simple" => EngineMode.Simple,
+            "complex" => EngineMode.Complex,
+            _ => throw new ArgumentException("Invalid EngineMode.")
+        };
+        SoundEffectDefinition? ComplexLoop(string field)
+        {
+            if (engineMode == EngineMode.Complex) return GameplayDefinitionParser.RequiredReference(row, field, sounds);
+            if (row.ContainsKey(field)) throw new ArgumentException($"{field} requires complex EngineMode.");
+            return null;
+        }
+
         return new ShipPresentationDefinition(Text("Id"), texturePath, colliderType, colliderPoints,
             GameplayDefinitionParser.Points(row, "WeaponFixturePoints", 1),
-            GameplayDefinitionParser.Point(row["ToolFixturePoint"], "ToolFixturePoint"))
+            GameplayDefinitionParser.Point(row["ToolFixturePoint"], "ToolFixturePoint"),
+            engineMode, GameplayDefinitionParser.RequiredReference(row, "EngineCruisingId", sounds))
         {
             Explosion = GameplayDefinitionParser.OptionalReference(row, "ExplosionId", explosions),
+            EngineIdle = ComplexLoop("EngineIdleId"),
+            EngineAccelerating = ComplexLoop("EngineAcceleratingId"),
+            EngineAfterburner = ComplexLoop("EngineAfterburnerId"),
+            Thrusters = GameplayDefinitionParser.List(row["Thrusters"], ParseThruster),
             TurretPoints = row.ContainsKey("TurretPoints")
                 ? Array.AsReadOnly(GameplayDefinitionParser.Points(row, "TurretPoints", 0)) : Array.Empty<Vector2>()
         };
+    }
+
+    private static (Vector2, Vector2) ParseThruster(JToken token)
+    {
+        if (token is not JArray { Count: 2 } span) throw new ArgumentException("Expected two endpoints in Thrusters.");
+        var start = GameplayDefinitionParser.Point(span[0], "Thrusters");
+        var end = GameplayDefinitionParser.Point(span[1], "Thrusters");
+        if (start == end) throw new ArgumentException("Thrusters require distinct endpoints.");
+        return (start, end);
     }
 
     internal static bool IsUsablePolygon(Vector2[] points)

@@ -129,9 +129,25 @@ Set `ExplosionId` on a ship or station presentation to choose a row in [explosio
 | All bundled ships and enemies | `explosion_red` | `explosion_destruction_ship` |
 | `standard_station` and `pirate_station` | `explosion_big` | `explosion_destruction_space_station` |
 
-Each sound group has a unique `Id` and a list of Godot resources in `SoundPaths`. The game loads each resource once at startup and plays it through pooled positional audio players. Groups with several recordings skip the last clip on each play. Optional `PitchScales` work the same way for pitch. The SMG and heavy cannon each have one recording and use `[0.96, 1, 1.04]` to vary their shots.
+Each sound group has a unique `Id` and a list of Godot resources in `SoundPaths`. The game loads each resource once at startup and plays it through positional audio players. Groups with several recordings skip the last clip on each play. Optional `PitchScales` work the same way for pitch. The SMG and heavy cannon each have one recording and use `[0.96, 1, 1.04]` to vary their shots.
 
 The `ShipSounds` section assigns `ShieldDownId`, `ShieldRechargeId`, `ShieldUpId` and `WeaponSystemToggleId`. Ship and station shields repeat the recharge sound during downtime. Shield recovery, destruction or removal stops it. Weapon systems play the toggle sound on both activation and deactivation.
+
+All ships share `LandingId` for touchdown and `TakeOffId` for lift-off. Each entry in [ship_presentations.yml](assets/game_data/entities/ship_presentations.yml) selects its own `EngineMode` and engine sounds. The optional `Thrusters` list defines each nozzle by two inclusive pixel coordinates on the texture.
+
+The `alien_fighter` uses `simple` mode. While moving, it fires both thrusters and plays a single loop, `engine_d_med`, selected by `EngineCruisingId`. Both stop when the ship comes to rest.
+
+The movement system determines each ship's flight state at every physics step. Player ships use `complex` mode and crossfade between four Engine C loops. The `fighter_m` exhaust follows the same flight state.
+
+| Flight state | Ship presentation field | Engine C clip | Exhaust |
+|---|---|---|---|
+| `Idle` at rest | `EngineIdleId` | Low | Off |
+| `Floating` while moving without thrust | `EngineIdleId` | Low | Off |
+| `Accelerating` under normal thrust | `EngineAcceleratingId` | High | Yellow-orange |
+| `FlyingMaxSpeed` near top speed under thrust | `EngineCruisingId` | Med | Slightly shorter, dimmer and more orange |
+| `Afterburning` under boosted thrust at any speed | `EngineAfterburnerId` | Max | Full-length blue jet with a bright cyan core |
+
+Cruise starts at 97% of normal top speed. With thrust held, speed must stay below 85% for 12 consecutive physics steps (0.2 seconds) to return to acceleration. Holding **Space** with thrust takes priority at any speed, regardless of which key was pressed first. Movement snapshots carry the flight state and the cruise counter so local prediction and remote playback use the same transitions.
 
 Omit `SoundId` for a silent animation or `ExplosionId` to disable both destruction effects. Station presentations, explosion definitions and sound effects use local overrides under `user://config/gameplay/`.
 

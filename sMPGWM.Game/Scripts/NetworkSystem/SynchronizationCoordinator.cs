@@ -334,8 +334,11 @@ public partial class SynchronizationCoordinator : Node
         }
         GameWorld.StationPool?.AimTurrets(GameWorld);
         foreach (var ship in GameWorld.Ships)
+        {
+            ship.ShipPresentation.UpdateEngine(delta);
             if (ship.ShipRuntime is { Turrets: not null, WeaponsAvailable: true })
                 ship.ShipPresentation.Turrets?.Aim(GameWorld, ship.ShipRuntime.FactionId);
+        }
     }
 
     private void Recover()

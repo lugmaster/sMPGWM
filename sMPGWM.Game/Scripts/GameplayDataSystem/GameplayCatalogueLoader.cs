@@ -54,11 +54,11 @@ public static class GameplayCatalogueLoader
 
     internal static (DefinitionSet<ShipDefinition> Ships, DefinitionSet<ShipPresentationDefinition> Presentations)
         LoadShips(Func<CatalogueSource, JObject> read, Func<string, bool> textureAvailable, WeaponCatalogues weapons,
-            DefinitionSet<ExplosionDefinition> explosions, DefinitionSet<ItemDefinition>? items = null)
+            DefinitionSet<ExplosionDefinition> explosions, SoundEffectDefinitions sounds, DefinitionSet<ItemDefinition>? items = null)
     {
         var presentations = new DefinitionSet<ShipPresentationDefinition>(
             CatalogueParser.Load(new Catalogue<ShipPresentationDefinition>(ShipPresentationSource,
-                row => ShipPresentationDefinition.Parse(row, textureAvailable, explosions)), read), ShipPresentationSource);
+                row => ShipPresentationDefinition.Parse(row, textureAvailable, explosions, sounds)), read), ShipPresentationSource);
         var ships = CatalogueParser.Load(new Catalogue<ShipDefinition>(ShipSource,
             row => ShipDefinitionParser.Parse(row, presentations, items: items)), read);
         var enemies = CatalogueParser.Load(new Catalogue<ShipDefinition>(EnemySource,
@@ -170,7 +170,7 @@ public static class GameplayCatalogueLoader
         var (sounds, explosions) = LoadExplosions(read, textureAvailable);
         var weapons = LoadWeapons(read, explosions, sounds, textureAvailable);
         var items = ItemCatalogueLoader.LoadItems(read, categories, resolveIcon, weapons);
-        var (ships, shipPresentations) = LoadShips(read, textureAvailable, weapons, explosions, items);
+        var (ships, shipPresentations) = LoadShips(read, textureAvailable, weapons, explosions, sounds, items);
         var spawners = new DefinitionSet<AgentSpawnerDefinition>(CatalogueParser.Load(
             new Catalogue<AgentSpawnerDefinition>(AgentSpawnerSource, row => AgentSpawnerDefinition.Parse(row, ships)), read),
             AgentSpawnerSource);

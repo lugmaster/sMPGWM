@@ -19,6 +19,7 @@ public static class GodotTestRunner
             case "crafting": return await UiSystem.StationCraftingMenuTests.RenderPreview(reportPath);
             case "station": return await SpaceStationRenderingTests.Run(reportPath);
             case "shield": return await ShieldRenderingTests.Run(reportPath);
+            case "thruster": return await ThrusterRenderingTests.Run(reportPath);
             case "asteroid": return await AsteroidRenderingTests.Run(reportPath);
             case null: break;
             default: throw new InvalidOperationException("Unknown rendering test scene.");

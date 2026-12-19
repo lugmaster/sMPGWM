@@ -9,16 +9,15 @@ public class MovementSynchronizationTests
     [Test]
     public void InterpolationWrapsAnglesHoldsUnderrunsAndSnapsDiscontinuities()
     {
-        var codec = new sMPGWM.Tests.MovementSystem.MovementCodecFixture();
         var lower = new MovementSample(1, Guid.NewGuid().ToString("N"), 1, 0,
-            Vector2.Zero, Mathf.DegToRad(179), Vector2.Zero, default, 0, 1);
-        var upper = lower with { Position = new Vector2(10, 0), Rotation = Mathf.DegToRad(-179), AppliedFlags = 4 };
+            Vector2.Zero, Mathf.DegToRad(179), Vector2.Zero, default, 0, FlightState.Accelerating);
+        var upper = lower with { Position = new Vector2(10, 0), Rotation = Mathf.DegToRad(-179), FlightState = FlightState.Afterburning };
         var middle = MovementPresentation.Sample(2, lower, 6, upper, 4);
         Assert.That(middle.Position, Is.EqualTo(new Vector2(5, 0)));
         Assert.That(Math.Abs(Math.Abs(middle.Rotation) - Mathf.Pi), Is.LessThan(.001));
-        Assert.That(middle.AppliedFlags, Is.EqualTo(1));
+        Assert.That(middle.FlightState, Is.EqualTo(FlightState.Accelerating));
         Assert.That(MovementPresentation.Sample(2, lower, 6, upper, 50).Position, Is.EqualTo(upper.Position));
-        Assert.That(MovementPresentation.Sample(2, lower, 6, upper, 50).AppliedFlags, Is.EqualTo(4));
+        Assert.That(MovementPresentation.Sample(2, lower, 6, upper, 6).FlightState, Is.EqualTo(FlightState.Afterburning));
         Assert.That(MovementPresentation.Sample(2, lower, 6, upper with { Revision = 1 }, 4).Position, Is.EqualTo(upper.Position));
     }
     private static ShipInputState Thrust => new(Vector2.Right, 0, true, true, false, true);

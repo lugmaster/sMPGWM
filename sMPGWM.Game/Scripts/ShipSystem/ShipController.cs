@@ -139,16 +139,22 @@ public partial class ShipController : CharacterBody2D
         _acceleration = configuration.Acceleration * massClass.AccelerationFactor;
         _afterBurnerAcceleration = configuration.AfterBurnerAcceleration * massClass.AccelerationFactor;
         _brakingFactor = massClass.BrakingFactor;
+        if (!MovementEnabled) ResetFlightState();
     }
     private ShipInputState _input;
-    public byte AppliedMovementFlags { get; private set; }
-    public byte PresentedMovementFlags { get => ShipPresentation.MovementFlags; set => ShipPresentation.MovementFlags = value; }
+    private (bool Thrusting, bool Afterburning) RequestedThrust =>
+        MovementPhysics.ResolveThrust(_input, !ShipRuntime.IsEnemy);
+    public FlightState FlightState { get; private set; }
+    internal byte BelowMaxSpeedTicks { get; private set; }
     private ShipPresentation? _presentation;
     public ShipPresentation ShipPresentation => _presentation ??= new(this);
     private CollisionPolygon2D? _collisionPolygon;
     internal CollisionPolygon2D CollisionPolygon => _collisionPolygon ??= GetNode<CollisionPolygon2D>("CollisionPolygon2D");
-    internal void RestoreMovementMetadata(long revision, byte flags)
-    { DiscontinuityRevision = revision; AppliedMovementFlags = flags; }
+    internal void ResetFlightState()
+    {
+        FlightState = MovementPhysics.UnpoweredState(Velocity);
+        BelowMaxSpeedTicks = 0;
+    }
     public ShipInputState ShipInputState => _input;
     public long DiscontinuityRevision { get; private set; }
     public ShipMovementState CaptureMovementState() => new(_input.AutomaticBraking,
@@ -163,7 +169,7 @@ public partial class ShipController : CharacterBody2D
         MovementConfigurationRevision = 0;
         InstallMovementConfiguration(state.ConfigurationRevision, state.Configuration);
         DiscontinuityRevision = state.DiscontinuityRevision;
-        AppliedMovementFlags = 0;
+        ResetFlightState();
         _input = new ShipInputState { AutomaticBraking = state.AutomaticBraking };
         ShipPresentation.Snap();
     }
@@ -211,8 +217,7 @@ public partial class ShipController : CharacterBody2D
         ReleaseStationDocking();
         ClearInput();
         Velocity = Vector2.Zero;
-        AppliedMovementFlags = 0;
-        PresentedMovementFlags = 0;
+        ResetFlightState();
         ShipPresentation.Snap();
         RefreshMovementConfiguration();
     }
@@ -221,6 +226,7 @@ public partial class ShipController : CharacterBody2D
     {
         if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Teleporting ship: entity={EntityId}, destination={position}, rotation={rotation}.");
         GlobalPosition = position; GlobalRotation = rotation; Velocity = velocity;
+        ResetFlightState();
         ResetKinematicTransform();
         checked { DiscontinuityRevision++; } Teleported?.Invoke();
     }
@@ -235,8 +241,7 @@ public partial class ShipController : CharacterBody2D
             if (Docking.IsDocked) GlobalPosition = DockedPosition;
             ClearInput();
             Velocity = Vector2.Zero;
-            AppliedMovementFlags = 0;
-            PresentedMovementFlags = 0;
+            ResetFlightState();
             return;
         }
         if (!ShipRuntime.IsAlive)
@@ -244,7 +249,7 @@ public partial class ShipController : CharacterBody2D
             OnRuntimeChanged();
             return;
         }
-        var previousRotation = GlobalRotation;
+        var thrust = MovementEnabled ? RequestedThrust : default;
         if (MovementEnabled)
         {
             var stats = MovementConfiguration;
@@ -253,14 +258,10 @@ public partial class ShipController : CharacterBody2D
                     _rotationSpeed, (float)delta);
             Velocity = MovementPhysics.MovementStep(Velocity, _input.Brake ? Vector2.Zero : _input.Direction,
                 GlobalTransform.X.Normalized(), GlobalTransform.Y.Normalized(),
-                _input.Afterburner ? _afterBurnerAcceleration : _acceleration,
-                _input.Afterburner ? stats.AfterBurnerSpeed : stats.Speed, _brakingFactor, (float)delta,
+                thrust.Afterburning ? _afterBurnerAcceleration : _acceleration,
+                thrust.Afterburning ? stats.AfterBurnerSpeed : stats.Speed, _brakingFactor, (float)delta,
                 _input.Brake || _input.AutomaticBraking);
         }
-        bool thrust = MovementEnabled && !_input.Brake && _input.Direction.LengthSquared() > .01f;
-        AppliedMovementFlags = (byte)((thrust ? 1 : 0) |
-            (GlobalRotation != previousRotation ? 2 : 0) | (thrust && _input.Afterburner ? 4 : 0));
-        PresentedMovementFlags = AppliedMovementFlags;
         // Explicit displacement makes historical steps independent of the engine callback delta.
         var motion = Velocity * (float)delta;
         for (int slide = 0; slide < 4 && motion.LengthSquared() > 0.0000001f; slide++)
@@ -271,5 +272,7 @@ public partial class ShipController : CharacterBody2D
             motion = collision.GetRemainder().Slide(normal);
             if (Velocity.Dot(normal) < 0) Velocity = Velocity.Slide(normal);
         }
+        (FlightState, BelowMaxSpeedTicks) = MovementPhysics.AdvanceFlightState(
+            FlightState, BelowMaxSpeedTicks, thrust, Velocity, MovementConfiguration.Speed);
     }
 }

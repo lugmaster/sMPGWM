@@ -1,5 +1,7 @@
 using System;
 using Godot;
+using sMPGWM.Scripts.MovementSystem;
+using sMPGWM.Scripts.VfxSystem;
 using sMPGWM.Scripts.WorldSystem;
 
 namespace sMPGWM.Scripts.ShipSystem;
@@ -11,7 +13,7 @@ public sealed class ShipPresentation(ShipController ship)
     private static readonly StringName HitAnimation = new("hit");
     private Node2D? _visuals;
     private Sprite2D? _sprite;
-    private VfxSystem.ShieldFeedback? _shield;
+    private ShieldFeedback? _shield;
     private bool? _weaponsEnabled;
     internal ShieldSoundState ShieldState { get; private set; }
     internal event Action<ShipController, ShieldSoundState, bool>? ShieldChanged;
@@ -19,14 +21,33 @@ public sealed class ShipPresentation(ShipController ship)
     private AnimationPlayer? _hitFlash;
     internal Node2D Visuals => _visuals ??= ship.GetNode<Node2D>("ShipVisuals");
     internal Sprite2D Sprite => _sprite ??= Visuals.GetNode<Sprite2D>("Sprite2D");
-    internal VfxSystem.ShieldFeedback Shield => _shield ??= Visuals.GetNode<VfxSystem.ShieldFeedback>("Shield");
-    internal VfxSystem.TurretVisuals? Turrets { get; private set; }
+    internal ShieldFeedback Shield => _shield ??= Visuals.GetNode<ShieldFeedback>("Shield");
+    internal TurretVisuals? Turrets { get; private set; }
 
     internal void InstallTurrets(WeaponSystem.MountedTurrets turrets) => Turrets = new(Visuals, turrets);
     private Vector2 _offset;
     private float _angleOffset;
     private bool _hiddenByCloak;
     private Color _defenseTint = Colors.White;
+    private EngineFeedback? _engine;
+    private FlightState? _remoteFlightState;
+    public FlightState FlightState => _remoteFlightState ?? ship.FlightState;
+
+    internal void StopEngine() => _engine?.Stop();
+
+    internal void UpdateEngine(double delta)
+    {
+        if ((ship.ControllingPlayer == null && ship.Definition.Enemy == null) ||
+            !ship.MovementEnabled || !ship.ShipRuntime.IsAlive ||
+            ship.Docking.ControlsLocked || _hiddenByCloak)
+        {
+            StopEngine();
+            return;
+        }
+
+        _engine ??= new EngineFeedback(Visuals, Sprite.Texture.GetSize(), ship.Definition.Presentation);
+        _engine.Update(FlightState, delta);
+    }
 
     internal void SetHovered(bool hovered)
     {
@@ -89,9 +110,14 @@ public sealed class ShipPresentation(ShipController ship)
 
     public Vector2 Position => Visuals.GlobalPosition;
     public float Rotation => Visuals.GlobalRotation;
-    public byte MovementFlags { get; set; }
     public event Action<Vector2>? Presented;
     public event Action? Snapped;
+    internal void PresentRemote(in MovementSample sample)
+    {
+        _remoteFlightState = sample.FlightState;
+        Present(sample.Position, sample.Rotation);
+    }
+
     public void Present(Vector2 position, float rotation)
     {
         Visuals.GlobalPosition = position; Visuals.GlobalRotation = rotation;
@@ -99,8 +125,8 @@ public sealed class ShipPresentation(ShipController ship)
     }
     public void Snap()
     {
+        _remoteFlightState = null;
         _offset = Vector2.Zero; _angleOffset = 0;
-        MovementFlags = ship.AppliedMovementFlags;
         Present(ship.GlobalPosition, ship.GlobalRotation);
         Snapped?.Invoke();
     }
@@ -113,9 +139,9 @@ public sealed class ShipPresentation(ShipController ship)
     }
     public void RenderLocal(double delta)
     {
+        _remoteFlightState = null;
         float decay = (float)Math.Exp(-delta / .08);
         _offset *= decay; _angleOffset *= decay;
-        MovementFlags = ship.AppliedMovementFlags;
         Present(ship.GlobalPosition + _offset, ship.GlobalRotation + _angleOffset);
     }
 }

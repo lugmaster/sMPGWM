@@ -35,15 +35,21 @@ public sealed class MovementConfigurationReplicationTests
         Assert.That(packet.Length, Is.EqualTo(108));
     }
 
-    [Test]
-    public void BaselineSeedsANewClientWithoutDependingOnPreviouslyPublishedConfigurations()
+    [TestCase(FlightState.Idle, 0)]
+    [TestCase(FlightState.Floating, 0)]
+    [TestCase(FlightState.Accelerating, 0)]
+    [TestCase(FlightState.FlyingMaxSpeed, 0)]
+    [TestCase(FlightState.FlyingMaxSpeed, MovementPhysics.CruiseExitTicks - 1)]
+    [TestCase(FlightState.Afterburning, 0)]
+    public void BaselineSeedsFlightAndConfigurationForRegularSnapshots(FlightState state, int belowMaxSpeedTicks)
     {
         var fixture = new MovementCodecFixture();
-        var samples = new[] { Sample() };
+        var samples = new[] { Sample() with { FlightState = state, BelowMaxSpeedTicks = (byte)belowMaxSpeedTicks } };
         var session = Guid.NewGuid();
         var baseline = fixture.Snapshot(session, 20, samples);
         var decoded = new List<MovementSample>();
         Assert.That(MovementWire.ReadBaseline(baseline, fixture.Resolve, decoded, out _, out _), Is.True);
+        Assert.That(decoded, Is.EqualTo(samples));
         var cache = new MovementConfigurationCache();
         foreach (var sample in decoded) cache.Remember(new(sample.Entity, sample.ConfigurationRevision, sample.Configuration));
         var snapshot = new byte[MovementWire.SnapshotHeaderBytes + MovementWire.SampleBytes];
@@ -51,6 +57,45 @@ public sealed class MovementConfigurationReplicationTests
         Assert.That(MovementWire.ReadSnapshot(snapshot, fixture.Resolve, cache, decoded, out _, out _), Is.True);
         Assert.That(decoded, Is.EqualTo(samples));
         Assert.That(baseline.Length - snapshot.Length, Is.EqualTo(25));
+    }
+
+    [Test]
+    public void PackingCannotTruncateFlightStateOrCruiseCounter()
+    {
+        var fixture = new MovementCodecFixture();
+        var sample = Sample() with { FlightState = FlightState.FlyingMaxSpeed };
+        Assert.Throws<ArgumentException>(() => fixture.Snapshot(Guid.NewGuid(), 20, [sample with { FlightState = (FlightState)11 }]));
+        Assert.Throws<ArgumentException>(() => fixture.Snapshot(Guid.NewGuid(), 20, [sample with { BelowMaxSpeedTicks = 32 }]));
+    }
+
+    [Test]
+    public void InvalidFlightStateOrCruiseCounterRejectsTheEntireSnapshot()
+    {
+        var fixture = new MovementCodecFixture();
+        var samples = new[] { Sample(), Sample() with { Peer = 2 } };
+        var bytes = fixture.Snapshot(Guid.NewGuid(), 20, samples);
+        var flightOffset = bytes.Length - MovementWire.ConfigurationBytes - sizeof(long) - 1;
+        var decoded = new List<MovementSample>();
+        foreach (var invalid in new[] { 5, 7, 1 << 3, (1 << 3) | (int)FlightState.Afterburning,
+                     (MovementPhysics.CruiseExitTicks << 3) | (int)FlightState.FlyingMaxSpeed, 255 })
+        {
+            bytes[flightOffset] = (byte)invalid;
+            Assert.That(MovementWire.ReadBaseline(bytes, fixture.Resolve, decoded, out _, out _), Is.False);
+            Assert.That(decoded, Is.Empty);
+        }
+    }
+
+    [Test]
+    public void UnpoweredSnapshotsAllowOnlyIdleOrFloating()
+    {
+        var fixture = new MovementCodecFixture();
+        var sample = Sample() with { Configuration = default };
+        foreach (var state in Enum.GetValues<FlightState>())
+        {
+            var bytes = fixture.Snapshot(Guid.NewGuid(), 20, [sample with { FlightState = state }]);
+            Assert.That(fixture.ReadSnapshot(bytes, out _, out _, out _),
+                Is.EqualTo(state is FlightState.Idle or FlightState.Floating));
+        }
     }
 
     [Test]
@@ -115,6 +160,6 @@ public sealed class MovementConfigurationReplicationTests
     }
 
     private static MovementSample Sample() => new(1, Guid.NewGuid().ToString("N"), 1, 0,
-        Vector2.Zero, 0, Vector2.One, default, 20, 0, 7,
+        Vector2.Zero, 0, Vector2.One, default, 20, FlightState.Idle, 7,
         new(350, 600, 3, 2, 4, 9, true, true));
 }

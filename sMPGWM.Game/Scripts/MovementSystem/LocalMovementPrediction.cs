@@ -57,7 +57,8 @@ public sealed class LocalMovementPrediction
         bool differs = state.Position.DistanceTo(authoritative.Position) > .1f ||
             state.Velocity.DistanceTo(authoritative.Velocity) > .1f ||
             Math.Abs(Mathf.AngleDifference(state.Rotation, authoritative.Rotation)) > .001f ||
-            state.Input != authoritative.Input || state.AppliedFlags != authoritative.AppliedFlags;
+            state.Input != authoritative.Input || state.FlightState != authoritative.FlightState ||
+            state.BelowMaxSpeedTicks != authoritative.BelowMaxSpeedTicks;
         if (differs)
         {
             var ship = owner.ControlledShip!;

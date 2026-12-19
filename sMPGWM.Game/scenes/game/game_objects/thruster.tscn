@@ -1,0 +1,66 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/ship_thruster.gdshader" id="1"]
+
+[sub_resource type="ShaderMaterial" id="Flame"]
+shader = ExtResource("1")
+
+[sub_resource type="CanvasItemMaterial" id="Additive"]
+blend_mode = 1
+light_mode = 1
+
+[sub_resource type="Gradient" id="Spark"]
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="Streak"]
+gradient = SubResource("Spark")
+width = 3
+height = 9
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="Gradient" id="Fade"]
+offsets = PackedFloat32Array(0, 0.24, 0.58, 1)
+colors = PackedColorArray(1, 1, 1, 0.25, 1, 1, 1, 0.95, 1, 1, 1, 0.7, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture1D" id="SparkFade"]
+gradient = SubResource("Fade")
+
+[sub_resource type="ParticleProcessMaterial" id="Exhaust"]
+particle_flag_align_y = true
+particle_flag_disable_z = true
+emission_shape = 3
+emission_box_extents = Vector3(1, 7, 0)
+direction = Vector3(-1, 0, 0)
+spread = 18.0
+initial_velocity_min = 200.0
+initial_velocity_max = 375.0
+gravity = Vector3(0, 0, 0)
+scale_min = 0.45
+scale_max = 1.1
+color_ramp = SubResource("SparkFade")
+lifetime_randomness = 0.35
+
+[node name="Thruster" type="Node2D"]
+
+[node name="Flame" type="ColorRect" parent="."]
+visible = false
+material = SubResource("Flame")
+offset_left = -112.0
+offset_top = -40.0
+offset_right = 32.0
+offset_bottom = 40.0
+mouse_filter = 2
+
+[node name="Sparks" type="GPUParticles2D" parent="."]
+texture_filter = 2
+material = SubResource("Additive")
+emitting = false
+amount = 22
+texture = SubResource("Streak")
+lifetime = 0.23
+visibility_rect = Rect2(-100, -40, 112, 80)
+local_coords = true
+fixed_fps = 60
+process_material = SubResource("Exhaust")

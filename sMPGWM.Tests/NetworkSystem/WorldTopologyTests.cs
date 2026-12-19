@@ -173,7 +173,7 @@ public class WorldTopologyTests
             var index = 0;
             foreach (var (peer, player) in world.Players)
                 samples[index++] = MovementStateAdapter.Capture(peer, player, 0) with
-                    { Position = player.ControlledShip!.GlobalPosition + new Vector2(10, 0), AppliedFlags = 4 };
+                    { Position = player.ControlledShip!.GlobalPosition + new Vector2(10, 0), FlightState = FlightState.Floating };
             if (reverse) Array.Reverse(samples);
             var presentation = new RemoteMovementPresentation();
             var replays = 0;
@@ -189,7 +189,7 @@ public class WorldTopologyTests
                 });
             Assert.That(replays, Is.EqualTo(1));
             Assert.That(owner.ControlledShip.GlobalPosition.X, Is.EqualTo(baseline.Position.X + 10).Within(.01));
-            Assert.That(world.Players[2].ControlledShip!.AppliedMovementFlags, Is.EqualTo(4));
+            Assert.That(world.Players[2].ControlledShip!.FlightState, Is.EqualTo(FlightState.Floating));
         }
         finally { world.Free(); }
     }

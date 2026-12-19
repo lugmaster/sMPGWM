@@ -77,6 +77,39 @@ public sealed class StationDockingReplicationTests
     }
 
     [Test]
+    public void OnlyLiveDockingTransitionsTriggerSounds()
+    {
+        var world = CreateWorld();
+        try
+        {
+            var first = world.Players[1].ControlledShip!;
+            var second = world.Players[2].ControlledShip!;
+            var changes = new List<bool>();
+            world.ShipDockingChanged += ship => changes.Add(ship.Docking.IsDocked);
+            var receiver = new StationDockingReceiver();
+            string? Resolve(int index) => index == 1 ? first.EntityId : second.EntityId;
+            var docked = Assigned(world, first, 0) with { Phase = StationDockingPhase.Docked };
+            using var baseline = new Array { StationDockingCodec.Encode(1, docked), StationDockingCodec.Encode(2, second.Docking) };
+            Assert.That(receiver.Apply(world, baseline, Resolve, true), Is.True);
+            Assert.That(changes, Is.Empty);
+            var released = StationDockingState.Empty with { Revision = 2, ReservationId = 1 };
+            using var takeOff = new Array { StationDockingCodec.Encode(1, released) };
+            using var landing = new Array { StationDockingCodec.Encode(1, docked with { Revision = 5, ReservationId = 2 }) };
+            Assert.That(receiver.Apply(world, takeOff, Resolve, false, liftOffEntity: 2), Is.False);
+            Assert.That(receiver.Apply(world, takeOff, Resolve, false, liftOffEntity: 1), Is.True);
+            Assert.That(receiver.Apply(world, takeOff, Resolve, false, liftOffEntity: 1), Is.True);
+            Assert.That(receiver.Apply(world, landing, Resolve, false, liftOffEntity: 1), Is.False);
+            Assert.That(receiver.Apply(world, landing, Resolve, false), Is.True);
+            Assert.That(receiver.Apply(world, landing, Resolve, false), Is.True);
+            using var forcedRelease = new Array { StationDockingCodec.Encode(1, released with { Revision = 6, ReservationId = 2 }) };
+            Assert.That(receiver.Apply(world, forcedRelease, Resolve, false), Is.True);
+            Assert.That(first.Docking.IsDocked, Is.False);
+            Assert.That(changes, Is.EqualTo(new[] { false, true }));
+        }
+        finally { world.Clear(); world.Free(); }
+    }
+
+    [Test]
     public void HubChangesAreAtomicAndAllowReassignmentInOneBatch()
     {
         var world = CreateWorld();

@@ -93,15 +93,19 @@ internal static class GameplayTestData
     internal static string DirectoryPath => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(GameplayTestData).Assembly.Location)!,
         "../../../../sMPGWM.Game/assets/game_data"));
 
-    internal static DefinitionSet<ShipDefinition> LoadShips(JObject? ships = null, JObject? presentations = null) =>
-        GameplayCatalogueLoader.LoadShips(source =>
+    internal static DefinitionSet<ShipDefinition> LoadShips(JObject? ships = null, JObject? presentations = null)
+    {
+        var (sounds, explosions) = LoadEffects();
+        var weapons = GameplayCatalogueLoader.LoadWeapons(source => Read(source.FileName, source.SchemaName), explosions, sounds, _ => true);
+        return GameplayCatalogueLoader.LoadShips(source =>
         {
             if (source == GameplayCatalogueLoader.ShipSource && ships != null) return ships;
             if (source == GameplayCatalogueLoader.ShipPresentationSource && presentations != null) return presentations;
             return Read(source.FileName, source.SchemaName);
-        }, _ => true, LoadWeapons(), LoadExplosions()).Ships;
+        }, _ => true, weapons, explosions, sounds).Ships;
+    }
 
-    private static (SoundEffectDefinitions Sounds, DefinitionSet<ExplosionDefinition> Explosions) LoadEffects() =>
+    internal static (SoundEffectDefinitions Sounds, DefinitionSet<ExplosionDefinition> Explosions) LoadEffects() =>
         GameplayCatalogueLoader.LoadExplosions(source => Read(source.FileName, source.SchemaName), _ => true);
 
     internal static DefinitionSet<ExplosionDefinition> LoadExplosions() => LoadEffects().Explosions;

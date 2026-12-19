@@ -4,6 +4,11 @@ ShipPresentations:
 - Id: fighter
   TexturePath: res://assets/mocks/ship_fighter_reference.png
   ExplosionId: explosion_red
+  EngineMode: complex
+  EngineIdleId: engine_c_low
+  EngineAcceleratingId: engine_c_high
+  EngineCruisingId: engine_c_med
+  EngineAfterburnerId: engine_c_max
   ToolFixturePoint: [15, 0]
   WeaponFixturePoints:
   - [1, -15]
@@ -33,6 +38,14 @@ ShipPresentations:
 - Id: fighter_m
   TexturePath: res://assets/mocks/fighter_128x128V2.png
   ExplosionId: explosion_red
+  EngineMode: complex
+  EngineIdleId: engine_c_low
+  EngineAcceleratingId: engine_c_high
+  EngineCruisingId: engine_c_med
+  EngineAfterburnerId: engine_c_max
+  Thrusters:
+  - [[8, 41], [8, 57]]
+  - [[8, 70], [8, 86]]
   ToolFixturePoint: [15, 0]
   WeaponFixturePoints:
   - [2, -27]
@@ -41,6 +54,11 @@ ShipPresentations:
 - Id: allied_fighter
   TexturePath: res://assets/mocks/ship_fighter_reference.png
   ExplosionId: explosion_red
+  EngineMode: complex
+  EngineIdleId: engine_c_low
+  EngineAcceleratingId: engine_c_high
+  EngineCruisingId: engine_c_med
+  EngineAfterburnerId: engine_c_max
   ToolFixturePoint: [15, 0]
   WeaponFixturePoints:
   - [1, -15]
@@ -85,6 +103,11 @@ ShipPresentations:
 - Id: alien_fighter
   TexturePath: res://assets/mocks/ship_hostile_reference.png
   ExplosionId: explosion_red
+  EngineMode: simple
+  EngineCruisingId: engine_d_med
+  Thrusters:
+  - [[8, 23], [8, 31]]
+  - [[8, 32], [8, 40]]
   ToolFixturePoint: [15, 0]
   WeaponFixturePoints:
   - [1, -15]

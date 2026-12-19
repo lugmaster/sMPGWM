@@ -18,6 +18,8 @@ public static class MovementWire
     public const int MaxBaselineBytes = SnapshotHeaderBytes + WorldTopology.MaxEntities * BaselineSampleBytes;
     public const int CommandHeaderBytes = 29, CommandBytes = 38, MaxCommandBytes = CommandHeaderBytes + MaxCommands * CommandBytes;
     public const long MaxTick = SnapshotEnvelope.MaxTick;
+    private const int FlightStateBits = 3;
+    private const int FlightStateMask = (1 << FlightStateBits) - 1;
 
     public static void SnapshotInto(Guid session, long tick, IReadOnlyList<MovementSample> samples,
         Func<string, int> entityIndex, Span<byte> destination) =>
@@ -40,10 +42,13 @@ public static class MovementWire
             var sample = samples[i];
             var index = entityIndex(sample.Entity);
             if (index <= 0) throw new ArgumentException("Movement entity has no session index.");
+            if ((int)sample.FlightState > FlightStateMask || sample.BelowMaxSpeedTicks > (byte.MaxValue >> FlightStateBits))
+                throw new ArgumentException("Flight state or cruise counter exceeds the movement byte.");
             writer.Int(sample.Peer); writer.Int(index);
             writer.Long(sample.Generation); writer.Long(sample.Revision);
             writer.Vector(sample.Position); writer.Float(sample.Rotation); writer.Vector(sample.Velocity);
-            writer.Input(sample.Input); writer.Long(sample.Arrival); writer.Byte(sample.AppliedFlags);
+            writer.Input(sample.Input); writer.Long(sample.Arrival);
+            writer.Byte((byte)((int)sample.FlightState | (sample.BelowMaxSpeedTicks << FlightStateBits)));
             writer.Long(sample.ConfigurationRevision);
             if (baseline) writer.Configuration(sample.Configuration);
         }
@@ -71,7 +76,10 @@ public static class MovementWire
             var peer = reader.Int(); var index = reader.Int(); var entity = resolveEntity(index);
             var generation = reader.Long(); var revision = reader.Long();
             var position = reader.Vector(); var rotation = reader.Float(); var velocity = reader.Vector();
-            var input = reader.Input(out var validInput); var arrival = reader.Long(); var applied = reader.Byte();
+            var input = reader.Input(out var validInput); var arrival = reader.Long();
+            var flight = reader.Byte();
+            var flightState = (FlightState)(flight & FlightStateMask);
+            var belowMaxSpeedTicks = (byte)(flight >> FlightStateBits);
             var configurationRevision = reader.Long();
             var configuration = default(MovementConfiguration);
             var validConfiguration = entity != null;
@@ -79,15 +87,23 @@ public static class MovementWire
             else if (entity != null) validConfiguration = configurations!.TryResolve(entity, configurationRevision, out configuration);
             if (peer < 0 || index <= 0 || entity == null || generation < 0 || revision < 0 ||
                 !position.IsFinite() || !velocity.IsFinite() || !float.IsFinite(rotation) || !validInput ||
-                arrival < 0 || arrival > MaxTick || applied > 7 || configurationRevision < 0 || !validConfiguration ||
-                !configuration.OperatingPermission && applied != 0) { samples.Clear(); return false; }
+                arrival < 0 || arrival > MaxTick || configurationRevision < 0 || !validConfiguration ||
+                !ValidFlight(flightState, belowMaxSpeedTicks, configuration.OperatingPermission)) { samples.Clear(); return false; }
             for (var j = 0; j < samples.Count; j++)
                 if ((peer != 0 && samples[j].Peer == peer) || samples[j].Entity == entity) { samples.Clear(); return false; }
-            samples.Add(new(peer, entity, generation, revision, position, rotation, velocity, input, arrival, applied,
-                configurationRevision, configuration));
+            samples.Add(new(peer, entity, generation, revision, position, rotation, velocity, input, arrival, flightState,
+                configurationRevision, configuration, belowMaxSpeedTicks));
         }
         return true;
     }
+
+    private static bool ValidFlight(FlightState state, byte belowMaxSpeedTicks, bool powered) => state switch
+    {
+        FlightState.Idle or FlightState.Floating => belowMaxSpeedTicks == 0,
+        FlightState.Accelerating or FlightState.Afterburning => powered && belowMaxSpeedTicks == 0,
+        FlightState.FlyingMaxSpeed => powered && belowMaxSpeedTicks < MovementPhysics.CruiseExitTicks,
+        _ => false
+    };
 
     public static void CommandsInto(Guid session, int entity, long generation, ReadOnlySpan<MovementCommand> commands,
         Span<byte> destination)

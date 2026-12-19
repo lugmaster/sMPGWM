@@ -1,6 +1,8 @@
 using Godot;
+using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.MovementSystem;
 using sMPGWM.Scripts.WorldSystem;
+using sMPGWM.Tests.Support;
 using GameWorld = sMPGWM.Scripts.WorldSystem.GameWorld;
 
 namespace sMPGWM.Tests.MovementSystem;
@@ -12,6 +14,34 @@ public sealed class MovementHistoryTests
     {
         var buffer = new MovementCommand[MovementWire.MaxCommands];
         return buffer[..prediction.CopyRecentCommands(buffer)];
+    }
+
+    [Test]
+    public void ACounterOnlyCorrectionReplaysCruiseExitOnTheAuthoritativeTick()
+    {
+        using var context = new TestWorldContext(new StartLoadout());
+        context.GameWorld.ApproveSpawn(1, new("fighter"));
+        var owner = context.GameWorld.Players[1];
+        var ship = owner.ControlledShip!;
+        var prediction = new LocalMovementPrediction();
+        var baseline = MovementStateAdapter.Capture(1, owner, 0) with
+        {
+            Position = new Vector2(10000, 10000), Rotation = 0,
+            Velocity = Vector2.Right * (ship.MovementConfiguration.Speed * .6f),
+            Input = new(Vector2.Right, 0, false, false, false, false),
+            FlightState = FlightState.FlyingMaxSpeed, BelowMaxSpeedTicks = 1
+        };
+        prediction.ApplyBaseline(0, baseline, ship);
+        prediction.Step(1, owner);
+        var sample = MovementStateAdapter.Capture(1, owner, 1);
+        Assert.That(sample.BelowMaxSpeedTicks, Is.EqualTo(2));
+        prediction.Step(1, owner);
+        Assert.That(ship.FlightState, Is.EqualTo(FlightState.FlyingMaxSpeed));
+
+        var corrected = sample with { BelowMaxSpeedTicks = MovementPhysics.CruiseExitTicks - 1 };
+        Assert.That(prediction.Reconcile(1, owner, 1, corrected), Is.True);
+        Assert.That(ship.FlightState, Is.EqualTo(FlightState.Accelerating));
+        Assert.That(ship.BelowMaxSpeedTicks, Is.Zero);
     }
 
     [Test]

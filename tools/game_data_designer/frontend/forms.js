@@ -9,6 +9,7 @@ const copy = value => value === undefined ? undefined : structuredClone(value);
 const pointerKey = path => '/' + path.map(part => String(part).replaceAll('~', '~0').replaceAll('/', '~1')).join('/');
 const safeKey = key => key && !['__proto__', 'constructor', 'prototype'].includes(key);
 const magazineFields = ['AmmoCapacity', 'ReloadDuration'];
+const complexEngineFields = ['EngineIdleId', 'EngineAcceleratingId', 'EngineAfterburnerId'];
 const targetFields = ['Targets', 'AffectedTargets'];
 let formSequence = 0;
 
@@ -55,6 +56,9 @@ export function createForm(container, {
             let parent = data;
             for (const part of path.slice(0, -1)) parent = parent[part];
             parent[path.at(-1)] = replacement;
+            if (path.at(-1) === 'EngineMode' && replacement === 'simple') {
+                for (const key of complexEngineFields) delete parent[key];
+            }
             if (weaponItem && parent === data && path.at(-1) === 'DeliveryType') {
                 if (replacement === 'Projectile') delete parent.Range;
                 else {
@@ -314,6 +318,7 @@ export function createForm(container, {
         }
         const missing = Object.keys(properties).filter(key => key !== unused && !Object.hasOwn(current, key) && !required.has(key)
             && !(hideMagazine && magazineFields.includes(key))
+            && !(current.EngineMode === 'simple' && complexEngineFields.includes(key))
             && !(current.CategoryId === 'kit' && targetFields.includes(key))
             && !(current.DeliveryType === 'HitScan' && key === 'AffectedTargets')
             && relationOptions(pathPrefix.concat(path, key), data)?.length !== 0);

@@ -54,6 +54,13 @@ The **Movement** table shows the active class, the next threshold, and the effec
 
 Open `ship_presentations` to edit the ship texture, optional explosion, tool and weapon fixture points, and collider. Choose `generated` to derive a collider from the texture or `provided` to supply a polygon in `ColliderPoints`.
 
+Set `EngineMode` and choose looping clips from `sound_effects`. Enable forward looping in the Godot import settings for each engine WAV.
+
+- Use `simple` for agents. Set only `EngineCruisingId` for the engine sound. The `alien_fighter` plays `engine_d_med` and fires its thrusters while moving.
+- Use `complex` for players. Set `EngineIdleId`, `EngineAcceleratingId`, `EngineCruisingId` and `EngineAfterburnerId`. The `fighter_m` uses Engine C's low, high, med and max clips, respectively.
+
+Add a `Thrusters` entry for each nozzle. Use inclusive pixel coordinates measured from the top left of the texture, starting at zero. The two nozzles on `alien_fighter` span `[[8, 23], [8, 31]]` and `[[8, 32], [8, 40]]`. Ordering the endpoints from top to bottom directs exhaust to the left. The span sets the width of the flame and particle spray.
+
 Select the presentation's `Id` in the top-level `PresentationId` picker in `ship_definitions` or `enemies`. Multiple ships and enemies can share a presentation. Each keeps its own gameplay stats. The enemy's separate `Weapon.PresentationId` selects its weapon effects.
 
 Open `space_station_presentations` to configure the texture, docking hub points, collider and optional explosion. Choose a `PresentationId` in `space_station_definitions` for each station. Stations can share a presentation while keeping their own icons, stats, recipes and upgrades.
@@ -80,6 +87,8 @@ In `explosion_definitions`, set the sprite sheet's `TexturePath`, grid dimension
 In `sound_effects`, give each sound a unique `Id` and add one or more distinct Godot `res://` audio resources to `SoundPaths`. The game loads the clips at startup and avoids playing the same clip twice in a row when there are alternatives. For a single clip, use `PitchScales` to vary its pitch, as in the SMG's `[0.96, 1, 1.04]`. A scale of 1 keeps the recording's original pitch.
 
 Edit the `ShipSounds` node in the same document to choose `ShieldDownId`, `ShieldRechargeId`, `ShieldUpId` and `WeaponSystemToggleId`. Recharge plays during shield downtime. Activating and deactivating the weapon system use the same sound.
+
+Set `LandingId` and `TakeOffId` in `ShipSounds` to one-shot clips shared by all ships.
 
 ## Configure weapon and tool presentations
 

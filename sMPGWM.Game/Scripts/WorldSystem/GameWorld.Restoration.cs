@@ -385,7 +385,7 @@ public partial class GameWorld
                     Revision = Math.Min(docking.Revision + 1, long.MaxValue - 1),
                     ReservationId = docking.ReservationId
                 };
-            ApplyDockingState(ship, docking);
+            ApplyDockingState(ship, docking, presentTransition: false);
         }
     }
 }

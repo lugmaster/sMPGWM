@@ -4,6 +4,7 @@ using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.SpaceStationSystem;
 using sMPGWM.Scripts.VfxSystem;
 using sMPGWM.Scripts.WorldSystem;
 using sMPGWM.Tests.Support;
@@ -13,6 +14,27 @@ namespace sMPGWM.Tests.WorldSystem;
 [Category("Godot")]
 public sealed class SystemSoundTests
 {
+    [Test]
+    public void LandingAndTakeOffPlayOnceAtTheAssignedHub()
+    {
+        using var context = new TestSessionContext();
+        var station = context.SpawnAndDock("trading_station", out var tick);
+        var ship = context.GameWorld.Players[1].ControlledShip!;
+        var hub = station.GetHubPosition(ship.Docking.HubIndex);
+        var sounds = GameplayDefinitions.Current.SoundEffects;
+        var landing = context.SceneWorld.GetNode<AudioStreamPlayer2D>("ShipSounds/SystemVoice0");
+        var takeOff = context.SceneWorld.GetNode<AudioStreamPlayer2D>("ShipSounds/SystemVoice1");
+        Assert.That(landing.Stream.ResourcePath, Is.EqualTo(sounds.Landing.SoundPaths[0]));
+        Assert.That(landing.GlobalPosition, Is.EqualTo(hub));
+        context.GameWorld.StepStationDocking(new(tick + 1));
+        Assert.That(takeOff.Stream, Is.Null);
+        Assert.That(context.GameSession.NetworkManager.RequestStationLiftoff(), Is.True);
+        Assert.That(takeOff.Stream.ResourcePath, Is.EqualTo(sounds.TakeOff.SoundPaths[0]));
+        Assert.That(takeOff.GlobalPosition, Is.EqualTo(hub));
+        Assert.That(context.GameWorld.TryLiftOff(ship), Is.EqualTo(StationDockingResult.InvalidState));
+        Assert.That(context.SceneWorld.GetNode<AudioStreamPlayer2D>("ShipSounds/SystemVoice2").Stream, Is.Null);
+    }
+
     [Test]
     public void SystemVoicesFollowDowntimeAndClearWithoutReplayingTransitions()
     {
@@ -39,7 +61,11 @@ public sealed class SystemSoundTests
             effects._Process(.02);
             Assert.That(loop.GlobalPosition, Is.EqualTo(ship.DisplayedPosition));
             Assert.That(loop.Playing, Is.True);
+            ship.ShipPresentation.UpdateEngine(.3);
+            var engine = ship.ShipPresentation.Visuals.GetNode<AudioStreamPlayer2D>("EngineIdle");
+            Assert.That(engine.Playing, Is.True);
             network.ClearShotPresentation(Guid.NewGuid(), 5);
+            Assert.That(engine.Playing, Is.False);
             Assert.That(first.Stream, Is.Null);
             Assert.That(loop.Playing, Is.True);
             runtime.AdvanceResources(runtime.ShieldDowntimeDeadline);

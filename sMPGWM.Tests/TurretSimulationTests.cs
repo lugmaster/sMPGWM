@@ -177,9 +177,10 @@ public sealed class TurretSimulationTests
         var data = GameplayDefinitions.Current;
         var presentation = ShipPresentationDefinition.Parse(JObject.Parse("""
             { "Id": "turret_ship", "TexturePath": "res://assets/mocks/ship_hostile_reference.png",
+              "EngineMode": "simple", "EngineCruisingId": "engine_d_med",
               "ColliderType": "provided", "ColliderPoints": [[-10,-10],[10,-10],[10,10],[-10,10]],
               "WeaponFixturePoints": [[0,0]], "ToolFixturePoint": [0,0], "TurretPoints": [[10,0]] }
-            """), _ => true, data.Explosions);
+            """), _ => true, data.Explosions, data.SoundEffects);
         ShipPreparation.Prepare([presentation]);
         var source = data.Ships.GetById("alien_fighter");
         var definition = new ShipDefinition("turret_ship", "", presentation, new(), source.Mass, source.Health)

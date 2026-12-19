@@ -84,7 +84,8 @@ public partial class ShipController
 
     internal MovementSample CaptureMovementSyncState(int peer, long generation, long arrival) =>
         new(peer, EntityId, generation, DiscontinuityRevision, GlobalPosition, GlobalRotation, Velocity,
-            ShipInputState with { WeaponTarget = 0 }, arrival, AppliedMovementFlags, MovementConfigurationRevision, MovementConfiguration);
+            ShipInputState with { WeaponTarget = 0 }, arrival, FlightState, MovementConfigurationRevision,
+            MovementConfiguration, BelowMaxSpeedTicks);
 
     internal void ApplyMovementSyncState(MovementSample sample, bool discontinuity = false)
     {
@@ -92,7 +93,13 @@ public partial class ShipController
         InstallMovementConfiguration(sample.ConfigurationRevision, sample.Configuration);
         Restore(sample.Position, sample.Rotation, sample.Velocity, sample.Input);
         if (discontinuity || sample.Revision != DiscontinuityRevision) ResetKinematicTransform();
-        RestoreMovementMetadata(sample.Revision, ShipRuntime.IsAlive && !Docking.ControlsLocked ? sample.AppliedFlags : (byte)0);
+        DiscontinuityRevision = sample.Revision;
+        if (ShipRuntime.IsAlive && !Docking.ControlsLocked)
+        {
+            FlightState = sample.FlightState;
+            BelowMaxSpeedTicks = sample.BelowMaxSpeedTicks;
+        }
+        else ResetFlightState();
     }
 
     internal long EquipmentSyncRevision => EquipmentController.Revision;

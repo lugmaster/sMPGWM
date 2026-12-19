@@ -1,11 +1,85 @@
 using Godot;
+using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.InputSystem;
+using sMPGWM.Scripts.MovementSystem;
+using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Tests.Support;
 
 namespace sMPGWM.Tests.UiSystem;
 
 [Category("Godot")]
 public sealed class MovementInputTests
 {
+    [Test]
+    public void AfterburnerFollowsSpaceWhileForwardThrustStaysHeld()
+    {
+        var focused = InputController.IsWindowFocused;
+        var focus = typeof(InputController).GetProperty(nameof(InputController.IsWindowFocused))!;
+        using var context = new TestSessionContext();
+        try
+        {
+            context.GameWorld.EnrollPlayer(1, "test:afterburner-input");
+            context.GameWorld.ApproveSpawn(1, PlayerStartupData.Create());
+            var player = context.GameSession.PlayerController;
+            var network = context.GameSession.NetworkManager;
+            var ship = player.PlayerSession!.ControlledShip!;
+            var runtime = ship.ShipRuntime;
+            focus.SetValue(null, true);
+            player.SetSessionActive(true);
+            var tick = 0L;
+            void Step(int count = 1)
+            {
+                for (var i = 0; i < count; i++)
+                {
+                    player.SampleMovementInput(network.GetNetworkEntityIndex);
+                    network.GameplaySimulation.Step(++tick, _ => true, (_, _, _) => { });
+                    ship.ShipPresentation.UpdateEngine(SimulationTiming.DeltaSeconds);
+                }
+            }
+
+            SendKey(Key.W, true);
+            Step(12);
+            Assert.That(ship.FlightState, Is.EqualTo(FlightState.Accelerating));
+            var demand = runtime.EnergyConsumption;
+            var visuals = ship.ShipPresentation.Visuals;
+            var boost = visuals.GetNode<AudioStreamPlayer2D>("EngineAfterburner");
+            var jet = visuals.GetNode<ColorRect>("Thruster0/Flame");
+            Assert.That(boost.Playing, Is.False);
+
+            SendKey(Key.Space, true);
+            Step();
+            Assert.That(ship.FlightState, Is.EqualTo(FlightState.Afterburning));
+            Assert.That(runtime.AfterburnerActive, Is.True);
+            Step(12);
+            Assert.That(ship.FlightState, Is.EqualTo(FlightState.Afterburning));
+            Assert.That(runtime.EnergyConsumption, Is.EqualTo(demand + runtime.ResolvedShipStats.EngineEnergyConsumption * .25));
+            Assert.That(boost.Playing, Is.True);
+            Assert.That(jet.GetInstanceShaderParameter("throttle").AsVector3().Y, Is.EqualTo(1));
+
+            SendKey(Key.Space, false);
+            Step();
+            Assert.That(ship.FlightState, Is.EqualTo(FlightState.Accelerating));
+            Assert.That(runtime.AfterburnerActive, Is.False);
+            Assert.That(runtime.EnergyConsumption, Is.EqualTo(demand));
+            Step(12);
+            Assert.That(boost.Playing, Is.False);
+            Assert.That(jet.GetInstanceShaderParameter("throttle").AsVector3().Y, Is.Zero);
+        }
+        finally
+        {
+            SendKey(Key.Space, false);
+            SendKey(Key.W, false);
+            focus.SetValue(null, focused);
+        }
+
+        static void SendKey(Key key, bool pressed)
+        {
+            using var input = new InputEventKey { PhysicalKeycode = key, Keycode = key, Pressed = pressed };
+            Input.ParseInputEvent(input);
+            Input.FlushBufferedEvents();
+        }
+    }
+
     [Test]
     public void FlightShortcutsDoNotAlsoNavigateOrActivateFocusedHudButtons()
     {

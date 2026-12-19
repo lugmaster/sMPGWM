@@ -16,14 +16,21 @@ public class ShipRegistryTests
     private static JObject Presentation() => new()
     {
         ["Id"] = "fighter", ["TexturePath"] = "res://texture.png",
+        ["EngineMode"] = "simple", ["EngineCruisingId"] = "engine_d_med",
         ["ColliderType"] = "provided",
         ["ColliderPoints"] = JArray.Parse("[[0,0],[10,0],[10,10],[5,5],[0,10]]"),
         ["WeaponFixturePoints"] = JArray.Parse("[[1,-15],[1,15]]"),
         ["ToolFixturePoint"] = JArray.Parse("[15,0]")
     };
 
+    private static ShipPresentationDefinition ParsePresentation(JObject row, bool textureAvailable = true)
+    {
+        var (sounds, explosions) = GameplayTestData.LoadEffects();
+        return ShipPresentationDefinition.Parse(row, _ => textureAvailable, explosions, sounds);
+    }
+
     private static DefinitionSet<ShipPresentationDefinition> Presentations(JObject? row = null) =>
-        new([ShipPresentationDefinition.Parse(row ?? Presentation(), _ => true, GameplayTestData.LoadExplosions())], GameplayCatalogueLoader.ShipPresentationSource);
+        new([ParsePresentation(row ?? Presentation())], GameplayCatalogueLoader.ShipPresentationSource);
 
     [TestCase("provided", 2, false)]
     [TestCase("provided", 3, true)]
@@ -34,8 +41,8 @@ public class ShipRegistryTests
         row["ColliderType"] = mode;
         if (count == 0) row.Remove("ColliderPoints");
         else row["ColliderPoints"] = count == 2 ? JArray.Parse("[[0,0],[10,0]]") : JArray.Parse("[[0,0],[10,0],[0,10]]");
-        if (valid) Assert.DoesNotThrow(() => ShipPresentationDefinition.Parse(row, _ => true, GameplayTestData.LoadExplosions()));
-        else Assert.Throws<ArgumentException>(() => ShipPresentationDefinition.Parse(row, _ => true, GameplayTestData.LoadExplosions()));
+        if (valid) Assert.DoesNotThrow(() => ParsePresentation(row));
+        else Assert.Throws<ArgumentException>(() => ParsePresentation(row));
     }
 
     [Test]
@@ -76,7 +83,7 @@ public class ShipRegistryTests
         var document = new JObject { ["Version"] = "4.0", ["SchemaVersion"] = "4.0", ["Ships"] = new JArray(Definition(), Definition()) };
         var error = Assert.Catch<ArgumentException>(() => GameplayTestData.LoadShips(document));
         Assert.That(error!.Message, Does.Contain("ship_definitions.yml").And.Contain("fighter").And.Contain("duplicate"));
-        Assert.Throws<ArgumentException>(() => ShipPresentationDefinition.Parse(Presentation(), _ => false, GameplayTestData.LoadExplosions()));
+        Assert.Throws<ArgumentException>(() => ParsePresentation(Presentation(), textureAvailable: false));
     }
 
     [Test]
@@ -95,7 +102,7 @@ public class ShipRegistryTests
         {
             var definition = Presentation();
             definition["WeaponFixturePoints"]![0]![component] = coordinate;
-            var error = Assert.Throws<ArgumentException>(() => ShipPresentationDefinition.Parse(definition, _ => true, GameplayTestData.LoadExplosions()));
+            var error = Assert.Throws<ArgumentException>(() => ParsePresentation(definition));
             Assert.That(error!.Message, Does.Contain("WeaponFixturePoints"));
         }
     }

@@ -17,6 +17,8 @@ internal partial class ShipSoundPresentation : Node2D
     private PreparedSoundEffect _recharge = null!;
     private PreparedSoundEffect _up = null!;
     private PreparedSoundEffect _toggle = null!;
+    private PreparedSoundEffect _landing = null!;
+    private PreparedSoundEffect _takeOff = null!;
 
     internal void Initialize(NetworkManager network)
     {
@@ -27,17 +29,23 @@ internal partial class ShipSoundPresentation : Node2D
         _recharge = assets.GetSound(sounds.ShieldRecharge);
         _up = assets.GetSound(sounds.ShieldUp);
         _toggle = assets.GetSound(sounds.WeaponSystemToggle);
+        _landing = assets.GetSound(sounds.Landing);
+        _takeOff = assets.GetSound(sounds.TakeOff);
         _sounds = new(this, "SystemVoice");
         for (var i = 0; i < _loops.Length; i++)
             _loops[i].Voice = PositionalSoundPool.CreateVoice(this, "RechargeVoice" + i);
         SetProcess(false);
         network.GameWorld.ShieldStateChanged += OnShieldChanged;
         network.GameWorld.WeaponSystemsToggled += OnToggle;
+        network.GameWorld.ShipDockingChanged += OnDockingChanged;
         network.ShotPresentationCleared += Clear;
         network.GameWorld.ResumeShieldSounds();
     }
 
     private void OnToggle(Vector2 position) => _sounds.Play(_toggle, position);
+
+    private void OnDockingChanged(ShipController ship) =>
+        _sounds.Play(ship.Docking.IsDocked ? _landing : _takeOff, ship.GlobalPosition);
 
     private void OnShieldChanged(object source, Vector2 position, ShieldSoundState state)
     {
@@ -88,6 +96,7 @@ internal partial class ShipSoundPresentation : Node2D
     private void Clear(long cutoff)
     {
         _sounds.Clear();
+        foreach (var ship in _network.GameWorld.Ships) ship.ShipPresentation.StopEngine();
         while (_loopCount > 0) StopLoop(_loopCount - 1);
         if (cutoff >= 0) _network.GameWorld.ResumeShieldSounds();
     }
@@ -97,6 +106,7 @@ internal partial class ShipSoundPresentation : Node2D
         if (_network == null) return;
         _network.GameWorld.ShieldStateChanged -= OnShieldChanged;
         _network.GameWorld.WeaponSystemsToggled -= OnToggle;
+        _network.GameWorld.ShipDockingChanged -= OnDockingChanged;
         _network.ShotPresentationCleared -= Clear;
         Clear(-1);
     }

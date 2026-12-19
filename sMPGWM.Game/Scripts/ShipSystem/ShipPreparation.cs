@@ -24,6 +24,10 @@ public static class ShipPreparation
             using var image = texture.GetImage();
             if (image.IsCompressed() && image.Decompress() != Error.Ok)
                 throw new InvalidOperationException("Cannot read ship texture: " + definition.TexturePath);
+            var bounds = new Rect2(Vector2.Zero, image.GetSize());
+            foreach (var (start, end) in definition.Thrusters)
+                if (!bounds.HasPoint(start) || !bounds.HasPoint(end))
+                    throw new InvalidOperationException("Thruster outside ship texture: " + definition.Id);
             Vector2[] collider;
             if (definition.ColliderType == "generated")
             {

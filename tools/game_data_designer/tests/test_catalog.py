@@ -279,7 +279,7 @@ class CatalogTests(unittest.TestCase):
         sounds = documents['sound_effects.yml']['ShipSounds']
         presentations = documents['weapon_presentations.yml']
         for root, values, fields in (
-                ('ShipSounds', sounds, ('ShieldDownId', 'ShieldRechargeId', 'ShieldUpId', 'WeaponSystemToggleId')),
+                ('ShipSounds', sounds, tuple(sounds)),
                 ('WeaponPresentations', presentations['WeaponPresentations'][0],
                  ('FireSoundId', 'MetalImpactSoundId', 'ShieldImpactSoundId')),
                 ('ToolPresentations', presentations['ToolPresentations'][0], ('PulseSoundId',))):
@@ -289,7 +289,21 @@ class CatalogTests(unittest.TestCase):
                 self.assertIn({'document': document, 'path': path, 'target_kind': 'sound_effects'}, rules)
                 values[field] = 'missing_sound'
         errors = validate_documents(documents, self.schemas)
-        self.assertEqual(8, len(errors), errors)
+        self.assertEqual(len(sounds) + 4, len(errors), errors)
+        self.assertTrue(all('unknown sound_effects reference' in error for error in errors))
+
+    def test_engine_sound_pickers_validate_each_ship_presentation(self):
+        documents = copy.deepcopy(self.documents)
+        path = 'ship_presentations.yml'
+        profiles = {row['Id']: row for row in documents[path]['ShipPresentations']}
+        rules = reference_rules(documents)
+        for field in ('EngineIdleId', 'EngineAcceleratingId', 'EngineCruisingId', 'EngineAfterburnerId'):
+            self.assertIn({'document': path, 'path': ['ShipPresentations', '*', field],
+                           'target_kind': 'sound_effects'}, rules)
+            profiles['fighter_m'][field] = 'missing_sound'
+        profiles['alien_fighter']['EngineCruisingId'] = 'missing_sound'
+        errors = validate_documents(documents, self.schemas)
+        self.assertEqual(5, len(errors), errors)
         self.assertTrue(all('unknown sound_effects reference' in error for error in errors))
 
     def test_sound_groups_require_distinct_resource_paths_and_valid_pitch_scales(self):

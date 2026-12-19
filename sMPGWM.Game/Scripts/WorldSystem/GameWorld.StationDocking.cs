@@ -12,6 +12,7 @@ public partial class GameWorld
 {
     public event Action<ShipController, long, long>? StationPermissionExpired;
     public event Action<int, long>? StationCeaseFire;
+    internal event Action<ShipController>? ShipDockingChanged;
     private readonly Dictionary<(long Station, long Account), (int Hits, double LastHit)> _stationHits = new();
 
     public bool TryGetSpaceStation(long id, out SpaceStationInstance station) => _stationById.TryGetValue(id, out station!);
@@ -122,6 +123,7 @@ public partial class GameWorld
         if (!CanDock(ship) || !ship.Docking.IsDocked) return StationDockingResult.InvalidState;
         ship.ReleaseStationDocking();
         ship.ShipRuntime.RefillShieldAfterLiftoff();
+        ShipDockingChanged?.Invoke(ship);
         return StationDockingResult.LiftedOff;
     }
 
@@ -136,10 +138,12 @@ public partial class GameWorld
             ship.ControllingPlayer?.ControlGeneration == state.ControlGeneration;
     }
 
-    public bool ApplyDockingState(ShipController ship, StationDockingState state)
+    public bool ApplyDockingState(ShipController ship, StationDockingState state, bool presentTransition)
     {
         if (!ValidateDockingState(ship, state)) return false;
+        var wasDocked = ship.Docking.IsDocked;
         ship.InstallDockingState(state, state.HasPermission ? _stationById[state.StationId] : null);
+        if (presentTransition && wasDocked != state.IsDocked) ShipDockingChanged?.Invoke(ship);
         return true;
     }
 
@@ -169,8 +173,12 @@ public partial class GameWorld
                 var elapsed = Math.Clamp((step.Tick - state.LandingStartTick) / (float)StationDockingRules.LandingDurationTicks, 0, 1);
                 var smooth = elapsed * elapsed * (3 - 2 * elapsed);
                 ship.GlobalPosition = state.LandingStartPosition.Lerp(point, smooth);
-                if (elapsed >= 1) ship.InstallDockingState(state with
-                    { Revision = checked(state.Revision + 1), Phase = StationDockingPhase.Docked }, station);
+                if (elapsed >= 1)
+                {
+                    ship.InstallDockingState(state with
+                        { Revision = checked(state.Revision + 1), Phase = StationDockingPhase.Docked }, station);
+                    ShipDockingChanged?.Invoke(ship);
+                }
             }
             else ship.GlobalPosition = point;
             ship.Velocity = Vector2.Zero;

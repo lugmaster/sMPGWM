@@ -35,7 +35,7 @@ public sealed class WeaponDeathMovementTests
             Assert.That(ship.GlobalPosition, Is.EqualTo(position));
             Assert.That(ship.ShipPresentation.Position, Is.EqualTo(position));
             Assert.That(ship.Velocity, Is.EqualTo(Vector2.Zero));
-            Assert.That(ship.PresentedMovementFlags, Is.Zero);
+            Assert.That(ship.ShipPresentation.FlightState, Is.EqualTo(FlightState.Idle));
         }
         finally { world.Clear(); world.Free(); }
     }

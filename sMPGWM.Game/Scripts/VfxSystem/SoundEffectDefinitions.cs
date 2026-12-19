@@ -11,6 +11,8 @@ public sealed class SoundEffectDefinitions : DefinitionSet<SoundEffectDefinition
     public SoundEffectDefinition ShieldRecharge { get; }
     public SoundEffectDefinition ShieldUp { get; }
     public SoundEffectDefinition WeaponSystemToggle { get; }
+    public SoundEffectDefinition Landing { get; }
+    public SoundEffectDefinition TakeOff { get; }
 
     internal SoundEffectDefinitions(JObject document)
         : base(CatalogueParser.Parse(document, Source, row => new SoundEffectDefinition(Text(row, "Id"),
@@ -21,5 +23,7 @@ public sealed class SoundEffectDefinitions : DefinitionSet<SoundEffectDefinition
         ShieldRecharge = RequiredReference(ship, "ShieldRechargeId", this);
         ShieldUp = RequiredReference(ship, "ShieldUpId", this);
         WeaponSystemToggle = RequiredReference(ship, "WeaponSystemToggleId", this);
+        Landing = RequiredReference(ship, "LandingId", this);
+        TakeOff = RequiredReference(ship, "TakeOffId", this);
     }
 }

@@ -20,8 +20,7 @@ public partial class ShipController
 
     internal void AdvanceResources(SimulationStep step)
     {
-        var input = ShipInputState;
-        ShipRuntime.SetAfterburner(input.Afterburner && !input.Brake && input.Direction.LengthSquared() > .01f);
+        ShipRuntime.SetAfterburner(RequestedThrust.Afterburning);
         ShipRuntime.AdvanceResources(step);
         UpdateCloakPing(step.Tick);
     }

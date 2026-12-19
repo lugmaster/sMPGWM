@@ -25,14 +25,15 @@ public sealed class RestoredWorldTests
         {
             ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(target);
             var ship = source.Players[2].ControlledShip!;
-            var held = new ShipInputState(Vector2.Right, .5f, true, true, true, true, 3, ship.EquipmentController.Revision);
+            var held = new ShipInputState(Vector2.Right, .5f, true, true, false, true, 3, ship.EquipmentController.Revision);
             ship.SetInput(held);
-            ship.RestoreMovementMetadata(ship.DiscontinuityRevision, 5);
-            ship.PresentedMovementFlags = 3;
+            ship.Simulate(SimulationTiming.DeltaSeconds);
+            var previous = MovementStateAdapter.Capture(2, source.Players[2], 119) with { FlightState = FlightState.Accelerating };
+            ship.ShipPresentation.PresentRemote(previous);
             var saved = source.CaptureState(120, abilities.CaptureSequence());
             Assert.That(ship.ShipInputState, Is.EqualTo(held));
-            Assert.That(ship.AppliedMovementFlags, Is.EqualTo(5));
-            Assert.That(ship.PresentedMovementFlags, Is.EqualTo(3));
+            Assert.That(ship.FlightState, Is.EqualTo(FlightState.Afterburning));
+            Assert.That(ship.ShipPresentation.FlightState, Is.EqualTo(FlightState.Accelerating));
 
             var neutral = new ShipInputState { AutomaticBraking = true };
             var published = false;
@@ -40,8 +41,8 @@ public sealed class RestoredWorldTests
             {
                 if (restored.EntityId != ship.EntityId) return;
                 Assert.That(restored.ShipInputState, Is.EqualTo(neutral));
-                Assert.That(restored.AppliedMovementFlags, Is.Zero);
-                Assert.That(restored.PresentedMovementFlags, Is.Zero);
+                Assert.That(restored.FlightState, Is.EqualTo(FlightState.Floating));
+                Assert.That(restored.ShipPresentation.FlightState, Is.EqualTo(FlightState.Floating));
                 Assert.That(restored.Velocity, Is.EqualTo(ship.Velocity));
                 published = true;
             };
@@ -53,7 +54,7 @@ public sealed class RestoredWorldTests
             var live = MovementStateAdapter.Capture(2, source.Players[2], 120);
             MovementStateAdapter.Restore(resumed, live);
             Assert.That(resumed.ShipInputState, Is.EqualTo(held));
-            Assert.That(resumed.AppliedMovementFlags, Is.EqualTo(5));
+            Assert.That(resumed.FlightState, Is.EqualTo(FlightState.Afterburning));
         }
         finally
         {

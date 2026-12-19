@@ -1,10 +1,13 @@
 using Godot;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.LoadoutSystem;
+using sMPGWM.Scripts.MovementSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.SpaceStationSystem;
 using sMPGWM.Scripts.VfxSystem;
 using sMPGWM.Scripts.WorldSystem;
+using sMPGWM.Tests.Support;
 
 namespace sMPGWM.Tests.ShipSystem;
 
@@ -12,6 +15,120 @@ namespace sMPGWM.Tests.ShipSystem;
 public sealed class ShipPresentationTests
 {
     private static Node TestRoot => ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests");
+
+    [Test]
+    public void EngineAndBothThrustersFollowThePresentedFlightState()
+    {
+        using var context = new TestWorldContext(new DevelopmentLoadout());
+        var world = context.GameWorld;
+        world.ApproveSpawn(1, PlayerStartupData.Create());
+        var ship = world.Players[1].ControlledShip!;
+        var presentation = ship.ShipPresentation;
+        var visuals = presentation.Visuals;
+        var sample = MovementStateAdapter.Capture(1, world.Players[1], 0);
+        void Present(FlightState state)
+        {
+            presentation.PresentRemote(sample with { FlightState = state });
+            presentation.UpdateEngine(.25);
+        }
+
+        Present(FlightState.Idle);
+        var idle = visuals.GetNode<AudioStreamPlayer2D>("EngineIdle");
+        var high = visuals.GetNode<AudioStreamPlayer2D>("EngineAccelerating");
+        var med = visuals.GetNode<AudioStreamPlayer2D>("EngineCruising");
+        var max = visuals.GetNode<AudioStreamPlayer2D>("EngineAfterburner");
+        var north = visuals.GetNode<ColorRect>("Thruster0/Flame");
+        var south = visuals.GetNode<ColorRect>("Thruster1/Flame");
+        var sparks = visuals.GetNode<GpuParticles2D>("Thruster0/Sparks");
+        Assert.That(north.GetParent<Node2D>().Position, Is.EqualTo(new Vector2(-55.5f, -14.5f)));
+        Assert.That(south.GetParent<Node2D>().Position, Is.EqualTo(new Vector2(-55.5f, 14.5f)));
+        Assert.That(idle.Playing, Is.True);
+        Assert.That(north.Visible || south.Visible || sparks.Emitting, Is.False);
+        Present(FlightState.Accelerating);
+        Assert.That(high.Playing && north.Visible && south.Visible && sparks.Emitting, Is.True);
+        var warm = north.GetInstanceShaderParameter("throttle").AsVector3();
+        Assert.That(warm.X, Is.InRange(.8f, .95f));
+        Assert.That(warm.Y, Is.Zero);
+        Assert.That(warm.Z, Is.Zero);
+        Present(FlightState.FlyingMaxSpeed);
+        Assert.That(med.Playing && !high.Playing, Is.True);
+        var cruise = south.GetInstanceShaderParameter("throttle").AsVector3();
+        Assert.That(cruise.X, Is.InRange(warm.X * .8f, warm.X * .95f));
+        Assert.That(cruise.Y, Is.Zero);
+        Assert.That(cruise.Z, Is.EqualTo(1));
+        Present(FlightState.Afterburning);
+        Assert.That(max.Playing && !med.Playing, Is.True);
+        var boost = south.GetInstanceShaderParameter("throttle").AsVector3();
+        Assert.That(boost, Is.EqualTo(new Vector3(1, 1, 0)));
+        Present(FlightState.Floating);
+        Assert.That(idle.Playing && !max.Playing, Is.True);
+        Assert.That(north.Visible || south.Visible || sparks.Emitting, Is.False);
+        Present(FlightState.Afterburning);
+        ship.InstallDockingState(new StationDockingState { Phase = StationDockingPhase.Landing }, null);
+        presentation.UpdateEngine(1d / 60);
+        Assert.That(idle.Playing || max.Playing || north.Visible || sparks.Emitting || sparks.Visible, Is.False);
+    }
+
+    [Test]
+    public void AlienThrustersAndSingleLoopFollowPresentedMovementRegardlessOfInput()
+    {
+        using var context = new TestWorldContext();
+        var ship = context.GameWorld.AgentSpawner.Spawn("alien_fighter", Vector2.Zero, 0, 2);
+        var presentation = ship.ShipPresentation;
+        var visuals = presentation.Visuals;
+        ship.Velocity = Vector2.Left * 100;
+        ship.Simulate(1d / 60);
+        Assert.That(ship.FlightState, Is.EqualTo(FlightState.Floating));
+        presentation.UpdateEngine(.3);
+        var med = visuals.GetNode<AudioStreamPlayer2D>("EngineCruising");
+        var upper = visuals.GetNode<ColorRect>("Thruster0/Flame");
+        var lower = visuals.GetNode<ColorRect>("Thruster1/Flame");
+        Assert.That(upper.GetParent<Node2D>().Position, Is.EqualTo(new Vector2(-23.5f, -4.5f)));
+        Assert.That(lower.GetParent<Node2D>().Position, Is.EqualTo(new Vector2(-23.5f, 4.5f)));
+        Assert.That(upper.Visible && lower.Visible && med.Playing, Is.True);
+        Assert.That(visuals.HasNode("EngineIdle") || visuals.HasNode("EngineAccelerating") ||
+            visuals.HasNode("EngineAfterburner"), Is.False);
+        Assert.That(med.Stream.ResourcePath, Does.EndWith("/engine_d/engine_d_med.wav"));
+        Assert.That(((AudioStreamWav)med.Stream).LoopMode, Is.EqualTo(AudioStreamWav.LoopModeEnum.Forward));
+        var playback = med.GetStreamPlayback();
+        var flame = upper.GetInstanceShaderParameter("throttle").AsVector3();
+        var moving = ship.CaptureMovementSyncState(0, 0, 0) with
+        {
+            Velocity = Vector2.Right * ship.MovementConfiguration.Speed,
+            FlightState = FlightState.FlyingMaxSpeed
+        };
+        ship.Velocity = Vector2.Zero;
+        presentation.PresentRemote(moving);
+        presentation.UpdateEngine(.3);
+        Assert.That(med.GetStreamPlayback(), Is.SameAs(playback));
+        Assert.That(upper.GetInstanceShaderParameter("throttle").AsVector3(), Is.EqualTo(flame));
+        presentation.PresentRemote(moving with { FlightState = FlightState.Idle });
+        presentation.UpdateEngine(1d / 60);
+        Assert.That(upper.Visible || lower.Visible || med.Playing, Is.False);
+    }
+
+    [Test]
+    public void RemoteCruiseFollowsTheHostStateUntilControlIsLost()
+    {
+        using var context = new TestWorldContext(new DevelopmentLoadout());
+        context.GameWorld.ApproveSpawn(2, PlayerStartupData.Create());
+        var player = context.GameWorld.Players[2];
+        var ship = player.ControlledShip!;
+        var presentation = ship.ShipPresentation;
+        ship.Velocity = Vector2.Zero;
+        var sample = MovementStateAdapter.Capture(2, player, 0) with
+        {
+            FlightState = FlightState.FlyingMaxSpeed, Velocity = Vector2.Up * ship.MovementConfiguration.Speed * .8f
+        };
+        presentation.PresentRemote(sample);
+        presentation.UpdateEngine(.3);
+        var med = presentation.Visuals.GetNode<AudioStreamPlayer2D>("EngineCruising");
+        Assert.That(med.Playing, Is.True);
+        player.AssignShip(null);
+        presentation.UpdateEngine(.01);
+        Assert.That(med.Playing, Is.False);
+        Assert.That(presentation.Visuals.GetNode<ColorRect>("Thruster0/Flame").Visible, Is.False);
+    }
 
     [Test]
     public void ShieldMaskGrowsBeyondTheTextureAndRemovesOverlappingEdges()

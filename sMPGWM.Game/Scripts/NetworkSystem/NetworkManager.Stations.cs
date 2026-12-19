@@ -93,7 +93,7 @@ public partial class NetworkManager
             _ => StationDockingResult.InvalidState
         };
         history.Complete(request, entity, generation, command, station, result);
-        PublishStationDocking();
+        PublishStationDocking(result == StationDockingResult.LiftedOff ? entity : 0);
         ReplyStationCommand(peer, request, entity, generation, result);
     }
 
@@ -127,12 +127,12 @@ public partial class NetworkManager
     {
         using var rows = new Array();
         foreach (var ship in GameWorld.Ships) rows.Add(StationDockingCodec.Encode(GetNetworkEntityIndex(ship.EntityId), ship.Docking));
-        if (RpcId(peer, nameof(ReceiveStationDocking), SynchronizationCoordinator!.SessionWireIdentity, true, rows) == Error.Ok) return true;
+        if (RpcId(peer, nameof(ReceiveStationDocking), SynchronizationCoordinator!.SessionWireIdentity, true, 0, rows) == Error.Ok) return true;
         RejectJoin(peer, "Station docking baseline send failed.");
         return false;
     }
 
-    private void PublishStationDocking()
+    private void PublishStationDocking(int liftOffEntity = 0)
     {
         if (!IsHost() || SynchronizationCoordinator == null) return;
         PublishWorldTopology();
@@ -155,17 +155,17 @@ public partial class NetworkManager
         using (rows)
             foreach (var (peer, join) in _joins.Snapshot())
                 if (join.ReceivesWorld && CanSendToPeer(peer) &&
-                    RpcId(peer, nameof(ReceiveStationDocking), SynchronizationCoordinator.SessionWireIdentity, false, rows) != Error.Ok)
+                    RpcId(peer, nameof(ReceiveStationDocking), SynchronizationCoordinator.SessionWireIdentity, false, liftOffEntity, rows) != Error.Ok)
                     RejectJoin(peer, "Station docking update send failed.");
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void ReceiveStationDocking(string session, bool baseline, Array rows)
+    private void ReceiveStationDocking(string session, bool baseline, int liftOffEntity, Array rows)
     {
         if (!IsHostMessage() || SynchronizationCoordinator == null || !_clientJoin.HasWorld ||
             session != SynchronizationCoordinator.SessionWireIdentity) return;
         if (baseline && !_hasDockingBaseline) ReportInitialization("Network: applying initial station docking state");
-        if (!_hasResourceBaseline || !_dockingReceiver.Apply(GameWorld, rows, _resolveDockingEntity ??= ResolveNetworkEntity, baseline))
+        if (!_hasResourceBaseline || !_dockingReceiver.Apply(GameWorld, rows, _resolveDockingEntity ??= ResolveNetworkEntity, baseline, liftOffEntity))
         { FailSession("Invalid station docking state."); return; }
         if (baseline) _hasDockingBaseline = true;
         TryConfirmSpawnReady();

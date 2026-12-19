@@ -239,7 +239,7 @@ public class EquipmentMovementTests
             for (var tick = 1; tick <= 6; tick++) prediction.Step(1, owner);
             var authoritative = MovementStateAdapter.Capture(1, owner, 4) with
             {
-                Position = new Vector2(12, 20), ConfigurationRevision = 2, AppliedFlags = 0,
+                Position = new Vector2(12, 20), ConfigurationRevision = 2, FlightState = FlightState.Floating,
                 Configuration = ship.MovementConfiguration with { OperatingPermission = false }
             };
             var session = Guid.NewGuid();

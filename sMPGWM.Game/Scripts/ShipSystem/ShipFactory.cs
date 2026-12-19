@@ -27,6 +27,7 @@ public static class ShipFactory
             ship.Position = position;
             ship.Rotation = rotation;
             ship.Velocity = velocity;
+            ship.ResetFlightState();
             ship.CollisionPolygon.Polygon = assets.Collider;
             ship.ShipPresentation.Sprite.Texture = assets.Texture;
             ship.ShipPresentation.Shield.Texture = assets.ShieldMask;

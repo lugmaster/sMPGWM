@@ -18,31 +18,63 @@ properties:
       required:
       - Id
       - TexturePath
+      - EngineMode
+      - EngineCruisingId
       - ToolFixturePoint
       - WeaponFixturePoints
       - ColliderType
-      if:
-        properties:
-          ColliderType:
-            const: provided
-      then:
-        required:
-        - ColliderPoints
+      allOf:
+      - if:
+          properties:
+            ColliderType: {const: provided}
+        then:
+          required: [ColliderPoints]
+      - if:
+          required: [EngineMode]
+          properties:
+            EngineMode: {const: complex}
+        then:
+          required: [EngineIdleId, EngineAcceleratingId, EngineAfterburnerId]
+        else:
+          not:
+            anyOf:
+            - required: [EngineIdleId]
+            - required: [EngineAcceleratingId]
+            - required: [EngineAfterburnerId]
       properties:
         ColliderType:
           type: string
           enum:
           - provided
           - generated
-        Id:
+        Id: {$ref: '#/definitions/id'}
+        ExplosionId: {$ref: '#/definitions/id'}
+        EngineMode:
+          description: Simple plays the cruise loop while moving. Complex selects a loop for each flight state.
           type: string
-          pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
-        ExplosionId:
-          type: string
-          pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+          enum: [simple, complex]
+        EngineIdleId: {$ref: '#/definitions/id'}
+        EngineAcceleratingId: {$ref: '#/definitions/id'}
+        EngineCruisingId: {$ref: '#/definitions/id'}
+        EngineAfterburnerId: {$ref: '#/definitions/id'}
         TexturePath:
           type: string
           pattern: ^res://.+
+        Thrusters:
+          description: Each nozzle spans two ordered, inclusive pixel coordinates on the texture, from top to bottom for rear-facing exhaust.
+          type: array
+          maxItems: 16
+          uniqueItems: true
+          items:
+            type: array
+            minItems: 2
+            maxItems: 2
+            uniqueItems: true
+            items:
+              type: array
+              minItems: 2
+              maxItems: 2
+              items: {type: integer, minimum: 0}
         ToolFixturePoint:
           description: Local offset for the single forward tool ray.
           type: array
@@ -87,4 +119,8 @@ properties:
   SchemaVersion:
     type: string
     const: '4.0'
+definitions:
+  id:
+    type: string
+    pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
 Version: '4.0'

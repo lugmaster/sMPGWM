@@ -160,6 +160,28 @@ public sealed class PresentationCatalogueTests
         Assert.That(sounds.ShieldRecharge.SoundPaths, Is.EqualTo(new[] { root + "shield/shield_recharge.wav" }));
         Assert.That(sounds.ShieldUp.SoundPaths, Is.EqualTo(new[] { root + "shield/shield_up_001.wav" }));
         Assert.That(sounds.WeaponSystemToggle.SoundPaths, Is.EqualTo(new[] { root + "weapon_system/weapon_system_toggle.wav" }));
+        Assert.That(sounds.Landing.SoundPaths, Is.EqualTo(new[] { root + "boarding/landing/mechanical_cargo_load_002.wav" }));
+        Assert.That(sounds.TakeOff.SoundPaths, Is.EqualTo(new[] { root + "boarding/take_off/mechanical_004.wav" }));
+    }
+
+    [Test]
+    public void ShipPresentationsSelectTheirOwnEngineLoops()
+    {
+        var data = GameplayTestData.Load();
+        const string root = "res://assets/audio/sound_effects/engines/";
+        var fighter = data.ShipPresentations.GetById("fighter_m");
+        Assert.That(fighter.EngineMode, Is.EqualTo(EngineMode.Complex));
+        Assert.That(fighter.EngineIdle!.SoundPaths, Is.EqualTo(new[] { root + "engine_c/engine_c_low.wav" }));
+        Assert.That(fighter.EngineAccelerating!.SoundPaths, Is.EqualTo(new[] { root + "engine_c/engine_c_high.wav" }));
+        Assert.That(fighter.EngineCruising.SoundPaths, Is.EqualTo(new[] { root + "engine_c/engine_c_med.wav" }));
+        Assert.That(fighter.EngineAfterburner!.SoundPaths, Is.EqualTo(new[] { root + "engine_c/engine_c_max.wav" }));
+
+        var alien = data.ShipPresentations.GetById("alien_fighter");
+        Assert.That(alien.EngineMode, Is.EqualTo(EngineMode.Simple));
+        Assert.That(alien.EngineCruising.SoundPaths, Is.EqualTo(new[] { root + "engine_d/engine_d_med.wav" }));
+        Assert.That(alien.EngineIdle, Is.Null);
+        Assert.That(alien.EngineAccelerating, Is.Null);
+        Assert.That(alien.EngineAfterburner, Is.Null);
     }
 
     [Test]
@@ -202,9 +224,20 @@ public sealed class PresentationCatalogueTests
     [TestCase("ShipSounds", "ShieldRechargeId")]
     [TestCase("ShipSounds", "ShieldUpId")]
     [TestCase("ShipSounds", "WeaponSystemToggleId")]
+    [TestCase("ShipSounds", "LandingId")]
+    [TestCase("ShipSounds", "TakeOffId")]
+    [TestCase("ShipPresentations", "EngineIdleId")]
+    [TestCase("ShipPresentations", "EngineAcceleratingId")]
+    [TestCase("ShipPresentations", "EngineCruisingId")]
+    [TestCase("ShipPresentations", "EngineAfterburnerId")]
     public void UnknownSoundReportsItsSourceAndField(string root, string field)
     {
-        var source = root == "ShipSounds" ? "sound_effects.yml" : "weapon_presentations.yml";
+        var source = root switch
+        {
+            "ShipSounds" => "sound_effects.yml",
+            "ShipPresentations" => "ship_presentations.yml",
+            _ => "weapon_presentations.yml"
+        };
         var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.Load(edit: (file, document) =>
         {
             if (file != source) return;

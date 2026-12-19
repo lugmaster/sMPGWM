@@ -14,12 +14,14 @@ properties:
   ShipSounds:
     type: object
     additionalProperties: false
-    required: [ShieldDownId, ShieldRechargeId, ShieldUpId, WeaponSystemToggleId]
+    required: [ShieldDownId, ShieldRechargeId, ShieldUpId, WeaponSystemToggleId, LandingId, TakeOffId]
     properties:
       ShieldDownId: {$ref: '#/definitions/id'}
       ShieldRechargeId: {$ref: '#/definitions/id'}
       ShieldUpId: {$ref: '#/definitions/id'}
       WeaponSystemToggleId: {$ref: '#/definitions/id'}
+      LandingId: {$ref: '#/definitions/id'}
+      TakeOffId: {$ref: '#/definitions/id'}
   SoundEffects:
     type: array
     minItems: 1

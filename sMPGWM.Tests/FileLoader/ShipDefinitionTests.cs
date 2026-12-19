@@ -8,6 +8,53 @@ namespace sMPGWM.Tests.FileLoader;
 public class ShipDefinitionTests
 {
     [Test]
+    public void ThrustersUseOrderedInclusiveTexturePixels()
+    {
+        var ships = GameplayTestData.LoadShips();
+        var fighter = ships.GetById(PlayerStartupData.Create().ShipId).Presentation;
+        Assert.That(fighter.Thrusters, Has.Count.EqualTo(2));
+        Assert.That(fighter.Thrusters[0], Is.EqualTo((new Godot.Vector2(8, 41), new Godot.Vector2(8, 57))));
+        Assert.That(fighter.Thrusters[1], Is.EqualTo((new Godot.Vector2(8, 70), new Godot.Vector2(8, 86))));
+        Assert.That(ships.GetById("fighter").Presentation.Thrusters, Is.Empty);
+        var alien = ships.GetById("alien_fighter").Presentation;
+        Assert.That(alien.Thrusters, Has.Count.EqualTo(2));
+        Assert.That(alien.Thrusters[0], Is.EqualTo((new Godot.Vector2(8, 23), new Godot.Vector2(8, 31))));
+        Assert.That(alien.Thrusters[1], Is.EqualTo((new Godot.Vector2(8, 32), new Godot.Vector2(8, 40))));
+    }
+
+    [TestCase("fighter_m", "EngineMode", null)]
+    [TestCase("fighter_m", "EngineMode", "unknown")]
+    [TestCase("fighter_m", "EngineIdleId", null)]
+    [TestCase("fighter_m", "EngineAcceleratingId", null)]
+    [TestCase("fighter_m", "EngineAfterburnerId", null)]
+    [TestCase("alien_fighter", "EngineCruisingId", null)]
+    [TestCase("alien_fighter", "EngineIdleId", "engine_c_low")]
+    [TestCase("alien_fighter", "EngineAcceleratingId", "engine_c_high")]
+    [TestCase("alien_fighter", "EngineAfterburnerId", "engine_c_max")]
+    public void SchemaAndLoaderRejectInvalidEngineSettings(string id, string field, string? value)
+    {
+        var document = GameplayTestData.Read("ship_presentations.yml", "ship_presentations.schema.yml");
+        var row = GameplayTestData.Find((JArray)document["ShipPresentations"]!, id);
+        if (value == null) row.Remove(field);
+        else row[field] = value;
+        AssertSchema(document, "ship_presentations.schema.yml", false);
+        var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.LoadShips(presentations: document));
+        Assert.That(error!.CatalogueSource, Is.EqualTo(GameplayCatalogueLoader.ShipPresentationSource));
+        Assert.That(error.Message, Does.Contain(field));
+    }
+
+    [TestCase("[[[8,41]]]")]
+    [TestCase("[[[8,41],[8,41]]]")]
+    [TestCase("[[[-1,41],[8,57]]]")]
+    [TestCase("[[[8,41],[8,57.5]]]")]
+    public void ThrustersRequireTwoDistinctPixelsPerNozzle(string spans)
+    {
+        var document = GameplayTestData.Read("ship_presentations.yml", "ship_presentations.schema.yml");
+        document["ShipPresentations"]![0]!["Thrusters"] = JArray.Parse(spans);
+        AssertSchema(document, "ship_presentations.schema.yml", false);
+    }
+
+    [Test]
     public void PackagedFighterPreservesConfiguration()
     {
         var ship = GameplayTestData.LoadShips().GetById("fighter");

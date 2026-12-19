@@ -27,7 +27,7 @@ public class DefinitionPreparationTests
         Assert.That(GameplayDefinitions.Current.StartingInventories.All, Is.Not.Empty);
         var inputs = GetInputs();
         Assert.That(inputs.Count, Is.EqualTo(GameplayDefinitions.PreparedCatalogues.Count * 2 + 1));
-        Assert.That(inputs["GameplayProtocol"], Is.EqualTo("27:catalogue-indices"));
+        Assert.That(inputs["GameplayProtocol"], Is.EqualTo("28:flight-state"));
         Assert.That(inputs.ContainsKey("item_schema.yml"), Is.False);
         Assert.That(GameConfig.GameDataChecksum, Is.EqualTo(ChecksumGenerator.Compute(inputs)));
 

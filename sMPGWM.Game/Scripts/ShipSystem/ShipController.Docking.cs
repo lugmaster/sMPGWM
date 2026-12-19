@@ -18,8 +18,7 @@ public partial class ShipController
         if (!state.ControlsLocked) return;
         ClearInput();
         Velocity = Vector2.Zero;
-        AppliedMovementFlags = 0;
-        PresentedMovementFlags = 0;
+        ResetFlightState();
         if (state.IsDocked && station != null)
         {
             GlobalPosition = station.GetHubPosition(state.HubIndex);
