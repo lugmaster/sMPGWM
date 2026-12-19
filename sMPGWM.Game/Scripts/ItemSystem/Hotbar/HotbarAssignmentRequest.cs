@@ -6,4 +6,5 @@ public readonly record struct HotbarAssignmentRequest(ulong Session, long Hotbar
     ItemCellAddress Source, ItemEntityId Entity, long InventoryRevision, long EquipmentRevision)
 {
     public string? AbilityId { get; init; }
+    public bool ToolAction { get; init; }
 }

@@ -191,6 +191,36 @@ public static class StationUiRenderingTests
             await DrawFrame(tree);
             AssertShipLayout(menu, area);
             Capture(viewport, "stats");
+            var session = transfers.OpenEditSession();
+            canvas.SetInventoryEditSession(session);
+            EquipAbilities(ship, transfers, session);
+            tabs.CurrentTab = tabs.GetTabIdxFromControl(tabs.GetNode<Control>("Abilities"));
+            await DrawFrame(tree);
+            AssertShipLayout(menu, area);
+            ClickableIcon? mining = null;
+            foreach (var cell in tabs.AbilityCells)
+            {
+                Assert.That(cell.GetParent(), Is.TypeOf<GridContainer>());
+                Assert.That(cell.IconTexture, Is.Not.Null);
+                Assert.That(cell.IsVisibleInTree(), Is.True);
+                var frame = cell.GetNode<PanelContainer>("Frame");
+                var title = cell.GetNode<Label>("Title");
+                Assert.That(frame.Size.X, Is.EqualTo(frame.Size.Y));
+                Assert.That(frame.Size.X, Is.LessThan(tabs.Cells[0].Size.X));
+                Assert.That(frame.GetRect().End.Y, Is.LessThanOrEqualTo(title.Position.Y));
+                Assert.That(title.Text, Is.EqualTo(((ItemCellBinding)cell.Binding!).ShortcutName));
+                if (cell.Binding is ItemCellBinding { SlotKey: "tool_1" }) mining = cell;
+            }
+            Assert.That(mining, Is.Not.Null);
+            var destination = canvas.GetNode<PlayerHud>("%PlayerHud").HotbarControl.Icons[0];
+            Assert.That(area.GetGlobalRect().Intersects(destination.GetGlobalRect()), Is.False,
+                $"Ship menu {area.GetGlobalRect()} must leave the top hotbar row {destination.GetGlobalRect()} accessible during editing.");
+            DragAbility(viewport, mining!.GetNode<Label>("Title"), destination);
+            Assert.That(hotbar.Entries[0], Is.EqualTo(new ToolHotbarBinding("tool_1")));
+            await DrawFrame(tree);
+            Capture(viewport, "abilities");
+            canvas.SetInventoryEditSession(0);
+            transfers.RevokeEditSession();
             canvas.OpenMenu(UiWindowId.MapMenu);
             var map = row.GetChild<MapMenu>(-1);
             await DrawFrame(tree);
@@ -215,6 +245,58 @@ public static class StationUiRenderingTests
             canvas.UnbindInventory();
         }
         finally { viewport.Free(); network.Free(); }
+    }
+
+    private static void DragAbility(SubViewport viewport, Control source, Control target)
+    {
+        viewport.NotifyMouseEntered();
+        var start = source.GetGlobalRect().GetCenter();
+        var end = target.GetGlobalRect().GetCenter();
+        using var motion = new InputEventMouseMotion { Position = start, GlobalPosition = start };
+        using var button = new InputEventMouseButton
+        {
+            Position = start, GlobalPosition = start, ButtonIndex = MouseButton.Left, Pressed = true, ButtonMask = MouseButtonMask.Left
+        };
+        viewport.PushInput(motion, true);
+        viewport.PushInput(button, true);
+        motion.ButtonMask = MouseButtonMask.Left;
+        motion.Relative = new Vector2(24, 0);
+        motion.GlobalPosition = motion.Position = start + motion.Relative;
+        viewport.PushInput(motion, true);
+        Assert.That(viewport.GuiIsDragging(), Is.True);
+        motion.Relative = end - motion.Position;
+        motion.GlobalPosition = motion.Position = end;
+        viewport.PushInput(motion, true);
+        Assert.That(viewport.GuiGetHoveredControl(), Is.SameAs(target), viewport.GuiGetHoveredControl()?.GetPath().ToString());
+        button.GlobalPosition = button.Position = end;
+        button.Pressed = false;
+        button.ButtonMask = 0;
+        viewport.PushInput(button, true);
+        viewport.NotifyMouseExited();
+    }
+
+    private static void EquipAbilities(ShipController ship, InventoryEquipmentTransferService transfers, ulong session)
+    {
+        var equipment = ship.EquipmentController;
+        var inventory = ship.InventoryController;
+        var store = equipment.ItemStore;
+        var slots = equipment.ItemContainer;
+        ItemFixture.MoveAway(store, slots, equipment.FindSlot("weapon_2"), equipment.FindSlot("hightech_slot_1"));
+        ItemFixture.Place(store, slots, equipment.FindSlot("hightech_slot_1"), "short_range_teleporter");
+        var amplifier = ItemFixture.Place(store, slots, equipment.FindSlot("hightech_slot_2"), "psionic_amplifier");
+        var position = 0;
+        foreach (var entry in inventory.InventorySnapshot.Occupied)
+        {
+            if (entry.Entity.ItemDefinition is not PsionicRuntimeItemDefinition) continue;
+            Assert.That(transfers.Transfer(new(session, ItemCellAddress.Inventory(entry.Address), entry.Entity.Id,
+                ItemCellAddress.Equipment("hightech_slot_2"), amplifier.Id, inventory.Revision, equipment.Revision,
+                RuntimeSlot: position++)), Is.EqualTo(TransferResult.Success));
+            if (position == 3) break;
+        }
+        ItemFixture.Place(store, slots, equipment.FindSlot("tool_1"), "mining_laser_mk1");
+        ItemFixture.Place(store, slots, equipment.FindSlot("tool_2"), "repairing_laser_mk1");
+        foreach (var id in new[] { "mining_kit", "weapon_kit", "repair_drone", "shield_stabilizing_drone", "battery_drones" })
+            Assert.That(equipment.SetConsumable(id, true, equipment.Revision), Is.EqualTo(TransferResult.Success));
     }
 
     private static async Task VerifyToolbar(SceneTree tree, SubViewport viewport, UiCanvas canvas)

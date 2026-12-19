@@ -186,7 +186,7 @@ public partial class HotbarControl : PanelContainer
             else if (_controller.Entries[position] is EquipmentAbilityHotbarBinding ability)
             {
                 var definition = GameplayDefinitions.Current.AbilityDefinitions.GetById(ability.AbilityId);
-                var texture = (definition.Icon ?? UtilitySystem.UiComponents.IconsOne.Software.WarningSignCircleQuestionMarkHelp).IconTexture;
+                var texture = ItemIconResolver.Ability(definition);
                 var label = availability.Label;
                 if (_controller.TrySource(ability, out var entry, out _))
                     label += $"\n{entry.EnergyCost:0.##} energy    {entry.CooldownMs / 1000:0.##} s";

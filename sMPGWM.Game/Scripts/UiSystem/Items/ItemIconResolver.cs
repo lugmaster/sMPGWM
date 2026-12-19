@@ -1,11 +1,16 @@
 using Godot;
+using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.UtilitySystem.UiComponents;
 
 namespace sMPGWM.Scripts.UiSystem.Items;
 
 internal static class ItemIconResolver
 {
     private static Texture2D? _placeholder;
+
+    internal static Texture2D Ability(AbilityDefinition definition) =>
+        (definition.Icon ?? IconsOne.Software.WarningSignCircleQuestionMarkHelp).IconTexture;
 
     internal static Texture2D Item(ItemDefinition definition)
     {

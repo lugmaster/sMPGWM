@@ -35,12 +35,18 @@ public partial class EquipmentContainer : TabContainer
     private GridContainer _shipSlots = null!;
     private FixtureEquipmentPanel _weapons = null!;
     private FixtureEquipmentPanel _tools = null!;
+    private AbilityPanel _abilities = null!;
     internal ShipStatsPanel Stats { get; private set; } = null!;
     internal IReadOnlyList<ClickableIcon> Cells => _cells;
     internal IReadOnlyList<ClickableIcon> ConsumableCells => _tools.ConsumableCells;
+    internal IReadOnlyList<ClickableIcon> AbilityCells => _abilities.Cells;
 
-    internal void RenderConsumables(EquipmentSnapshot snapshot, InventorySystem.InventorySnapshot inventory) =>
+    internal void RenderConsumables(EquipmentSnapshot snapshot, InventorySystem.InventorySnapshot inventory)
+    {
         _tools.RenderConsumables(snapshot, inventory);
+        _abilities.RenderConsumables(snapshot, _tools.ConsumableCells);
+    }
+
     internal event Action<ClickableIcon>? CellCreated;
     internal event Action? ViewChanging;
 
@@ -52,6 +58,8 @@ public partial class EquipmentContainer : TabContainer
         _weapons = GetNode<FixtureEquipmentPanel>("Weapons");
         _tools = GetNode<FixtureEquipmentPanel>("Tools");
         Stats = GetNode<ShipStatsPanel>("Stats");
+        _abilities = GetNode<AbilityPanel>("Abilities");
+        _abilities.CellCreated += cell => CellCreated?.Invoke(cell);
         var scroll = new ScrollContainer { Name = "Runtimes", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         AddChild(scroll);
         _runtimes = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -69,6 +77,7 @@ public partial class EquipmentContainer : TabContainer
         SetTabIcon(2, ItemIconResolver.Category(GameplayDefinitions.Current.ItemCategories.GetById("mining_lasers")));
         SetTabIcon(3, IconsOne.Travel.PersonPeopleThree.IconTexture);
         SetTabIcon(4, IconsOne.Software.StatisticsStatsGraphsBars.IconTexture);
+        SetTabIcon(5, IconsOne.Software.PowerElectricityBatteryThunderLightningBoltZap.IconTexture);
         for (var index = 0; index < GetTabCount(); index++) SetTabIconMaxWidth(index, 14);
         TabChanged += OnTabChanged;
     }
@@ -82,11 +91,13 @@ public partial class EquipmentContainer : TabContainer
     {
         ViewChanging?.Invoke();
         foreach (var cell in _cells) cell.DismissTooltip();
+        foreach (var cell in AbilityCells) cell.DismissTooltip();
     }
 
     internal void Render(IReadOnlyList<EquipmentSlotDefinition> definitions, EquipmentSnapshot snapshot, ItemVisuals visuals)
     {
         RenderRuntimes(definitions, snapshot, visuals);
+        _abilities.Render(definitions, snapshot);
         _weapons.Render(definitions, snapshot);
         _tools.Render(definitions, snapshot);
         var weaponIndex = 0;

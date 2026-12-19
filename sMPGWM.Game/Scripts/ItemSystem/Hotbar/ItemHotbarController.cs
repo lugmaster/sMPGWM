@@ -418,7 +418,8 @@ public sealed class ItemHotbarController : IDisposable
         var current = _state.Entries[position];
         if (ItemHotbarPolicy.IsConsumable(definition))
             return AssignConsumable(session, hotbarRevision, position, definition.Id, commit);
-        if (source.EquipmentSlotKey is { } toolSlot && definition is ToolItemDefinition && sourceEntity.AbilityCount == 0 && request.AbilityId == null)
+        if (source.EquipmentSlotKey is { } toolSlot && definition is ToolItemDefinition &&
+            (request.ToolAction || sourceEntity.AbilityCount == 0) && request.AbilityId == null)
         {
             var tool = new ToolHotbarBinding(toolSlot);
             if (current == tool) return HotbarResult.NoChange;

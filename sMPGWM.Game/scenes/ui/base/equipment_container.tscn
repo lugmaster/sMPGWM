@@ -6,6 +6,8 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/base/ship_stat_section.tscn" id="4_section"]
 [ext_resource type="PackedScene" path="res://scenes/ui/base/ship_stat_entry.tscn" id="5_entry"]
 [ext_resource type="PackedScene" path="res://scenes/ui/base/ship_equipment_slot.tscn" id="6_slot"]
+[ext_resource type="Script" uid="uid://dqhe4fh67okyh" path="res://Scripts/UiSystem/OverlayMenuSystem/InventoryMenu/AbilityPanel.cs" id="7_abilities"]
+[ext_resource type="PackedScene" path="res://scenes/ui/base/ability_cell.tscn" id="8_ability"]
 
 [node name="EquipmentContainer" type="TabContainer" unique_id=1604407974]
 size_flags_horizontal = 3
@@ -48,3 +50,21 @@ metadata/_tab_index = 4
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 10
+
+[node name="Abilities" type="ScrollContainer" parent="."]
+visible = false
+layout_mode = 2
+horizontal_scroll_mode = 0
+script = ExtResource("7_abilities")
+CellScene = ExtResource("8_ability")
+metadata/_tab_index = 5
+
+[node name="Sections" type="VBoxContainer" parent="Abilities"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 9
+
+[node name="Hint" type="Label" parent="Abilities/Sections"]
+layout_mode = 2
+theme_type_variation = &"Muted"
+autowrap_mode = 3

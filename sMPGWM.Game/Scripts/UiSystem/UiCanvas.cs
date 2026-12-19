@@ -104,6 +104,9 @@ public partial class UiCanvas : CanvasLayer
     }
 
     private PlayerHud _playerHud = null!;
+    private Control _hotbarAnchor = null!;
+    private Control _menuArea = null!;
+    private float _menuBottom;
     private UiWindowManager _windowManager = null!;
     private ItemPointerOverlay _itemPointerOverlay = null!;
     private IInventoryView? _inventory;
@@ -141,6 +144,11 @@ public partial class UiCanvas : CanvasLayer
     public override void _Ready()
     {
         InitializeStationPresentation();
+        _hotbarAnchor = _playerHud.GetNode<Control>("%HotbarAnchor");
+        _menuArea = GetNode<Control>("%UiContainer");
+        _menuBottom = _menuArea.OffsetBottom;
+        _hotbarAnchor.Resized += FitMenusAboveHotbar;
+        FitMenusAboveHotbar();
         _playerHud.MenuRequested += ActivateMenu;
         _windowManager.MessagesActivated += SelectFirstUnread;
         _playerHud.HotbarSlotPressed += RequestHotbarAction;
@@ -149,8 +157,15 @@ public partial class UiCanvas : CanvasLayer
         _windowManager.WindowClosed += OnWindowClosed;
     }
 
+    private void FitMenusAboveHotbar()
+    {
+        const float gap = 12;
+        _menuArea.OffsetBottom = Mathf.Min(_menuBottom, _hotbarAnchor.OffsetBottom - _hotbarAnchor.Size.Y - gap);
+    }
+
     public override void _ExitTree()
     {
+        _hotbarAnchor.Resized -= FitMenusAboveHotbar;
         EndStationPresentation();
         EndMessageSession();
         UnbindInventory();

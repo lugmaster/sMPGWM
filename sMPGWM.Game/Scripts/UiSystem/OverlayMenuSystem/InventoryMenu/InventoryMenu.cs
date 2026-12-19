@@ -198,6 +198,7 @@ public partial class InventoryMenu : GameOverlayMenu
         foreach (var cell in _equipmentView.Cells) RegisterCell(cell);
         foreach (var cell in _equipmentView.ConsumableCells) RegisterCell(cell);
         foreach (var cell in _equipmentView.RuntimeCells) RegisterCell(cell);
+        foreach (var cell in _equipmentView.AbilityCells) RegisterCell(cell);
         _equipmentView.RuntimeHotbar = _hotbar;
     }
 
@@ -528,7 +529,7 @@ public partial class InventoryMenu : GameOverlayMenu
     {
         if (_interaction == null || _inventory == null || _equipment == null || _splitDialog.Visible ||
             @event is not InputEventMouseButton mouse || icon.Binding is not ItemCellBinding binding) return;
-        if (mouse.Pressed && !binding.IsHotbar && binding.Entity is { } stack && !IsCarrying)
+        if (mouse.Pressed && !binding.IsHotbar && !binding.IsShortcut && binding.Entity is { } stack && !IsCarrying)
         {
             var gesture = StackGesture.Classify(mouse, stack.Count);
             if (gesture == StackGestureAction.SplitDialog)
@@ -560,7 +561,7 @@ public partial class InventoryMenu : GameOverlayMenu
             if (mouse.Pressed)
             {
                 CancelInteraction();
-                if (binding.ConsumableId is { Length: > 0 } id)
+                if (!binding.IsShortcut && binding.ConsumableId is { Length: > 0 } id)
                     NetworkManager?.RequestConsumable(id, false, binding.Revision);
                 else _interaction.Clear(binding);
             }
@@ -646,16 +647,19 @@ public partial class InventoryMenu : GameOverlayMenu
             _hoverIcon = hovered;
             hovered!.Modulate = result == TransferResult.Success ? new Color(0.5f, 0.85f, 1f) : new Color(1f, 0.6f, 0.4f);
         }
+        var source = _interaction!.Source!;
         var feedback = result switch
         {
+            null or TransferResult.IncompatiblePlacement when source.IsShortcut => "Choose a hotbar slot or right-click to cancel",
+            TransferResult.Success when source.IsShortcut => "Assign to hotbar",
             TransferResult.Success when target!.RuntimeSlot != null => "Install runtime",
             TransferResult.Success when target!.IsConsumableCell => "Equip this consumable type",
             TransferResult.NoChange when target?.IsConsumableCell == true => "Already equipped",
             TransferResult.Success => target!.IsHotbar ? "Assign or move hotbar link" : "Place item",
             TransferResult.IncompatiblePlacement => "Item does not fit here",
-            TransferResult.NoChange when target != null && ItemInteractionController.SameCell(_interaction!.Source!, target)
+            TransferResult.NoChange when target != null && ItemInteractionController.SameCell(source, target)
                 => "Cancel placement",
-            TransferResult.NoChange when target?.IsHotbar == true => _interaction!.Source!.IsHotbar
+            TransferResult.NoChange when target?.IsHotbar == true => source.IsHotbar
                 ? "These slots already have the same assignment" : "Already assigned here",
             TransferResult.NoChange => "Stack is full",
             null => "Choose a slot - Right-click to cancel",
@@ -663,7 +667,8 @@ public partial class InventoryMenu : GameOverlayMenu
         };
         if (result == TransferResult.Success && massChange != null) feedback += "\n" + massChange;
         PreviewSourceDisplay();
-        var count = _interaction!.Source?.Entity == null ? "" : $"{_interaction.Quantity} x {_interaction.Source.Entity.ItemDefinition.DisplayName}: ";
-        _pointerOverlay.UpdateDisplay(_carriedTexture, count + feedback, !_nativeDrag, result == TransferResult.Success);
+        var prefix = source.ShortcutName != null ? source.ShortcutName + "  ·  " :
+            source.Entity == null ? "" : $"{_interaction.Quantity} x {source.Entity.ItemDefinition.DisplayName}: ";
+        _pointerOverlay.UpdateDisplay(_carriedTexture, prefix + feedback, !_nativeDrag, result == TransferResult.Success);
     }
 }

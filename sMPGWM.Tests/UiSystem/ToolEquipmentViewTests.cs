@@ -27,7 +27,8 @@ public sealed class ToolEquipmentViewTests
             module.RuntimeSlots[1] = runtime;
             slots[slot] = module;
             view.Render(equipment.Definitions, new EquipmentSnapshot(1, slots, WeaponGroupConfiguration.Empty, []), new ItemVisuals());
-            Assert.That(view.IsTabHidden(5), Is.False);
+            Assert.That(view.GetTabTitle(6), Is.EqualTo("Runtimes"));
+            Assert.That(view.IsTabHidden(6), Is.False);
             Assert.That(view.RuntimeCells.Count, Is.EqualTo(3));
             for (var index = 0; index < 3; index++)
             {
@@ -38,11 +39,11 @@ public sealed class ToolEquipmentViewTests
                 Assert.That(binding.Entity?.Id, Is.EqualTo(index == 1 ? runtime.Id : (ItemEntityId?)null));
                 Assert.That(cell.GetChild<AbilityCooldownLabel>(-1).Text, Is.EqualTo(index == 1 ? "3s" : ""));
             }
-            view.CurrentTab = 5;
+            view.CurrentTab = 6;
             slots[slot] = null;
             view.Render(equipment.Definitions, new EquipmentSnapshot(2, slots, WeaponGroupConfiguration.Empty, []), new ItemVisuals());
             Assert.That(view.CurrentTab, Is.Zero);
-            Assert.That(view.IsTabHidden(5), Is.True);
+            Assert.That(view.IsTabHidden(6), Is.True);
             Assert.That(view.RuntimeCells[1].Binding, Is.Null);
         }
         finally { view.Free(); }
@@ -66,8 +67,10 @@ public sealed class ToolEquipmentViewTests
             view.RenderConsumables(snapshot, inventory.InventorySnapshot);
             view.Render(equipment.Definitions, snapshot, new ItemVisuals());
             view.RenderGroups(equipment.Definitions, snapshot, null);
-            Assert.That(view.GetTabCount(), Is.EqualTo(6));
-            Assert.That(view.IsTabHidden(5), Is.True);
+            Assert.That(view.GetTabCount(), Is.EqualTo(7));
+            Assert.That(view.GetTabTitle(5), Is.EqualTo("Abilities"));
+            Assert.That(view.IsTabHidden(5), Is.False);
+            Assert.That(view.IsTabHidden(6), Is.True);
             Assert.That(view.GetTabControl(4), Is.SameAs(view.Stats));
             Assert.That(view.GetNode("Weapons"), Is.TypeOf<FixtureEquipmentPanel>());
             Assert.That(view.GetNode("Tools"), Is.TypeOf<FixtureEquipmentPanel>());

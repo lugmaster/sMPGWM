@@ -124,14 +124,17 @@ internal sealed class ItemInteractionController(IItemTransfers transfers)
         ? HotbarResult.IneligibleSource : _hotbar.Clear(_session, target.Revision, target.HotbarPosition!.Value);
 
     internal static bool SameCell(ItemCellBinding left, ItemCellBinding right) =>
-        left.RuntimeSlot == right.RuntimeSlot && left.ConsumableId == right.ConsumableId && left.IsHotbar == right.IsHotbar && (left.IsHotbar ? left.HotbarPosition == right.HotbarPosition : left.Location == right.Location);
+        left.IsShortcut == right.IsShortcut && left.AbilityId == right.AbilityId &&
+        left.RuntimeSlot == right.RuntimeSlot && left.ConsumableId == right.ConsumableId &&
+        left.HotbarPosition == right.HotbarPosition && left.Location == right.Location;
 
     private TransferResult Evaluate(ItemCellBinding target, bool commit, Action<IReadOnlyList<ItemEntity?>>? previewEquipment = null)
     {
         var source = Source!;
         if (!target.IsHotbar)
         {
-            if (source.IsHotbar || source.IsConsumableCell) return TransferResult.IncompatiblePlacement;
+            if (source.IsHotbar || source.IsConsumableCell || source.IsShortcut || target.IsShortcut)
+                return TransferResult.IncompatiblePlacement;
             if (target.IsConsumableCell)
             {
                 if (target.Revision != _equipmentRevision) return TransferResult.StaleRevision;
@@ -163,7 +166,9 @@ internal sealed class ItemInteractionController(IItemTransfers transfers)
                 Convert(_hotbar.ValidateMove(_session, _hotbarRevision, source.HotbarPosition!.Value, target.HotbarPosition.Value));
         var request = new HotbarAssignmentRequest(_session, _hotbarRevision, target.HotbarPosition.Value,
             source.Location, source.ModuleId ?? source.Entity!.Id, _inventoryRevision, _equipmentRevision);
-        if (source.RuntimeSlot != null)
+        if (source.IsShortcut)
+            request = request with { AbilityId = source.AbilityId, ToolAction = source.AbilityId == null };
+        else if (source.RuntimeSlot != null)
             request = request with { AbilityId = source.Entity!.GetAbility(0).AbilityId };
         else if (source.SlotKey != null && source.Entity!.AbilityCount > 1)
         {

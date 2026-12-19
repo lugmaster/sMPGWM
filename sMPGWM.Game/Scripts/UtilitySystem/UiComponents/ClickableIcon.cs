@@ -24,6 +24,7 @@ public partial class ClickableIcon : Button
     private Texture2D? _iconTexture;
     private IconSize _iconSize = IconSize.Medium;
     private IconDisplayData _display = new();
+    internal IconDisplayData Display => _display;
     private InventoryTooltip _tooltip;
 
     public void SetDisplay(Texture2D? texture, IconDisplayData display)
