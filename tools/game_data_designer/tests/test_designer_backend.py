@@ -27,8 +27,25 @@ class DesignerBackendTests(StoreTest):
         self.assertIn("document:worlds/universe.yml", records)
         self.assertIn("document:trading_policy.yml", records)
         for relation in snapshot["references"]:
+            target = records[relation["target_id"]]
+            key = target["value"][relation["target_field"]] if "target_field" in relation else target["key"]
             self.assertEqual(at_pointer(records[relation["source_id"]]["value"], relation["pointer"]),
-                             records[relation["target_id"]]["key"])
+                             key)
+
+    def test_asteroid_generation_and_field_edits_export_together(self):
+        snapshot = self.store.snapshot()
+        generation = self.record(snapshot, 'settings', 'Generation')
+        field = self.record(snapshot, 'asteroid_fields', 'in_system')
+        self.assertEqual(generation['pointer'], ['Generation'])
+        self.assertEqual(generation['document'], field['document'])
+        generation['value']['Layers'] = 1
+        field['value']['Coverage'] = 0.05
+        result = self.commit(snapshot, [generation, field])
+        path = self.exports / result['export']['directory'] / field['document']
+        exported = parse_yaml(path.read_bytes())
+        self.assertEqual(exported['Generation'], generation['value'])
+        self.assertEqual(exported['Fields'], self.store.get_document(field['document'])['Fields'])
+        self.assertEqual(at_pointer(exported, field['pointer']), field['value'])
 
     def test_enemy_creation_rejects_stale_drafts_and_exports_new_references(self):
         snapshot = self.store.snapshot()
@@ -252,7 +269,7 @@ class DesignerBackendTests(StoreTest):
 
         second["value"]["Health"] = 190
         result = self.commit(snapshot, [first, second])
-        self.assertEqual(result["export"]["version"], "4.1")
+        self.assertEqual(result["export"]["version"], "5.1")
         self.assertEqual(result["revision"], snapshot["revision"] + 1)
         ships = self.store.get_document("ship_definitions.yml")["Ships"]
         self.assertEqual([ship["Health"] for ship in ships[:2]], [180, 190])
@@ -300,7 +317,7 @@ class DesignerBackendTests(StoreTest):
         self.store.close()
         self.store = Store(self.database, SEED, self.exports)
         self.assertEqual(self.store.get_document("ship_definitions.yml")["Ships"][0]["Health"], 180)
-        self.assertEqual(self.store.status()["last_export"], "4.1")
+        self.assertEqual(self.store.status()["last_export"], "5.1")
         self.assertEqual(self.store.snapshot()["revision"], snapshot["revision"] + 1)
 
     def test_restore_keeps_history_and_next_export_advances(self):
@@ -310,34 +327,34 @@ class DesignerBackendTests(StoreTest):
         ship["value"]["Health"] = 180
         self.commit(snapshot, [ship])
         current = self.store.snapshot()
-        restored = self.store.restore("game_data_v4.1", current["database_id"], current["revision"])
+        restored = self.store.restore("game_data_v5.1", current["database_id"], current["revision"])
         self.assertEqual(restored["revision"], current["revision"] + 1)
         self.assertEqual(self.store.get_document("ship_definitions.yml")["Ships"][0]["Health"], 150)
         self.assertEqual(len(self.store.list_exports()), 2)
         result = self.store.export()
-        self.assertEqual(result["version"], "4.3")
-        for source in (self.exports / "game_data_v4.1").rglob('*.yml'):
-            self.assertEqual(source.read_bytes().replace(b'Version: "4.1"', b'Version: "4.3"'), (self.exports / "game_data_v4.3" / source.relative_to(self.exports / "game_data_v4.1")).read_bytes())
+        self.assertEqual(result["version"], "5.3")
+        for source in (self.exports / "game_data_v5.1").rglob('*.yml'):
+            self.assertEqual(source.read_bytes().replace(b'Version: "5.1"', b'Version: "5.3"'), (self.exports / "game_data_v5.3" / source.relative_to(self.exports / "game_data_v5.1")).read_bytes())
         with self.assertRaises(DesignerError):
             self.commit(current, [ship])
 
     def test_restore_unverified_export_validates_data_and_advances_version_floor(self):
         self.store.export()
-        shutil.copytree(self.exports / "game_data_v4.1", self.exports / "game_data_v4.20")
+        shutil.copytree(self.exports / "game_data_v5.1", self.exports / "game_data_v5.20")
         snapshot = self.store.snapshot()
         options = self.store.restore_options()
-        self.assertEqual(options[0]["version"], "4.20")
+        self.assertEqual(options[0]["version"], "5.20")
         self.assertFalse(options[0]["verified_history"])
-        path = self.exports / "game_data_v4.20" / "ship_definitions.yml"
+        path = self.exports / "game_data_v5.20" / "ship_definitions.yml"
         original = path.read_bytes()
         path.write_text("Ships: []", encoding="utf-8")
-        for directory in ("game_data_v4.20", "../game_data_v4.1"):
+        for directory in ("game_data_v5.20", "../game_data_v5.1"):
             with self.subTest(directory=directory), self.assertRaises(DesignerError):
                 self.store.restore(directory, snapshot["database_id"], snapshot["revision"])
         self.assertEqual(self.store.snapshot()["revision"], snapshot["revision"])
         path.write_bytes(original)
-        self.store.restore("game_data_v4.20", snapshot["database_id"], snapshot["revision"])
-        self.assertEqual(self.store.export()["version"], "4.21")
+        self.store.restore("game_data_v5.20", snapshot["database_id"], snapshot["revision"])
+        self.assertEqual(self.store.export()["version"], "5.21")
 
     def test_singleton_settings_can_be_drafted_and_validation_is_read_only(self):
         snapshot = self.store.snapshot()

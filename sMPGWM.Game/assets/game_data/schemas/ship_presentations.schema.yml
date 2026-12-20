@@ -9,7 +9,7 @@ required:
 properties:
   Version:
     type: string
-    pattern: ^4\.[0-9]+(?![\s\S])
+    pattern: ^5\.[0-9]+(?![\s\S])
   ShipPresentations:
     type: array
     items:
@@ -107,7 +107,7 @@ properties:
               maximum: 3.4028234663852886e+38
   SchemaVersion:
     type: string
-    const: '4.0'
+    const: '5.0'
 definitions:
   lateralThrusters:
     description: Order spans left to right. North fires when strafing right and South when strafing left. When turning without strafing or reversing, the north yaw jet fires for left turns and the south yaw jet for right turns.
@@ -134,4 +134,4 @@ definitions:
   id:
     type: string
     pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
-Version: '4.0'
+Version: '5.0'

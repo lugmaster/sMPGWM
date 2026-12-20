@@ -16,6 +16,47 @@ def field(container, pointer):
     return container.locator("[data-path='" + json.dumps(pointer, separators=(',', ':')) + "']")
 
 
+def check_world_forms(page):
+    select = page.locator('#entity-select')
+    board = page.locator('#board')
+    select.select_option('worlds/asteroids/asteroid_fields.yml')
+    layers = field(board, ['Generation', 'Layers'])
+    original = layers.input_value()
+    layers.fill('3')
+    expect(page.locator('#commit')).to_be_disabled()
+    layers.fill('1' if original == '2' else '2')
+    expect(page.locator('#commit')).to_be_enabled()
+    layers.fill(original)
+    expect(page.locator('#draft-count')).to_have_text('0')
+
+    resources = page.request.get('/records?document=items/resources.yml').json()
+    options = [f"{record['value']['DisplayName']} ({record['key']})" for record in resources]
+    select.select_option('worlds/asteroids/asteroid_types.yml')
+    plain = board.get_by_role('article', name='asteroid_types: Plain Asteroid', exact=True)
+    expect(plain.locator('.schema-form')).to_have_attribute('data-valid', 'true')
+    expect(plain.locator('.schema-null-value')).to_have_text('null')
+    expect(field(plain, ['Types', 0, 'ResourceAmount', 'Min'])).not_to_be_editable()
+    picker = field(board, ['Types', 1, 'ResourceItemId'])
+    expect(picker.locator('option:enabled')).to_have_text(options)
+
+    plain.get_by_role('button', name='Create from this entry').click()
+    create = page.locator('#create-form')
+    identifier = field(create, ['Types', 0, 'Id'])
+    identifier.fill('custom_ore')
+    identifier.blur()
+    field(create, ['Types', 0, 'ResourceItemId']).select_option(label=options[0])
+    expect(page.locator('#create-submit')).to_be_enabled()
+    identifier.fill('plain')
+    identifier.blur()
+    expect(create.locator('.schema-null-value')).to_have_text('null')
+    expect(create.locator('.schema-form')).to_have_attribute('data-valid', 'true')
+    page.keyboard.press('Escape')
+
+    select.select_option('worlds/celestial_resources.yml')
+    picker = field(board, ['Celestials', 0, 'Resources', 0])
+    expect(picker.locator('option:enabled')).to_have_text(options)
+
+
 def check_expanded_editor(page):
     page.locator('#entity-select').select_option('enemies.yml')
     page.locator('#zoom-out').click()
@@ -103,7 +144,7 @@ def check_draft_workflow(page):
     expect(page.locator('#entity-select')).to_be_enabled()
     assert page.request.post('/exports', data={}).status == 201
     page.locator('#refresh').click()
-    expect(page.locator('#version-label')).to_contain_text('v4.1')
+    expect(page.locator('#version-label')).to_contain_text('v5.1')
     snapshot = page.request.get('/designer/snapshot').json()
     ship_count = sum(record['kind'] == 'ships' for record in snapshot['records'])
     expect(page.locator('.graph-node')).to_have_count(ship_count)
@@ -134,7 +175,7 @@ def check_draft_workflow(page):
     expect(page.locator('.graph-node')).to_have_count(ship_count + 1)
     expect(page.locator('#draft-count')).to_have_text('1')
     page.locator('#commit').click()
-    expect(page.locator('#version-label')).to_contain_text('v4.2')
+    expect(page.locator('#version-label')).to_contain_text('v5.2')
     expect(page.locator('#draft-count')).to_have_text('0')
 
     page.locator('#entity-select').select_option('crafting/crafting_recipe_definitions.yml')
@@ -170,10 +211,10 @@ def check_draft_workflow(page):
     expect(page.locator('.draft-comparison')).to_have_count(1)
     page.get_by_role('button', name='Keep my draft', exact=True).click()
     page.get_by_role('button', name='Commit all drafts', exact=True).click()
-    expect(page.locator('#version-label')).to_contain_text('v4.3')
+    expect(page.locator('#version-label')).to_contain_text('v5.3')
 
     page.locator('#restore-open').click()
-    page.locator('#restore-version').select_option('game_data_v4.1')
+    page.locator('#restore-version').select_option('game_data_v5.1')
     page.locator('#restore-confirm').check()
     page.locator('#restore-submit').click()
     expect(page.locator('#restore-dialog')).not_to_be_visible()
@@ -182,8 +223,9 @@ def check_draft_workflow(page):
     expect(page.locator('.graph-node')).to_have_count(ship_count)
     expect(health).to_have_value('150')
     exports = page.request.get('/exports').json()
-    assert [item['version'] for item in exports] == ['4.1', '4.2', '4.3']
+    assert [item['version'] for item in exports] == ['5.1', '5.2', '5.3']
     check_expanded_editor(page)
+    check_world_forms(page)
 
 
 def run():

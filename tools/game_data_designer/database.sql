@@ -23,14 +23,14 @@ CREATE TABLE IF NOT EXISTS entity_references (
     document TEXT NOT NULL REFERENCES files(path),
     pointer TEXT NOT NULL CHECK (json_valid(pointer)),
     target_id INTEGER NOT NULL REFERENCES entities(id) ON DELETE RESTRICT,
-    PRIMARY KEY (document, pointer)
+    PRIMARY KEY (document, pointer, target_id)
 ) STRICT;
 
 CREATE INDEX IF NOT EXISTS references_target ON entity_references(target_id);
 
 CREATE TABLE IF NOT EXISTS exports (
     id INTEGER PRIMARY KEY,
-    major INTEGER NOT NULL CHECK (major = 4),
+    major INTEGER NOT NULL CHECK (major = 5),
     minor INTEGER NOT NULL CHECK (minor >= 0),
     state TEXT NOT NULL CHECK (state IN ('pending', 'complete')),
     directory TEXT NOT NULL UNIQUE,

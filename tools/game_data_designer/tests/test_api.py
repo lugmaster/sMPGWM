@@ -43,13 +43,13 @@ class ApiTests(DatabaseTest):
 
         first = self.client.post("/exports", json={})
         self.assertEqual(first.status_code, 201, first.text)
-        self.assertEqual(first.json()["version"], "4.1")
-        output = self.exports / "game_data_v4.1"
+        self.assertEqual(first.json()["version"], "5.1")
+        output = self.exports / "game_data_v5.1"
         source_files = sorted((SEED / 'entities').rglob("*.yml"))
         self.assertEqual(len(list(output.rglob("*.yml"))), len(source_files))
         for source in source_files:
             self.assertEqual(parse_yaml((output / source.relative_to(SEED / 'entities')).read_bytes()),
-                             {**parse_yaml(source.read_bytes()), 'Version': '4.1'}, source)
+                             {**parse_yaml(source.read_bytes()), 'Version': '5.1'}, source)
 
     def test_invalid_export_and_record_requests_leave_state_unchanged(self):
         self.assertEqual(self.client.post("/exports", json={"extra": True}).status_code, 422)

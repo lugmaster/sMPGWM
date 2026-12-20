@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
 from .catalog import (
+    celestial_types,
     describe_collections,
     describe_entities,
     describe_references,
@@ -23,9 +24,10 @@ from .yaml_io import at_pointer, encode, parse_yaml, render_yaml, schema_valid, 
 
 
 class Store:
-    DATABASE_FORMAT = "7"
-    EXPORT_MAJOR = 4
+    DATABASE_FORMAT = "8"
+    EXPORT_MAJOR = 5
     EXPORT_DIRECTORY = re.compile(rf"game_data_v{EXPORT_MAJOR}\.([0-9]+)")
+    COLLECTION_DOCUMENTS = frozenset(collection.document for collection in describe_collections())
 
     def __init__(self, database_path, seed_path, export_path):
         self.database_path = Path(database_path)
@@ -160,10 +162,8 @@ class Store:
             "value": at_pointer(documents[row["document"]], pointer),
         }
 
-    def _reindex(self, documents, renamed_id=None, new_key=None, renames=None):
+    def _reindex(self, documents, renames=None):
         self._db.execute("DELETE FROM entity_references")
-        if renamed_id is not None:
-            renames = {renamed_id: new_key}
         if renames:
             for record_id in renames:
                 self._db.execute("UPDATE entities SET key = ? WHERE id = ?", ('@rename-' + uuid.uuid4().hex, record_id))
@@ -188,18 +188,21 @@ class Store:
         for key, record_id in existing.items():
             if key not in current:
                 self._db.execute("DELETE FROM entities WHERE id = ?", (record_id,))
+        types = celestial_types(documents)
         for reference in describe_references(documents):
-            target_id = current.get((reference.target_kind, reference.target_key))
-            if target_id is None:
-                raise DesignerError(f"{reference.document}: unknown {reference.target_kind} reference {reference.target_key}", 422)
-            self._db.execute("INSERT INTO entity_references VALUES (?, ?, ?)",
-                             (reference.document, encode(reference.pointer), target_id))
+            if reference.target_kind == 'celestial_types':
+                targets = (current['celestials', key] for key in types[reference.target_key])
+            else:
+                targets = (current[reference.target_kind, reference.target_key],)
+            for target_id in targets:
+                self._db.execute("INSERT INTO entity_references VALUES (?, ?, ?)",
+                                 (reference.document, encode(reference.pointer), target_id))
 
-    def _apply(self, documents, renamed_id=None, new_key=None, renames=None):
+    def _apply(self, documents, renames=None):
         self._validate(documents, self._documents(is_schema=True))
         for name, value in documents.items():
             self._db.execute("UPDATE files SET body_json = ? WHERE path = ? AND is_schema = 0", (encode(value), name))
-        self._reindex(documents, renamed_id, new_key, renames)
+        self._reindex(documents, renames)
 
     def _identity(self):
         values = dict(self._db.execute("SELECT key, value FROM metadata WHERE key IN ('database_id', 'revision')"))
@@ -289,28 +292,13 @@ class Store:
         with self._lock, self._transaction():
             self._assert_writable()
             row = self._entity(record_id)
-            documents = self._documents()
-            pointer = json.loads(row["pointer"])
-            if not isinstance(value, dict) or not self._valid_key(value.get(row["key_field"])):
-                raise DesignerError(f"Record requires a valid {row['key_field']}", 422)
-            new_key = value[row["key_field"]]
-            rename = new_key != row["key"]
-            if rename:
+            new_key = value.get(row["key_field"]) if isinstance(value, dict) else None
+            if self._valid_key(new_key) and new_key != row["key"]:
                 duplicate = self._db.execute("SELECT id FROM entities WHERE kind = ? AND key = ?", (row["kind"], new_key)).fetchone()
                 if duplicate:
                     raise DesignerError(f"Duplicate {row['kind']} identifier: {new_key}", 409)
-            if pointer:
-                set_pointer(documents[row["document"]], pointer, copy.deepcopy(value))
-            else:
-                documents[row["document"]] = copy.deepcopy(value)
-            errors = schema_errors(documents[row["document"]], json.loads(self._file(row["document"])["schema_json"]), row["document"])
-            if errors:
-                raise DesignerError("\n".join(errors[:30]), 422)
-            if rename:
-                for reference in describe_references(documents):
-                    if reference.target_kind == row["kind"] and reference.target_key == row["key"]:
-                        set_pointer(documents[reference.document], reference.pointer, new_key)
-            self._apply(documents, record_id if rename else None, new_key)
+            documents, renames = self._draft_documents([{"id": record_id, "value": value}])
+            self._apply(documents, renames)
             self._bump_revision()
             return self._record(self._entity(record_id), documents)
 
@@ -321,7 +309,11 @@ class Store:
             pointer = json.loads(row["pointer"])
             if not pointer or not isinstance(pointer[-1], int):
                 raise DesignerError("This record is part of the document structure and cannot be deleted", 409)
-            usages = list(self._db.execute("SELECT document, pointer FROM entity_references WHERE target_id = ?", (record_id,)))
+            usages = self._db.execute("""
+                SELECT document, pointer FROM entity_references AS r WHERE target_id = ?
+                AND NOT EXISTS (SELECT 1 FROM entity_references AS other
+                    WHERE other.document = r.document AND other.pointer = r.pointer AND other.target_id != r.target_id)
+            """, (record_id,))
             external_usages = [usage for usage in usages if usage["document"] != row["document"] or json.loads(usage["pointer"])[:len(pointer)] != pointer]
             if external_usages:
                 raise DesignerError(f"Record is still referenced by {external_usages[0]['document']}; remove or replace its references first", 409)
@@ -335,10 +327,12 @@ class Store:
             return [self._export_result(row) for row in self._db.execute("SELECT * FROM exports WHERE state = 'complete' ORDER BY id")]
 
     @staticmethod
-    def _settings_pointer(document, has_records):
+    def _settings_pointer(document):
         if document == 'sound_effects.yml':
             return ['ShipSounds']
-        return None if has_records else []
+        if document == 'worlds/asteroids/asteroid_fields.yml':
+            return ['Generation']
+        return None if document in Store.COLLECTION_DOCUMENTS else []
 
     def snapshot(self):
         with self._lock, self._transaction():
@@ -348,7 +342,7 @@ class Store:
             for record in records:
                 by_document.setdefault(record["document"], []).append(record)
             for path, value in documents.items():
-                pointer = self._settings_pointer(path, path in by_document)
+                pointer = self._settings_pointer(path)
                 if pointer is not None:
                     record = {"id": "document:" + path, "kind": "settings", "key": pointer[-1] if pointer else path,
                               "document": path, "pointer": pointer, "key_field": None, "value": at_pointer(value, pointer)}
@@ -362,8 +356,11 @@ class Store:
                     continue
                 owner = max(owners, key=lambda record: len(record["pointer"]))
                 relative = pointer[len(owner["pointer"]):]
-                references.append({"source_id": owner["id"], "target_id": row["target_id"],
-                                   "pointer": relative, "label": "/".join(str(part) for part in relative)})
+                link = {"source_id": owner["id"], "target_id": row["target_id"],
+                        "pointer": relative, "label": "/".join(str(part) for part in relative)}
+                if pointer[0] == "RequiredPlanets" or pointer[-1] == "GameType":
+                    link["target_field"] = "GameType"
+                references.append(link)
             metadata = []
             collections = describe_collections(documents)
             for row in self._db.execute("SELECT path, schema_json FROM files WHERE is_schema = 0 ORDER BY path"):
@@ -405,8 +402,7 @@ class Store:
             if isinstance(record_id, str) and record_id.startswith("document:"):
                 document = record_id[len("document:"):]
                 self._file(document, editable=True)
-                has_records = self._db.execute("SELECT 1 FROM entities WHERE document = ?", (document,)).fetchone()
-                pointer = self._settings_pointer(document, has_records)
+                pointer = self._settings_pointer(document)
                 if pointer is None:
                     raise DesignerError("Use the record IDs for this document", 422)
             else:
@@ -425,6 +421,7 @@ class Store:
                 if selected_document == document and (pointer[:len(selected_pointer)] == selected_pointer or selected_pointer[:len(pointer)] == pointer):
                     raise DesignerError("A document and its nested entries cannot be committed together; keep only one draft for the overlapping data", 422)
             selections.append((document, pointer, draft["value"]))
+        original_celestials = documents.get('worlds/celestial_definitions.yml', {}).get('Celestials', []).copy()
         for document, pointer, value in selections:
             if pointer:
                 set_pointer(documents[document], pointer, copy.deepcopy(value))
@@ -434,12 +431,23 @@ class Store:
             errors = schema_errors(documents[document], json.loads(self._file(document)["schema_json"]), document)
             if errors:
                 raise DesignerError("\n".join(errors[:30]), 422)
+        # A GameType belongs to all definitions sharing it. Splitting a group leaves its references in place.
+        if original_celestials:
+            replacements = {}
+            for old, new in zip(original_celestials, documents['worlds/celestial_definitions.yml']['Celestials']):
+                replacements.setdefault(old['GameType'], set()).add(new['GameType'])
+            for old, values in replacements.items():
+                if len(values) == 1 and old not in values:
+                    reference_renames['celestial_types', old] = next(iter(values))
         if reference_renames:
             for reference in describe_references(documents):
                 replacement = reference_renames.get((reference.target_kind, reference.target_key))
                 if replacement is not None:
                     set_pointer(documents[reference.document], reference.pointer, replacement)
-        self._validate(documents, self._documents(is_schema=True))
+                    if reference.document == 'worlds/celestial_resources.yml' and reference.target_kind == 'celestial_types':
+                        record = self._db.execute("SELECT id FROM entities WHERE document = ? AND pointer = ?",
+                                                  (reference.document, encode(reference.pointer[:-1]))).fetchone()
+                        renames[record["id"]] = replacement
         return documents, renames
 
     def commit_drafts(self, database_id, revision, drafts):
@@ -447,6 +455,7 @@ class Store:
             with self._transaction():
                 self._check_revision(database_id, revision)
                 documents, renames = self._draft_documents(drafts)
+                self._validate(documents, self._documents(is_schema=True))
                 files = self._export_files(documents)
                 export_id = self._reserve_export(files)
                 self._db.execute("INSERT INTO export_changes VALUES (?, ?, ?, ?)",

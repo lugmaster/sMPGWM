@@ -18,7 +18,7 @@ If a Compose provider is already available, the equivalent command is:
 podman compose -f tools/game_data_designer/compose.yml up --build -d --wait
 ```
 
-The build installs the Python dependencies inside the image. Startup creates the SQLite database and imports current YAML from `sMPGWM.Game/assets/game_data/entities` and `schemas` only when the database is empty. Each entity document must have its mapped schema. YAML outside these directories is rejected. All imported schemas must declare `Version: "4.0"` and conform to JSON Schema draft-07. Restarting or rebuilding preserves existing edits and export versions.
+The build installs the Python dependencies inside the image. Startup creates the SQLite database and imports current YAML from `sMPGWM.Game/assets/game_data/entities` and `schemas` only when the database is empty. Each entity document must have its mapped schema. YAML outside these directories is rejected. All imported schemas must declare `Version: "5.0"` and conform to JSON Schema draft-07. Restarting or rebuilding preserves existing edits and export versions.
 
 Open the designer at **http://127.0.0.1:8766/**. Interactive REST documentation remains at **http://127.0.0.1:8766/docs**. Both are bound to the local machine. Frontend assets and the schema validator are bundled locally; the browser needs no CDN or internet access.
 
@@ -44,11 +44,19 @@ Energy scenarios estimate all equipped weapons firing at their sustained rate or
 
 ## Configure mass classes
 
-Open `mass_classes` to edit the ordered list. Give each entry a unique `Id`. Start the first `MinMass` at zero and increase it for every subsequent entry. The game adds the ship’s mass and all equipped items, then selects the last class whose `MinMass` is at or below that total. The bundled fighter starts at 458 with the starter loadout. It enters `medium` at exactly 500.
+Open `mass_classes` to edit the ordered list. Give each entry a unique `Id`. Start the first `MinMass` at zero and increase it for every subsequent entry. The game adds the ship’s mass and all equipped items, then selects the last class whose `MinMass` is at or below that total. The bundled fighter starts at 453 with the starter loadout. It enters `medium` at exactly 500.
 
 Set each factor above zero and at most one. `RotationFactor` scales turning speed. `AccelerationFactor` scales normal and afterburner acceleration. `BrakingFactor` scales the full braking rate, including speed-dependent drag. Both top speeds stay unchanged.
 
 The **Movement** table shows the active class, the next threshold, and the effective values after applying class factors. The braking example uses the normal top speed. **Resolved stats** shows the values before class factors.
+
+## Configure world resources
+
+Open `worlds/asteroids/asteroid_fields` to edit the shared **Generation** settings alongside `in_system` and `open_space`. Each field needs distinct families including `plain`. Set the open-space extent scale above the in-system value. In `worlds/asteroids/asteroid_types`, the plain asteroid has a fixed null resource and zero resource amount. Choose a resource from `items/resources` for every other type.
+
+Define `GameType` on each entry in `worlds/celestial_definitions`. Multiple definitions can share a type. In `worlds/celestial_resources`, each type can have one optional list of resources. The picker lists each type once and the graph links to every matching definition. Renaming a type on all its definitions in one commit updates the resource list and required planets. Changing only some definitions leaves the original type's references in place.
+
+In `worlds/universe`, each `RequiredPlanets` choice needs a guaranteed system and an eligible planet that fits that system in every universe size.
 
 ## Configure ship and station presentations
 
@@ -218,9 +226,9 @@ Commit publishes a complete export before atomically applying its candidate data
 
 ## Restore a fallback
 
-Choose **Restore export**, select a `game_data_v4.<minor>` folder, and confirm replacement of the currently saved data. Restore validates the complete file set, current schemas, identifiers, and references before making changes. Known exports are also checked against their recorded hashes. Invalid or incomplete folders leave the database untouched.
+Choose **Restore export**, select a `game_data_v5.<minor>` folder, and confirm replacement of the currently saved data. Restore validates the complete file set, current schemas, identifiers, and references before making changes. Known exports are also checked against their recorded hashes. Invalid or incomplete folders leave the database untouched.
 
-Restore replaces authored data and advances the dataset revision. It does not create an export or rewind export history. For example, restoring `4.1` after exporting `4.2` means the next commit exports `4.3`. Browser drafts remain local. Refresh afterward to load restored entries and resolve any conflicts. Export folders must use the current schema format.
+Restore replaces authored data and advances the dataset revision. It does not create an export or rewind export history. For example, restoring `5.1` after exporting `5.2` means the next commit exports `5.3`. Browser drafts remain local. Refresh afterward to load restored entries and resolve any conflicts. Export folders must use the current schema format.
 
 To use a copied backup, place its complete version folder under `tools/game_data_designer/exports`. It appears in the restore picker even if this database has no export-history record for it. Restoring a copied higher version establishes a version floor so subsequent exports advance beyond it. This restores game data, not the database's internal record IDs or local browser drafts.
 
@@ -228,15 +236,17 @@ To use a copied backup, place its complete version folder under `tools/game_data
 
 | Location | Purpose |
 | --- | --- |
-| Podman named volume `designer-data-v7` (prefixed by the Compose project) | SQLite database at `/data/designer.sqlite3` with format marker `7` |
+| Podman named volume `designer-data-v8` (prefixed by the Compose project) | SQLite database at `/data/designer.sqlite3` with format marker `8` |
 | `sMPGWM.Game/assets/game_data` → `/seed` | Read-only initial import source |
 | `tools/game_data_designer/exports` → `/exports` | Exported version folders available on Windows |
 
 The database stores editable documents, indexed records and references, imported schemas, and original source bytes. Imported schemas are enforced by a SQLite `CHECK` calling the registered Python JSON Schema validator. Foreign keys and unique indices protect the reference index. Use the REST API for writes so document updates and reference index updates remain one transaction.
 
-Validation covers the imported version 4 schemas, duplicate identifiers, and known references. Integer fields reject fractional, string, and boolean values. Numeric values must be finite. The same schema validator protects API writes and SQLite document constraints. Validation also checks ability dependencies and targeting, runtime slots, mass class thresholds at movement precision, equipment category/tier requirements, unique quality slot tiers, total slot capacity, ingredient modifier operations, and modifier tier coverage.
+Validation covers the imported version 5 schemas, duplicate identifiers, and known references. Integer fields reject fractional, string, and boolean values. Numeric values must be finite. The same schema validator protects API writes and SQLite document constraints. Validation also checks ability dependencies and targeting, runtime slots, mass class thresholds at movement precision, equipment category/tier requirements, unique quality slot tiers, total slot capacity, ingredient modifier operations, and modifier tier coverage.
 
-Authoring database format 7 uses a fresh volume seeded from the current bundled YAML and schemas. Earlier volumes stay untouched. Edits and browser drafts remain tied to their original database. A fresh database reserves existing `game_data_v4.<minor>` folder numbers so the first export uses the next available revision after the highest existing one.
+The designer checks crafting outputs and ingredients, starting cargo duplicates and capacity, equipment stacking, station loadout IDs, trading rates and provided ship polygons. Starting inventories can hold up to 4,096 stacks and must list each item ID once. Keep the `basic`, `advanced` and `superior` station loadouts. Set the trader buy rate at or below the sell rate.
+
+Authoring database format 8 uses a fresh volume seeded from the current bundled YAML and schemas. Earlier volumes stay untouched. Edits and browser drafts remain tied to their original database. A fresh database reserves existing `game_data_v5.<minor>` folder numbers so the first export uses the next available revision after the highest existing one.
 
 ## REST operations
 
@@ -277,7 +287,7 @@ Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:8766/exports' `
     -ContentType 'application/json' -Body '{}'
 ```
 
-With an empty export directory, exports start at `game_data_v4.1` and increment the minor revision. Each exported document's `Version` matches its export revision. `SchemaVersion` must remain `"4.0"`. Older document formats and authoring databases are rejected. Regenerate development data instead of migrating it.
+With an empty export directory, exports start at `game_data_v5.1` and increment the minor revision. Each exported document's `Version` matches its export revision. `SchemaVersion` must remain `"5.0"`. Older document formats and authoring databases are rejected. Regenerate development data instead of migrating it.
 
 Only entities are exported. Copy them into `assets/game_data/entities`. Schemas live in the mirrored `assets/game_data/schemas` tree and must be maintained manually alongside database constraints. Exports serialize YAML; comments and original formatting are not preserved. Recreate development databases when adopting this format; no migration is provided.
 

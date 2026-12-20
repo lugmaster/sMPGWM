@@ -79,9 +79,9 @@ public sealed class UniverseSizeCatalogTests
         var document = (JObject)YamlParser.ParseToken(ReadFile("celestial_definitions.yml"), "celestials").Value!;
         var universe = ReadFile("universe.yml");
         var version = document["Version"]!;
-        document["Version"] = 4;
+        document["Version"] = 5;
         Assert.Throws<ArgumentException>(() => UniverseSizeCatalog.Parse(universe, document.ToString(), "small"), "Numeric version");
-        document["Version"] = "3.8";
+        document["Version"] = "4.0";
         Assert.Throws<ArgumentException>(() => UniverseSizeCatalog.Parse(universe, document.ToString(), "small"), "Wrong major version");
         document["Version"] = version;
         document["Celestials"] = new JArray();
@@ -93,9 +93,9 @@ public sealed class UniverseSizeCatalogTests
     {
         var universe = ReadFile("universe.yml");
         var document = (JObject)YamlParser.ParseToken(ReadFile("celestial_definitions.yml"), "celestials").Value!;
-        document["Version"] = "4.0";
+        document["Version"] = "5.0";
         var original = UniverseSizeCatalog.Parse(universe, document.ToString(), "small");
-        document["Version"] = "4.99";
+        document["Version"] = "5.99";
         var changed = UniverseSizeCatalog.Parse(universe, document.ToString(), "small");
         var first = UniverseGenerator.Generate(original);
         var second = UniverseGenerator.Generate(changed);

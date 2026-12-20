@@ -57,7 +57,7 @@ _COLLECTIONS = tuple(
     Collection('loadouts/starting_inventories.yml', ('StartingInventories',), 'inventories', 'Id'),
     Collection('loadouts/station_loadout.yml', ('StationLoadouts',), 'station_loadouts', 'Id'),
     Collection('worlds/celestial_definitions.yml', ('Celestials',), 'celestials', 'Id'),
-    Collection('worlds/celestial_resources.yml', ('Celestials',), 'celestial_types', 'GameType'),
+    Collection('worlds/celestial_resources.yml', ('Celestials',), 'celestial_resources', 'GameType'),
     Collection('worlds/asteroids/asteroid_types.yml', ('Types',), 'asteroid_types', 'Id'),
     Collection('worlds/asteroids/asteroid_fields.yml', ('Fields',), 'asteroid_fields', 'Id'),
     Collection('worlds/asteroids/asteroid_families.yml', ('Images',), 'asteroid_images', 'Id'),
@@ -180,6 +180,27 @@ def ingredient_quality_kinds(documents: dict) -> dict[str, str]:
     return kinds
 
 
+def celestial_types(documents: dict) -> dict[str, list[str]]:
+    types = {}
+    for row in documents.get('worlds/celestial_definitions.yml', {}).get('Celestials', []):
+        types.setdefault(row['GameType'], []).append(row['Id'])
+    return types
+
+
+def eligible_planet_types(documents: dict, system_size: str) -> set[str]:
+    sizes = ('small', 'medium', 'large')
+    candidates = set(sizes[:sizes.index(system_size) + 1])
+    definitions = documents.get('worlds/celestial_definitions.yml', {}).get('Celestials', [])
+    eligible = {row['GameType'] for row in definitions if 'planets' in row['Roles']}
+    for profile in documents['worlds/universe.yml']['Sizes'].values():
+        if not profile['Systems'][system_size][0]:
+            return set()
+        allowed = candidates.intersection(profile['AllowedPlanetSizes'])
+        eligible.intersection_update(row['GameType'] for row in definitions
+                                     if 'planets' in row['Roles'] and not allowed.isdisjoint(row['Sizes']))
+    return eligible
+
+
 def describe_references(documents: dict) -> list[Reference]:
     references = []
 
@@ -220,10 +241,8 @@ def describe_references(documents: dict) -> list[Reference]:
             }, {})
         elif document == 'worlds/asteroids/asteroid_families.yml':
             walk(document, contents, (), {'TypeId': 'asteroid_types', 'Image': 'asteroid_images'}, {})
-        elif document == 'worlds/celestial_definitions.yml':
-            walk(document, contents, (), {'GameType': 'celestial_types'}, {})
         elif document == 'worlds/celestial_resources.yml':
-            walk(document, contents, (), {}, {'Resources': 'items'})
+            walk(document, contents, (), {'GameType': 'celestial_types'}, {'Resources': 'items'})
         elif document == 'worlds/universe.yml':
             for size, game_type in contents['RequiredPlanets'].items():
                 add(document, ('RequiredPlanets', size), 'celestial_types', game_type)

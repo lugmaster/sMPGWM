@@ -8,10 +8,10 @@ required:
 properties:
   Version:
     type: string
-    pattern: ^4\.[0-9]+(?![\s\S])
+    pattern: ^5\.[0-9]+(?![\s\S])
   SchemaVersion:
     type: string
-    const: '4.0'
+    const: '5.0'
   MassClasses:
     type: array
     minItems: 1
@@ -39,4 +39,4 @@ properties:
           maximum: 1
         AccelerationFactor: *factor
         BrakingFactor: *factor
-Version: '4.0'
+Version: '5.0'

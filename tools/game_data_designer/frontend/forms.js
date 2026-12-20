@@ -216,7 +216,7 @@ export function createForm(container, {
 
     function renderValue(wrapper, resolved, path, label) {
         const current = get(data, path);
-        if (nullableSwitch(wrapper, resolved, current, path)) {
+        if (resolved.type === 'null' || nullableSwitch(wrapper, resolved, current, path)) {
             if (path.at(-2) !== 'RuntimeIds') wrapper.append(element('span', 'schema-null-value', 'null'));
             return;
         }
@@ -290,6 +290,14 @@ export function createForm(container, {
             if (resolved.minLength !== undefined) control.minLength = resolved.minLength;
             if (resolved.maxLength !== undefined) control.maxLength = resolved.maxLength;
             control.addEventListener('input', () => assign(path, control.value));
+            if (pathPrefix[0] === 'Types' && path[0] === 'Id' && schema.properties?.ResourceItemId) {
+                control.addEventListener('change', () => {
+                    const {ResourceItemId, ResourceAmount} = effectiveSchema(schema, data, rootSchema).properties;
+                    if ((ResourceItemId.type === 'null') === (data.ResourceItemId === null)) return;
+                    if (ResourceAmount.const) data.ResourceAmount = copy(ResourceAmount.const);
+                    assign(['ResourceItemId'], defaultValue(ResourceItemId, rootSchema), true);
+                });
+            }
         }
         register(control, path);
         control.addEventListener('blur', () => updateValidation(true));
@@ -313,7 +321,8 @@ export function createForm(container, {
         for (const key of Object.keys(current)) if (!names.includes(key)) names.push(key);
         for (const key of names) {
             if (hideMagazine && magazineFields.includes(key)) continue;
-            const field = properties[key] ?? (typeof resolved.additionalProperties === 'object' ? resolved.additionalProperties : {});
+            const field = resolved.const && Object.hasOwn(resolved.const, key) ? {const: resolved.const[key]}
+                : properties[key] ?? (typeof resolved.additionalProperties === 'object' ? resolved.additionalProperties : {});
             renderNode(body, field, path.concat(key), key, required.has(key), !required.has(key));
         }
         const missing = Object.keys(properties).filter(key => !Object.hasOwn(current, key) && !required.has(key)

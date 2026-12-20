@@ -1,5 +1,5 @@
-Version: "4.0"
-SchemaVersion: "4.0"
+Version: "5.0"
+SchemaVersion: "5.0"
 ShardDefinitions:
 - Id: pale_cyan_shard
   DisplayName: Pale-Cyan Shard

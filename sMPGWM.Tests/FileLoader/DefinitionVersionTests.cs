@@ -12,10 +12,12 @@ public sealed class DefinitionVersionTests
     public void AllCataloguesRequireTheSameVersionMetadata()
     {
         var expected = ReadSchema(ShipSchema)["properties"]!;
-        foreach (var source in CatalogueSources())
+        var schemas = Path.Combine(GameplayTestData.DirectoryPath, "schemas");
+        foreach (var file in Directory.EnumerateFiles(schemas, "*.yml", SearchOption.AllDirectories))
         {
-            var path = source.DefaultDirectory + source.SchemaName;
+            var path = Path.GetRelativePath(schemas, file);
             var schema = ReadSchema(path);
+            Assert.That((string?)schema["Version"], Is.EqualTo("5.0"), path);
             foreach (var field in new[] { "Version", "SchemaVersion" })
             {
                 Assert.That((JArray)schema["required"]!, Does.Contain(new JValue(field)), path);
@@ -28,19 +30,21 @@ public sealed class DefinitionVersionTests
     public void SchemaAndLoaderAcceptMinorUpdatesOnlyForTheDataVersion()
     {
         var document = GameplayTestData.Read("ship_definitions.yml", ShipSchema);
-        document["Version"] = "4.12";
+        document["Version"] = "5.12";
         AssertSchema(document, ShipSchema, true);
         GameDataVersion.Require(document);
 
         document.Remove("Version");
         AssertRejected(document);
-        foreach (var invalid in new JToken[] { 4.0, "3.8", "4", "4.1.0", "4.1\n" })
+        foreach (var invalid in new JToken[] { 5.0, "4.0", "5", "5.1.0", "5.1\n" })
         {
             document["Version"] = invalid;
             AssertRejected(document);
         }
-        document["Version"] = "4.12";
-        document["SchemaVersion"] = "4.1";
+        document["Version"] = "5.12";
+        document["SchemaVersion"] = "4.0";
+        AssertRejected(document);
+        document["SchemaVersion"] = "5.1";
         AssertRejected(document);
     }
 

@@ -13,7 +13,7 @@ properties:
     const: smpgwm_asteroid_fields
   SchemaVersion:
     type: string
-    const: '4.0'
+    const: '5.0'
   Generation:
     type: object
     additionalProperties: false
@@ -49,7 +49,11 @@ properties:
     - NoiseFloor
     properties:
       SystemFieldCount:
-        $ref: '#/definitions/range'
+        allOf:
+        - $ref: '#/definitions/range'
+        - properties:
+            Min: {maximum: 32}
+            Max: {maximum: 32}
       FewFrequency:
         type: number
         minimum: 0.1
@@ -77,62 +81,81 @@ properties:
       OpenSpaceFieldsPerSystem:
         type: number
         minimum: 0
+        maximum: 8
       FieldSeparation:
         type: integer
         minimum: 0
+        maximum: 100000
       WorldBorderMargin:
         type: integer
         minimum: 0
+        maximum: 100000
       CelestialMargin:
         type: integer
         minimum: 0
+        maximum: 100000
       SpawnClearance:
         type: integer
-        minimum: 0
+        minimum: 1
+        maximum: 100000
       StationClearance:
         type: integer
-        minimum: 0
+        minimum: 1
+        maximum: 100000
       DiscoveryDistance:
         type: integer
-        minimum: 0
+        minimum: 1
+        maximum: 100000
       RegenerationSafetyMargin:
         type: integer
         minimum: 0
+        maximum: 100000
       DistributionAttempts:
         type: integer
-        minimum: 0
+        minimum: 1
+        maximum: 100000
       CandidatesPerInstance:
         type: integer
-        minimum: 0
+        minimum: 1
+        maximum: 100000
       WarpFrequency:
         type: number
-        minimum: 0
+        minimum: 0.01
+        maximum: 100
       WarpAmplitude:
         type: number
         minimum: 0
+        maximum: 1
       NoiseFrequency:
         type: number
-        minimum: 0
+        minimum: 0.01
+        maximum: 100
       NoiseOctaves:
         type: integer
-        minimum: 0
+        minimum: 1
+        maximum: 8
       Ridged:
         type: boolean
       PowerExponent:
         type: number
-        minimum: 0
+        minimum: 0.1
+        maximum: 8
       CoreRadius:
         type: number
-        minimum: 0
+        minimum: 0.05
+        maximum: 0.8
       ArmCount:
         type: integer
-        minimum: 0
+        minimum: 1
+        maximum: 8
       ArmWidth:
         type: number
-        minimum: 0
+        minimum: 0.01
+        maximum: 0.5
       ArmWinding:
         type: number
         minimum: 0
+        maximum: 16
       OuterDensity:
         type: number
         minimum: 0
@@ -174,6 +197,7 @@ properties:
         ExtentScale:
           type: number
           minimum: 1
+          maximum: 16
         Families:
           type: array
           minItems: 2
@@ -187,7 +211,7 @@ properties:
                 type: string
   Version:
     type: string
-    pattern: ^4\.[0-9]+(?![\s\S])
+    pattern: ^5\.[0-9]+(?![\s\S])
 definitions:
   range:
     type: object
@@ -202,4 +226,4 @@ definitions:
       Max:
         type: integer
         minimum: 1
-Version: '4.0'
+Version: '5.0'

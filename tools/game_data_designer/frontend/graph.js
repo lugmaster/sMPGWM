@@ -48,13 +48,11 @@ export function buildGraphIndex(snapshot, getValue) {
         if (!rules.has(rule.document)) rules.set(rule.document, []);
         rules.get(rule.document).push(rule);
     }
-    const add = (source, pointer, kind, key) => {
-        if (typeof key !== 'string' && !Number.isSafeInteger(key)) return;
-        const target = identities.get(`${kind}\0${key}`);
+    const add = (source, pointer, target) => {
         if (!target) return;
         const list = edges.get(recordId(source.id));
         const edgeKey = `reference:${JSON.stringify(pointer)}`;
-        if (list.some(edge => edge.key === edgeKey)) return;
+        if (list.some(edge => edge.key === edgeKey && edge.targetId === recordId(target.id))) return;
         list.push({key: edgeKey, sourceId: recordId(source.id), targetId: recordId(target.id),
             pointer, label: fieldLabel(pointer), reverse: false});
     };
@@ -65,7 +63,16 @@ export function buildGraphIndex(snapshot, getValue) {
             for (const rule of sourceRules) {
                 if (!matchesPath(rule.path, absolute)) continue;
                 if (rule.when && parent?.[rule.when.sibling] !== rule.when.equals) continue;
-                add(source, pointer, rule.target_kind, value);
+                if (typeof value !== 'string' && !Number.isSafeInteger(value)) continue;
+                if (rule.target_field) {
+                    for (const target of records.values()) {
+                        if (target.kind !== rule.target_kind) continue;
+                        if (target.value[rule.target_field] === value || ownValue(target, getValue)[rule.target_field] === value)
+                            add(source, pointer, target);
+                    }
+                } else {
+                    add(source, pointer, identities.get(`${rule.target_kind}\0${value}`));
+                }
             }
             if (Array.isArray(value)) {
                 for (let index = 0; index < value.length; index++) walk(value[index], [...pointer, index], value);

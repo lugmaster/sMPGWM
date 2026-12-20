@@ -1,16 +1,16 @@
 $schema: http://json-schema.org/draft-07/schema#
 title: Station agent spawners
-Version: '4.0'
+Version: '5.0'
 type: object
 additionalProperties: false
 required: [Version, SchemaVersion, AgentSpawners]
 properties:
   Version:
     type: string
-    pattern: ^4\.[0-9]+(?![\s\S])
+    pattern: ^5\.[0-9]+(?![\s\S])
   SchemaVersion:
     type: string
-    const: '4.0'
+    const: '5.0'
   AgentSpawners:
     type: array
     items:

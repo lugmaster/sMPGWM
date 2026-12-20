@@ -8,10 +8,10 @@ required:
 properties:
   Version:
     type: string
-    pattern: ^4\.[0-9]+(?![\s\S])
+    pattern: ^5\.[0-9]+(?![\s\S])
   SchemaVersion:
     type: string
-    const: '4.0'
+    const: '5.0'
   StardustDefinitions:
     type: array
     minItems: 1
@@ -93,4 +93,4 @@ properties:
             type: string
             pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
             maxLength: 64
-Version: '4.0'
+Version: '5.0'

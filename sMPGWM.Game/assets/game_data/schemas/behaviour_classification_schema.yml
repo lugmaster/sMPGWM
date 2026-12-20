@@ -8,7 +8,7 @@ required:
 properties:
   Version:
     type: string
-    pattern: ^4\.[0-9]+(?![\s\S])
+    pattern: ^5\.[0-9]+(?![\s\S])
   BehaviourClassifications:
     type: array
     items:
@@ -33,5 +33,5 @@ properties:
     minItems: 1
   SchemaVersion:
     type: string
-    const: '4.0'
-Version: '4.0'
+    const: '5.0'
+Version: '5.0'

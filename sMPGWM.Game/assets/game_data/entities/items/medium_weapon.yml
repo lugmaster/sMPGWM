@@ -1,5 +1,5 @@
-Version: "4.0"
-SchemaVersion: "4.0"
+Version: "5.0"
+SchemaVersion: "5.0"
 Items:
 - Id: plasma_mk1
   DisplayName: Plasma Mk1

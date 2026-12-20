@@ -203,6 +203,47 @@ class CatalogTests(unittest.TestCase):
         for expected in ('duplicate items', 'missing_resource', 'missingAbility', 'unknown damage reference'):
             self.assertTrue(any(expected in error for error in errors), errors)
 
+    def test_world_resources_must_be_resource_items(self):
+        documents = copy.deepcopy(self.documents)
+        documents['worlds/celestial_resources.yml']['Celestials'][0]['Resources'][0] = 'ion_thruster'
+        documents['worlds/asteroids/asteroid_types.yml']['Types'][1]['ResourceItemId'] = 'ion_thruster'
+        errors = validate_documents(documents, self.schemas)
+        for field in ('Resources/0', 'ResourceItemId'):
+            self.assertTrue(any(field in error and 'resource item' in error and 'ion_thruster' in error
+                                for error in errors), errors)
+
+    def test_asteroid_generation_and_ranges_follow_loader_bounds(self):
+        documents = copy.deepcopy(self.documents)
+        path = 'worlds/asteroids/asteroid_fields.yml'
+        generation = documents[path]['Generation']
+        generation['SystemFieldCount']['Max'] = 1
+        fields = documents[path]['Fields']
+        fields[1]['ExtentScale'] = fields[0]['ExtentScale']
+        fields[0]['Families'][0] = fields[0]['Families'][1]
+        documents['worlds/asteroids/asteroid_types.yml']['Types'][0]['Hardness']['Min'] = 1000
+        errors = validate_documents(documents, self.schemas)
+        for key in ('SystemFieldCount', 'ExtentScale', 'Families', 'Hardness'):
+            self.assertTrue(any(key in error for error in errors), errors)
+        generation.update(NoiseOctaves=9, ArmWidth=0, SpawnClearance=0, SystemFieldCount={'Min': 1, 'Max': 33})
+        errors = schema_errors(documents[path], self.schemas[schema_for_path(path)], path)
+        for key in ('NoiseOctaves', 'ArmWidth', 'SpawnClearance', 'SystemFieldCount'):
+            self.assertTrue(any(key in error for error in errors), errors)
+
+    def test_required_planets_use_eligible_types_from_definitions(self):
+        documents = copy.deepcopy(self.documents)
+        path = 'worlds/universe.yml'
+        required = documents[path]['RequiredPlanets']
+        rules = [rule for rule in reference_rules(documents) if rule['document'] == path]
+        choices = {rule['path'][1]: rule['target_where']['in'] for rule in rules}
+        self.assertIn('dark', choices['medium'])
+        self.assertNotIn('sun', choices['medium'])
+        self.assertEqual([], choices['large'])
+        for size, name in (('medium', 'sun'), ('large', 'dark'), ('medium', 'unknown')):
+            with self.subTest(size=size, name=name):
+                documents[path]['RequiredPlanets'] = {**required, size: name}
+                errors = validate_documents(documents, self.schemas)
+                self.assertTrue(any('RequiredPlanets/' + size in error and name in error for error in errors), errors)
+
     def test_enemy_relations_and_resource_picker(self):
         documents = copy.deepcopy(self.documents)
         documents['enemies.yml']['Enemies'][0]['Abilities'] = [{'Costs': [], 'AbilityId': 'shieldCapacityBoost', 'CooldownMs': 10000}]
@@ -440,9 +481,9 @@ class CatalogTests(unittest.TestCase):
     def test_only_export_version_can_advance_within_the_current_major(self):
         path = 'items/engine.yml'
         schema = self.schemas[schema_for_path(path)]
-        document = dict(self.documents[path], Version='4.12')
+        document = dict(self.documents[path], Version='5.12')
         self.assertEqual([], schema_errors(document, schema, path))
-        for field, value in (('Version', '5.0'), ('Version', '4.0\n'), ('Version', 4), ('SchemaVersion', '4.12')):
+        for field, value in (('Version', '4.0'), ('Version', '6.0'), ('Version', '5.0\n'), ('Version', 5), ('SchemaVersion', '5.12')):
             with self.subTest(field=field, value=value):
                 errors = schema_errors(dict(document, **{field: value}), schema, path)
                 self.assertTrue(any(field in error for error in errors), errors)
@@ -483,7 +524,7 @@ class CatalogTests(unittest.TestCase):
         path = 'items/item_schema.yml'
         invalid = copy.deepcopy(self.schemas[path])
         invalid['properties']['Version']['type'] = 'invalid_type'
-        for schema in (dict(self.schemas[path], Version='4.1'), invalid,
+        for schema in (dict(self.schemas[path], Version='5.1'), invalid,
                        {**self.schemas[path], '$schema': 'https://json-schema.org/draft/2020-12/schema'}):
             errors = validate_documents({}, {path: schema})
             self.assertTrue(any(path in error for error in errors), errors)

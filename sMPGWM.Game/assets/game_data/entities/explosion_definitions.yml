@@ -1,5 +1,5 @@
-Version: "4.0"
-SchemaVersion: "4.0"
+Version: "5.0"
+SchemaVersion: "5.0"
 ExplosionDefinitions:
 - Id: explosion_red
   SoundId: explosion_destruction_ship

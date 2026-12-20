@@ -1,6 +1,6 @@
 """Form relation hints derived from the same explicit catalogue references."""
 
-from .catalog import ITEM_FILES, ROW_REFERENCES, gameplay_references, ingredient_quality_kinds
+from .catalog import ITEM_FILES, ROW_REFERENCES, eligible_planet_types, gameplay_references, ingredient_quality_kinds
 
 
 def reference_rules(documents):
@@ -18,19 +18,24 @@ def reference_rules(documents):
             scalars = {'TypeId': 'asteroid_types', 'AtlasId': 'asteroid_atlases', 'ArchetypeId': 'asteroid_archetypes'}
         elif document == 'worlds/asteroids/asteroid_families.yml':
             scalars = {'TypeId': 'asteroid_types', 'Image': 'asteroid_images'}
-        elif document == 'worlds/celestial_definitions.yml':
-            scalars = {'GameType': 'celestial_types'}
         elif document == 'worlds/celestial_resources.yml':
+            rules.append({'document': document, 'path': ['Celestials', '*', 'GameType'],
+                          'target_kind': 'celestials', 'target_field': 'GameType'})
             arrays = {'Resources': 'items'}
         elif document == 'worlds/universe.yml':
-            rules.append({'document': document, 'path': ['RequiredPlanets', '*'], 'target_kind': 'celestial_types'})
+            for size in ('small', 'medium', 'large'):
+                rules.append({'document': document, 'path': ['RequiredPlanets', size],
+                              'target_kind': 'celestials', 'target_field': 'GameType',
+                              'target_where': {'field': 'GameType', 'in': sorted(eligible_planet_types(documents, size))}})
         for field, kind in scalars.items():
             rule = {'document': document, 'path': ['**', field], 'target_kind': kind}
-            if document == 'enemies.yml' and field == 'ItemId':
+            if field == 'ResourceItemId' or (document == 'enemies.yml' and field == 'ItemId'):
                 rule['target_where'] = {'field': 'CategoryId', 'equals': 'resource'}
             rules.append(rule)
         for field, kind in arrays.items():
             rule = {'document': document, 'path': ['**', field, '*'], 'target_kind': kind}
+            if field == 'Resources':
+                rule['target_where'] = {'field': 'CategoryId', 'equals': 'resource'}
             if field == 'RuntimeIds':
                 rule['target_where'] = {'field': 'CategoryId', 'equals': 'psionic_runtime'}
             if field == 'TurretIds':

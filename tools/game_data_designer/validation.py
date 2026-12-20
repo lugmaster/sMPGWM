@@ -8,7 +8,10 @@ import sys
 
 from jsonschema import Draft7Validator, SchemaError, validators
 
-from .catalog import describe_entities, describe_references, ingredient_quality_kinds, schema_for_path, value_at
+from .catalog import (
+    celestial_types, describe_entities, describe_references, eligible_planet_types,
+    ingredient_quality_kinds, schema_for_path, value_at,
+)
 from .ability_rules import ability_errors
 
 
@@ -55,8 +58,8 @@ def validate_documents(documents: dict, schemas: dict) -> list[str]:
     errors = []
 
     for path, schema in schemas.items():
-        if not isinstance(schema, dict) or schema.get('Version') != '4.0':
-            errors.append(f'{path}: schema Version must be 4.0')
+        if not isinstance(schema, dict) or schema.get('Version') != '5.0':
+            errors.append(f'{path}: schema Version must be 5.0')
             continue
         if schema.get('$schema', 'http://json-schema.org/draft-07/schema#') != 'http://json-schema.org/draft-07/schema#':
             errors.append(f'{path}: expected a draft-07 schema')
@@ -101,26 +104,146 @@ def validate_documents(documents: dict, schemas: dict) -> list[str]:
         if key in entities:
             errors.append(f'{entity.document}: duplicate {entity.kind} identifier {entity.key!r}')
         entities[key] = entity
+    types = celestial_types(documents)
     for reference in describe_references(documents):
-        if (reference.target_kind, reference.target_key) not in entities:
+        if reference.target_kind == 'celestial_types':
+            if reference.target_key not in types:
+                location = _location(reference.document, documents[reference.document], reference.pointer)
+                errors.append(f'{location}: unknown celestial GameType {reference.target_key!r}')
+            elif reference.document == 'worlds/universe.yml':
+                size = reference.pointer[-1]
+                if reference.target_key not in eligible_planet_types(documents, size):
+                    errors.append(f'worlds/universe.yml: RequiredPlanets/{size}: {reference.target_key!r} requires '
+                                  'a guaranteed system and an eligible planet in every universe size')
+        elif (reference.target_kind, reference.target_key) not in entities:
             location = _location(reference.document, documents[reference.document], reference.pointer)
             errors.append(f'{location}: unknown {reference.target_kind} reference {reference.target_key!r}')
+        elif reference.document.startswith('worlds/') and reference.target_kind == 'items':
+            if entities['items', reference.target_key].document != 'items/resources.yml':
+                location = _location(reference.document, documents[reference.document], reference.pointer)
+                errors.append(f'{location}: requires a resource item, got {reference.target_key!r}')
         if len(errors) >= 100:
             break
     if not errors:
+        items = {key: value_at(documents[entity.document], entity.pointer)
+                 for (kind, key), entity in entities.items() if kind == 'items'}
+        categories = {row['Id']: row for row in
+                      documents.get('items/item_category_definitions.yml', {}).get('Categories', [])}
+        limits = {key: _stack_limit(item, _stack_limit(categories[item['CategoryId']])) for key, item in items.items()}
         errors.extend(_sprite_rules(documents))
         errors.extend(ability_errors(documents, entities))
-        errors.extend(_enemy_rules(documents))
+        errors.extend(_enemy_rules(documents, items, limits))
         errors.extend(_mass_class_rules(documents))
-        errors.extend(_modifier_rules(documents))
-        errors.extend(_equipment_rules(documents, entities))
+        errors.extend(_modifier_rules(documents, categories, limits))
+        errors.extend(_equipment_rules(documents, entities, items))
+        errors.extend(_inventory_rules(documents, items, limits))
+        errors.extend(_crafting_rules(documents, items))
+        errors.extend(_economy_rules(documents))
+        errors.extend(_asteroid_rules(documents))
     return errors
 
 
-def _equipment_rules(documents, entities):
+def _asteroid_rules(documents):
     errors = []
-    items = {key: value_at(documents[entity.document], entity.pointer)
-             for (kind, key), entity in entities.items() if kind == 'items'}
+
+    def check_range(owner, row, field):
+        if row[field]['Min'] > row[field]['Max']:
+            errors.append(f'{owner}: {field}.Min must not exceed Max')
+
+    for row in documents.get('worlds/asteroids/asteroid_types.yml', {}).get('Types', []):
+        owner = f"worlds/asteroids/asteroid_types.yml: {row['Id']}"
+        check_range(owner, row, 'Hardness')
+        check_range(owner, row, 'ResourceAmount')
+    path = 'worlds/asteroids/asteroid_fields.yml'
+    if path in documents:
+        check_range(f'{path}: Generation', documents[path]['Generation'], 'SystemFieldCount')
+        scales = {}
+        for field in documents[path]['Fields']:
+            owner = f"{path}: {field['Id']}"
+            check_range(owner, field, 'AsteroidCount')
+            scales[field['Id']] = field['ExtentScale']
+            types = {family['TypeId'] for family in field['Families']}
+            if 'plain' not in types or len(types) != len(field['Families']):
+                errors.append(f'{owner}: Families requires distinct types including plain')
+        if scales['open_space'] <= scales['in_system']:
+            errors.append(f'{path}: open_space ExtentScale must exceed in_system ExtentScale')
+    return errors
+
+
+def _stack_limit(row, default=1):
+    if 'CanStack' in row:
+        return 2147483647 if row['CanStack'] else 1
+    return row.get('StackLimit', default)
+
+
+def _inventory_rules(documents, items, limits):
+    errors = []
+    quality_kinds = ingredient_quality_kinds(documents)
+    for inventory in documents.get('loadouts/starting_inventories.yml', {}).get('StartingInventories', []):
+        owner = f"loadouts/starting_inventories.yml: {inventory['Id']}"
+        seen = set()
+        stacks = 0
+        for entry in inventory['Items']:
+            key = entry['ItemId']
+            if key in seen:
+                errors.append(f'{owner}: duplicate ItemId {key}')
+            seen.add(key)
+            if items[key]['CategoryId'] == 'turret':
+                errors.append(f'{owner}: mounted turrets cannot be placed in starting cargo')
+            if 'QualityId' in entry and key not in quality_kinds:
+                errors.append(f'{owner}: {key}: QualityId requires a shard or stardust')
+            stacks += (entry['Quantity'] - 1) // limits[key] + 1
+        if stacks > 4096:
+            errors.append(f'{owner}: starting cargo exceeds 4096 stacks')
+    return errors
+
+
+def _crafting_rules(documents, items):
+    errors = []
+    for recipe in documents.get('crafting/crafting_recipe_definitions.yml', {}).get('CraftingRecipeDefinitions', []):
+        owner = f"crafting/crafting_recipe_definitions.yml: {recipe['Id']}"
+        output_id = recipe['Output']['ItemId']
+        category = items[output_id]['CategoryId']
+        if category == 'turret':
+            errors.append(f'{owner}: mounted turrets cannot be used in crafting')
+        if category == 'resource':
+            errors.append(f'{owner}: resources cannot be crafted')
+        if category != recipe['CategoryId']:
+            errors.append(f'{owner}: CategoryId must match the output item category')
+        if recipe['ProductionTime'] * 60.0 >= 2 ** 63:
+            errors.append(f'{owner}: ProductionTime exceeds the supported tick duration')
+        ingredients = set()
+        for component in recipe['RequiredComponents']:
+            key = component['ItemId']
+            category = items[key]['CategoryId']
+            if category == 'turret':
+                errors.append(f'{owner}: mounted turrets cannot be used in crafting')
+            elif category not in ('resource', 'material', 'product'):
+                errors.append(f'{owner}: required component {key} must be a resource, material, or product')
+            if key in ingredients:
+                errors.append(f'{owner}: duplicate required component {key}')
+            ingredients.add(key)
+            if key == output_id:
+                errors.append(f'{owner}: output item cannot be a required component')
+    return errors
+
+
+def _economy_rules(documents):
+    errors = []
+    path = 'loadouts/station_loadout.yml'
+    if path in documents:
+        ids = {row['Id'] for row in documents[path]['StationLoadouts']}
+        for key in ('basic', 'advanced', 'superior'):
+            if key not in ids:
+                errors.append(f'{path}: missing required station loadout {key}')
+    policy = documents.get('trading_policy.yml')
+    if policy and policy['TraderBuyBasisPoints'] > policy['TraderSellBasisPoints']:
+        errors.append('trading_policy.yml: TraderBuyBasisPoints must not exceed TraderSellBasisPoints')
+    return errors
+
+
+def _equipment_rules(documents, entities, items):
+    errors = []
     for category in documents.get('items/item_category_definitions.yml', {}).get('Categories', []):
         key, tab = category['Id'], category.get('TabCategoryId')
         if (key in ('drone', 'kit')) != (tab == 'consumable'):
@@ -143,14 +266,6 @@ def _equipment_rules(documents, entities):
         for turret in turrets:
             if items[turret]['CategoryId'] != 'turret':
                 errors.append(f'{entity.document}: {key}: {turret} is not a turret')
-    for recipe in documents.get('crafting/crafting_recipe_definitions.yml', {}).get('CraftingRecipeDefinitions', []):
-        for entry in [recipe['Output'], *recipe['RequiredComponents']]:
-            if items[entry['ItemId']]['CategoryId'] == 'turret':
-                errors.append(f"{recipe['Id']}: mounted turrets cannot be used in crafting")
-    for inventory in documents.get('loadouts/starting_inventories.yml', {}).get('StartingInventories', []):
-        for entry in inventory['Items']:
-            if items[entry['ItemId']]['CategoryId'] == 'turret':
-                errors.append(f"{inventory['Id']}: mounted turrets cannot be placed in starting cargo")
 
     slots = {'engine', 'hull', 'shield_generator', 'reactor', 'battery', 'radar_scanner', 'tool_fixture'}
     special = {'tool_1': 'mining_lasers', 'tool_2': 'repairing_lasers',
@@ -234,6 +349,40 @@ def _mass_class_rules(documents):
     return errors
 
 
+def _usable_collider(coordinates):
+    # Match the single-precision coordinates used by ShipPresentationDefinition.IsUsablePolygon.
+    points = [(c_float(x).value, c_float(y).value) for x, y in coordinates]
+    count = len(points)
+    if len(set(points)) != count:
+        return False
+
+    def cross(a, b, c):
+        return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+
+    def between(a, b, p):
+        return (min(a[0], b[0]) <= p[0] <= max(a[0], b[0])
+                and min(a[1], b[1]) <= p[1] <= max(a[1], b[1]))
+
+    area = 0.0
+    for i, a in enumerate(points):
+        b = points[(i + 1) % count]
+        area += a[0] * b[1] - b[0] * a[1]
+        previous = points[i - 1]
+        if cross(previous, a, b) == 0 and not between(previous, b, a):
+            return False
+        for j in range(i + 2, count):
+            if i == 0 and j == count - 1:
+                continue
+            c, d = points[j], points[(j + 1) % count]
+            abc, abd = cross(a, b, c), cross(a, b, d)
+            cda, cdb = cross(c, d, a), cross(c, d, b)
+            if (abc == 0 and between(a, b, c) or abd == 0 and between(a, b, d)
+                    or cda == 0 and between(c, d, a) or cdb == 0 and between(c, d, b)
+                    or abc * abd < 0 and cda * cdb < 0):
+                return False
+    return area != 0
+
+
 def _sprite_rules(documents):
     errors = []
 
@@ -246,6 +395,9 @@ def _sprite_rules(documents):
             if width % columns or height % rows:
                 errors.append(f"{owner}: Region must divide evenly into the {columns}x{rows} grid")
 
+    for profile in documents.get('ship_presentations.yml', {}).get('ShipPresentations', []):
+        if profile['ColliderType'] == 'provided' and not _usable_collider(profile['ColliderPoints']):
+            errors.append(f"ship_presentations.yml: {profile['Id']}: ColliderPoints must form a simple, nonzero-area polygon")
     for explosion in documents.get('explosion_definitions.yml', {}).get('ExplosionDefinitions', []):
         check_grid(explosion, f"explosion_definitions.yml: {explosion['Id']}")
     for profile in documents.get('weapon_presentations.yml', {}).get('WeaponPresentations', []):
@@ -255,18 +407,9 @@ def _sprite_rules(documents):
     return errors
 
 
-def _enemy_rules(documents):
-    def stack_limit(row, default):
-        if 'CanStack' in row:
-            return 2147483647 if row['CanStack'] else 1
-        return row.get('StackLimit', default)
-
+def _enemy_rules(documents, items, limits):
     errors = []
     ship_names = {row['Name'] for row in documents.get('ship_definitions.yml', {}).get('Ships', [])}
-    categories = documents.get('items/item_category_definitions.yml', {}).get('Categories', [])
-    default_limit = next((stack_limit(row, 1) for row in categories if row['Id'] == 'resource'), 1)
-    limits = {row['Id']: stack_limit(row, default_limit)
-              for row in documents.get('items/resources.yml', {}).get('Items', [])}
     for enemy in documents.get('enemies.yml', {}).get('Enemies', []):
         owner = f"enemies.yml: {enemy['Name']}"
         if enemy['Name'] in ship_names:
@@ -275,7 +418,7 @@ def _enemy_rules(documents):
         stacks = 0
         for drop in enemy['Drops']:
             item = drop['ItemId']
-            if item not in limits:
+            if items[item]['CategoryId'] != 'resource':
                 errors.append(f"{owner}: Drops requires a resource item, got {item}")
                 continue
             if item in seen:
@@ -287,15 +430,9 @@ def _enemy_rules(documents):
     return errors
 
 
-def _modifier_rules(documents):
+def _modifier_rules(documents, categories, limits):
     errors = []
-    quality_kinds = ingredient_quality_kinds(documents)
-    for inventory in documents.get('loadouts/starting_inventories.yml', {}).get('StartingInventories', []):
-        for item in inventory['Items']:
-            if 'QualityId' in item and item['ItemId'] not in quality_kinds:
-                errors.append(f"loadouts/starting_inventories.yml: {item['ItemId']}: QualityId requires a shard or stardust")
     modifiers = {row['Id']: row for row in documents.get('modifier_definitions.yml', {}).get('ModifierDefinitions', [])}
-    categories = {row['Id']: row for row in documents.get('items/item_category_definitions.yml', {}).get('Categories', [])}
     equipment_category_ids = {'engine', 'hull', 'shield_generator', 'reactor', 'battery', 'radar_scanner',
                               'hightech_slot', 'tool_fixture', 'light_weapon', 'medium_weapon', 'heavy_weapon',
                               'mining_lasers', 'repairing_lasers'}
@@ -304,9 +441,11 @@ def _modifier_rules(documents):
             errors.append(f"items/item_category_definitions.yml: {category['Id']}: EquipmentCategoryId is required only for equipment categories")
     for path, document in documents.items():
         for item in document.get('Items', []):
-            equipment = 'EquipmentCategoryId' in categories.get(item['CategoryId'], {})
+            equipment = 'EquipmentCategoryId' in categories[item['CategoryId']]
             if equipment != ('Tier' in item):
                 errors.append(f"{path}: {item['Id']}: Tier is required only for equipment items")
+            if equipment and limits[item['Id']] > 1:
+                errors.append(f"{path}: {item['Id']}: equipment cannot stack")
     for family, item_path, item_root, operation in (
             ('shard', 'items/shard_definitions.yml', 'ShardDefinitions', 'Flat'),
             ('stardust', 'items/stardust_definition.yml', 'StardustDefinitions', 'Increased')):

@@ -20,8 +20,13 @@ export function relationChoices(snapshot, document, prefix) {
         continue;
       }
       const where = rule.target_where;
-      return snapshot.records.filter(record => record.kind === rule.target_kind &&
-        (!where || (where.in ?? [where.equals]).includes(record.value[where.field]))).map(record => ({
+      const targets = snapshot.records.filter(record => record.kind === rule.target_kind &&
+        (!where || (where.in ?? [where.equals]).includes(record.value[where.field])));
+      if (rule.target_field) {
+        const values = new Set(targets.map(record => record.value[rule.target_field]));
+        return [...values].map(value => ({value, label: String(value)}));
+      }
+      return targets.map(record => ({
         value: record.key,
         label: record.value.DisplayName || record.value.Name ? `${record.value.DisplayName || record.value.Name} (${record.key})` : String(record.key),
       }));

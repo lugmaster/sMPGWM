@@ -16,13 +16,15 @@ class StoreTests(StoreTest):
         return next(row for row in self.store.list_records() if row["kind"] == kind and row["key"] == key)
 
     def test_fresh_database_reserves_existing_export_versions_without_importing_them(self):
-        existing = self.exports / "game_data_v4.1"
+        existing = self.exports / "game_data_v5.1"
         existing.mkdir()
+        (self.exports / "game_data_v4.99").mkdir()
         (existing / "example.yml").write_text("different data", encoding="utf-8")
         self.store.close()
         self.store = Store(self.root / "fresh.sqlite3", SEED, self.exports)
         self.assertIsNone(self.store.status()["last_export"])
-        self.assertEqual(self.store.export()["version"], "4.2")
+        self.assertEqual([item["directory"] for item in self.store.restore_options()], ["game_data_v5.1"])
+        self.assertEqual(self.store.export()["version"], "5.2")
         self.assertEqual((existing / "example.yml").read_text(encoding="utf-8"), "different data")
 
     def test_rename_rewrites_loadouts_and_persists_identity_after_restart(self):
@@ -38,7 +40,7 @@ class StoreTests(StoreTest):
             self.store.delete_record(item["id"])
         result = self.store.export()
         exported = parse_yaml((self.exports / result["directory"] / "loadouts/loadouts.yml").read_bytes())
-        self.assertEqual(exported, {**loadouts, "Version": "4.1"})
+        self.assertEqual(exported, {**loadouts, "Version": "5.1"})
 
         self.store.close()
         self.store = Store(self.database, self.root / "missing-seed", self.exports)
@@ -47,12 +49,48 @@ class StoreTests(StoreTest):
         self.assertEqual(self.store.get_document("loadouts/loadouts.yml"), loadouts)
 
     def test_rename_celestial_type_updates_world_references(self):
-        record = self.record("celestial_types", "dark")
+        record = self.record("celestials", "dark_celestial")
+        resources = self.record("celestial_resources", "dark")
         record["value"]["GameType"] = "dark_new"
         self.store.update_record(record["id"], record["value"])
         self.assertEqual(self.store.get_document("worlds/universe.yml")["RequiredPlanets"]["medium"], "dark_new")
-        visuals = self.store.get_document("worlds/celestial_definitions.yml")["Celestials"]
-        self.assertTrue(any(value["GameType"] == "dark_new" for value in visuals))
+        self.assertEqual(self.record("celestial_resources", "dark_new")["id"], resources["id"])
+        self.assertEqual(self.record("celestials", "dark_celestial")["value"]["GameType"], "dark_new")
+
+    def test_celestial_resources_are_optional_and_cannot_define_types(self):
+        resources = self.record("celestial_resources", "dark")
+        with self.assertRaisesRegex(DesignerError, "unknown celestial GameType"):
+            self.store.update_record(resources["id"], dict(resources["value"], GameType="unknown"))
+        self.store.delete_record(resources["id"])
+        self.assertEqual(self.store.get_document("worlds/universe.yml")["RequiredPlanets"]["medium"], "dark")
+        self.store.create_record(resources["document"], resources["value"])
+
+    def test_empty_resource_collection_can_create_entries_without_a_settings_draft(self):
+        path = "worlds/celestial_resources.yml"
+        self.store.put_document(path, dict(self.store.get_document(path), Celestials=[]))
+        snapshot = self.store.snapshot()
+        self.assertFalse(any(row["document"] == path for row in snapshot["records"]))
+        record = self.store.create_record(path, {"GameType": "terran", "Resources": []})
+        self.assertEqual("terran", record["key"])
+
+    def test_shared_game_type_links_all_definitions_and_follows_only_a_group_rename(self):
+        snapshot = self.store.snapshot()
+        resources = self.record("celestial_resources", "terran")
+        targets = {link["target_id"] for link in snapshot["references"]
+                   if link["source_id"] == resources["id"] and link["pointer"] == ["GameType"]}
+        definitions = [row for row in snapshot["records"] if row["kind"] == "celestials"
+                       and row["value"]["GameType"] == "terran"]
+        self.assertEqual({row["id"] for row in definitions}, targets)
+        self.store.delete_record(definitions.pop()["id"])
+        split = definitions.pop()
+        self.store.update_record(split["id"], dict(split["value"], GameType="new_planet"))
+        self.assertEqual(resources["id"], self.record("celestial_resources", "terran")["id"])
+        snapshot = self.store.snapshot()
+        drafts = [dict(id=row["id"], value=dict(row["value"], GameType="earthlike")) for row in definitions]
+        result = self.store.commit_drafts(snapshot["database_id"], snapshot["revision"], drafts)
+        self.assertEqual(resources["id"], self.record("celestial_resources", "earthlike")["id"])
+        exported = parse_yaml((self.exports / result["export"]["directory"] / resources["document"]).read_bytes())
+        self.assertIn(dict(resources["value"], GameType="earthlike"), exported["Celestials"])
 
     def test_invalid_rename_leaves_record_and_references_intact(self):
         item = self.record("items", "ion_thruster")
@@ -86,7 +124,7 @@ class StoreTests(StoreTest):
         self.assertEqual(self.store.list_exports(), [])
         self.assertIsNone(self.store.status()["last_export"])
 
-        directory = self.exports / "game_data_v4.1"
+        directory = self.exports / "game_data_v5.1"
         directory.mkdir()
         sentinel = directory / "keep.txt"
         sentinel.write_text("keep", encoding="utf-8")
@@ -98,9 +136,9 @@ class StoreTests(StoreTest):
     def test_parallel_export_requests_get_distinct_versions(self):
         with ThreadPoolExecutor(max_workers=2) as pool:
             results = list(pool.map(lambda _: self.store.export(), range(2)))
-        self.assertEqual({value["version"] for value in results}, {"4.1", "4.2"})
+        self.assertEqual({value["version"] for value in results}, {"5.1", "5.2"})
         with self.assertRaises(sqlite3.IntegrityError):
-            self.store._db.execute("UPDATE exports SET major = 3")
+            self.store._db.execute("UPDATE exports SET major = 4")
 
     def test_interruption_immediately_after_publish_keeps_recovery_record(self):
         rename = Path.rename
@@ -114,8 +152,8 @@ class StoreTests(StoreTest):
                 self.store.export()
         self.store.close()
         self.store = Store(self.database, SEED, self.exports)
-        self.assertEqual(self.store.status()["last_export"], "4.1")
-        self.assertEqual(self.store.export()["version"], "4.2")
+        self.assertEqual(self.store.status()["last_export"], "5.1")
+        self.assertEqual(self.store.export()["version"], "5.2")
 
     def test_schema_and_entity_files_require_separate_directories(self):
         with self.assertRaisesRegex(DesignerError, "read-only"):
@@ -123,7 +161,7 @@ class StoreTests(StoreTest):
 
         seed = self.root / "seed"
         seed.mkdir()
-        (seed / "misplaced.yml").write_text('Version: "4.0"\n', encoding="utf-8")
+        (seed / "misplaced.yml").write_text('Version: "5.0"\n', encoding="utf-8")
         with self.assertRaisesRegex(DesignerError, "YAML must be under entities/ or schemas/"):
             Store(self.root / "new.sqlite3", seed, self.exports)
 
@@ -134,7 +172,7 @@ class StoreTests(StoreTest):
         with self.assertRaisesRegex(DesignerError, "missing schema"):
             Store(self.root / "new.sqlite3", seed, self.exports)
 
-    def test_sqlite_enforces_version_four_quality_constraints(self):
+    def test_sqlite_enforces_version_five_quality_constraints(self):
         path = "shard_quality_definitions.yml"
         original = self.store.get_document(path)
         for field, value in (("Tier", 1.0), ("Tier", True), ("Slots", 0), ("Slots", 2147483648)):
@@ -143,7 +181,7 @@ class StoreTests(StoreTest):
                 document["ShardQualityDefinitions"][0]["ModifierSlots"][0][field] = value
                 with self.assertRaises(sqlite3.IntegrityError):
                     self.store._db.execute("UPDATE files SET body_json = ? WHERE path = ?", (encode(document), path))
-        for field, value in (("Version", "3.0"), ("SchemaVersion", "3.0")):
+        for field, value in (("Version", "4.0"), ("SchemaVersion", "4.0")):
             with self.subTest(field=field):
                 document = dict(original, **{field: value})
                 with self.assertRaises(sqlite3.IntegrityError):

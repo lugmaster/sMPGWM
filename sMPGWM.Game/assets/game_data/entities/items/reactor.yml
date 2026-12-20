@@ -1,5 +1,5 @@
-Version: "4.0"
-SchemaVersion: "4.0"
+Version: "5.0"
+SchemaVersion: "5.0"
 Items:
 - Id: neutron_reactor
   DisplayName: Neutron Reactor

@@ -1,5 +1,5 @@
-Version: "4.0"
-SchemaVersion: "4.0"
+Version: "5.0"
+SchemaVersion: "5.0"
 WeaponPresentations:
 # The grid divides the texture or optional Region [x, y, width, height] into equal cells.
 # Frames play left to right, then top to bottom. Offset [x, y] shifts the centered sprite in pixels.

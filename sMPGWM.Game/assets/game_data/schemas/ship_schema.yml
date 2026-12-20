@@ -9,7 +9,7 @@ required:
 properties:
   Version:
     type: string
-    pattern: ^4\.[0-9]+(?![\s\S])
+    pattern: ^5\.[0-9]+(?![\s\S])
   Ships:
     type: array
     items:
@@ -101,5 +101,5 @@ properties:
               maximum: 3.4028234663852886e+38
   SchemaVersion:
     type: string
-    const: '4.0'
-Version: '4.0'
+    const: '5.0'
+Version: '5.0'

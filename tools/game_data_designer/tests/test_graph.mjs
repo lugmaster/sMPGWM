@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import test from 'node:test';
+import {relationChoices} from '../frontend/relations.js';
 
 const source = await readFile(new URL('../frontend/graph.js', import.meta.url), 'utf8');
 const {matchesPath, buildGraphIndex, buildForest, expansionKey, layoutForest, pruneExpanded} =
@@ -26,6 +27,27 @@ test('relationship patterns support wildcards without matching sibling names', (
     assert.equal(matchesPath(['Loadouts', '*', 'Items', '*'], ['Loadouts', 3, 'Items', 2]), true);
     assert.equal(matchesPath(['**', 'ItemId'], ['Recipes', 0, 'NotItemId']), false);
     assert.equal(matchesPath(['Items', '*'], ['Items', 0, 'Id']), false);
+});
+
+test('a shared GameType is one choice with one link per definition, including draft renames', () => {
+    const snapshot = {
+        records: [
+            {id: 1, kind: 'celestials', key: 'sun_one', value: {GameType: 'sun'}, pointer: ['Celestials', 0]},
+            {id: 2, kind: 'celestials', key: 'sun_two', value: {GameType: 'sun'}, pointer: ['Celestials', 1]},
+            {id: 3, kind: 'celestial_resources', key: 'sun', document: 'resources.yml',
+                value: {GameType: 'sun'}, pointer: ['Celestials', 0]},
+        ],
+        reference_rules: [{document: 'resources.yml', path: ['Celestials', '*', 'GameType'],
+            target_kind: 'celestials', target_field: 'GameType'}],
+    };
+    const choices = relationChoices(snapshot, 'resources.yml', ['Celestials', 0]);
+    assert.deepEqual(choices(['Celestials', 0, 'GameType']), [{value: 'sun', label: 'sun'}]);
+    const draft = id => id === 1 ? {GameType: 'star'} : undefined;
+    const edges = buildGraphIndex(snapshot, draft).edges.get('3');
+    assert.deepEqual(edges.map(edge => edge.targetId), ['1', '2']);
+    assert.notEqual(expansionKey(['3'], edges[0]), expansionKey(['3'], edges[1]));
+    snapshot.records[2].value.GameType = 'star';
+    assert.deepEqual(buildGraphIndex(snapshot, draft).edges.get('3').map(edge => edge.targetId), ['1']);
 });
 
 test('recipe components can expand through producing recipes down to resources', () => {
