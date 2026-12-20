@@ -20,13 +20,19 @@ public partial class ShipController
         var context = new AbilityActivationContext(ShipRuntime, target.ShipRuntime, GlobalPosition.DistanceSquaredTo(target.GlobalPosition))
             { Origin = this, Recipient = target };
         if (world != null) abilities.Bind(world);
-        if (abilities.GameplayCatalogues.Effects.GetById(definition.EffectId) is TeleportEffect jump)
+        var effect = abilities.GameplayCatalogues.Effects.GetById(definition.EffectId);
+        if (effect is TeleportEffect jump)
         {
             if (world == null || destination is not { } point || target != this)
                 return AbilityActivationResult.DestinationBlocked;
             var rejection = TeleportPlacement.Validate(world, this, point, jump.Range);
             if (rejection != AbilityActivationResult.Accepted) return rejection;
             context = context with { TeleportShip = this, Destination = point };
+        }
+        else if (effect is DeployOrbEffect && !destination.HasValue)
+        {
+            if (world == null || target != this) return AbilityActivationResult.InvalidGameplayValues;
+            context = context with { Detonate = true };
         }
         else if (targeting.Kind == TargetKind.Point)
         {

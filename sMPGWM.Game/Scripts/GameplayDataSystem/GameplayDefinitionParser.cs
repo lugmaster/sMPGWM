@@ -187,6 +187,8 @@ internal static class GameplayDefinitionParser
             case "DealDamage": return new DealDamageEffect(id, name, description, Text(r, "DamageSourceId"), Number(r, "Amount"));
             case "SearchArea": return new SearchAreaEffect(id, name, description, Text(r, "TargetingId"), Text(r, "EffectId"));
             case "CreateArea": return new CreateAreaEffect(id, name, description, Text(r, "TargetingId"), Text(r, "BehaviourId"), Number(r, "DurationMs"));
+            case "DeployOrb": return new DeployOrbEffect(id, name, description, Text(r, "TargetingId"), Text(r, "BehaviourId"),
+                Number(r, "DurationMs"), Number(r, "Speed"));
             case "LaunchProjectile": return new LaunchProjectileEffect(id, name, description, Text(r, "ProjectileId"), Text(r, "PresentationId"));
             default: throw new ArgumentException($"Kind: unknown effect '{r["Kind"]}'.");
         }

@@ -36,6 +36,7 @@ public sealed class ShipPresentation(ShipController ship)
     private Vector2 _offset;
     private float _angleOffset;
     private bool _hiddenByCloak;
+    private bool _hovered;
     private Color _defenseTint = Colors.White;
     private (FlightState State, ShipManeuver Maneuver)? _remoteFlight;
     public FlightState FlightState => _remoteFlight?.State ?? ship.FlightState;
@@ -59,7 +60,9 @@ public sealed class ShipPresentation(ShipController ship)
 
     internal void SetHovered(bool hovered)
     {
-        if (GodotObject.IsInstanceValid(ship)) Sprite.SetInstanceShaderParameter(HoverParameter, hovered);
+        if (_hovered == hovered || !GodotObject.IsInstanceValid(ship)) return;
+        _hovered = hovered;
+        Sprite.SetInstanceShaderParameter(HoverParameter, hovered);
     }
 
     internal void FlashHit()

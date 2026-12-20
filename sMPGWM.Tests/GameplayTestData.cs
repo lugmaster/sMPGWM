@@ -32,6 +32,41 @@ internal static class GameplayTestData
         File.WriteAllText(Path.Combine(staging, "assets/game_data/entities/enemies.yml"), document.ToString());
     }
 
+    internal static GameplayCatalogues LoadWithProjectileAbility(Action<string, JObject>? edit = null) =>
+        Load(edit: (file, document) =>
+        {
+            const string skill = "launchShockwave";
+            switch (file)
+            {
+                case "ability_definitions.yml":
+                    var abilities = (JArray)document["AbilityDefinitions"]!;
+                    var ability = (JObject)Find(abilities, "disrupted").DeepClone();
+                    ability["Id"] = ability["EffectId"] = skill;
+                    ability["AffectedTargets"] = new JArray("Enemy");
+                    abilities.Add(ability);
+                    break;
+                case "effect_definitions.yml":
+                    ((JArray)document["EffectDefinitions"]!).Add(new JObject
+                    {
+                        ["Id"] = skill, ["DisplayName"] = "Launch Shockwave", ["Description"] = "Fire a shockwave.",
+                        ["Kind"] = "LaunchProjectile", ["ProjectileId"] = "shockwave", ["PresentationId"] = "heavy_canon_standard"
+                    });
+                    break;
+                case "projectile_definitions.yml":
+                    ((JArray)document["ProjectileDefinitions"]!).Add(new JObject
+                    {
+                        ["Id"] = "shockwave", ["DisplayName"] = "Shockwave", ["Description"] = "Disrupt on impact.",
+                        ["FlightId"] = "unguided", ["BlastRadius"] = 200,
+                        ["Abilities"] = new JArray(new JObject
+                        {
+                            ["AbilityId"] = "disrupted", ["CooldownMs"] = 0, ["Costs"] = new JArray()
+                        })
+                    });
+                    break;
+            }
+            edit?.Invoke(file, document);
+        });
+
     internal static GameplayCatalogues Load(bool variants = false, Action<string, JObject>? edit = null)
     {
         return GameplayCatalogueLoader.Load(source =>

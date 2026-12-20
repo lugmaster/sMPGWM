@@ -115,6 +115,74 @@ public sealed class LocalBindingIntegrationTests
         });
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void OrbCanLaunchIntoEmptySpaceAndDetonateWithoutAnotherClick(bool immediate)
+    {
+        WithHost((session, world, canvas) =>
+        {
+            var owner = session.PlayerController.PlayerSession!;
+            var ship = owner.ControlledShip!;
+            var inventory = ship.InventoryController;
+            var equipment = ship.EquipmentController;
+            const string key = "hightech_slot_2";
+            var amplifier = Support.ItemFixture.Place(inventory.ItemStore, equipment.ItemContainer,
+                equipment.FindSlot(key), "psionic_amplifier");
+            var slot = 0;
+            while (slot < inventory.Capacity && inventory.InventorySnapshot.Slots[slot] != null) slot++;
+            Assert.That(slot, Is.LessThan(inventory.Capacity));
+            var runtime = Support.ItemFixture.Place(inventory.ItemStore, inventory.ItemContainer, slot,
+                "psionic_runtime_disruptive_explosion");
+            Assert.That(owner.Transfer(new(0, ItemCellAddress.Inventory(slot), runtime.Id, ItemCellAddress.Equipment(key),
+                amplifier.Id, inventory.Revision, equipment.Revision, RuntimeSlot: 0), 0), Is.EqualTo(TransferResult.Success));
+            var hotbar = session.ItemHotbarController;
+            var transfers = (InventoryEquipmentTransferService)CanvasBinding(canvas, "_transfers")!;
+            var edit = transfers.OpenEditSession();
+            hotbar.SetEditSession(edit);
+            Assert.That(hotbar.Assign(new(edit, hotbar.Revision, 0, ItemCellAddress.Equipment(key), amplifier.Id,
+                inventory.Revision, equipment.Revision)), Is.EqualTo(HotbarResult.Success));
+            for (var tick = 1; tick <= 120; tick++) ship.ShipRuntime.AdvanceResources(tick);
+
+            var network = session.NetworkManager;
+            var commands = network.GameplaySimulation.AbilityCommandProcessor;
+            var targeting = world.GetNode<AbilityTargetingController>("AbilityTargeting");
+            var binding = (EquipmentAbilityHotbarBinding)hotbar.Entries[0]!;
+            targeting.Begin(binding);
+            Assert.That(targeting.IsTargeting, Is.True);
+            var destination = ship.GlobalPosition + Vector2.Right * 300;
+            Assert.That(ShipTargetPicker.Pick(network.GameWorld, destination), Is.Null);
+            using var click = new InputEventMouseButton
+            {
+                Pressed = true, ButtonIndex = MouseButton.Left,
+                Position = ship.GetCanvasTransform() * destination
+            };
+            targeting._UnhandledInput(click);
+            Assert.That(targeting.IsTargeting, Is.False);
+            Assert.That(commands.Count, Is.EqualTo(1));
+            void Process(long tick) => commands.Step(tick, network.GameWorld, network.AbilityRuntime, _ => true,
+                (_, _, result) => Assert.That(result, Is.EqualTo(AbilityActivationResult.Accepted)));
+            var icon = canvas.GetNode<PlayerHud>("%PlayerHud").HotbarControl.Icons[0];
+            var ability = GameplayDefinitions.Current.AbilityDefinitions.GetById(binding.AbilityId);
+            if (!immediate)
+            {
+                Process(121);
+                Assert.That(network.GameWorld.Orbs[0].Active, Is.True);
+                Assert.That(icon.Icon, Is.SameAs(ability.ActiveIcon!.IconTexture));
+                Assert.That(icon.GetNode<Label>("Cooldown").Text, Is.Empty);
+                targeting._Process(0);
+                Assert.That(ship.ShipRuntime.TrySpendEnergy(ship.ShipRuntime.Energy.Current), Is.True);
+            }
+            targeting.Begin(binding);
+            Assert.That(targeting.IsTargeting, Is.False);
+            Assert.That(commands.Count, Is.EqualTo(immediate ? 2 : 1));
+            Process(122);
+            Assert.That(network.GameWorld.Orbs[0].Destination.IsEqualApprox(destination), Is.True);
+            Assert.That(network.GameWorld.Orbs[0].DetonationTick, Is.EqualTo(122));
+            Assert.That(icon.Icon, Is.SameAs(ability.Icon!.IconTexture));
+            Assert.That(icon.GetNode<Label>("Cooldown").Text, Is.Not.Empty);
+        });
+    }
+
     [Test]
     public void EscapeCancelsHotbarTargetingBeforeOpeningMainMenu()
     {

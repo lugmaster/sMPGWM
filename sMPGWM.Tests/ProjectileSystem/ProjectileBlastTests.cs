@@ -44,10 +44,10 @@ public sealed class ProjectileBlastTests
     [TestCase(false)]
     public void MixedTargetProjectileOnlyIgnoresTheLaunchingHullWhenAimingAway(bool self)
     {
-        var data = GameplayTestData.Load(edit: (file, document) =>
+        var data = GameplayTestData.LoadWithProjectileAbility(edit: (file, document) =>
         {
             if (file != "ability_definitions.yml") return;
-            var ability = GameplayTestData.Find((JArray)document["AbilityDefinitions"]!, "disruptiveExplosion");
+            var ability = GameplayTestData.Find((JArray)document["AbilityDefinitions"]!, "launchShockwave");
             ability["Targets"] = new JArray("Self", "Enemy");
             ability["AffectedTargets"] = new JArray("Allied", "Neutral");
         });
@@ -60,7 +60,7 @@ public sealed class ProjectileBlastTests
         var target = self ? shooter : world.AgentSpawner.Spawn("alien_fighter", shooter.GlobalPosition + Vector2.Right * 300, 0, 2);
         var cast = new AbilityActivationContext(shooter.ShipRuntime, target.ShipRuntime,
             shooter.GlobalPosition.DistanceSquaredTo(target.GlobalPosition)) { Origin = shooter, Recipient = target };
-        Assert.That(abilities.ActivateEntry(new("disruptiveExplosion", 0, []), cast, 0, 1, null, 0),
+        Assert.That(abilities.ActivateEntry(new("launchShockwave", 0, []), cast, 0, 1, null, 0),
             Is.EqualTo(AbilityActivationResult.Accepted));
         var flight = world.Projectiles.Active[0];
         Assert.That(flight.Targets, Is.EqualTo(TargetCategories.Self | TargetCategories.Enemy));

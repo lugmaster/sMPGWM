@@ -39,6 +39,12 @@ internal static class PresentationWarmup
             kit.Preprocess = .3;
             layer.AddChild(kit);
             kit.Emitting = true;
+            var cloud = assets.DisruptiveExplosion.CreateCloud();
+            cloud.Scale = Vector2.One * 64;
+            layer.AddChild(cloud);
+            var lightning = assets.DisruptiveExplosion.CreateLightning();
+            layer.AddChild(lightning);
+            lightning.Emitting = true;
             for (var i = 0; i < assets.WeaponProfileCount; i++)
             {
                 var profile = assets.GetWeaponProfile(i);

@@ -49,6 +49,8 @@ public class GodotIntegrationTests
     [TestCase("thruster")]
     [TestCase("drone")]
     [TestCase("kit")]
+    [TestCase("orb")]
+    [TestCase("target")]
     [TestCase("asteroid")]
     [TestCase("crafting")]
     [Category("Graphics")]

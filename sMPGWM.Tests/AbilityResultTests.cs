@@ -7,6 +7,19 @@ namespace sMPGWM.Tests;
 public sealed class AbilityResultTests
 {
     [Test]
+    public void OnlyOneMatchingDetonationCanFollowAnOrbInTheSameTick()
+    {
+        var history = new ActivationHistory();
+        Assert.That(history.Admit(1, 10, out _, 15, "orb", true), Is.True);
+        Assert.That(history.Admit(2, 10, out _, 15, "orb", true), Is.False);
+        Assert.That(history.Admit(3, 10, out _, 15, "another"), Is.False);
+        Assert.That(history.Admit(4, 10, out _, 16, "orb"), Is.False);
+        Assert.That(history.Admit(5, 10, out _, 15, "orb"), Is.True);
+        Assert.That(history.Admit(6, 10, out _, 15, "orb"), Is.False);
+        Assert.That(history.Admit(7, 10, out _), Is.False);
+    }
+
+    [Test]
     public void HistoryPreservesTypedPendingRateLimitedAndCompletedOutcomes()
     {
         var history = new ActivationHistory();

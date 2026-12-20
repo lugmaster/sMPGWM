@@ -35,6 +35,13 @@ TargetingDefinitions:
   LifeState: Alive
   MechanicalOnly: false
   Radius: 200
+- Id: mechanicalArea
+  DisplayName: Mechanical Ships in Area
+  Description: "Living mechanical ships around the effect centre."
+  Kind: Area
+  LifeState: Alive
+  MechanicalOnly: true
+  Radius: 200
 - Id: point
   DisplayName: World Point
   Description: "A point in space within casting range."

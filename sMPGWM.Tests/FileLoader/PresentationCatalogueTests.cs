@@ -136,7 +136,6 @@ public sealed class PresentationCatalogueTests
         Check("smg_standard", "shooting_smg_standard", "metall_impact_smg", "shield_hit");
         Check("laser_standard", "shooting_laser_standard", "metal_impact_energy_weapon", "shield_hit");
         Check("plasma_standard", "shooting_plasma_standard", "metal_impact_energy_weapon", "shield_hit");
-        Check("emp_ball", "shooting_plasma_standard", "metal_impact_energy_weapon", "shield_hit");
         Check("heavy_canon_standard", "shooting_heavy_canon_standard", "metall_impact_heavy_canon", "metall_impact_heavy_canon");
         Check("rocket_standard", "shooting_rocket_launcher", "explosion_impact_rocket", "explosion_impact_rocket");
 
@@ -239,6 +238,8 @@ public sealed class PresentationCatalogueTests
     [TestCase("ShipSounds", "TakeOffId")]
     [TestCase("ShipSounds", "DronesId")]
     [TestCase("ShipSounds", "KitsId")]
+    [TestCase("ShipSounds", "DisruptiveExplosionCastId")]
+    [TestCase("ShipSounds", "DisruptiveExplosionBlastId")]
     [TestCase("ShipPresentations", "EngineIdleId")]
     [TestCase("ShipPresentations", "EngineAcceleratingId")]
     [TestCase("ShipPresentations", "EngineCruisingId")]

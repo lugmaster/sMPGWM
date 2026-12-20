@@ -99,22 +99,31 @@ public sealed class TargetCursorTests
         Assert.That(Preview(salvage), Is.EqualTo(CursorKind.Disabled));
     }
 
-    [Test]
-    public void DestinationPreviewUsesPointRangeAndIgnoresShipRelationsForAreaCasts()
+    [TestCase("psionic_drain")]
+    [TestCase("disruptiveExplosion")]
+    public void PointCastsAcceptEmptySpaceUpToTheRangeRingAndIgnoreShipRelations(string ability)
     {
-        var cloud = Aim("psionic_drain");
+        var aim = Aim(ability);
+        var empty = new Vector2(600, 0);
+        Assert.That(ShipTargetPicker.Pick(_context.GameWorld, empty), Is.Null);
+        Assert.That(aim.CursorFor(_caster, null, empty, 0), Is.EqualTo(CursorKind.RedCrosshair));
+        Assert.That(aim.CursorFor(_caster, null, new(601, 0), 0), Is.EqualTo(CursorKind.Disabled));
+        Assert.That(aim.CursorFor(_caster, _target, _target.DisplayedPosition, 0), Is.EqualTo(CursorKind.RedCrosshair));
+    }
+
+    [Test]
+    public void TeleportPreviewRequiresAnEmptyDestinationInRange()
+    {
         var jump = Aim("shortRangeTeleport");
         var position = _target.DisplayedPosition;
-        Assert.That(cloud.CursorFor(_caster, _target, position, 0), Is.EqualTo(CursorKind.RedCrosshair));
         Assert.That(jump.CursorFor(_caster, _target, position, 0), Is.EqualTo(CursorKind.Disabled));
         Assert.That(jump.CursorFor(_caster, _caster, _caster.GlobalPosition, 0), Is.EqualTo(CursorKind.Disabled));
-        Assert.That(cloud.CursorFor(_caster, null, new(600, 0), 0), Is.EqualTo(CursorKind.RedCrosshair));
-        Assert.That(cloud.CursorFor(_caster, null, new(601, 0), 0), Is.EqualTo(CursorKind.Disabled));
         Assert.That(jump.CursorFor(_caster, null, new(450, 0), 0), Is.EqualTo(CursorKind.LightBlueCrosshair));
         Assert.That(jump.CursorFor(_caster, null, new(451, 0), 0), Is.EqualTo(CursorKind.Disabled));
     }
 
     [TestCase("psionic_drain")]
+    [TestCase("disruptiveExplosion")]
     [TestCase("shortRangeTeleport")]
     public void DestinationPreviewAndConfirmationRejectInvalidCasts(string ability)
     {
@@ -129,6 +138,76 @@ public sealed class TargetCursorTests
         runtime.SetCondition(data.Conditions.GetById("silenced"), true);
         Assert.That(aim.CursorFor(_caster, null, point, 0), Is.EqualTo(CursorKind.Disabled));
         Assert.That(aim.Rejection(_caster, _caster, point, 0), Is.EqualTo(AbilityActivationResult.BlockedByCondition));
+    }
+
+    [TestCase("disruptiveExplosion", "disruptionImmune")]
+    [TestCase("psionic_drain", "malfunctionImmune")]
+    public void PointPreviewOutlinesAllEligibleShipsInTheCircleAndClearsOnPointerExit(string id, string immunity)
+    {
+        var aim = Aim(id);
+        Assert.That(aim.Range, Is.EqualTo(600));
+        Assert.That(aim.Radius, Is.EqualTo(200));
+        var world = _context.GameWorld;
+        var other = world.Entities[world.ApproveSpawn(3, new("fighter")).EntityId];
+        var ally = world.Entities[world.ApproveSpawn(4, new("fighter")).EntityId];
+        _target.ShipRuntime.SetFaction(2);
+        other.ShipRuntime.SetFaction(2);
+        _target.GlobalPosition = new(420, 0);
+        other.GlobalPosition = new(800, 0);
+        ally.GlobalPosition = new(600, 0);
+        var overlay = new AbilityTargetOverlay(world, _caster, aim);
+        world.AddChild(overlay);
+        var revision = _target.ShipRuntime.Revision;
+        void AimAt(float x)
+        {
+            var point = new Vector2(x, 0);
+            overlay.UpdatePointer(ally, point, 0, aim.CursorFor(_caster, ally, point, 0) != CursorKind.Disabled);
+        }
+        static bool Outlined(ShipController ship) => ship.ShipPresentation.Sprite.GetInstanceShaderParameter("hovered").AsBool();
+
+        AimAt(600);
+        Assert.That(Outlined(_target), Is.True);
+        Assert.That(Outlined(other), Is.True);
+        Assert.That(Outlined(ally), Is.False);
+        AimAt(599);
+        Assert.That(Outlined(_target), Is.True);
+        Assert.That(Outlined(other), Is.False);
+        AimAt(601);
+        Assert.That(Outlined(_target), Is.False);
+        Assert.That(Outlined(other), Is.False);
+        Assert.That(_target.ShipRuntime.Revision, Is.EqualTo(revision));
+        _target.ShipRuntime.SetCondition(GameplayDefinitions.Current.Conditions.GetById(immunity), true);
+        AimAt(600);
+        Assert.That(Outlined(_target), Is.False);
+        Assert.That(Outlined(other), Is.True);
+        overlay.ClearPointer();
+        Assert.That(Outlined(other), Is.False);
+    }
+
+    [Test]
+    public void ShipPreviewChecksDirectRangeAndUsesTheSelectedCarrierForDelayedBlasts()
+    {
+        var drone = Aim("raiseHealth", "repair_drone");
+        var charge = Aim("delayedExplosion");
+        var jump = Aim("shortRangeTeleport");
+        Assert.That(drone.Range, Is.EqualTo(600));
+        Assert.That(drone.Radius, Is.Zero);
+        Assert.That(jump.Range, Is.EqualTo(450));
+        Assert.That(charge.Radius, Is.EqualTo(200));
+        _target.ShipRuntime.SetFaction(2);
+        Assert.That(drone.Highlights(_caster, _target, null, Vector2.Zero, 0), Is.False);
+        _target.ShipRuntime.SetHealthCurrent(10);
+        Assert.That(drone.Highlights(_caster, _target, null, Vector2.Zero, 0), Is.True);
+        var world = _context.GameWorld;
+        var carrier = world.Entities[world.ApproveSpawn(3, new("fighter")).EntityId];
+        carrier.ShipRuntime.SetFaction(2);
+        carrier.GlobalPosition = new(550, 0);
+        _target.GlobalPosition = new(700, 0);
+        Assert.That(drone.Highlights(_caster, _target, null, Vector2.Zero, 0), Is.False);
+        Assert.That(charge.Highlights(_caster, _target, null, Vector2.Zero, 0), Is.False);
+        Assert.That(charge.Highlights(_caster, _target, carrier, carrier.DisplayedPosition, 0), Is.True);
+        _target.Hide();
+        Assert.That(charge.Highlights(_caster, _target, carrier, carrier.DisplayedPosition, 0), Is.False);
     }
 
     [Test]

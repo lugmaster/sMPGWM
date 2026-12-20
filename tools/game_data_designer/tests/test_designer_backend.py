@@ -174,13 +174,16 @@ class DesignerBackendTests(StoreTest):
             self.assertEqual('blue_smg', at_pointer(document, record['pointer'] + path))
 
     def test_projectile_edits_and_flight_and_presentation_renames_survive_export(self):
+        self.store.create_record('effect_definitions.yml', dict(
+            Id='launchRocket', DisplayName='Launch Rocket', Description='Launch a rocket.',
+            Kind='LaunchProjectile', ProjectileId='hazardous_rocket', PresentationId='rocket_standard'))
         snapshot = self.store.snapshot()
         heavy = self.record(snapshot, 'weapon_presentations', 'heavy_canon_standard')
         heavy['value']['Projectile'].update(TexturePath='res://custom/flight.png', Region=[4, 8, 128, 64],
                                             Columns=4, Rows=2, FrameCount=7, FramesPerSecond=24, Offset=[-3, 1])
         heavy['value']['ProjectileShaderPath'] = 'res://custom/glow.gdshader'
-        records = [self.record(snapshot, 'flights', 'unguided'), self.record(snapshot, 'projectiles', 'empBall'),
-                   self.record(snapshot, 'weapon_presentations', 'emp_ball'), self.record(snapshot, 'projectiles', 'standard_rocket')]
+        records = [self.record(snapshot, 'flights', 'unguided'), self.record(snapshot, 'projectiles', 'hazardous_rocket'),
+                   self.record(snapshot, 'weapon_presentations', 'rocket_standard'), self.record(snapshot, 'projectiles', 'standard_rocket')]
         for record in records:
             record['value']['Id'] = 'custom_' + record['key']
         result = self.commit(snapshot, [heavy, *records])
@@ -188,13 +191,24 @@ class DesignerBackendTests(StoreTest):
         self.assertIn(heavy['value'], parse_yaml(path.read_bytes())['WeaponPresentations'])
 
         snapshot = self.store.snapshot()
-        effect = self.record(snapshot, 'effects', 'disruptiveExplosion')['value']
-        self.assertEqual(effect['ProjectileId'], 'custom_empBall')
-        self.assertEqual(effect['PresentationId'], 'custom_emp_ball')
+        effect = self.record(snapshot, 'effects', 'launchRocket')['value']
+        self.assertEqual(effect['ProjectileId'], 'custom_hazardous_rocket')
+        self.assertEqual(effect['PresentationId'], 'custom_rocket_standard')
         destroyer = self.record(snapshot, 'enemies', 'alien_destroyer')['value']
         self.assertEqual(destroyer['Weapon']['ProjectileId'], 'custom_standard_rocket')
-        for key in ('custom_empBall', 'heavy_canon_standard'):
-            self.assertEqual(self.record(snapshot, 'projectiles', key)['value']['FlightId'], 'custom_unguided')
+        self.assertEqual(self.record(snapshot, 'projectiles', 'heavy_canon_standard')['value']['FlightId'], 'custom_unguided')
+
+    def test_orb_area_and_behaviour_references_survive_rename_and_export(self):
+        snapshot = self.store.snapshot()
+        effect = self.record(snapshot, 'effects', 'disruptiveExplosion')
+        area = self.record(snapshot, 'targeting', effect['value']['TargetingId'])
+        behaviour = self.record(snapshot, 'behaviours', effect['value']['BehaviourId'])
+        area['value']['Id'] = 'custom_blast'
+        behaviour['value']['Id'] = 'custom_disruption'
+        result = self.commit(snapshot, [area, behaviour])
+        path = self.exports / result['export']['directory'] / effect['document']
+        exported = at_pointer(parse_yaml(path.read_bytes()), effect['pointer'])
+        self.assertEqual(dict(effect['value'], TargetingId='custom_blast', BehaviourId='custom_disruption'), exported)
 
     def test_modded_runtime_and_drone_references_survive_rename_and_export(self):
         folder = export_ability_mod(self.store)

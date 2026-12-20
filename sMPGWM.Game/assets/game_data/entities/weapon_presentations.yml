@@ -141,34 +141,6 @@ WeaponPresentations:
   ImpactExplosionId: explosion_cremation
   MuzzleCapacity: 64
   ProjectileCapacity: 128
-- Id: emp_ball
-  FireSoundId: shooting_plasma_standard
-  MetalImpactSoundId: metal_impact_energy_weapon
-  ShieldImpactSoundId: shield_hit
-  Muzzle:
-    TexturePath: res://assets/vfx/muzzle_flashes/muzzle_heavy_canon_standard/muzzle_heavy_canon_standard.png
-    Columns: 4
-    Rows: 1
-    FrameCount: 4
-    FramesPerSecond: 40
-    Offset: [8, 0]
-  Projectile:
-    TexturePath: res://assets/vfx/tracers/tracer_plasma_standard/tracer_plasma_standard.png
-    Columns: 1
-    Rows: 1
-    FrameCount: 1
-    FramesPerSecond: 1
-    Offset: [-13, 0]
-  Impact:
-    TexturePath: res://assets/vfx/impacts/metal_impact_plasma_standard/metall_impact_plasma_standard.png
-    Columns: 5
-    Rows: 1
-    FrameCount: 5
-    FramesPerSecond: 40
-    Offset: [0, 0]
-  MuzzleCapacity: 64
-  ProjectileCapacity: 64
-  ImpactCapacity: 96
 ToolPresentations:
 - Id: shader
   BeamScenePath: res://scenes/vfx/ToolBeam.tscn

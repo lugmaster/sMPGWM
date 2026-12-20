@@ -109,6 +109,7 @@ public sealed class GameplaySimulation : IDisposable
                 ship.ControllingPlayer?.ApplyWeaponRequests(tick);
             }
             _completedAbilities = 0;
+            _world.StepOrbs(_abilities, tick);
             AbilityCommandProcessor.Step(tick, _world, _abilities, ready, _recordAbility);
             ToolSimulation.PrepareEnergy(tick, ready);
             foreach (var ship in _world.Ships)

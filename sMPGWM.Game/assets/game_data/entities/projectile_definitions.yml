@@ -15,15 +15,6 @@ Flights:
     TurnRateDegreesPerSecond: 90
     BreakAngleDegrees: 60
 ProjectileDefinitions:
-- Id: empBall
-  DisplayName: EMP Ball
-  Description: "Disrupts hostile mechanical ships in the blast."
-  FlightId: unguided
-  BlastRadius: 200
-  Abilities:
-  - AbilityId: disrupted
-    CooldownMs: 0
-    Costs: []
 - Id: heavy_canon_standard
   DisplayName: Heavy Cannon Round
   Description: "A heavy physical projectile fired by Hercules weapons."

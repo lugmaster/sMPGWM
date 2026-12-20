@@ -16,9 +16,9 @@ AbilityDefinitions:
   Icon: IconsOne.Misc.MedkitMedicineHealthPickup
 - Id: disruptiveExplosion
   DisplayName: Disruptive Explosion
-  Description: "Fire an EMP that disrupts hostile mechanical ships within 200 units of impact."
-  TargetingId: mechanical
-  Targets: [Enemy]
+  Description: "Send an orb anywhere within 600 units, including empty space. Activate again to detonate it, or wait 5 seconds from launch. The blast disrupts hostile mechanical ships within 200 units for 1.5 seconds. Cooldown starts on detonation."
+  TargetingId: point
+  Targets: []
   AffectedTargets: [Enemy]
   EffectId: disruptiveExplosion
   Activation: Instant
@@ -28,6 +28,7 @@ AbilityDefinitions:
   - disrupted
   - silenced
   Icon: IconsOne.Alchemy.PotionVialBottleLightningBoltZapSpeedEmpty
+  ActiveIcon: IconsTwo.Lorc.BrightExplosion
 - Id: removeDisrupted
   DisplayName: Remove Disrupted
   Description: "Remove disruption and restore 10% of maximum stored energy, even if the ship was already clear."

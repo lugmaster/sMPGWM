@@ -17,9 +17,10 @@ internal static class AbilityPreparer
         var effect = definitions.Effects.GetById(ability.EffectId);
         if ((targeting.LifeState == TargetLifeState.RevivableWreck) != (effect is ReviveEffect) ||
             effect is ReviveEffect && ability.Targets == TargetCategories.Self ||
-            (targeting.Kind == TargetKind.Point) != (effect is CreateAreaEffect) ||
+            (targeting.Kind == TargetKind.Point) != (effect is CreateAreaEffect or DeployOrbEffect) ||
             (targeting.Kind == TargetKind.Point) != (ability.Targets == TargetCategories.None) ||
-            targeting.Kind == TargetKind.Point && (targeting.MaxRange is not > 0 || ability.AffectedTargets == TargetCategories.None) ||
+            targeting.Kind == TargetKind.Point && (!TemporaryArea.IsValidRadius((float)targeting.MaxRange.GetValueOrDefault()) ||
+                ability.AffectedTargets is null or TargetCategories.None) ||
             effect is CloakEffect or ShieldBlockEffect or TeleportEffect && ability.Targets != TargetCategories.Self)
             return path + ": incompatible targeting profile.";
         SupportedBehaviour? behaviour = null;

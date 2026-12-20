@@ -80,7 +80,10 @@ public partial class NetworkManager
             ResolveNetworkEntity(caster) is not { } casterEntity || !GameWorld.Players.TryGetValue(peer, out var owner) ||
             owner.ControlledShip?.EntityId != casterEntity || owner.ControlGeneration != generation) return;
         if (!_abilityResults.TryGetValue(peer, out var history)) _abilityResults.Add(peer, history = new());
-        if (!history.Admit(request, SynchronizationCoordinator.CompletedTick, out var result))
+        var orb = target == caster && origin.Kind == AbilitySourceKind.Equipment &&
+            AbilityRuntime.GameplayCatalogues.AbilityDefinitions.TryGetPlan(ability, out var plan) && plan.Effect is DeployOrbEffect;
+        if (!history.Admit(request, SynchronizationCoordinator.CompletedTick, out var result,
+                orb ? source : 0, orb ? ability : null, orb && hasPoint))
         { ReplyAbility(peer, request, result); return; }
         if (ResolveNetworkEntity(target) is not { } targetEntity || !GameWorld.Entities.ContainsKey(targetEntity))
         {

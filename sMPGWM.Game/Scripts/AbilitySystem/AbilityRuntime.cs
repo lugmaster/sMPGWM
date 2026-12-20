@@ -79,6 +79,25 @@ public sealed class AbilityRuntime : IDisposable
         if (AbilityEligibility.Rejection(plan.Definition, plan.Targeting, context, consumable) is { } rejection) return rejection;
         if (tick < 0) return AbilityActivationResult.InvalidGameplayValues;
         if (tick < context.Caster.Deadline(abilityId, owner) || equipment != null && tick < equipment.CooldownDeadlineTicks[index]) return AbilityActivationResult.OnCooldown;
+        var orbAbility = -1;
+        if (plan.Effect is DeployOrbEffect orb)
+        {
+            if (_world is not { AuthoritativeItems: true } || context.Origin == null || equipment == null ||
+                owner <= 0 || owner != (long)equipment.Id.Value || tick < context.Caster.AuthoritativeTick)
+                return AbilityActivationResult.InvalidGameplayValues;
+            orbAbility = GameplayCatalogues.AbilityDefinitions.GetIndexById(abilityId);
+            if (context.Detonate)
+            {
+                var result = _world.DetonateOrb(this, context.Origin.EntityId, owner, orbAbility, tick);
+                if (result == AbilityActivationResult.Accepted) context.Caster.Decloak(tick);
+                return result;
+            }
+            if (!_world.CanDeployOrb(owner, orbAbility)) return AbilityActivationResult.Busy;
+            if (!context.Destination.IsFinite() ||
+                tick > NetworkSystem.SnapshotEnvelope.MaxTick - SimulationTiming.MillisecondsToTicks(orb.DurationMs) - entry.CooldownTicks)
+                return AbilityActivationResult.InvalidGameplayValues;
+        }
+        long instance;
         ConsumableUse? consumableUse = null;
         try
         {
@@ -104,14 +123,14 @@ public sealed class AbilityRuntime : IDisposable
                 context.Caster.ValidateAbilityCooldown(abilityId, deadline, owner);
             }
             // Reserve identity before publishing state changes; observers may activate another ability.
-            var instance = NextIdentity();
+            instance = NextIdentity();
             if (consumable != null && context.Origin is { } caster && context.Recipient is { } target)
                 consumableUse = new(tick, instance, caster.EntityId, target.EntityId,
                     GameplayCatalogues.Items.GetIndexById(consumable.Id), caster.GlobalTransform * caster.ShipRuntime.ToolFixturePoint);
             var affectedTargets = consumable?.AffectedTargets ?? plan.Definition.AffectedTargets ?? TargetCategories.None;
             var result = context.Caster.CommitAbility(this, context, plan, tick, instance, cost, cooldown, deadline, owner, equipment, affectedTargets);
             if (result != AbilityActivationResult.Accepted) return result;
-            if (equipment != null && plan.Effect is not CloakEffect)
+            if (equipment != null && plan.Effect is not (CloakEffect or DeployOrbEffect))
                 equipment.CooldownDeadlineTicks[index] = cooldown == 0 ? 0 : deadline;
             if (plan.Effect is LaunchProjectileEffect launch)
                 _world!.Projectiles.LaunchAbility(_world, context.Origin!, context.Recipient!, launch, instance, tick,
@@ -122,6 +141,9 @@ public sealed class AbilityRuntime : IDisposable
         catch (Exception error) when (error is OverflowException or InvalidOperationException or ArgumentOutOfRangeException)
         { return AbilityActivationResult.InvalidGameplayValues; }
         // Observer failures must escape after commit, never masquerade as a rejected activation.
+        if (orbAbility >= 0)
+            _world!.DeployOrb(new(instance, orbAbility, owner, context.Origin!.EntityId, context.Caster.FactionId,
+                context.Origin.GlobalPosition, context.Destination, tick));
         if (plan.Effect is TeleportEffect && context.TeleportShip is { } ship)
         {
             ship.Teleport(context.Destination, ship.GlobalRotation, ship.Velocity);

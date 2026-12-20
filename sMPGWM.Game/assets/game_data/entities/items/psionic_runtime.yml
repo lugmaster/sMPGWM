@@ -4,7 +4,7 @@ Items:
 - Id: psionic_runtime_disruptive_explosion
   DisplayName: Disruptive Explosion Runtime
   CategoryId: psionic_runtime
-  Description: "Launch an EMP that disrupts hostile mechanical ships within 200 units of impact."
+  Description: "Send an orb to a chosen point. Detonate it early or let it burst 5 seconds after launch to disrupt nearby hostile mechanical ships."
   Mass: 1
   Icon: IconsOne.Alchemy.PotionVialBottleLightningBoltZapSpeedEmpty
   Abilities:

@@ -38,6 +38,9 @@ internal sealed class LocalPlayerBindings : IDisposable
         hotbar.Changed += HotbarChanged;
         hotbar.EquipmentAbilitiesAvailable = () => _network.ItemBaselineReady && _boundShip?.ShipRuntime is { IsAlive: true, AbilityAdmissionAvailable: true };
         hotbar.AbilityAvailable = AbilityAvailable;
+        hotbar.OrbDeployed = (id, source) => _boundShip != null && network.GameWorld.HasOrb(_boundShip.EntityId,
+            source.Entity, network.AbilityRuntime.GameplayCatalogues.AbilityDefinitions.GetIndexById(id));
+        network.GameWorld.OrbsChanged += hotbar.InvalidateAvailability;
         hotbar.Deadline = (id, source) => _boundShip?.ShipRuntime.AbilityDeadline(id, source) ?? 0;
         hotbar.Tick = transfers.Tick = () => _boundShip == null ? 0 :
             _network.AbilityPresentationTick(_boundShip.ShipRuntime.AuthoritativeTick);
@@ -176,6 +179,8 @@ internal sealed class LocalPlayerBindings : IDisposable
         _disposed = true;
         _player.ParticipantChanged -= Bind;
         _network.ItemBindingChanged -= Refresh;
+        _network.GameWorld.OrbsChanged -= _hotbar.InvalidateAvailability;
+        _hotbar.OrbDeployed = null;
         _hotbar.Changed -= HotbarChanged;
         if (_owner != null) _owner.ControlledShipChanged -= ShipChanged;
         UnbindPresentation();

@@ -31,12 +31,16 @@ public partial class GameWorld
         RedrawAreas();
     }
 
-    internal void ReplaceAreas(ReadOnlySpan<TemporaryArea> areas, long revision)
+    internal void ReplaceAreas(ReadOnlySpan<TemporaryArea> areas, ReadOnlySpan<DeployedOrb> orbs, long revision)
     {
         Areas.Clear();
         Areas.AddRange(areas);
+        var refreshOrbs = Orbs.Count != 0 || !orbs.IsEmpty;
+        Orbs.Clear();
+        Orbs.AddRange(orbs);
         AreaRevision = revision;
         RedrawAreas();
+        if (refreshOrbs) OrbsChanged?.Invoke();
     }
 
     private void RedrawAreas()

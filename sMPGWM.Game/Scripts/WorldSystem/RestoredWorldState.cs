@@ -26,6 +26,7 @@ public sealed class RestoredWorldState
     public IReadOnlyList<WorldLootSnapshot> Loot { get; }
     public IReadOnlyList<ProjectileFlight> Projectiles { get; }
     public ReadOnlyMemory<TemporaryArea> Areas { get; }
+    public ReadOnlyMemory<DeployedOrb> Orbs { get; }
     public long AreaRevision { get; }
     public UniverseSystem.UniverseManifest? Universe { get; init; }
 
@@ -33,7 +34,7 @@ public sealed class RestoredWorldState
         IReadOnlyList<RestoredShipState> ships, IReadOnlyList<RestoredPlayerState> players,
         ItemHotbarSnapshot? localHotbar = null, RestoredAsteroidState? asteroids = null, IReadOnlyList<WorldLootSnapshot>? loot = null,
         RestoredSpaceStationState? spaceStations = null, ReadOnlySpan<ProjectileFlight> projectiles = default,
-        ReadOnlySpan<TemporaryArea> areas = default, long areaRevision = 0)
+        ReadOnlySpan<TemporaryArea> areas = default, long areaRevision = 0, ReadOnlySpan<DeployedOrb> orbs = default)
     {
         if (ships.Count > WorldTopology.MaxEntities || players.Count > MovementWire.MaxPlayers ||
             completedTick < 0 || completedTick >= MovementWire.MaxTick || abilitySequence < 0 ||
@@ -90,8 +91,9 @@ public sealed class RestoredWorldState
             }
         }
         Projectiles = Array.AsReadOnly(projectiles.ToArray());
-        if (areas.Length > GameWorld.MaximumAreas || areaRevision < areas.Length || areaRevision == long.MaxValue)
-            throw new ArgumentException("Invalid restored cloud count or revision.");
+        if (areas.Length > GameWorld.MaximumAreas || orbs.Length > GameWorld.MaximumOrbs ||
+            areaRevision < areas.Length + orbs.Length || areaRevision == long.MaxValue)
+            throw new ArgumentException("Invalid restored area count or revision.");
         for (var i = 0; i < areas.Length; i++)
         {
             ref readonly var area = ref areas[i];
@@ -103,6 +105,14 @@ public sealed class RestoredWorldState
                 if (areas[j].Id == area.Id) throw new ArgumentException("Duplicate restored cloud identity.");
         }
         Areas = areas.ToArray();
+        for (var i = 0; i < orbs.Length; i++)
+        {
+            ref readonly var orb = ref orbs[i];
+            if (orb.Id <= 0 || orb.Id > abilitySequence || !orb.IsUnique(areas, orbs[..i]) ||
+                !Guid.TryParseExact(orb.CasterId, "N", out var caster) || caster == Guid.Empty)
+                throw new ArgumentException("Invalid restored orb identity.");
+        }
+        Orbs = orbs.ToArray();
         AreaRevision = areaRevision;
     }
 }

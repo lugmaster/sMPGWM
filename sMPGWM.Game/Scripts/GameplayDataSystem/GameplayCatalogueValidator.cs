@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using sMPGWM.Scripts.AbilitySystem;
+using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.WorldSystem;
@@ -99,7 +100,7 @@ public static class GameplayCatalogueValidator
         CatalogueLoadException? incompatibleChild = null;
         void CheckChild(CatalogueSource source, string owner, string id)
         {
-            if (data.Effects.GetById(id) is LaunchProjectileEffect or CreateAreaEffect or TeleportEffect
+            if (data.Effects.GetById(id) is LaunchProjectileEffect or CreateAreaEffect or DeployOrbEffect or TeleportEffect
                 or ShieldBlockEffect or CloakEffect or ReviveEffect)
                 incompatibleChild ??= new CatalogueLoadException(source,
                     $"{owner}: effect '{id}' requires a direct cast and cannot run as a nested or impact action.");
@@ -163,6 +164,20 @@ public static class GameplayCatalogueValidator
                     CheckChild(data.Effects.SourceFor(effect.Id)!, owner, id);
                     Edge(node, "effect:" + id);
                 }
+                BehaviourDefinition AreaBehaviour(string targetingId, string behaviourId, double durationMs)
+                {
+                    var profile = Reference(data.Targeting, targetingId, owner, "TargetingId");
+                    var status = Reference(data.Behaviours, behaviourId, owner, "BehaviourId");
+                    if (!TemporaryArea.IsValidRadius((float)profile.Radius.GetValueOrDefault()))
+                        throw new ArgumentException($"{owner}, TargetingId '{profile.Id}': Radius must have a positive finite square at single precision.");
+                    if (profile.Kind != TargetKind.Area || profile.LifeState != TargetLifeState.Alive)
+                        throw new ArgumentException($"{owner}, TargetingId '{profile.Id}': expected an area targeting living ships.");
+                    if (durationMs is <= 0 or > 3600000 || SimulationTiming.MillisecondsToTicks(durationMs) == 0)
+                        throw new ArgumentException($"{owner}: invalid DurationMs.");
+                    areaNodes.Add(node);
+                    Edge(node, "behaviour:" + status.Id);
+                    return status;
+                }
                 switch (effect)
                 {
                     case ApplyBehaviourEffect apply:
@@ -188,16 +203,18 @@ public static class GameplayCatalogueValidator
                         Edge(node, "projectile:" + projectile.ProjectileId);
                         break;
                     case CreateAreaEffect cloud:
-                        var profile = Reference(data.Targeting, cloud.TargetingId, owner, "TargetingId");
-                        var status = Reference(data.Behaviours, cloud.BehaviourId, owner, "BehaviourId");
-                        if (!TemporaryArea.IsValidRadius((float)profile.Radius.GetValueOrDefault()))
-                            throw new ArgumentException($"{owner}, TargetingId '{profile.Id}': Radius must be positive with a finite square at single precision.");
-                        if (profile.Kind != TargetKind.Area || profile.LifeState != TargetLifeState.Alive ||
-                            status.Lifetime.Kind != BehaviourLifetimeKind.UntilRemoved || status.ContinuousDamage != null ||
-                            status.Stacking.MaxStacks != 1 || cloud.DurationMs is <= 0 or > 3600000)
-                            throw new ArgumentException($"{owner}: invalid area profile '{profile.Id}' or behaviour '{status.Id}'.");
-                        areaNodes.Add(node);
-                        Edge(node, "behaviour:" + status.Id);
+                        var status = AreaBehaviour(cloud.TargetingId, cloud.BehaviourId, cloud.DurationMs);
+                        if (status.Lifetime.Kind != BehaviourLifetimeKind.UntilRemoved || status.ContinuousDamage != null ||
+                            status.Stacking.MaxStacks != 1)
+                            throw new ArgumentException($"{owner}: invalid area behaviour '{status.Id}'.");
+                        break;
+                    case DeployOrbEffect orb:
+                        var burst = AreaBehaviour(orb.TargetingId, orb.BehaviourId, orb.DurationMs);
+                        if (burst.Lifetime.Kind != BehaviourLifetimeKind.Timed)
+                            throw new ArgumentException($"{owner}: BehaviourId '{burst.Id}' requires a timed lifetime.");
+                        var speed = (float)orb.Speed;
+                        if (speed <= 0 || speed * speed is not (> 0 and <= float.MaxValue))
+                            throw new ArgumentException($"{owner}: Speed must have a positive finite square at single precision.");
                         break;
                     case RestoreResourceEffect restore:
                         if (!Reference(data.Stats, restore.StatId, owner, "StatId").IsResource ||

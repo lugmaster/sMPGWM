@@ -26,7 +26,7 @@ public sealed partial class ShipRuntime
         {
             // Reserve the cost first so a self-restore sees the energy already spent.
             if (cost > 0) _energySystem.Spend(cost);
-            if (effect is not (CloakEffect or ShieldBlockEffect or TeleportEffect or LaunchProjectileEffect or CreateAreaEffect))
+            if (effect is not (CloakEffect or ShieldBlockEffect or TeleportEffect or LaunchProjectileEffect or CreateAreaEffect or DeployOrbEffect))
             {
                 var result = runtime.Execute(context.Target, effect, tick, instance, context.Origin?.EntityId, FactionId, affectedTargets);
                 if (result != AbilityActivationResult.Accepted) return result;
@@ -51,7 +51,7 @@ public sealed partial class ShipRuntime
             {
                 if (effect is ShieldBlockEffect block)
                     StartShieldBlock(tick, SimulationTiming.MillisecondsToTicks(block.DurationMs), block.Reduction);
-                if (cooldown > 0) StartAbilityCooldown(plan.Definition.Id, deadline, owner);
+                if (cooldown > 0 && effect is not DeployOrbEffect) StartAbilityCooldown(plan.Definition.Id, deadline, owner);
             }
             return AbilityActivationResult.Accepted;
         }

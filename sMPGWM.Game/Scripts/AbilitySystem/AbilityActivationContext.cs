@@ -12,4 +12,5 @@ public readonly record struct AbilityActivationContext(
     internal ShipController? Recipient { get; init; }
     internal ShipController? TeleportShip { get; init; }
     internal Godot.Vector2 Destination { get; init; }
+    internal bool Detonate { get; init; }
 }

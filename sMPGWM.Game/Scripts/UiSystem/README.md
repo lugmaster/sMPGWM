@@ -48,6 +48,8 @@ The normal pointer uses `cursor_none.png`. During flight, `AbilityTargetingContr
 
 During ship targeting, the player's own ship shows a light blue crosshair if eligible. Any ineligible ship shows `cursor_disabled.png`. Over empty space the crosshair is red when the active ability or drone includes `Enemy`, otherwise light blue. Point casts use the area categories. Item placement takes precedence over world targeting.
 
+The grey circle marks casting range. Direct skills outline eligible ships in white and tint the hovered target green. Area skills preview the affected circle and outline eligible ships inside it, including ships beyond casting range if the centre is in range. Delayed Explosion centres the preview on its selected carrier. Teleport shows the ship's hull at the destination. Disruptive Explosion takes one click to launch the orb. Press its hotbar shortcut again to detonate at the orb's current position.
+
 See [Choose direct and area targets](../../../tools/game_data_designer/README.md#choose-direct-and-area-targets) for the `Targets` and `AffectedTargets` fields and the self-only kit rule.
 
 `ShipRuntime.RelationTo` treats the observer as allied to itself. For other ships, faction zero on either side means neutral. Matching nonzero factions are allied and different nonzero factions are hostile. The two keyboard cycles still select hostiles and allies. Neutral contacts can be selected directly.

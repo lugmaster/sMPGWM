@@ -26,7 +26,8 @@ public partial class AbilityTargetingController : Node
     private string _caster = "";
     private long _generation;
     private bool _waitForRelease;
-    private TeleportPreview? _preview;
+    private AbilityTargetOverlay? _preview;
+    private (int Ability, AbilitySource Source, ulong Expires)? _pendingOrb;
     public bool IsTargeting => _aim != null;
     public bool BlocksPointerActions => IsTargeting || _waitForRelease;
 
@@ -40,15 +41,22 @@ public partial class AbilityTargetingController : Node
     public override void _Ready()
     {
         _player.PlayerInputPolicy.CanControlPlayerChanged += AvailabilityChanged;
+        _network.AbilityFeedback += AbilityFeedback;
     }
 
     public void BindEquipment(EquipmentController? equipment)
     {
+        _pendingOrb = null;
         Cancel();
         ClearHover();
         if (_equipment != null) _equipment.Changed -= EquipmentChanged;
         _equipment = equipment;
         if (_equipment != null) _equipment.Changed += EquipmentChanged;
+    }
+
+    private void AbilityFeedback(AbilityActivationResult result)
+    {
+        if (result is not (AbilityActivationResult.Pending or AbilityActivationResult.Accepted)) _pendingOrb = null;
     }
 
     public void Begin(EquipmentAbilityHotbarBinding binding)
@@ -85,13 +93,15 @@ public partial class AbilityTargetingController : Node
         if (!ship.ShipRuntime.AbilityAdmissionAvailable ||
             !source.TryResolve(abilityId, ship.EquipmentController, ship.InventoryController, out var item, out var index)) return;
         var consumable = item.ItemDefinition as ConsumableItemDefinition;
-        var jump = plan.Effect as TeleportEffect;
-        var targeting = plan.Targeting;
-        if (jump == null && (consumable?.Targets ?? plan.Definition.Targets) == TargetCategories.Self)
+        var detonate = plan.Effect is DeployOrbEffect &&
+            CanDetonate(ship, source, data.AbilityDefinitions.GetIndexById(abilityId));
+        if (detonate || plan.Effect is not TeleportEffect && (consumable?.Targets ?? plan.Definition.Targets) == TargetCategories.Self)
         {
+            _pendingOrb = null;
             _network.ActivateAbility(abilityId, ship.EntityId, source);
             return;
         }
+        ClearHover();
         _aim = new(data, plan, consumable, item.ItemDefinition.Abilities[index].EnergyCost);
         if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Targeting started: ability={abilityId}, caster={ship.EntityId}.");
         _source = source;
@@ -99,29 +109,35 @@ public partial class AbilityTargetingController : Node
         _generation = _player.PlayerSession.ControlGeneration;
         _waitForRelease = Input.IsMouseButtonPressed(MouseButton.Left);
         PublishInputState();
-        if (plan.Effect is CreateAreaEffect area)
+        _preview = new(_network.GameWorld, ship, _aim);
+        AddChild(_preview);
+        _canvas.ShowGameplayFeedback(plan.Effect switch
         {
-            _preview = new TeleportPreview(ship, (float)targeting.MaxRange!.Value,
-                (float)data.Targeting.GetById(area.TargetingId).Radius!.Value);
-            _network.GameWorld.AddChild(_preview);
-            _canvas.ShowGameplayFeedback("Click to place the area. Right-click or Escape to cancel.");
-        }
-        else if (jump != null)
-        {
-            _preview = new TeleportPreview(ship, (float)jump.Range);
-            _network.GameWorld.AddChild(_preview);
-            _canvas.ShowGameplayFeedback("Click an empty destination in range. Right-click or Escape to cancel.");
-        }
-        else if (targeting.LifeState == TargetLifeState.RevivableWreck)
-            _canvas.ShowGameplayFeedback("Select a wreck. Right-click or Escape to cancel.");
-        else _canvas.ShowGameplayFeedback("Select an eligible ship. Right-click or Escape to cancel.");
+            DeployOrbEffect => "Click anywhere in range, even empty space. Activate again to detonate. Right-click or Escape to cancel.",
+            CreateAreaEffect => "Click to place the area. Right-click or Escape to cancel.",
+            TeleportEffect => "Click an empty destination in range. Right-click or Escape to cancel.",
+            _ when plan.Targeting.LifeState == TargetLifeState.RevivableWreck => "Select a wreck. Right-click or Escape to cancel.",
+            _ => "Select an eligible ship. Right-click or Escape to cancel."
+        });
+    }
+
+    private bool CanDetonate(ShipController ship, AbilitySource source, int ability)
+    {
+        // A second press can arrive before the first replicated orb. The host resolves both requests in order.
+        return _network.GameWorld.HasOrb(ship.EntityId, source.Entity, ability) ||
+            _pendingOrb is { } pending && pending.Source == source && pending.Ability == ability &&
+            Time.GetTicksMsec() < pending.Expires;
     }
 
     public void Cancel()
     {
         if (_aim == null) return;
         if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Targeting ended: ability={_aim.Plan.Definition.Id}, caster={_caster}.");
-        if (GodotObject.IsInstanceValid(_preview)) _preview!.QueueFree();
+        if (IsInstanceValid(_preview))
+        {
+            _preview!.ClearPointer();
+            _preview.QueueFree();
+        }
         _preview = null;
         _aim = null;
         _waitForRelease = Input.IsMouseButtonPressed(MouseButton.Left) || Input.IsMouseButtonPressed(MouseButton.Right);
@@ -140,6 +156,10 @@ public partial class AbilityTargetingController : Node
 
     public override void _Process(double delta)
     {
+        if (_pendingOrb is { } pending && (Time.GetTicksMsec() >= pending.Expires ||
+            _player.PlayerSession?.ControlledShip is not { } origin ||
+            _network.GameWorld.HasOrb(origin.EntityId, pending.Source.Entity, pending.Ability)))
+            _pendingOrb = null;
         if (_waitForRelease && !Input.IsMouseButtonPressed(MouseButton.Left) && !Input.IsMouseButtonPressed(MouseButton.Right))
         {
             _waitForRelease = false;
@@ -154,10 +174,18 @@ public partial class AbilityTargetingController : Node
             return;
         }
         var point = caster.GetGlobalMousePosition();
-        var hovered = ShipTargetPicker.Pick(_network.GameWorld, point, _aim?.Plan.Targeting.LifeState ?? TargetLifeState.Alive);
-        SetHovered(hovered);
-        Cursors.SetWorld(_aim == null ? AbilityTargetPreview.Hover(caster, hovered) :
-            _aim.CursorFor(caster, hovered, point, _network.AbilityPresentationTick(caster.ShipRuntime.AuthoritativeTick)));
+        var hovered = _aim?.Plan.Targeting.Kind == TargetKind.Point ? null :
+            ShipTargetPicker.Pick(_network.GameWorld, point, _aim?.Plan.Targeting.LifeState ?? TargetLifeState.Alive);
+        if (_aim == null)
+        {
+            SetHovered(hovered);
+            Cursors.SetWorld(AbilityTargetPreview.Hover(caster, hovered));
+            return;
+        }
+        var tick = _network.AbilityPresentationTick(caster.ShipRuntime.AuthoritativeTick);
+        var cursor = _aim.CursorFor(caster, hovered, point, tick);
+        _preview!.UpdatePointer(hovered, point, tick, cursor != CursorKind.Disabled);
+        Cursors.SetWorld(cursor);
     }
 
     private void SetHovered(ShipController? ship)
@@ -170,6 +198,7 @@ public partial class AbilityTargetingController : Node
 
     private void ClearHover()
     {
+        _preview?.ClearPointer();
         SetHovered(null);
         Cursors.SetWorld(CursorKind.Default);
     }
@@ -209,6 +238,10 @@ public partial class AbilityTargetingController : Node
         }
         var source = _source;
         Cancel();
+        _pendingOrb = plan.Effect is DeployOrbEffect orb
+            ? (_network.AbilityRuntime.GameplayCatalogues.AbilityDefinitions.GetIndexById(ability.Id),
+                source, Time.GetTicksMsec() + (ulong)orb.DurationMs)
+            : null;
         _network.ActivateAbility(ability.Id, target.EntityId, source, aim.UsesDestination ? point : null);
     }
 
@@ -226,6 +259,7 @@ public partial class AbilityTargetingController : Node
     public override void _ExitTree()
     {
         Cancel();
+        _network.AbilityFeedback -= AbilityFeedback;
         _player.PlayerInputPolicy.CanControlPlayerChanged -= AvailabilityChanged;
         BindEquipment(null);
         _player.PlayerInputPolicy.SetAbilityTargeting(false, false);

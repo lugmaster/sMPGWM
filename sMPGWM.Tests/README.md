@@ -19,6 +19,10 @@ For drone previews, set `SMPGWM_DRONE_CAPTURE` to an absolute PNG path for the s
 
 Set `SMPGWM_KIT_CAPTURE` to an absolute PNG path for a side-by-side preview of the five kit colors. The rendered check compares two frames to verify that each stream rises.
 
+Set `SMPGWM_ORB_CAPTURE` to an absolute PNG path to capture the Disruptive Explosion casting cloud, travelling orb and detonation together. The `orb` check also verifies the held orb, positional audio and cleanup.
+
+Set `SMPGWM_TARGET_CAPTURE` to an absolute PNG path such as `Join-Path $PWD 'artifacts/target.png'` to save the Disruptive Explosion aiming preview. The `target` check compares the grey range border, green area and white outlines on eligible ships against the same scene before aiming and after cancellation.
+
 ## Optional integrations
 
 Run the local ENet station and combat presentation scenarios or the designer export check separately. The latter requires Python and `tools/gameplay-validation-requirements.txt`. These commands clear the default category filter so NUnit can select explicit cases.
@@ -29,6 +33,8 @@ dotnet test sMPGWM.Tests -p:RunSettingsFilePath= --filter 'FullyQualifiedName~De
 ```
 
 The presentation transport scenario checks a live shot, a drone launch and a kit use, then deliberately drops another shot while requesting movement recovery. It verifies the client sees each shield contact and consumable use once and that the HUD effect expires.
+
+The orb transport scenario equips the remote player with Disruptive Explosion. It checks that the client can place and detonate an orb and that both peers agree on disruption and the cooldown deadline.
 
 Run the host repair check to activate a repair drone at the universe spawn with the game camera and 2D listener. It verifies healing, green beam pixels, the Abilities bus peak, and cleanup. It uses Forward+ with D3D12 on Windows and the dummy audio driver. Set `SMPGWM_DRONE_HOST_CAPTURE` to an absolute PNG path to save the world viewport.
 

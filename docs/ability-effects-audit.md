@@ -1,10 +1,10 @@
 # Ability visuals and sounds
 
-The bundled game defines **20 abilities**. **9 lack a sound** and **6 have no dedicated world visual** across their bundled sources. Disruptive Explosion uses the plasma firing sound, six drones share servo sounds, and five kits cycle through three clips. HUD icons, targeting previews, generic hit flashes and changes to resource bars are excluded from those counts.
+The bundled game defines **20 abilities**. **9 lack a sound** and **6 have no dedicated world visual** across their bundled sources. Disruptive Explosion has separate launch and detonation sounds, six drones share servo sounds, and five kits cycle through three clips. HUD icons, targeting previews, generic hit flashes and changes to resource bars are excluded from those counts.
 
 ## What to look for first
 
-1. **Electric arcs and a circular EMP wave** could highlight Disruptive Explosion. **Infection spores** also cover Hazardous Rockets.
+1. **Electric arcs on disrupted ships** would make the duration of the debuff visible. **Infection spores** also cover Hazardous Rockets.
 2. **Blinking charge, expanding shockwave, looping cloud** make the delayed blast and dangerous areas readable. All three area abilities have a 200-unit radius. Look for effects with a clear outer edge and transparent centre.
 3. **Tintable rings, sparks and a shield shell** can cover healing, cleanses, power changes and shield abilities. Look for a short burst and a quieter seamless loop that can follow a moving ship.
 
@@ -18,11 +18,15 @@ All five [kits](../sMPGWM.Game/Scripts/VfxSystem/KitEffectPool.cs) send particle
 
 ## Psionic runtimes
 
-All six still need work. Disruptive Explosion has a shared launch sound and projectile visuals. Psionic Drain has a basic area marker. The other four have no ability-specific visuals or sounds.
+[Disruptive Explosion](../sMPGWM.Game/Scripts/VfxSystem/DisruptiveExplosionPresentation.cs) launches an orb from a storm above the ship. Click anywhere within the grey range ring, including empty space. The orb stops at that point. Reactivating the skill detonates the orb at its current position, including in flight. Otherwise it detonates five seconds after launch. The blast affects eligible ships inside the radius at detonation, when the cooldown begins.
+
+The [Tempest](../sMPGWM.Game/assets/vfx/projectiles/projectile_emp_ball/Tempest.png) animation keeps the orb readable as it travels and hovers. Rotated [lightning pulses](../sMPGWM.Game/assets/vfx/pulses/lightning_pulse.png) and [spark bursts](../sMPGWM.Game/assets/vfx/bursts/spark_burst.png) give each stage a different silhouette. A [shader](../sMPGWM.Game/assets/shaders/disruptive_explosion.gdshader) animates the vapour and draws a continuous electric ring at the configured radius. GPU particles scatter individual bolts at different speeds, so the ring stays readable even when the bolts disperse.
+
+Psionic Drain has a basic area marker. The other four runtimes have no ability-specific visuals or sounds.
 
 | Ability | On use or impact | Lasting visual | Sound |
 |---|---|---|---|
-| Disruptive Explosion | Add a 200-unit EMP wave. The current `emp_ball` uses a cannon muzzle, plasma tracer and small plasma impact | Reuse Disrupt arcs on affected ships for 1.5 s | Plasma launch exists. Add EMP discharge at impact |
+| Disruptive Explosion | Storm cloud, hovering orb and blue 200-unit discharge | Consider showing arcs on disrupted ships for 1.5 s | [Cast](../sMPGWM.Game/assets/audio/sound_effects/runtimes/disruptive_explosion/casting/weapon_emp_002.wav) and [detonation](../sMPGWM.Game/assets/audio/sound_effects/runtimes/disruptive_explosion/explosion/explosion_large_002.wav) |
 | Remove Disrupted | Cleanse sweep and energy pulse, even if already clear | — | Electronic restart |
 | Infection | Spore burst | Contamination on the hull for 5 s per stack, up to 5 stacks | Corrosive hiss |
 | Remove Infection | Spores dispersing | — | Purge chime |
@@ -57,7 +61,7 @@ These files have no current gameplay bindings. Preview them before sourcing more
 
 | Candidate | Possible use |
 |---|---|
-| [Lightning pulse](../sMPGWM.Game/assets/vfx/pulses/lightning_pulse.png), [blue drop](../sMPGWM.Game/assets/vfx/drops/blue_drop.png), [blue sparkle](../sMPGWM.Game/assets/vfx/sparkle/blue_sparkle.png) | Disruption, recharge, energy |
+| [Blue drop](../sMPGWM.Game/assets/vfx/drops/blue_drop.png), [blue sparkle](../sMPGWM.Game/assets/vfx/sparkle/blue_sparkle.png) | Disruption, recharge, energy |
 | [Green burst](../sMPGWM.Game/assets/vfx/bursts/green_burst.png), [green sparkle](../sMPGWM.Game/assets/vfx/sparkle/green_sparkle.png), [green strike](../sMPGWM.Game/assets/vfx/stirkes/green_strike.png) | Repair, revive, cleanse |
 | [Green glob](../sMPGWM.Game/assets/vfx/projectiles/projectile_green_glob/projectile_green_glob.png), [gray smoke](../sMPGWM.Game/assets/vfx/smokes/gray_smoke.png) | Infection, venting |
 | [Uppercut explosion](../sMPGWM.Game/assets/vfx/explosions/explosion_uppercut.png), [burst_standard.wav](../sMPGWM.Game/assets/audio/sound_effects/burst_standard.wav) | Detonation or activation burst |

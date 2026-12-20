@@ -18,11 +18,11 @@ public sealed class AbilityArchitectureTests
         });
         var ability = data.AbilityDefinitions.GetById("shieldCapacityBoost");
         Assert.That(data.Effects.GetById(ability.EffectId), Is.TypeOf<ApplyBehaviourEffect>());
-        Assert.That(data.Effects.GetById("disruptiveExplosion"), Is.TypeOf<LaunchProjectileEffect>());
+        Assert.That(data.Effects.GetById("disruptiveExplosion"), Is.TypeOf<DeployOrbEffect>());
         Assert.That(data.Effects.GetById("removeDisrupted"), Is.TypeOf<SequenceEffect>());
         Assert.That(data.Behaviours.GetById("overheating").OnRemove!.EffectId, Is.EqualTo("overheatingCooldown"));
         Assert.That(data.Behaviours.GetById("infection").PeriodicAccumulator!.IntervalMs, Is.EqualTo(1000));
-        Assert.That(data.Projectiles.GetById("empBall").Flight.Speed, Is.EqualTo(800));
+        Assert.That(data.Projectiles.GetById("heavy_canon_standard").Flight.Speed, Is.EqualTo(800));
         Assert.That(data.DamageSources.GetById("physical").Id, Is.EqualTo("physical"));
         Assert.That(data.Conditions.GetById("dead").Id, Is.EqualTo("dead"));
         Assert.That(data.Classifications.GetById("infection").Id, Is.EqualTo("infection"));
@@ -160,21 +160,21 @@ public sealed class AbilityArchitectureTests
     [Test]
     public void CyclesThroughProjectileImpactAndBehaviourExpiryFailAtLoad()
     {
-        var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
+        var error = Assert.Catch<ArgumentException>(() => GameplayTestData.LoadWithProjectileAbility(edit: (file, document) =>
         {
             if (file == "projectile_definitions.yml")
             {
-                var projectile = GameplayTestData.Find((JArray)document["ProjectileDefinitions"]!, "empBall");
+                var projectile = GameplayTestData.Find((JArray)document["ProjectileDefinitions"]!, "shockwave");
                 projectile["Abilities"]![0]!["AbilityId"] = "delayedExplosion";
             }
             if (file == "behaviour_definitions.yml")
             {
                 var behaviour = GameplayTestData.Find((JArray)document["BehaviourDefinitions"]!, "delayedExplosion");
-                behaviour["OnExpireEffectId"] = "disruptiveExplosion";
+                behaviour["OnExpireEffectId"] = "launchShockwave";
             }
         }));
-        Assert.That(error!.Message, Does.Contain("cycle").And.Contain("empBall")
-            .And.Contain("disruptiveExplosion").And.Contain("delayedExplosion"));
+        Assert.That(error!.Message, Does.Contain("cycle").And.Contain("shockwave")
+            .And.Contain("launchShockwave").And.Contain("delayedExplosion"));
     }
 
     [TestCase("salvageDrones")]

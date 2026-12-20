@@ -38,6 +38,8 @@ public sealed class AbilityPreparationTests
         Reject("infection", "Targets", new JArray("Unknown"));
         Reject("infection", "AffectedTargets", new JArray("Neutral"));
         Reject("psionic_drain", "AffectedTargets", new JArray());
+        Reject("disruptiveExplosion", "Targets", new JArray("Enemy"));
+        Reject("disruptiveExplosion", "AffectedTargets", new JArray());
         Reject("delayedExplosion", "AffectedTargets", null);
 
         static void Reject(string id, string field, JArray? targets)
@@ -50,6 +52,53 @@ public sealed class AbilityPreparationTests
                 else row[field] = targets;
             }), $"{id}.{field} = {targets}");
         }
+    }
+
+    [Test]
+    public void DisruptiveExplosionSelectsAPointAndAffectsOnlyHostileMechanicalShips()
+    {
+        var data = GameplayTestData.Load();
+        Assert.That(data.AbilityDefinitions.TryGetPlan("disruptiveExplosion", out var plan), Is.True);
+        Assert.That(plan.Definition.Targets, Is.EqualTo(TargetCategories.None));
+        Assert.That(plan.Definition.AffectedTargets, Is.EqualTo(TargetCategories.Enemy));
+        Assert.That(plan.Targeting.Kind, Is.EqualTo(TargetKind.Point));
+        Assert.That(plan.Targeting.MaxRange, Is.EqualTo(600));
+        var orb = (DeployOrbEffect)plan.Effect;
+        var blast = data.Targeting.GetById(orb.TargetingId);
+        Assert.That(blast.Kind, Is.EqualTo(TargetKind.Area));
+        Assert.That(blast.MechanicalOnly, Is.True);
+        Assert.That(blast.Radius, Is.EqualTo(200));
+        Assert.That(orb.BehaviourId, Is.EqualTo("disrupted"));
+        Assert.That(orb.DurationMs, Is.EqualTo(5000));
+        Assert.That(orb.Speed, Is.EqualTo(800));
+    }
+
+    [TestCase("BehaviourId", "energyStorageMalfunction")]
+    [TestCase("TargetingId", "mechanical")]
+    [TestCase("Speed", 0)]
+    [TestCase("Speed", 1e-50)]
+    [TestCase("Speed", 2e19)]
+    [TestCase("DurationMs", 0)]
+    [TestCase("DurationMs", 3600001)]
+    public void OrbRequiresTimedBehaviourAreaAndValidTravel(string field, object value)
+    {
+        var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != "effect_definitions.yml") return;
+            GameplayTestData.Find((JArray)document["EffectDefinitions"]!, "disruptiveExplosion")[field] = new JValue(value);
+        }));
+        Assert.That(error!.Message, Does.Contain("effect_definitions.yml"));
+    }
+
+    [Test]
+    public void BehaviourExpiryCannotDeployAnOrb()
+    {
+        var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file == "behaviour_definitions.yml")
+                GameplayTestData.Find((JArray)document["BehaviourDefinitions"]!, "infection")["OnExpireEffectId"] = "disruptiveExplosion";
+        }));
+        Assert.That(error!.Message, Does.Contain("disruptiveExplosion").And.Contain("direct cast"));
     }
 
     [Test]
@@ -77,16 +126,18 @@ public sealed class AbilityPreparationTests
         Assert.That(runtime.Cast("removeInfection", new(target, target, 0), 2), Is.EqualTo(AbilityActivationResult.Accepted));
     }
 
-    [TestCase(1e-50)]
-    [TestCase(2e19)]
-    public void TemporaryAreaRejectsRadiusThatCannotBeSimulated(double radius)
+    [TestCase("area", "psionic_drain", 1e-50)]
+    [TestCase("area", "psionic_drain", 2e19)]
+    [TestCase("mechanicalArea", "disruptiveExplosion", 1e-25)]
+    [TestCase("mechanicalArea", "disruptiveExplosion", 2e19)]
+    public void AreaRejectsRadiusThatCannotBeSimulated(string profile, string ability, double radius)
     {
         var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
         {
             if (file != "targeting_definitions.yml") return;
-            GameplayTestData.Find((JArray)document["TargetingDefinitions"]!, "area")["Radius"] = radius;
+            GameplayTestData.Find((JArray)document["TargetingDefinitions"]!, profile)["Radius"] = radius;
         }));
-        Assert.That(error!.Message, Does.Contain("psionic_drain").And.Contain("area").And.Contain("Radius"));
+        Assert.That(error!.Message, Does.Contain(ability).And.Contain(profile).And.Contain("Radius"));
     }
 
     [Test]

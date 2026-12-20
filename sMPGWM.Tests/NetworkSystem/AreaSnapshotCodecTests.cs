@@ -26,13 +26,13 @@ public sealed class AreaSnapshotCodecTests
     private byte[] Packet(params TemporaryArea[] rows)
     {
         var buffer = new byte[AreaSnapshotCodec.HeaderBytes + rows.Length * AreaSnapshotCodec.RowBytes];
-        AreaSnapshotCodec.EncodeInto(_session, 20, 64, rows, id => id == _caster ? 15 : 99, buffer);
+        AreaSnapshotCodec.EncodeInto(_session, 20, 64, rows, [], id => id == _caster ? 15 : 99, buffer);
         return buffer;
     }
 
     private bool Decode(byte[] packet, long tick = 0, long revision = 0) =>
         AreaSnapshotCodec.TryDecode(packet, _session, tick, revision, _data, id => id == 15 ? _caster : null,
-            _decoded, out _, out _, out _);
+            _decoded, [], out _, out _, out _, out _);
 
     [Test]
     public void FullAndEmptySnapshotsRoundTripWithNumericReferences()
@@ -42,10 +42,37 @@ public sealed class AreaSnapshotCodecTests
             rows[i] = _area with { Id = i + 1, CasterId = i == 0 ? null : _caster };
         var packet = Packet(rows);
         Assert.That(AreaSnapshotCodec.TryDecode(packet, _session, 19, 63, _data, id => id == 15 ? _caster : null,
-            _decoded, out var tick, out var revision, out var count), Is.True);
+            _decoded, [], out var tick, out var revision, out var count, out _), Is.True);
         Assert.That(_decoded, Is.EqualTo(rows));
         Assert.That((tick, revision, count), Is.EqualTo((20L, 64L, GameWorld.MaximumAreas)));
         Assert.That(Decode(Packet()), Is.True);
+    }
+
+    [Test]
+    public void OrbsRoundTripWithCloudsAndRejectInvalidGeometryTimingAndSource()
+    {
+        var index = _data.AbilityDefinitions.GetIndexById("disruptiveExplosion");
+        var orb = new DeployedOrb(9, index, 170, _caster, 3, Vector2.Zero, new(600, 0), 10);
+        var decoded = new DeployedOrb[2];
+        bool RoundTrip(params DeployedOrb[] orbs)
+        {
+            var packet = new byte[AreaSnapshotCodec.HeaderBytes + AreaSnapshotCodec.RowBytes + orbs.Length * AreaSnapshotCodec.OrbBytes];
+            AreaSnapshotCodec.EncodeInto(_session, 20, 64, [_area], orbs, id => id == _caster ? 15 : 99, packet);
+            return AreaSnapshotCodec.TryDecode(packet, _session, 0, 0, _data, id => id == 15 ? _caster : null,
+                _decoded, decoded, out _, out _, out var count, out var orbCount) && count == 1 && orbCount == orbs.Length;
+        }
+        var burst = orb with { Id = 8, DetonationTick = 13 };
+        Assert.That(RoundTrip(orb, burst), Is.True);
+        Assert.That(decoded, Is.EqualTo(new[] { orb, burst }));
+        Assert.That(RoundTrip(orb, orb with { Id = 11 }), Is.False);
+        foreach (var invalid in new[]
+        {
+            orb with { Id = _area.Id }, orb with { Owner = 0 }, orb with { Ability = -1 },
+            orb with { Ability = _data.AbilityDefinitions.GetIndexById("psionic_drain") },
+            orb with { Destination = new(601, 0) }, orb with { CasterPosition = new(float.NaN, 0) },
+            orb with { Faction = -1 }, orb with { CasterId = "unknown" },
+            orb with { DetonationTick = 9 }, orb with { LaunchTick = 21 }, orb with { DetonationTick = 21 }
+        }) Assert.That(RoundTrip(invalid), Is.False);
     }
 
     [Test]

@@ -178,6 +178,7 @@ public partial class NetworkManager
         _publishedAreaRevision = 0;
         _receivedAreaTick = -1;
         Array.Clear(_decodedAreas);
+        Array.Clear(_decodedOrbs);
         ClearWeaponStates();
         ShotReceived = null; ShotPresentationCleared = null;
         ProjectileReceived = null; VisitProjectiles = null;

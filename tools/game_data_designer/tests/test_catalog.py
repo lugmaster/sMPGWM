@@ -68,44 +68,55 @@ class CatalogTests(unittest.TestCase):
         amplifier['RuntimeIds'] = [None, runtime, None]
         self.assertEqual([], validate_documents(documents, self.schemas))
 
-    def test_cycle_across_projectile_ability_and_expiry_hook_reports_owners(self):
+    def with_projectile_ability(self):
         documents = copy.deepcopy(self.documents)
+        abilities = documents['ability_definitions.yml']['AbilityDefinitions']
+        original = next(row for row in abilities if row['Id'] == 'disrupted')
+        abilities.append(dict(original, Id='launchRocket', EffectId='launchRocket', AffectedTargets=['Enemy']))
+        documents['effect_definitions.yml']['EffectDefinitions'].append(dict(
+            Id='launchRocket', DisplayName='Launch Rocket', Description='Launch a rocket.',
+            Kind='LaunchProjectile', ProjectileId='hazardous_rocket', PresentationId='rocket_standard'))
+        return documents
+
+    def test_cycle_across_projectile_ability_and_expiry_hook_reports_owners(self):
+        documents = self.with_projectile_ability()
         projectiles = documents['projectile_definitions.yml']['ProjectileDefinitions']
-        emp = next(row for row in projectiles if row['Id'] == 'empBall')
-        emp['Abilities'][0]['AbilityId'] = 'delayedExplosion'
+        rocket = next(row for row in projectiles if row['Id'] == 'hazardous_rocket')
+        rocket['Abilities'][0]['AbilityId'] = 'delayedExplosion'
         behaviours = documents['behaviour_definitions.yml']['BehaviourDefinitions']
-        next(row for row in behaviours if row['Id'] == 'delayedExplosion')['OnExpireEffectId'] = 'disruptiveExplosion'
+        next(row for row in behaviours if row['Id'] == 'delayedExplosion')['OnExpireEffectId'] = 'launchRocket'
         errors = validate_documents(documents, self.schemas)
-        for name in ('cycle', 'projectile_definitions.yml', 'empBall', 'delayedExplosion', 'disruptiveExplosion'):
+        for name in ('cycle', 'projectile_definitions.yml', 'hazardous_rocket', 'delayedExplosion', 'launchRocket'):
             self.assertTrue(any(name in error for error in errors), errors)
 
     def test_impact_and_ai_targeting_rejections_name_both_source_and_skill(self):
         documents = copy.deepcopy(self.documents)
         projectiles = documents['projectile_definitions.yml']['ProjectileDefinitions']
-        emp = next(row for row in projectiles if row['Id'] == 'empBall')
-        emp['Abilities'][0]['AbilityId'] = 'salvageDrones'
+        standard = next(row for row in projectiles if row['Id'] == 'standard_rocket')
+        standard['Abilities'] = [dict(AbilityId='salvageDrones', CooldownMs=0, Costs=[])]
         rocket = next(row for row in projectiles if row['Id'] == 'hazardous_rocket')
         rocket['Abilities'][0]['AbilityId'] = 'disruptiveExplosion'
         documents['enemies.yml']['Enemies'][0]['Abilities'] = [dict(AbilityId='psionic_drain', CooldownMs=0, Costs=[])]
         errors = validate_documents(documents, self.schemas)
-        self.assertTrue(any('empBall' in error and 'salvageDrones' in error for error in errors), errors)
+        self.assertTrue(any('standard_rocket' in error and 'salvageDrones' in error for error in errors), errors)
         self.assertTrue(any('hazardous_rocket' in error and 'disruptiveExplosion' in error for error in errors), errors)
         self.assertTrue(any('alien_fighter' in error and 'psionic_drain' in error for error in errors), errors)
 
     def test_consumable_targets_follow_category_without_changing_shared_abilities(self):
-        documents = copy.deepcopy(self.documents)
+        documents = self.with_projectile_ability()
+        original = copy.deepcopy(documents['ability_definitions.yml'])
         items = documents['items/consumable.yml']['Items']
         item = next(row for row in items if row['Id'] == 'repair_drone')
         for category, allowed, invalid in (
-                ('drone', ('shieldRecharge', 'disruptiveExplosion', 'salvageDrones'), ('shieldBlock',)),
-                ('kit', ('shieldBlock', 'disrupted', 'raiseHealth'), ('salvageDrones', 'disruptiveExplosion', 'delayedExplosion'))):
+                ('drone', ('shieldRecharge', 'launchRocket', 'salvageDrones'), ('shieldBlock',)),
+                ('kit', ('shieldBlock', 'disrupted', 'raiseHealth'), ('salvageDrones', 'launchRocket', 'delayedExplosion'))):
             item['CategoryId'] = category
             if category == 'kit':
                 del item['Targets']
-            for skill in allowed + invalid + ('psionic_drain', 'shortRangeTeleport', 'cloak'):
+            for skill in allowed + invalid + ('psionic_drain', 'shortRangeTeleport', 'cloak', 'disruptiveExplosion'):
                 with self.subTest(category=category, skill=skill):
                     item['Abilities'][0]['AbilityId'] = skill
-                    if category == 'drone' and skill == 'disruptiveExplosion':
+                    if category == 'drone' and skill == 'launchRocket':
                         item['Targets'] = ['Enemy']
                         item['AffectedTargets'] = ['Allied', 'Neutral']
                     else:
@@ -116,24 +127,26 @@ class CatalogTests(unittest.TestCase):
                     else:
                         expected = ('items/consumable.yml', 'repair_drone', category, skill)
                         self.assertTrue(any(all(name in error for name in expected) for error in errors), errors)
-        self.assertEqual(self.documents['ability_definitions.yml'], documents['ability_definitions.yml'])
+        self.assertEqual(original, documents['ability_definitions.yml'])
 
     def test_ship_and_area_categories_follow_the_cast_and_its_nested_effects(self):
-        documents = copy.deepcopy(self.documents)
+        documents = self.with_projectile_ability()
         abilities = {row['Id']: row for row in documents['ability_definitions.yml']['AbilityDefinitions']}
         abilities['raiseHealth']['Targets'] = ['Neutral', 'Enemy']
         abilities['delayedExplosion']['AffectedTargets'] = ['Self', 'Allied']
-        abilities['disruptiveExplosion']['Targets'] = ['Self', 'Enemy']
-        abilities['disruptiveExplosion']['AffectedTargets'] = []
+        abilities['launchRocket']['Targets'] = ['Self', 'Enemy']
+        abilities['launchRocket']['AffectedTargets'] = []
         projectiles = documents['projectile_definitions.yml']['ProjectileDefinitions']
-        next(row for row in projectiles if row['Id'] == 'empBall')['Abilities'][0]['AbilityId'] = 'raiseHealth'
+        next(row for row in projectiles if row['Id'] == 'hazardous_rocket')['Abilities'][0]['AbilityId'] = 'raiseHealth'
         self.assertEqual([], validate_documents(documents, self.schemas))
         for skill, field, value in (
                 ('raiseHealth', 'Targets', []), ('raiseHealth', 'Targets', ['Ally']),
                 ('raiseHealth', 'Targets', ['Enemy', 'Enemy']), ('raiseHealth', 'AffectedTargets', []),
                 ('shieldBlock', 'Targets', ['Allied']), ('salvageDrones', 'Targets', ['Self']),
                 ('psionic_drain', 'Targets', ['Enemy']), ('psionic_drain', 'AffectedTargets', []),
-                ('delayedExplosion', 'AffectedTargets', None), ('disruptiveExplosion', 'AffectedTargets', None)):
+                ('delayedExplosion', 'AffectedTargets', None), ('launchRocket', 'AffectedTargets', None),
+                ('disruptiveExplosion', 'Targets', ['Enemy']), ('disruptiveExplosion', 'AffectedTargets', []),
+                ('disruptiveExplosion', 'AffectedTargets', None)):
             with self.subTest(skill=skill, field=field, value=value):
                 original = abilities[skill].copy()
                 if value is None:
@@ -144,6 +157,24 @@ class CatalogTests(unittest.TestCase):
                 self.assertTrue(any(skill in error for error in errors), errors)
                 abilities[skill].clear()
                 abilities[skill].update(original)
+
+    def test_orb_requires_point_cast_area_blast_and_timed_behaviour(self):
+        documents = copy.deepcopy(self.documents)
+        effects = documents['effect_definitions.yml']['EffectDefinitions']
+        orb = next(row for row in effects if row['Id'] == 'disruptiveExplosion')
+        self.assertEqual('DeployOrb', orb['Kind'])
+        for field, value in (('TargetingId', 'mechanical'), ('BehaviourId', 'energyStorageMalfunction'),
+                             ('Speed', 1e-50), ('Speed', 2e19), ('DurationMs', 0), ('DurationMs', 3600001)):
+            with self.subTest(field=field, value=value):
+                original = orb[field]
+                orb[field] = value
+                errors = validate_documents(documents, self.schemas)
+                self.assertTrue(any('disruptiveExplosion' in error for error in errors), errors)
+                orb[field] = original
+        behaviours = documents['behaviour_definitions.yml']['BehaviourDefinitions']
+        next(row for row in behaviours if row['Id'] == 'infection')['OnExpireEffectId'] = orb['Id']
+        errors = validate_documents(documents, self.schemas)
+        self.assertTrue(any('disruptiveExplosion' in error and 'direct cast' in error for error in errors), errors)
 
     def test_items_allow_independent_blast_categories_only_when_an_area_exists(self):
         documents = copy.deepcopy(self.documents)
@@ -170,16 +201,19 @@ class CatalogTests(unittest.TestCase):
                 item.clear()
                 item.update(original)
 
-    def test_temporary_area_radius_must_survive_single_precision_and_square_safely(self):
+    def test_point_cast_areas_must_survive_single_precision_and_square_safely(self):
         documents = copy.deepcopy(self.documents)
         targeting = documents['targeting_definitions.yml']['TargetingDefinitions']
-        profile = next(row for row in targeting if row['Id'] == 'area')
-        for radius in (1e-50, 2e19):
-            with self.subTest(radius=radius):
-                profile['Radius'] = radius
-                errors = validate_documents(documents, self.schemas)
-                self.assertTrue(any('psionic_drain' in error and 'area' in error and 'Radius' in error
-                                    for error in errors), errors)
+        for key, ability in (('area', 'psionic_drain'), ('mechanicalArea', 'disruptiveExplosion')):
+            profile = next(row for row in targeting if row['Id'] == key)
+            original = profile['Radius']
+            for radius in (1e-50, 1e-25, 2e19):
+                with self.subTest(profile=key, radius=radius):
+                    profile['Radius'] = radius
+                    errors = validate_documents(documents, self.schemas)
+                    self.assertTrue(any(ability in error and key in error and 'Radius' in error
+                                        for error in errors), errors)
+            profile['Radius'] = original
 
     def test_excessive_depth_is_rejected_when_children_are_defined_first(self):
         documents = copy.deepcopy(self.documents)
@@ -269,7 +303,7 @@ class CatalogTests(unittest.TestCase):
                                          ('weapon_presentations', weapons, 'shader'),
                                          ('tool_presentations', tools, 'smg_standard')):
             with self.subTest(kind=kind):
-                documents = copy.deepcopy(self.documents)
+                documents = self.with_projectile_ability()
                 rules = [rule for rule in reference_rules(documents) if rule['target_kind'] == kind]
                 self.assertEqual(expected, {rule['document'] for rule in rules})
                 for rule in rules:

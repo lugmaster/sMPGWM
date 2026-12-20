@@ -6,7 +6,11 @@ public sealed class ActivationHistory
     private readonly AbilityActivationResult[] _results = new AbilityActivationResult[32];
     private long _highWater;
     private long _lastAcceptedTick = -6;
-    public bool Admit(long request, long tick, out AbilityActivationResult result)
+    private long _orbOwner;
+    private string? _orbAbility;
+
+    public bool Admit(long request, long tick, out AbilityActivationResult result,
+        long orbOwner = 0, string? orbAbility = null, bool launch = false)
     {
         var index = (int)(request % _requests.Length);
         if (request <= _highWater)
@@ -15,10 +19,14 @@ public sealed class ActivationHistory
             return false;
         }
         _highWater = request;
-        result = tick - _lastAcceptedTick < 6 ? AbilityActivationResult.RateLimit : AbilityActivationResult.Pending;
+        // A reliable second press can follow the point command before the host has simulated the launch.
+        var pairedPress = !launch && orbOwner > 0 && orbOwner == _orbOwner && orbAbility == _orbAbility;
+        result = tick - _lastAcceptedTick < 6 && !pairedPress ? AbilityActivationResult.RateLimit : AbilityActivationResult.Pending;
         Complete(request, result);
         if (result != AbilityActivationResult.Pending) return false;
         _lastAcceptedTick = tick;
+        _orbOwner = launch ? orbOwner : 0;
+        _orbAbility = launch ? orbAbility : null;
         return true;
     }
     public void Complete(long request, AbilityActivationResult result)

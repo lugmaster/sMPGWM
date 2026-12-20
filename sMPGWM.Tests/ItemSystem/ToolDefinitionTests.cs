@@ -72,6 +72,8 @@ public sealed class ToolDefinitionTests
     }
 
     [TestCase("drone", "psionic_drain")]
+    [TestCase("drone", "disruptiveExplosion")]
+    [TestCase("kit", "disruptiveExplosion")]
     [TestCase("drone", "cloak")]
     [TestCase("kit", "salvageDrones")]
     public void ConsumableRejectsIncompatibleTargets(string category, string skill)
@@ -88,24 +90,24 @@ public sealed class ToolDefinitionTests
         Assert.That(error.Message, Does.Contain("repair_drone").And.Contain(category).And.Contain(skill));
     }
 
-    [TestCase("drone", "disruptiveExplosion", "mechanical")]
+    [TestCase("drone", "launchShockwave", "mechanical")]
     [TestCase("kit", "raiseHealth", "ship")]
     public void ConsumableLeavesSharedTargetingProfileIntact(string category, string skill, string targetingId)
     {
-        var data = GameplayTestData.Load(edit: (file, document) =>
+        var data = GameplayTestData.LoadWithProjectileAbility(edit: (file, document) =>
         {
             if (file != "consumable.yml") return;
             var item = GameplayTestData.Find((JArray)document["Items"]!, "repair_drone");
             item["CategoryId"] = category;
             if (category == "kit") item.Remove("Targets");
             else item["Targets"] = new JArray("Enemy");
-            if (skill == "disruptiveExplosion") item["AffectedTargets"] = new JArray("Enemy");
+            if (skill == "launchShockwave") item["AffectedTargets"] = new JArray("Enemy");
             item["Abilities"]![0]!["AbilityId"] = skill;
         });
         var consumable = (ConsumableItemDefinition)data.Items.GetById("repair_drone");
         Assert.That(consumable.CategoryId, Is.EqualTo(category));
         Assert.That(consumable.Targets, Is.EqualTo(category == "kit" ? TargetCategories.Self : TargetCategories.Enemy));
-        if (skill == "disruptiveExplosion")
+        if (skill == "launchShockwave")
         {
             Assert.That(consumable.AffectedTargets, Is.EqualTo(TargetCategories.Enemy));
             Assert.That(data.AbilityDefinitions.GetById(skill).AffectedTargets, Is.EqualTo(TargetCategories.Enemy));
@@ -113,11 +115,11 @@ public sealed class ToolDefinitionTests
         Assert.That(data.AbilityDefinitions.GetById(skill).TargetingId, Is.EqualTo(targetingId));
     }
 
-    [TestCase("disruptiveExplosion", false)]
+    [TestCase("launchShockwave", false)]
     [TestCase("raiseHealth", true)]
     public void DroneAreaTargetsMustMatchTheAbilityEffect(string skill, bool addAreaTargets)
     {
-        var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.Load(edit: (file, document) =>
+        var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.LoadWithProjectileAbility(edit: (file, document) =>
         {
             if (file != "consumable.yml") return;
             var item = GameplayTestData.Find((JArray)document["Items"]!, "repair_drone");

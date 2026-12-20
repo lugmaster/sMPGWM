@@ -9,7 +9,8 @@ namespace sMPGWM.Scripts.NetworkSystem;
 public partial class NetworkManager
 {
     private readonly TemporaryArea[] _decodedAreas = new TemporaryArea[MaximumAreas];
-    private readonly byte[][] _areaPackets = new byte[MaximumAreas + 1][];
+    private readonly DeployedOrb[] _decodedOrbs = new DeployedOrb[MaximumOrbs];
+    private readonly byte[,][] _areaPackets = new byte[MaximumAreas + 1, MaximumOrbs + 1][];
     private Func<string, int>? _areaEntityIndex;
     private Func<int, string?>? _areaEntity;
     private long _publishedAreaRevision;
@@ -18,9 +19,11 @@ public partial class NetworkManager
     private byte[] AreaSnapshot()
     {
         var areas = CollectionsMarshal.AsSpan(GameWorld.Areas);
-        var packet = _areaPackets[areas.Length] ??= new byte[AreaSnapshotCodec.HeaderBytes + areas.Length * AreaSnapshotCodec.RowBytes];
+        var orbs = CollectionsMarshal.AsSpan(GameWorld.Orbs);
+        var packet = _areaPackets[areas.Length, orbs.Length] ??= new byte[AreaSnapshotCodec.HeaderBytes +
+            areas.Length * AreaSnapshotCodec.RowBytes + orbs.Length * AreaSnapshotCodec.OrbBytes];
         AreaSnapshotCodec.EncodeInto(SynchronizationCoordinator!.Session, SynchronizationCoordinator.CompletedTick,
-            GameWorld.AreaRevision, areas, _areaEntityIndex ??= GetNetworkEntityIndex, packet);
+            GameWorld.AreaRevision, areas, orbs, _areaEntityIndex ??= GetNetworkEntityIndex, packet);
         return packet;
     }
 
@@ -40,8 +43,8 @@ public partial class NetworkManager
         if (!IsHostMessage() || !_clientJoin.HasWorld || SynchronizationCoordinator == null ||
             !AreaSnapshotCodec.TryDecode(bytes, SynchronizationCoordinator.Session, _receivedAreaTick,
                 _receivedAreaTick < 0 ? -1 : GameWorld.AreaRevision, AbilityRuntime.GameplayCatalogues, _areaEntity ??= ResolveNetworkEntity,
-                _decodedAreas, out var tick, out var revision, out var count)) return;
+                _decodedAreas, _decodedOrbs, out var tick, out var revision, out var count, out var orbCount)) return;
         _receivedAreaTick = tick;
-        GameWorld.ReplaceAreas(_decodedAreas.AsSpan(0, count), revision);
+        GameWorld.ReplaceAreas(_decodedAreas.AsSpan(0, count), _decodedOrbs.AsSpan(0, orbCount), revision);
     }
 }

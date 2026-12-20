@@ -9,7 +9,7 @@ namespace sMPGWM.Scripts.AbilitySystem;
 public readonly record struct TemporaryArea(long Id, int Effect, Vector2 Centre, float Radius,
     long Deadline, int Faction, string? CasterId, TargetCategories AffectedTargets)
 {
-    internal static bool IsValidRadius(float radius) => radius > 0 && float.IsFinite(radius * radius);
+    internal static bool IsValidRadius(float radius) => radius > 0 && radius * radius is > 0 and <= float.MaxValue;
 
     internal bool IsValid(GameplayCatalogues data, long tick) =>
         Id is > 0 and < long.MaxValue && Faction >= 0 && Centre.IsFinite() &&

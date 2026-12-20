@@ -1,16 +1,110 @@
 using Godot;
+using sMPGWM.Scripts.CollisionSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.ProjectileSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
 
 namespace sMPGWM.Scripts.AbilitySystem;
 
-internal sealed class AbilityTargetPreview(GameplayCatalogues data, AbilityExecutionPlan plan,
-    ConsumableItemDefinition? consumable, double energyCost)
+internal sealed class AbilityTargetPreview
 {
-    internal AbilityExecutionPlan Plan => plan;
-    internal bool UsesDestination => plan.Targeting.Kind == TargetKind.Point || plan.Effect is TeleportEffect;
+    private readonly GameplayCatalogues _data;
+    private readonly ConsumableItemDefinition? _consumable;
+    private readonly double _energyCost;
+    private readonly TargetCategories _affectedTargets;
+    private readonly TargetingDefinition? _area;
+    private readonly EffectDefinition? _impact;
+    private readonly SupportedBehaviour? _behaviour;
+    private readonly BehaviourSource _source;
+    private readonly ProjectileDefinition? _projectile;
+
+    internal AbilityExecutionPlan Plan { get; }
+    internal bool UsesDestination => Plan.Targeting.Kind == TargetKind.Point || Plan.Effect is TeleportEffect;
+    internal float Range { get; }
+    internal float Radius { get; }
+
+    internal AbilityTargetPreview(GameplayCatalogues data, AbilityExecutionPlan plan,
+        ConsumableItemDefinition? consumable, double energyCost)
+    {
+        _data = data;
+        Plan = plan;
+        _consumable = consumable;
+        _energyCost = energyCost;
+        Range = (float)(plan.Effect is TeleportEffect jump ? jump.Range : plan.Targeting.MaxRange ?? 0);
+        _affectedTargets = consumable?.AffectedTargets ?? plan.Definition.AffectedTargets ?? TargetCategories.None;
+        if (!plan.Definition.AffectedTargets.HasValue) return;
+        switch (FindArea(plan.Effect))
+        {
+            case DeployOrbEffect orb:
+                _area = data.Targeting.GetById(orb.TargetingId);
+                data.AbilityDefinitions.TryGetBehaviour(orb.BehaviourId, out _behaviour);
+                break;
+            case CreateAreaEffect cloud:
+                _area = data.Targeting.GetById(cloud.TargetingId);
+                data.AbilityDefinitions.TryGetBehaviour(cloud.BehaviourId, out _behaviour);
+                _source = new(BehaviourSourceKind.Cloud, data.Behaviours.GetIndexById(cloud.BehaviourId) + 1);
+                break;
+            case SearchAreaEffect search:
+                _area = data.Targeting.GetById(search.TargetingId);
+                _impact = data.Effects.GetById(search.EffectId);
+                break;
+            case LaunchProjectileEffect launch:
+                _projectile = data.Projectiles.GetById(launch.ProjectileId);
+                break;
+        }
+        Radius = _projectile?.BlastRadius ?? (float)(_area?.Radius ?? 0);
+    }
+
+    private EffectDefinition? FindArea(EffectDefinition effect)
+    {
+        switch (effect)
+        {
+            case ApplyBehaviourEffect apply:
+                var behaviour = _data.Behaviours.GetById(apply.BehaviourId);
+                return FromHook(behaviour.OnApplyEffectId) ?? FromHook(behaviour.OnExpireEffectId) ??
+                    FromHook(behaviour.OnRemove?.EffectId);
+            case SequenceEffect sequence:
+                for (var i = 0; i < sequence.EffectIds.Count; i++)
+                    if (FromHook(sequence.EffectIds[i]) is { } area) return area;
+                break;
+            case DeployOrbEffect or CreateAreaEffect or SearchAreaEffect or LaunchProjectileEffect:
+                return effect;
+        }
+        return null;
+
+        EffectDefinition? FromHook(string? id) => id == null ? null : FindArea(_data.Effects.GetById(id));
+    }
+
+    internal bool Highlights(ShipController caster, ShipController ship, ShipController? carrier, Vector2 centre, long tick)
+    {
+        if (ship.IsQueuedForDeletion() || !ship.IsVisibleInTree()) return false;
+        var target = ship.ShipRuntime;
+        if (!UsesDestination && carrier == null)
+            return (!ship.CollisionPolygon.Disabled || !target.IsAlive) && Rejection(caster, ship, centre, tick) == null;
+        if (Radius <= 0 || !target.IsVisibleTo(caster.ShipRuntime) ||
+            ship != carrier && !_affectedTargets.Allows(caster.ShipRuntime, target)) return false;
+
+        if (_projectile != null)
+        {
+            if (!target.IsAlive || ship != carrier &&
+                !PolygonCollision.OverlapsCircle(ShipPreparation.Get(ship.Definition.Presentation).Collider,
+                    ship.ShipPresentation.Visuals.GlobalTransform, centre, Radius)) return false;
+            foreach (var entry in _projectile.Abilities)
+                if (_data.AbilityDefinitions.TryGetPlan(entry.AbilityId, out var impact) &&
+                    AbilityRuntime.Eligible(target, impact.Targeting) && EffectRejection(impact.Effect, target, tick, 0) == null)
+                    return true;
+            return false;
+        }
+        if (_area == null || ship.DisplayedPosition.DistanceSquaredTo(centre) > Radius * Radius ||
+            !AbilityRuntime.Eligible(target, _area)) return false;
+        if (_behaviour != null)
+            return target.BehaviourRejection(_behaviour) == null &&
+                (_source.Kind == BehaviourSourceKind.Cloud && target.ShipEffectState.Contains(_behaviour.Definition.Id, _source) ||
+                 target.ShipEffectState.CanStack(_behaviour.Definition, _source, out _, out _));
+        return _impact != null && EffectRejection(_impact, target, tick, 0) == null;
+    }
 
     internal static CursorKind Hover(ShipController caster, ShipController? hovered) =>
         hovered == null || hovered == caster ? CursorKind.Default : Crosshair(caster, hovered);
@@ -18,12 +112,11 @@ internal sealed class AbilityTargetPreview(GameplayCatalogues data, AbilityExecu
     internal CursorKind CursorFor(ShipController caster, ShipController? hovered, Vector2 point, long tick)
     {
         var target = UsesDestination ? caster : hovered;
-        if (target == null) return Crosshair(consumable?.Targets ?? plan.Definition.Targets);
+        if (target == null) return Crosshair(_consumable?.Targets ?? Plan.Definition.Targets);
         if (Rejection(caster, target, point, tick) != null) return CursorKind.Disabled;
-        if (plan.Effect is TeleportEffect)
+        if (Plan.Effect is TeleportEffect)
             return hovered != null && hovered != caster ? CursorKind.Disabled : CursorKind.LightBlueCrosshair;
-        return plan.Targeting.Kind == TargetKind.Point
-            ? Crosshair(plan.Definition.AffectedTargets!.Value) : Crosshair(caster, target);
+        return Plan.Targeting.Kind == TargetKind.Point ? Crosshair(_affectedTargets) : Crosshair(caster, target);
     }
 
     private static CursorKind Crosshair(ShipController caster, ShipController target) =>
@@ -35,20 +128,20 @@ internal sealed class AbilityTargetPreview(GameplayCatalogues data, AbilityExecu
 
     internal AbilityActivationResult? Rejection(ShipController caster, ShipController target, Vector2 point, long tick)
     {
-        if (plan.Effect is TeleportEffect jump)
+        if (Plan.Effect is TeleportEffect jump)
         {
             if (!point.IsFinite() || caster.GlobalPosition.DistanceSquaredTo(point) > jump.Range * jump.Range)
                 return AbilityActivationResult.OutOfRange;
             if (point == caster.GlobalPosition) return AbilityActivationResult.DestinationBlocked;
         }
-        var position = plan.Targeting.Kind == TargetKind.Point ? point : target.GlobalPosition;
+        var position = Plan.Targeting.Kind == TargetKind.Point ? point : target.GlobalPosition;
         var context = new AbilityActivationContext(caster.ShipRuntime, target.ShipRuntime,
             caster.GlobalPosition.DistanceSquaredTo(position)) { Recipient = target };
-        if (AbilityEligibility.Rejection(plan.Definition, plan.Targeting, context, consumable) is { } rejection)
+        if (AbilityEligibility.Rejection(Plan.Definition, Plan.Targeting, context, _consumable) is { } rejection)
             return rejection;
-        if (!AbilityEligibility.CanPay(context.Caster, plan.Effect, energyCost, out var cost))
+        if (!AbilityEligibility.CanPay(context.Caster, Plan.Effect, _energyCost, out var cost))
             return AbilityActivationResult.InsufficientEnergy;
-        return EffectRejection(plan.Effect, context.Target, tick, caster == target ? cost : 0);
+        return EffectRejection(Plan.Effect, context.Target, tick, caster == target ? cost : 0);
     }
 
     private AbilityActivationResult? EffectRejection(EffectDefinition effect, ShipRuntime target, long tick, double reservedEnergy)
@@ -57,7 +150,7 @@ internal sealed class AbilityTargetPreview(GameplayCatalogues data, AbilityExecu
         {
             case RestoreResourceEffect restore:
                 return target.RestoreRejection(restore, tick, out _, reservedEnergy);
-            case ApplyBehaviourEffect apply when data.AbilityDefinitions.TryGetBehaviour(apply.BehaviourId, out var behaviour):
+            case ApplyBehaviourEffect apply when _data.AbilityDefinitions.TryGetBehaviour(apply.BehaviourId, out var behaviour):
                 if (target.BehaviourRejection(behaviour) is { } rejection) return rejection;
                 return target.ShipEffectState.CanStack(behaviour.Definition, default, out _, out _)
                     ? null : AbilityActivationResult.BehaviourLimit;
@@ -68,7 +161,7 @@ internal sealed class AbilityTargetPreview(GameplayCatalogues data, AbilityExecu
                 // Execution accepts a sequence as soon as any of its attempted effects succeeds.
                 for (var i = 0; i < sequence.EffectIds.Count; i++)
                 {
-                    var child = data.Effects.GetById(sequence.EffectIds[i]);
+                    var child = _data.Effects.GetById(sequence.EffectIds[i]);
                     var result = EffectRejection(child, target, tick, reservedEnergy);
                     if (result == null || !sequence.ContinueOnFailure) return result;
                 }

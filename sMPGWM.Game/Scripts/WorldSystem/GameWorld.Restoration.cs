@@ -90,7 +90,7 @@ public partial class GameWorld
         return new RestoredWorldState(completedTick, abilitySequence, _spawnIndex, ships, players, localHotbar,
             Asteroids == null ? null : new RestoredAsteroidState(_asteroidAssets!.Checksum, CaptureAsteroidPopulation(), CaptureAsteroidMining()), _loot?.Capture(),
             SpaceStations.Count == 0 ? null : RestoredSpaceStationState.Capture(this),
-            Projectiles.Active, CollectionsMarshal.AsSpan(Areas), AreaRevision)
+            Projectiles.Active, CollectionsMarshal.AsSpan(Areas), AreaRevision, CollectionsMarshal.AsSpan(Orbs))
         {
             Universe = Universe, Accounts = CaptureAccounts(),
             StationHits = new Dictionary<(long, long), (int, double)>(_stationHits)
@@ -198,6 +198,12 @@ public partial class GameWorld
 
         // Reserve saved identities before constructing ships.
         ulong maximumItemIdentity = 0;
+        foreach (ref readonly var orb in state.Orbs.Span)
+        {
+            if (!orb.IsValid(GameplayDefinitions.Current, state.CompletedTick))
+                throw new ArgumentException("Invalid restored orb effect, geometry or lifetime.");
+            maximumItemIdentity = Math.Max(maximumItemIdentity, (ulong)orb.Owner);
+        }
         var turretIds = new HashSet<ItemEntityId>();
         void ValidateTurrets(ItemEntity[] items)
         {
@@ -351,7 +357,7 @@ public partial class GameWorld
         _records = records;
         _spawnIndex = state.NextSpawnIndex;
         Projectiles.Restore(state.Projectiles, state.CompletedTick);
-        ReplaceAreas(state.Areas.Span, state.AreaRevision);
+        ReplaceAreas(state.Areas.Span, state.Orbs.Span, state.AreaRevision);
         InitialCompletedTick = state.CompletedTick;
         _restoredState = state;
         if (Universe == null && state.Universe != null) InstallUniverse(state.Universe);

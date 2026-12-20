@@ -201,6 +201,14 @@ internal static class GameSessionFactory
         scope.Defer(() => ReleaseNode(consumablePresentation));
         world.AddChild(consumablePresentation);
         consumablePresentation.Initialize(network, consumableEffects);
+        var orbs = new VfxSystem.DisruptiveExplosionPresentation { Name = "DisruptiveExplosion" };
+        scope.Defer(() => ReleaseNode(orbs));
+        world.AddChild(orbs);
+        orbs.Initialize(VfxSystem.VfxAssetProvider.Current);
+        orbs.UpdateFrame = () => PresentOrbs(network, orbs);
+        void ClearOrbs(long _) => orbs.Clear();
+        network.ShotPresentationCleared += ClearOrbs;
+        scope.Defer(() => network.ShotPresentationCleared -= ClearOrbs);
         abilities.ConsumableUsed += network.StageConsumableUse;
         scope.Defer(() => abilities.ConsumableUsed -= network.StageConsumableUse);
         network.GameplaySimulation.WeaponSimulation.Session = () => network.SynchronizationCoordinator?.Session ?? Guid.Empty;
@@ -315,6 +323,28 @@ internal static class GameSessionFactory
             : "Network: connecting and synchronizing universe, ships, items, stations and asteroid fields");
         parent.AddChild(network);
         return new GameSession(player, messages, network) { ItemHotbarController = hotbar };
+    }
+
+    private static void PresentOrbs(NetworkManager network, VfxSystem.DisruptiveExplosionPresentation effects)
+    {
+        var world = network.GameWorld;
+        if (world.Orbs.Count == 0 || network.SynchronizationCoordinator is not { } sync) return;
+        var (local, remote) = sync.EffectPresentationTicks;
+        var data = network.AbilityRuntime.GameplayCatalogues;
+        var caster = world.LocalParticipant?.ControlledShip?.EntityId;
+        foreach (var orb in world.Orbs)
+        {
+            var tick = orb.CasterId == caster ? local : remote;
+            if (tick < orb.LaunchTick || !orb.Active && orb.DetonationTick <= network.WeaponBaselineCutoff) continue;
+            var effect = orb.Effect(data);
+            var position = orb.PositionAt(tick, effect);
+            var baseline = orb.LaunchTick <= network.WeaponBaselineCutoff;
+            if (orb.Active || tick < orb.DetonationTick || !baseline && tick - orb.LaunchTick < SimulationTiming.StepsPerSecond)
+                effects.UpdateOrb(orb.Id, orb.Origin, position, tick - orb.LaunchTick, baseline);
+            if (!orb.Active && tick >= orb.DetonationTick)
+                effects.Detonate(orb.Id, position, (float)data.Targeting.GetById(effect.TargetingId).Radius!.Value,
+                    tick - orb.DetonationTick);
+        }
     }
 
     private static void ReleaseNode(Node node)

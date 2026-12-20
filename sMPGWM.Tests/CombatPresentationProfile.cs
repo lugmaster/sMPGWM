@@ -45,10 +45,12 @@ internal static class CombatPresentationProfile
         var effects = new ShotPresentationController();
         var tools = new ToolPresentationController();
         var consumables = new ConsumablePresentationController();
+        var orbs = new DisruptiveExplosionPresentation();
         var explosions = new ExplosionPresentationController();
         world.AddChild(effects);
         world.AddChild(tools);
         world.AddChild(consumables);
+        world.AddChild(orbs);
         world.AddChild(explosions);
         var memory = Performance.GetMonitor(Performance.Monitor.MemoryStatic);
         var managed = GC.GetAllocatedBytesForCurrentThread();
@@ -57,6 +59,7 @@ internal static class CombatPresentationProfile
         explosions.Initialize();
         tools.Initialize(assets);
         consumables.Initialize(assets);
+        orbs.Initialize(assets);
         effects.Clear(0, session);
         tools.Clear(0, session);
         consumables.Clear(0, session);

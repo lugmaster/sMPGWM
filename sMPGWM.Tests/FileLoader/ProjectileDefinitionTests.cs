@@ -105,22 +105,23 @@ public sealed class ProjectileDefinitionTests
         var data = GameplayTestData.Load(edit: (file, document) =>
         {
             if (file != "projectile_definitions.yml") return;
-            var emp = GameplayTestData.Find((JArray)document["ProjectileDefinitions"]!, "empBall");
-            emp["Abilities"]![0]!["AbilityId"] = "shieldCapacityBoost";
+            var rocket = GameplayTestData.Find((JArray)document["ProjectileDefinitions"]!, "hazardous_rocket");
+            rocket["Abilities"]![0]!["AbilityId"] = "shieldCapacityBoost";
         });
-        Assert.That(data.Projectiles.GetById("empBall").Abilities[0].AbilityId, Is.EqualTo("shieldCapacityBoost"));
+        Assert.That(data.Projectiles.GetById("hazardous_rocket").Abilities[0].AbilityId, Is.EqualTo("shieldCapacityBoost"));
     }
 
     [TestCase("shieldBlock")]
     [TestCase("disruptiveExplosion")]
+    [TestCase("launchShockwave")]
     public void ImpactsCannotRequireASecondSelectionOrLoopThroughLaunches(string ability)
     {
-        var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
+        var error = Assert.Catch<ArgumentException>(() => GameplayTestData.LoadWithProjectileAbility(edit: (file, document) =>
         {
             if (file != "projectile_definitions.yml") return;
-            var emp = GameplayTestData.Find((JArray)document["ProjectileDefinitions"]!, "empBall");
-            emp["Abilities"]![0]!["AbilityId"] = ability;
+            var projectile = GameplayTestData.Find((JArray)document["ProjectileDefinitions"]!, "shockwave");
+            projectile["Abilities"]![0]!["AbilityId"] = ability;
         }));
-        Assert.That(error!.Message, Does.Contain("empBall"));
+        Assert.That(error!.Message, Does.Contain("shockwave"));
     }
 }

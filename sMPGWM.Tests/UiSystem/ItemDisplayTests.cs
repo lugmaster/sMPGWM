@@ -110,7 +110,9 @@ public class ItemDisplayTests
             ("mining_kit", "Targets: Self"),
             ("psionic_runtime_delayed_explosion", "Targets: Enemy"),
             ("psionic_runtime_delayed_explosion", "Area affects: Enemy"),
-            ("psionic_runtime_psionic_drain", "Targets: world point"),
+            ("psionic_runtime_disruptive_explosion", "Placement: Anywhere in range"),
+            ("psionic_runtime_disruptive_explosion", "Area affects: Enemy"),
+            ("psionic_runtime_psionic_drain", "Placement: Anywhere in range"),
             ("salvage_drones", "Targets: all ships"),
             ("mining_laser_mk1", "Targets: Neutral"),
             ("repairing_laser_mk1", "Targets: Allied, Neutral, Enemy")

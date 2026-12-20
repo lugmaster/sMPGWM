@@ -208,9 +208,11 @@ public partial class HotbarControl : PanelContainer
             else if (binding is EquipmentAbilityHotbarBinding ability)
             {
                 var definition = GameplayDefinitions.Current.AbilityDefinitions.GetById(ability.AbilityId);
-                var active = hasSource && _controller.IsAbilityActive(definition);
+                var active = hasSource && _controller.IsAbilityActive(definition, source);
                 var texture = ItemIconResolver.Ability(definition, active);
                 var label = availability.Label;
+                if (active && GameplayDefinitions.Current.Effects.GetById(definition.EffectId) is AbilitySystem.DeployOrbEffect)
+                    label += "\nActivate again to detonate.";
                 if (hasSource)
                     label += $"\n{(active ? 0 : entry.EnergyCost):0.##} energy    {entry.CooldownMs / 1000:0.##} s";
                 icon.SetDisplay(texture, new IconDisplayData(label));

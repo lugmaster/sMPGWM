@@ -519,7 +519,7 @@ public sealed class CombatPresentationTests
         var effects = Create(session);
         try
         {
-            var flight = Flight(session) with { Profile = GameplayDefinitions.Current.WeaponPresentations.GetById("emp_ball").Index };
+            var flight = Flight(session);
             effects.EnqueueProjectile(flight with { Item = ProjectileEvent.AbilityFlag | 1 });
             effects.Advance(10);
             var voice = effects.GetNode<AudioStreamPlayer2D>("ShotVoice0");

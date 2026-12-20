@@ -26,6 +26,23 @@ properties:
           DurationMs: {type: number, exclusiveMinimum: 0, maximum: 3600000}
       - type: object
         additionalProperties: false
+        required: [Id, DisplayName, Description, Kind, TargetingId, BehaviourId, DurationMs, Speed]
+        properties:
+          Id: {type: string, pattern: '^[a-z][A-Za-z0-9_]*(?![\s\S])'}
+          DisplayName: {type: string, pattern: '\S'}
+          Description: {type: string, pattern: '\S'}
+          Kind: {const: DeployOrb}
+          TargetingId: {type: string, pattern: '^[a-z][A-Za-z0-9_]*(?![\s\S])'}
+          BehaviourId: {type: string, pattern: '^[a-z][A-Za-z0-9_]*(?![\s\S])', maxLength: 64}
+          DurationMs: {type: number, exclusiveMinimum: 0, maximum: 3600000, default: 5000, description: Lifetime from launch including travel.}
+          Speed:
+            type: number
+            description: Travel speed in world units per second.
+            default: 800
+            minimum: 2.6469782757140506e-23
+            maximum: 1.8446742974197924e+19
+      - type: object
+        additionalProperties: false
         required: [Id, DisplayName, Description, Kind, EnergyPerSec]
         properties:
           Id: {type: string, pattern: '^[a-z][A-Za-z0-9_]*(?![\s\S])'}

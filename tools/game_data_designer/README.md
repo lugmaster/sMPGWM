@@ -106,6 +106,8 @@ Set `DronesId` in `ShipSounds` to the sound group shared by all drones. The game
 
 Set `KitsId` in `ShipSounds` to the sound group shared by all kits. Each audible kit use plays the next clip in `SoundPaths` order, starting over after the last clip.
 
+Set `DisruptiveExplosionCastId` and `DisruptiveExplosionBlastId` in `ShipSounds` to choose separate sounds for the orb's launch and detonation. The launch uses the Abilities bus and the blast uses the Explosions bus.
+
 ## Configure weapon and tool presentations
 
 Open `weapon_presentations` to edit the effects shared by weapons, enemies and tools. To change only one item, click **+** on an existing presentation to copy it, then give it a unique `Id` within its collection. You can also use **Create entry** and select a collection to start from scratch. Use Godot `res://` paths. The designer validates the path format and the game loads the referenced resources at startup.
@@ -143,7 +145,7 @@ AffectedTargets: [Enemy, Neutral]
 
 This example allows an enemy as the direct target and includes neutral ships in the blast. Use `AffectedTargets: []` for no collateral targets. For a point-based area, leave all `Targets` unchecked (`[]`) and select at least one category in `AffectedTargets`.
 
-The `TargetingId` profile defines the target kind (`Ship`, `Point` or `Area`), life state, range or radius and mechanical requirement. Use a ship or point profile on the ability and an area profile on a `CreateArea` or `SearchArea` effect. Cloak, shield block and teleport require `Targets: [Self]`. Revive requires an eligible wreck other than the caster.
+The `TargetingId` profile defines the target kind (`Ship`, `Point` or `Area`), life state, range or radius and mechanical requirement. Use a ship or point profile on the ability and an area profile on a `CreateArea`, `DeployOrb` or `SearchArea` effect. Cloak, shield block and teleport require `Targets: [Self]`. Revive requires an eligible wreck other than the caster.
 
 A projectile uses the launching weapon, ability or drone's categories to choose its direct hit and surrounding recipients. Its impact abilities run on those recipients, subject to life state, mechanical requirements and immunity. A delayed charge always affects its living carrier once and uses its own `AffectedTargets` for nearby ships. Both keep the original caster and faction even if the ship changes allegiance.
 
@@ -183,6 +185,8 @@ Consumables require a ship target. They cannot place areas, teleport or cloak. A
 For a reusable skill, create an item in `items/psionic_runtime.yml` with category `psionic_runtime`, one skill, a positive cooldown and a positive energy cost. Leave stacking disabled. Set `RuntimeSlots.Count` on equipment to 1–3 and `RuntimeSlots.CategoryId` to `psionic_runtime`. The bundled `psionic_amplifier` has three positions. A loadout equipment entry can use `RuntimeIds: [null, psionic_runtime_infection, null]` to preinstall Infection in the second position. Use **Empty slot** to keep an unused position. Duplicate skills are invalid even when runtime IDs differ. Select the skill using the equipment slot key in `SelectedAbilities`.
 
 In `projectile_definitions`, create a flight for movement and guidance. Select its `FlightId` on a projectile and omit `BlastRadius` for direct contact. A projectile's abilities use the impact geometry and must target living ships. Each accepted ability charges the firing ship once per impact. Set damage, damage source, presentation and reload on the weapon. To fire a projectile from a skill, use a `LaunchProjectile` effect with `ProjectileId` and `PresentationId`. Avoid chains that lead back to the same ability, including behaviour hooks.
+
+For a remotely detonated orb, choose a `Point` targeting profile with a positive `MaxRange`, set `Targets: []` and list the categories in `AffectedTargets`. The `DeployOrb` effect needs an `Area` profile, a timed `BehaviourId`, `Speed` in world units per second and `DurationMs` from launch. The orb passes through obstacles and waits at the selected point. Reactivating the skill or reaching the time limit detonates it at its current position and starts the source's cooldown. See `disruptiveExplosion` in the ability and effect definitions.
 
 For a temporary cloud, choose a `Point` targeting profile with a positive `MaxRange`. A `CreateArea` effect selects a radius profile, `DurationMs` and a shared behaviour with `UntilRemoved` and `MaxStacks: 1`. Its `FadeOutMs` starts after the last contributing area ends. For periodic stat changes, set `PeriodicAccumulator.MaxPerTarget` to the positive magnitude limit in the modifier's units. Infection uses `0.2` for a 20% aggregate cap.
 
@@ -236,7 +240,7 @@ To use a copied backup, place its complete version folder under `tools/game_data
 
 | Location | Purpose |
 | --- | --- |
-| Podman named volume `designer-data-v8` (prefixed by the Compose project) | SQLite database at `/data/designer.sqlite3` with format marker `8` |
+| Podman named volume `designer-data-v9` (prefixed by the Compose project) | SQLite database at `/data/designer.sqlite3` with format marker `9` |
 | `sMPGWM.Game/assets/game_data` → `/seed` | Read-only initial import source |
 | `tools/game_data_designer/exports` → `/exports` | Exported version folders available on Windows |
 
@@ -246,7 +250,7 @@ Validation covers the imported version 5 schemas, duplicate identifiers, and kno
 
 The designer checks crafting outputs and ingredients, starting cargo duplicates and capacity, equipment stacking, station loadout IDs, trading rates and provided ship polygons. Starting inventories can hold up to 4,096 stacks and must list each item ID once. Keep the `basic`, `advanced` and `superior` station loadouts. Set the trader buy rate at or below the sell rate.
 
-Authoring database format 8 uses a fresh volume seeded from the current bundled YAML and schemas. Earlier volumes stay untouched. Edits and browser drafts remain tied to their original database. A fresh database reserves existing `game_data_v5.<minor>` folder numbers so the first export uses the next available revision after the highest existing one.
+Authoring database format 9 uses a fresh volume seeded with the bundled YAML and schemas for `DeployOrb` and the new casting and blast sounds. Rebuild and start the designer with `.\tools\game_data_designer\start.ps1 up --build -d --wait` to see these definitions. Earlier volumes stay untouched. Edits and browser drafts remain tied to their original database. A fresh database reserves existing `game_data_v5.<minor>` folder numbers so the first export uses the next available revision after the highest existing one.
 
 ## REST operations
 

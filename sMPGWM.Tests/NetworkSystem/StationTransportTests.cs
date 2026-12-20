@@ -13,6 +13,9 @@ public sealed class StationTransportTests
     public Task RemoteThrustersShieldImpactAndHud() => Run("presentation");
 
     [Test, Explicit]
+    public Task RemotePlayerDeploysAndDetonatesOrb() => Run("orb");
+
+    [Test, Explicit]
     public Task RemoteWeaponSettingsAndStationFine() => Run("fine");
 
     [Test, Explicit]
@@ -88,6 +91,7 @@ public sealed class StationTransportTests
         {
             "loot" => LootTransportScenario.Run(host, directory, role, port),
             "presentation" => PresentationTransportScenario.Run(host, directory, role, port),
+            "orb" => OrbTransportScenario.Run(host, directory, role, port),
             "fine" => StationFineTransportScenario.Run(host, directory, role, port),
             "trading" => TradingTransportScenario.Run(host, directory, role, port),
             "crafting" => CraftingTransportScenario.Run(host, directory, role, port),

@@ -23,6 +23,19 @@ public sealed partial class ShipRuntime
     public bool IsAbilityOnCooldown(string abilityId, AbilitySource source, long tick) => tick < AbilityDeadline(abilityId, source);
     internal bool IsEnemyAbilityOnCooldown(string abilityId, long tick) => tick < Deadline(abilityId, 0);
 
+    internal bool StartDeferredCooldown(string abilityId, long owner, long tick)
+    {
+        var item = FindProvider(_abilityEquipment, abilityId, owner, out var index);
+        if (item == null || !HasCooldownSlot(abilityId, owner)) return false;
+        var cooldown = item.GetAbility(index).CooldownTicks;
+        if (cooldown == 0) return true;
+        var deadline = checked(tick + cooldown);
+        StartAbilityCooldown(abilityId, deadline, owner);
+        item.CooldownDeadlineTicks[index] = deadline;
+        PublishChanges();
+        return true;
+    }
+
     internal long Deadline(string abilityId, long owner)
     {
         for (var i = 0; i < _abilityCooldowns.Count; i++)
@@ -37,11 +50,13 @@ public sealed partial class ShipRuntime
         if (string.IsNullOrWhiteSpace(abilityId) || abilityId.Length > 64 || deadline <= 0)
             throw new ArgumentException("Invalid ability cooldown.");
         _ = checked(Revision + 1);
+        if (!HasCooldownSlot(abilityId, owner)) throw new InvalidOperationException("Ability cooldown limit reached.");
+    }
+
+    private bool HasCooldownSlot(string abilityId, long owner)
+    {
         var limit = IsCloaked && abilityId != _cloakAbilityId ? MaxAbilityCooldowns - 1 : MaxAbilityCooldowns;
-        if (_abilityCooldowns.Count < limit) return;
-        for (var i = 0; i < _abilityCooldowns.Count; i++)
-            if (_abilityCooldowns[i].AbilityId == abilityId && _abilityCooldowns[i].Owner == owner) return;
-        throw new InvalidOperationException("Ability cooldown limit reached.");
+        return _abilityCooldowns.Count < limit || Deadline(abilityId, owner) > 0;
     }
 
     internal void StartAbilityCooldown(string abilityId, long deadline, long owner)

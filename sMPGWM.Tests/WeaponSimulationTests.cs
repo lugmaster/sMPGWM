@@ -862,7 +862,7 @@ public sealed class WeaponSimulationTests
     }
 
     [Test]
-    public void EmpUsesTheFlightPoolAndRestoresWithoutReplayingLaunchOrApplyingDamage()
+    public void ProjectileAbilityRestoresWithoutReplayingLaunchOrApplyingDamage()
     {
         var world = CreateWorld();
         var restored = new GameWorld { AuthoritativeItems = true };
@@ -888,7 +888,7 @@ public sealed class WeaponSimulationTests
             Configure(resumed, _ => Assert.Fail());
             weapons.EntityIndex = resumed.EntityIndex = _ => 1;
             weapons.ProjectileChanged = resumed.ProjectileChanged = events.Add;
-            var launch = (LaunchProjectileEffect)data.Effects.GetById("disruptiveExplosion");
+            var launch = new LaunchProjectileEffect("launch", "Launch", "", "hazardous_rocket", "rocket_standard");
             const TargetCategories direct = TargetCategories.Enemy | TargetCategories.Self;
             const TargetCategories collateral = TargetCategories.Enemy | TargetCategories.Neutral;
             world.Projectiles.LaunchAbility(world, shooter, target, launch, abilities.NextIdentity(), 1, data, direct, collateral);
@@ -896,9 +896,9 @@ public sealed class WeaponSimulationTests
             Assert.That(events, Has.Count.EqualTo(1));
             Assert.That(events[0].Kind, Is.EqualTo(ProjectileEventKind.Launch));
             Assert.That(events[0].IsAbility, Is.True);
-            Assert.That(events[0].Velocity, Is.EqualTo(Vector2.Right * 800));
-            Assert.That(events[0].DurationTicks, Is.EqualTo(300));
-            Assert.That(events[0].Profile, Is.EqualTo(data.WeaponPresentations.GetById("emp_ball").Index));
+            Assert.That(events[0].Velocity, Is.EqualTo(Vector2.Right * 750));
+            Assert.That(events[0].DurationTicks, Is.EqualTo(180));
+            Assert.That(events[0].Profile, Is.EqualTo(data.WeaponPresentations.GetById("rocket_standard").Index));
             var state = world.CaptureState(1, abilities.CaptureSequence());
             restored.RestoreState(state);
             Assert.That(restored.Projectiles.Active[0].Targets, Is.EqualTo(direct));
@@ -908,11 +908,11 @@ public sealed class WeaponSimulationTests
             Assert.That(events[1].Kind, Is.EqualTo(ProjectileEventKind.Baseline));
             var victim = restored.Entities[target.EntityId];
             PhysicsServer2D.ShapeSetData(shape, 10f);
-            AddBlocker(body, shape, restored.Entities[shooter.EntityId], victim.GlobalPosition - Vector2.Right * 160);
+            AddBlocker(body, shape, restored.Entities[shooter.EntityId], victim.GlobalPosition - Vector2.Right * 80);
             for (var tick = 2; tick <= 40; tick++) resumed.Step(tick, _ => true);
             Assert.That(events, Has.Count.EqualTo(3));
             Assert.That(events[2].Kind, Is.EqualTo(ProjectileEventKind.Impact));
-            Assert.That(victim.ShipRuntime.Conditions, Does.Contain("disrupted"));
+            Assert.That(victim.ShipRuntime.Conditions, Does.Contain("infected"));
             Assert.That(victim.ShipRuntime.Shield.Current, Is.EqualTo(shield));
         }
         finally
@@ -1009,9 +1009,9 @@ public sealed class WeaponSimulationTests
         var areas = new TemporaryArea[world.Areas.Count];
         var packet = new byte[AreaSnapshotCodec.HeaderBytes + areas.Length * AreaSnapshotCodec.RowBytes];
         AreaSnapshotCodec.EncodeInto(session, tick, world.AreaRevision,
-            System.Runtime.InteropServices.CollectionsMarshal.AsSpan(world.Areas), index, packet);
+            System.Runtime.InteropServices.CollectionsMarshal.AsSpan(world.Areas), [], index, packet);
         valid &= AreaSnapshotCodec.TryDecode(packet, session, -1, 0, data, id => ships[id - 1].EntityId,
-            areas, out _, out _, out var areaCount);
+            areas, [], out _, out _, out var areaCount, out _);
         var flights = new ProjectileEvent[world.Projectiles.Count];
         var offset = 0;
         weapons.VisitProjectiles(value => flights[offset++] = value);

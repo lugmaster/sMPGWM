@@ -130,11 +130,13 @@ EffectDefinitions:
   Kind: ApplyBehaviour
   BehaviourId: shieldCapacityBoost
 - Id: disruptiveExplosion
-  DisplayName: disruptiveExplosion
-  Description: "Launch a projectile that disrupts hostile mechanical ships in the blast."
-  Kind: LaunchProjectile
-  ProjectileId: empBall
-  PresentationId: emp_ball
+  DisplayName: Disruptive Explosion
+  Description: "Move an orb to the chosen point and hold it there. Apply disruption around the orb on reactivation or expiry."
+  Kind: DeployOrb
+  TargetingId: mechanicalArea
+  BehaviourId: disrupted
+  DurationMs: 5000
+  Speed: 800
 - Id: cloak
   DisplayName: Cloak
   Description: "Hide from hostile targeting. Shields and afterburner shut off. Using weapons, abilities, tools or equipment reveals you. Hits reveal you after 1.5 s. Activate again to decloak."

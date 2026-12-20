@@ -20,6 +20,11 @@ def ability_errors(documents, entities):
     def target_for(ability):
         return rows['targeting', ability['TargetingId']]
 
+    def valid_radius(value):
+        radius = c_float(value).value
+        square = c_float(radius * radius).value
+        return radius > 0 and square > 0 and math.isfinite(square)
+
     def has_blast(row):
         return 'ProjectileId' in row and rows['projectiles', row['ProjectileId']].get('BlastRadius', 0) > 0
 
@@ -91,8 +96,8 @@ def ability_errors(documents, entities):
             point = target['Kind'] == 'Point'
             targets = row['Targets']
             action = rows['effects', row['EffectId']]['Kind']
-            if (target['Kind'] == 'Area' or 'Radius' in target or point != (action == 'CreateArea')
-                    or (point and 'MaxRange' not in target)
+            if (target['Kind'] == 'Area' or 'Radius' in target or point != (action in ('CreateArea', 'DeployOrb'))
+                    or (point and not valid_radius(target.get('MaxRange', 0)))
                     or (target['LifeState'] == 'RevivableWreck') != (action == 'Revive')):
                 errors.append(f"{owner}: {row['TargetingId']} is incompatible with {row['EffectId']}")
             check_targets(owner, action, targets)
@@ -102,19 +107,20 @@ def ability_errors(documents, entities):
                 errors.append(f'{owner}: ship targeting requires nonempty Targets')
         elif kind == 'effects':
             action = row['Kind']
-            if action in ('CreateArea', 'SearchArea'):
+            if action in ('CreateArea', 'DeployOrb', 'SearchArea'):
                 area_effects.add(node)
                 target = target_for(row)
                 if 'Radius' not in target or target['Kind'] != 'Area' or target['LifeState'] != 'Alive':
                     errors.append(f"{owner}: {row['TargetingId']} requires an area profile with a radius and living targets")
-                elif action == 'CreateArea':
-                    radius = c_float(target['Radius']).value
-                    if radius <= 0 or not math.isfinite(c_float(radius * radius).value):
-                        errors.append(f"{owner}: {row['TargetingId']} Radius must be positive with a finite square at single precision")
-            if action in ('CreateArea', 'ApplyBehaviour'):
+                elif action != 'SearchArea':
+                    if not valid_radius(target['Radius']):
+                        errors.append(f"{owner}: {row['TargetingId']} Radius must have a positive finite square at single precision")
+                    if row['DurationMs'] * 60 / 1000 == 0:
+                        errors.append(f"{owner}: DurationMs is too small for the simulation")
+            if action in ('CreateArea', 'DeployOrb', 'ApplyBehaviour'):
                 behaviour = rows['behaviours', row['BehaviourId']]
                 dependencies[node] = [('behaviours', row['BehaviourId'])]
-                if action == 'ApplyBehaviour' and behaviour['Lifetime']['Kind'] != 'Timed':
+                if action in ('ApplyBehaviour', 'DeployOrb') and behaviour['Lifetime']['Kind'] != 'Timed':
                     errors.append(f"{owner}: {row['BehaviourId']} requires a timed lifetime")
                 if action == 'CreateArea' and (behaviour['Lifetime']['Kind'] != 'UntilRemoved'
                                                or 'ContinuousDamage' in behaviour
@@ -182,7 +188,7 @@ def ability_errors(documents, entities):
                 check_affected(label(node), rows[node], node in area_effects)
     except CycleError as error:
         errors.append('Dependency cycle through ' + ' -> '.join(label(node) for node in error.args[1]))
-    direct = {'Cloak', 'ShieldBlock', 'Teleport', 'LaunchProjectile', 'CreateArea', 'Revive'}
+    direct = {'Cloak', 'ShieldBlock', 'Teleport', 'LaunchProjectile', 'CreateArea', 'DeployOrb', 'Revive'}
     for node, children in dependencies.items():
         if node[0] == 'abilities':
             continue

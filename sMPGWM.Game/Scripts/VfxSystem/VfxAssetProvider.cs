@@ -19,6 +19,7 @@ public sealed class VfxAssetProvider
     private DronePresentationProfile?[] _drones = [];
     private Color?[] _kitColors = [];
     internal PreparedKitParticles KitParticles { get; }
+    internal PreparedDisruptiveExplosion DisruptiveExplosion { get; }
     internal ShaderMaterial DroneMaterial { get; }
     internal QuadMesh DroneQuad { get; } = new() { Size = Vector2.One };
     public static VfxAssetProvider Current => _current ?? throw new InvalidOperationException("VFX assets have not been prepared.");
@@ -44,7 +45,7 @@ public sealed class VfxAssetProvider
         IReadOnlyList<WeaponPresentationDefinition> presentations, IReadOnlyList<ToolPresentationDefinition> tools)
     {
         // A single MultiMeshInstance2D holds all drone, beam and impact quads.
-        var nodes = 1 + KitEffectPool.Capacity + ShotPresentationController.ShieldCapacity +
+        var nodes = 1 + KitEffectPool.Capacity + DisruptiveExplosionPresentation.PoolNodes + ShotPresentationController.ShieldCapacity +
             (long)explosions.Count * ExplosionPresentationController.CapacityPerAnimation;
         foreach (var weapon in presentations)
         {
@@ -58,6 +59,10 @@ public sealed class VfxAssetProvider
         DroneMaterial = new ShaderMaterial { Shader = LoadCanvasShader("res://assets/shaders/drone.gdshader") };
         KitParticles = new(Load<Shader>("res://assets/shaders/kit_rise.gdshader"),
             LoadCanvasShader("res://assets/shaders/kit_spark.gdshader"));
+        DisruptiveExplosion = new(Load<Texture2D>("res://assets/vfx/bursts/spark_burst.png"),
+            Load<Texture2D>("res://assets/vfx/pulses/lightning_pulse.png"),
+            Load<Texture2D>("res://assets/vfx/projectiles/projectile_emp_ball/Tempest.png"),
+            LoadCanvasShader("res://assets/shaders/disruptive_explosion.gdshader"));
         _weapons = new WeaponPresentationProfile[presentations.Count];
         for (var i = 0; i < _weapons.Length; i++)
         {

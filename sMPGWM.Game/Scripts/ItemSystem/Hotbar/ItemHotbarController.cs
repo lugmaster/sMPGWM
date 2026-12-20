@@ -22,6 +22,7 @@ public sealed class ItemHotbarController : IDisposable
     private bool _cachedEquipmentAvailability;
     public Predicate<string>? SupportsAbility { private get; init; }
     public Func<AbilitySourceEntry, AbilitySource, bool>? AbilityAvailable { private get; set; }
+    internal Func<string, AbilitySource, bool>? OrbDeployed { private get; set; }
     internal Func<string, AbilitySource, long>? Deadline { get; set; }
     internal Func<long>? Tick { get; set; }
 
@@ -58,8 +59,13 @@ public sealed class ItemHotbarController : IDisposable
     private HightechState _toggles;
 
     internal bool IsToolActive(string key) => key == "tool_1" ? _toggles.MiningActive : _toggles.RepairActive;
-    internal bool IsAbilityActive(AbilityDefinition definition) =>
-        _toggles.IsCloaked && GameplayDefinitions.Current.Effects.GetById(definition.EffectId) is CloakEffect;
+    internal bool IsAbilityActive(AbilityDefinition definition, AbilitySource source) =>
+        GameplayDefinitions.Current.Effects.GetById(definition.EffectId) switch
+        {
+            CloakEffect => _toggles.IsCloaked,
+            DeployOrbEffect => OrbDeployed?.Invoke(definition.Id, source) == true,
+            _ => false
+        };
 
     private bool Ready(HotbarBinding binding) =>
         TrySource(binding, out var entry, out var source) &&

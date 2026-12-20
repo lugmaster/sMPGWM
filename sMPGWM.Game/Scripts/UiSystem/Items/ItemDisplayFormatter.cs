@@ -205,7 +205,8 @@ internal static class ItemDisplayFormatter
 
     private static void AppendTargets(StringBuilder tooltip, TargetCategories targets, TargetCategories? affected = null)
     {
-        AppendText(tooltip, "Targets", targets == TargetCategories.None ? "world point" : targets.DisplayName());
+        if (targets == TargetCategories.None) AppendText(tooltip, "Placement", "Anywhere in range");
+        else AppendText(tooltip, "Targets", targets.DisplayName());
         if (affected.HasValue) AppendText(tooltip, "Area affects", affected.Value.DisplayName());
     }
 
