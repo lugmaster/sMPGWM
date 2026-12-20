@@ -28,11 +28,11 @@ public sealed class RuntimeHotbarTests
         ItemFixture.Place(host.ItemStore, equipment.ItemContainer, equipment.FindSlot("reactor"), "neutron_reactor");
         ItemFixture.Place(host.ItemStore, equipment.ItemContainer, equipment.FindSlot("battery"), "lithium_graphite_battery");
         var module = ItemFixture.Place(host.ItemStore, equipment.ItemContainer, slot, "psionic_amplifier");
-        var skill = ItemFixture.Place(host.ItemStore, inventory.ItemContainer, 0, "psionic_runtime_remove_disrupted");
+        var skill = ItemFixture.Place(host.ItemStore, inventory.ItemContainer, 0, "psionic_runtime_purge");
         ItemFixture.Place(host.ItemStore, inventory.ItemContainer, 1, "psionic_runtime_infection");
-        ItemFixture.Place(host.ItemStore, inventory.ItemContainer, 2, "psionic_runtime_remove_infection");
+        ItemFixture.Place(host.ItemStore, inventory.ItemContainer, 2, "psionic_runtime_psionic_drain");
         ItemFixture.Place(host.ItemStore, inventory.ItemContainer, 3, "psionic_runtime_delayed_explosion");
-        Assert.That(ship.AbilitySet.Contains("removeDisrupted"), Is.False);
+        Assert.That(ship.AbilitySet.Contains("purge"), Is.False);
         TransferResult Install(int index, int position, long tick) => host.PlayerSession.Transfer(
             new(0, ItemCellAddress.Inventory(index), inventory.InventorySnapshot.Slots[index]!.Id, address, module.Id,
                 inventory.Revision, equipment.Revision, RuntimeSlot: position), tick);
@@ -48,13 +48,13 @@ public sealed class RuntimeHotbarTests
         var assignment = new HotbarAssignmentRequest(session, hotbar.Revision, 0, address, module.Id,
             inventory.Revision, equipment.Revision);
         Assert.That(hotbar.Assign(assignment), Is.EqualTo(HotbarResult.IneligibleSource));
-        Assert.That(hotbar.Assign(assignment with { AbilityId = "removeDisrupted" }), Is.EqualTo(HotbarResult.Success));
+        Assert.That(hotbar.Assign(assignment with { AbilityId = "purge" }), Is.EqualTo(HotbarResult.Success));
         ship.AbilitySelection.Replace(hotbar.CaptureAbilitySelection());
-        Assert.That(ship.AbilitySelection.TryGetSource("removeDisrupted", out var source), Is.True);
+        Assert.That(ship.AbilitySelection.TryGetSource("purge", out var source), Is.True);
         Assert.That(source.Entity, Is.EqualTo(skill.Id.Value));
         ship.ShipRuntime.InitializeResources();
         for (var tick = 1; tick <= 15; tick++) ship.ShipRuntime.AdvanceResources(tick);
-        Assert.That(ship.RequestAbility(abilities, "removeDisrupted", source, ship, 16), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(ship.RequestAbility(abilities, "purge", source, ship, 16), Is.EqualTo(AbilityActivationResult.Accepted));
         Assert.That(Remove(0, 0, 195), Is.EqualTo(TransferResult.IncompatiblePlacement));
         Assert.That(Install(3, 0, 195), Is.EqualTo(TransferResult.IncompatiblePlacement));
         var pending = assignment with { HotbarRevision = hotbar.Revision, AbilityId = "infection" };
@@ -73,15 +73,15 @@ public sealed class RuntimeHotbarTests
         Assert.That(ship.ShipRuntime.AbilityCooldowns, Is.Empty);
         Assert.That(host.PlayerSession.Transfer(new(0, ItemCellAddress.Inventory(4), module.Id, address, null,
             inventory.Revision, equipment.Revision), 195), Is.EqualTo(TransferResult.Success));
-        Assert.That(ship.ShipRuntime.AbilityDeadline("removeDisrupted", source), Is.EqualTo(196));
+        Assert.That(ship.ShipRuntime.AbilityDeadline("purge", source), Is.EqualTo(196));
         Assert.That(Remove(0, 0, 195), Is.EqualTo(TransferResult.IncompatiblePlacement));
         Assert.That(Remove(0, 0, 196), Is.EqualTo(TransferResult.Success));
         Assert.That(Install(3, 0, 196), Is.EqualTo(TransferResult.Success));
         Assert.That(hotbar.Resolve(0).Available, Is.False);
-        Assert.That(ship.RequestAbility(abilities, "removeDisrupted", source, ship, 197), Is.EqualTo(AbilityActivationResult.AbilitySourceChanged));
+        Assert.That(ship.RequestAbility(abilities, "purge", source, ship, 197), Is.EqualTo(AbilityActivationResult.AbilitySourceChanged));
         Assert.That(Install(0, 0, 197), Is.EqualTo(TransferResult.Success));
         Assert.That(hotbar.Resolve(0).Available, Is.True);
-        Assert.That(hotbar.Entries[0], Is.EqualTo(new EquipmentAbilityHotbarBinding(key, "removeDisrupted")));
+        Assert.That(hotbar.Entries[0], Is.EqualTo(new EquipmentAbilityHotbarBinding(key, "purge")));
     }
 
     [Test]
@@ -236,8 +236,8 @@ public sealed class RuntimeHotbarTests
         }
         Assert.That(seen, Is.EquivalentTo(new[]
         {
-            "psionic_runtime_disruptive_explosion", "psionic_runtime_remove_disrupted", "psionic_runtime_infection",
-            "psionic_runtime_remove_infection", "psionic_runtime_delayed_explosion", "psionic_runtime_psionic_drain",
+            "psionic_runtime_disruptive_explosion", "psionic_runtime_purge", "psionic_runtime_infection",
+            "psionic_runtime_delayed_explosion", "psionic_runtime_psionic_drain",
             "salvage_drones", "repair_drone", "shield_stabilizing_drone", "disrupter_drone", "sabotage_drone",
             "battery_drones", "health_kit", "shield_kit", "energy_kit", "weapon_kit", "mining_kit"
         }));

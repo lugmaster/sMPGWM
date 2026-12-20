@@ -31,6 +31,33 @@ public sealed class AbilityPreparationTests
         Assert.That(target.ActiveBehaviours, Has.Count.EqualTo(2));
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void PurgeAcceptsSelfAlliesAndNeutralsAndRequiresExplicitEnemyTargeting(bool enableEnemy)
+    {
+        var data = GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (!enableEnemy || file != "ability_definitions.yml") return;
+            var purge = GameplayTestData.Find((JArray)document["AbilityDefinitions"]!, "purge");
+            ((JArray)purge["Targets"]!).Add("Enemy");
+        });
+        using var runtime = new AbilityRuntime(data);
+        using var caster = ShipRuntimeFixture.WithCombatSystems();
+        using var target = ShipRuntimeFixture.WithCombatSystems();
+        caster.SetFaction(1);
+        var cast = new AbilityActivationContext(caster, target, 0);
+        Assert.That(runtime.Cast("purge", cast with { Target = caster }, 0), Is.EqualTo(AbilityActivationResult.Accepted));
+        target.SetFaction(1);
+        Assert.That(runtime.Cast("purge", cast, 1), Is.EqualTo(AbilityActivationResult.Accepted));
+        target.SetFaction(0);
+        Assert.That(runtime.Cast("purge", cast, 2), Is.EqualTo(AbilityActivationResult.Accepted));
+        target.SetFaction(2);
+        Assert.That(runtime.CastRuntime("psionic_runtime_infection", cast, 3), Is.EqualTo(AbilityActivationResult.Accepted));
+        var expected = enableEnemy ? AbilityActivationResult.Accepted : AbilityActivationResult.InvalidTarget;
+        Assert.That(runtime.Cast("purge", cast, 4), Is.EqualTo(expected));
+        Assert.That(target.ActiveBehaviours, Has.Count.EqualTo(enableEnemy ? 0 : 1));
+    }
+
     [Test]
     public void AbilityTargetsMustMatchTheDirectOrAreaEffect()
     {
@@ -115,15 +142,17 @@ public sealed class AbilityPreparationTests
         using var target = ShipRuntimeFixture.WithCombatSystems();
         target.SetFaction(1);
         caster.SetFaction(2);
-        Assert.That(runtime.Cast("infection", new(caster, target, 0), 0), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(runtime.CastRuntime("psionic_runtime_infection", new(caster, target, 0), 0),
+            Is.EqualTo(AbilityActivationResult.Accepted));
         Assert.That(target.MovementAvailable, Is.True);
         Assert.That(target.WeaponsAvailable, Is.False);
         Assert.That(target.ShieldProtectionAvailable, Is.False);
-        Assert.That(runtime.Cast("removeInfection", new(target, target, 0), 1), Is.EqualTo(AbilityActivationResult.BlockedByCondition));
+        Assert.That(runtime.Cast("purge", new(target, target, 0), 1), Is.EqualTo(AbilityActivationResult.BlockedByCondition));
         target.SetCondition(data.Conditions.GetById("infectionImmune"), true);
         Assert.That(target.WeaponsAvailable, Is.True);
         Assert.That(target.ShieldProtectionAvailable, Is.True);
-        Assert.That(runtime.Cast("removeInfection", new(target, target, 0), 2), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(runtime.Cast("purge", new(target, target, 0), 2), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(target.ActiveBehaviours, Is.Empty);
     }
 
     [TestCase("area", "psionic_drain", 1e-50)]

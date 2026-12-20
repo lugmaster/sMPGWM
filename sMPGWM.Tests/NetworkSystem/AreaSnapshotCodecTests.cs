@@ -20,13 +20,13 @@ public sealed class AreaSnapshotCodecTests
     {
         _data = GameplayTestData.Load();
         _area = new(7, _data.Effects.GetIndexById("psionic_drain"), new Vector2(32, -40), 200, 320, 3, _caster,
-            TargetCategories.Enemy | TargetCategories.Neutral);
+            TargetCategories.Enemy | TargetCategories.Neutral) { Ability = _data.AbilityDefinitions.GetById("psionic_drain") };
     }
 
     private byte[] Packet(params TemporaryArea[] rows)
     {
         var buffer = new byte[AreaSnapshotCodec.HeaderBytes + rows.Length * AreaSnapshotCodec.RowBytes];
-        AreaSnapshotCodec.EncodeInto(_session, 20, 64, rows, [], id => id == _caster ? 15 : 99, buffer);
+        AreaSnapshotCodec.EncodeInto(_session, 20, 64, rows, [], _data, id => id == _caster ? 15 : 99, buffer);
         return buffer;
     }
 
@@ -38,8 +38,12 @@ public sealed class AreaSnapshotCodecTests
     public void FullAndEmptySnapshotsRoundTripWithNumericReferences()
     {
         var rows = new TemporaryArea[GameWorld.MaximumAreas];
+        var sources = Enum.GetValues<EffectSource>();
         for (var i = 0; i < rows.Length; i++)
-            rows[i] = _area with { Id = i + 1, CasterId = i == 0 ? null : _caster };
+            rows[i] = _area with
+            {
+                Id = i + 1, CasterId = i == 0 ? null : _caster, SourceId = sources[i % sources.Length]
+            };
         var packet = Packet(rows);
         Assert.That(AreaSnapshotCodec.TryDecode(packet, _session, 19, 63, _data, id => id == 15 ? _caster : null,
             _decoded, [], out var tick, out var revision, out var count, out _), Is.True);
@@ -57,11 +61,11 @@ public sealed class AreaSnapshotCodecTests
         bool RoundTrip(params DeployedOrb[] orbs)
         {
             var packet = new byte[AreaSnapshotCodec.HeaderBytes + AreaSnapshotCodec.RowBytes + orbs.Length * AreaSnapshotCodec.OrbBytes];
-            AreaSnapshotCodec.EncodeInto(_session, 20, 64, [_area], orbs, id => id == _caster ? 15 : 99, packet);
+            AreaSnapshotCodec.EncodeInto(_session, 20, 64, [_area], orbs, _data, id => id == _caster ? 15 : 99, packet);
             return AreaSnapshotCodec.TryDecode(packet, _session, 0, 0, _data, id => id == 15 ? _caster : null,
                 _decoded, decoded, out _, out _, out var count, out var orbCount) && count == 1 && orbCount == orbs.Length;
         }
-        var burst = orb with { Id = 8, DetonationTick = 13 };
+        var burst = orb with { Id = 8, DetonationTick = 13, SourceId = EffectSource.Runtime };
         Assert.That(RoundTrip(orb, burst), Is.True);
         Assert.That(decoded, Is.EqualTo(new[] { orb, burst }));
         Assert.That(RoundTrip(orb, orb with { Id = 11 }), Is.False);
@@ -73,6 +77,28 @@ public sealed class AreaSnapshotCodecTests
             orb with { Faction = -1 }, orb with { CasterId = "unknown" },
             orb with { DetonationTick = 9 }, orb with { LaunchTick = 21 }, orb with { DetonationTick = 21 }
         }) Assert.That(RoundTrip(invalid), Is.False);
+    }
+
+    [Test]
+    public void RejectsUnknownAreaAbilityAndInvalidSources()
+    {
+        var index = _data.AbilityDefinitions.GetIndexById("disruptiveExplosion");
+        var orb = new DeployedOrb(9, index, 170, _caster, 3, Vector2.Zero, new(600, 0), 10);
+        var packet = new byte[AreaSnapshotCodec.HeaderBytes + AreaSnapshotCodec.RowBytes + AreaSnapshotCodec.OrbBytes];
+        AreaSnapshotCodec.EncodeInto(_session, 20, 64, [_area], [orb], _data, _ => 15, packet);
+        var decoded = new DeployedOrb[1];
+        bool Valid() => AreaSnapshotCodec.TryDecode(packet, _session, 0, 0, _data, _ => _caster,
+            _decoded, decoded, out _, out _, out _, out _);
+        Assert.That(Valid(), Is.True);
+        const int areaSource = AreaSnapshotCodec.HeaderBytes + AreaSnapshotCodec.RowBytes - 1;
+        packet[areaSource] = (byte)EffectSource.Weapon + 1;
+        Assert.That(Valid(), Is.False);
+        packet[areaSource] = 0;
+        packet[^1] = (byte)EffectSource.Weapon + 1;
+        Assert.That(Valid(), Is.False);
+        packet[^1] = 0;
+        packet.AsSpan(areaSource - sizeof(int), sizeof(int)).Fill(0xff);
+        Assert.That(Valid(), Is.False);
     }
 
     [Test]

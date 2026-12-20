@@ -204,8 +204,7 @@ public static class GameplayCatalogueValidator
                         break;
                     case CreateAreaEffect cloud:
                         var status = AreaBehaviour(cloud.TargetingId, cloud.BehaviourId, cloud.DurationMs);
-                        if (status.Lifetime.Kind != BehaviourLifetimeKind.UntilRemoved || status.ContinuousDamage != null ||
-                            status.Stacking.MaxStacks != 1)
+                        if (status.Lifetime.Kind != BehaviourLifetimeKind.UntilRemoved || status.ContinuousDamage != null)
                             throw new ArgumentException($"{owner}: invalid area behaviour '{status.Id}'.");
                         break;
                     case DeployOrbEffect orb:
@@ -249,8 +248,6 @@ public static class GameplayCatalogueValidator
                     Reference(data.DamageSources, damage.DamageSourceId, owner, "ContinuousDamage.DamageSourceId");
                     SourceBehaviourPreparer.Prepare(behaviour);
                 }
-                else if (behaviour.Stacking.Scope == StackingScope.PerTargetDefinitionSource)
-                    throw new ArgumentException($"{owner}: source-bound behaviours require ContinuousDamage.");
                 modifierTotals.Clear();
                 foreach (var modifier in behaviour.Modifiers)
                 {

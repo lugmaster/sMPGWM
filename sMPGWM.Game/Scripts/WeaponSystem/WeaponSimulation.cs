@@ -138,7 +138,7 @@ public sealed class WeaponSimulation : IDisposable
         {
             var caster = _world.Entities.TryGetValue(hit.ShooterId!, out var ship) &&
                 ship.ShipInstanceId == hit.ShooterInstanceId && ship.ShipRuntime.IsAlive ? ship.ShipRuntime : null;
-            _abilities.ActivateImpact(entry, caster, hit.ShooterId!, hit.FactionId, targets, tick);
+            _abilities.ActivateImpact(entry, caster, hit.ShooterId!, hit.FactionId, targets, tick, hit.SourceId);
         }
         targets.Clear();
         return shieldContact;
@@ -180,7 +180,8 @@ public sealed class WeaponSimulation : IDisposable
             flight.Generation, flight.Sequence, flight.Profile, flight.Muzzle, flight.Origin, contact.Position,
             contact.Normal, contact.Hit, false), contact.Target, contact.StationInstanceId, flight.Damage,
             contact.Hit ? flight.Definition : null, flight.ShooterId, flight.FactionId, flight.ShooterInstanceId,
-            flight.Targets & flight.AllowedTargets, flight.AffectedTargets & flight.AllowedTargets, flight.AttackerAccountId);
+            flight.Targets & flight.AllowedTargets, flight.AffectedTargets & flight.AllowedTargets, flight.AttackerAccountId,
+            flight.SourceId);
     }
 
     private bool ProtectedSelection(ShipController shooter, long selection, TargetCategories allowed)
@@ -327,7 +328,7 @@ public sealed class WeaponSimulation : IDisposable
     private readonly record struct PendingHit(AcceptedShot Shot, ShipController? Target, long StationId, DamageRequest Damage,
         ProjectileDefinition? Projectile = null, string? ShooterId = null, int FactionId = 0, Guid ShooterInstanceId = default,
         TargetCategories Targets = TargetCategories.None, TargetCategories AffectedTargets = TargetCategories.None,
-        long AttackerAccountId = 0);
+        long AttackerAccountId = 0, EffectSource SourceId = EffectSource.Weapon);
 }
 
 

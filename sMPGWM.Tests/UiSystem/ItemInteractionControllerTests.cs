@@ -307,7 +307,7 @@ public class ItemInteractionControllerTests
     [Test]
     public void DraggingOneRuntimeBindsImmediatelyAndWholeModuleChoiceCannotOverwriteAfterSwap()
     {
-        Seed(("psionic_amplifier", 1), ("psionic_runtime_infection", 1), ("psionic_runtime_remove_disrupted", 1),
+        Seed(("psionic_amplifier", 1), ("psionic_runtime_infection", 1), ("psionic_runtime_purge", 1),
             ("psionic_runtime_delayed_explosion", 1));
         using var hotbar = new ItemHotbarController(_inventory, _equipment, _transfers);
         var session = _transfers.OpenEditSession();
@@ -324,7 +324,7 @@ public class ItemInteractionControllerTests
         Click(Runtime(1));
         var token = _controller.BeginDrag(Runtime(1), _inventory.Revision, _equipment.Revision, 0);
         Assert.That(_controller.Drop(token, ItemCellBinding.Hotbar(0, hotbar.Revision)), Is.EqualTo(TransferResult.Success));
-        var previous = new EquipmentAbilityHotbarBinding(slot, "removeDisrupted");
+        var previous = new EquipmentAbilityHotbarBinding(slot, "purge");
         Assert.That(hotbar.Entries[0], Is.EqualTo(previous));
         HotbarAssignmentRequest? choice = null;
         _controller.ChooseAbility = (source, request) =>

@@ -70,6 +70,8 @@ public sealed class RestoredWorldState
                     flight.ShooterInstanceId == Guid.Empty || flight.Generation is < 0 or > SnapshotEnvelope.MaxTick ||
                     flight.AttackerAccountId is < 0 or long.MaxValue || !flight.AllowedTargets.IsValid() ||
                     !ProjectileEvent.ValidSource(flight.Item, flight.Sequence) || !identities.Add((flight.Item, flight.Sequence)) ||
+                    flight.SourceId > EffectSource.Weapon ||
+                    flight.SourceId != EffectSource.Weapon && (flight.Item & ProjectileEvent.AbilityFlag) == 0 ||
                     (flight.Item & ProjectileEvent.AbilityFlag) != 0 && (flight.Muzzle != 0 || flight.Damage.Damage != 0 ||
                         (flight.Item & ~ProjectileEvent.AbilityFlag) > (ulong)abilitySequence) ||
                     flight.Definition is not { } definition || !definition.Flight.IsValid ||

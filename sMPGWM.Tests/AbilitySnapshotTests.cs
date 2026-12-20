@@ -93,6 +93,64 @@ public sealed class AbilitySnapshotTests
     }
 
     [Test]
+    public void InfectionStacksPreserveEachSourceAndTheirCombinedCapAcrossSuppression()
+    {
+        var data = GameplayTestData.Load();
+        using var runtime = new AbilityRuntime(data);
+        using var target = ShipRuntimeFixture.WithCombatSystems();
+        var ability = data.AbilityDefinitions.GetById("infection");
+        var effect = data.Effects.GetById(ability.EffectId);
+        var effectIndex = data.Effects.GetIndexById(effect.Id) + 1;
+        EffectSource[] sources = [EffectSource.Runtime, EffectSource.Equipment, EffectSource.Consumable, EffectSource.Weapon];
+        for (var i = 0; i < sources.Length * 2; i++)
+            Assert.That(runtime.Execute(target, effect, 0, runtime.NextIdentity(), null, 2,
+                sourceId: sources[i % sources.Length], ability: ability), Is.EqualTo(AbilityActivationResult.Accepted));
+        var entity = Guid.NewGuid().ToString("N");
+        foreach (var suppressed in new[] { false, true, false })
+        {
+            target.SetCondition(data.Conditions.GetById("infectionImmune"), suppressed);
+            using var row = GameplaySnapshotCodec.Encode(entity, target.CaptureForSync(), data);
+            using var baseline = new Godot.Collections.Array { row };
+            Assert.That(GameplaySnapshotCodec.TryDecode(baseline, data, out var decoded), Is.True);
+            Assert.That(decoded[0].Stats.Speed, Is.EqualTo(suppressed ? 100 : 75));
+            Assert.That(decoded[0].Stats.AfterBurnerSpeed, Is.EqualTo(suppressed ? 150 : 112.5));
+            Assert.That(decoded[0].Stats.EnergyProduction, Is.EqualTo(suppressed ? 20 : 15).Within(1e-8));
+            var stacks = decoded[0].Behaviours;
+            Assert.That(stacks, Is.EqualTo(target.ActiveBehaviours));
+            Assert.That(stacks, Has.Length.EqualTo(sources.Length * 2));
+            for (var i = 0; i < stacks.Length; i++)
+            {
+                Assert.That(stacks[i].SourceId, Is.EqualTo(sources[i % sources.Length]));
+                Assert.That(stacks[i].Ability, Is.SameAs(ability));
+                Assert.That(stacks[i].EffectIndex, Is.EqualTo(effectIndex));
+                Assert.That(stacks[i].Suppressed, Is.EqualTo(suppressed));
+            }
+        }
+    }
+
+    [Test]
+    public void SeparateDisruptionTimersRequireDistinctSources()
+    {
+        var data = GameplayTestData.Load();
+        using var target = ShipRuntimeFixture.WithCombatSystems();
+        Assert.That(data.AbilityDefinitions.TryGetBehaviour("disrupted", out var disrupted), Is.True);
+        var ability = data.AbilityDefinitions.GetById("disrupted");
+        Assert.That(target.ApplyBehaviour(disrupted, 0, 1, out _, sourceId: EffectSource.Consumable, ability: ability), Is.True);
+        target.Expire(20);
+        Assert.That(target.ApplyBehaviour(disrupted, 20, 2, out _, sourceId: EffectSource.Runtime, ability: ability), Is.True);
+        using var row = GameplaySnapshotCodec.Encode(Guid.NewGuid().ToString("N"), target.CaptureForSync(), data);
+        using var baseline = new Godot.Collections.Array { row };
+        Assert.That(GameplaySnapshotCodec.TryDecode(baseline, data, out var decoded), Is.True);
+        Assert.That(decoded[0].Behaviours, Has.Length.EqualTo(2));
+        Assert.That(decoded[0].Behaviours, Is.EqualTo(target.ActiveBehaviours));
+        using var stacks = row[3].AsGodotArray();
+        using var first = stacks[0].AsGodotArray();
+        using var second = stacks[1].AsGodotArray();
+        second[8] = first[8];
+        Assert.That(GameplaySnapshotCodec.TryDecode(baseline, data, out _), Is.False);
+    }
+
+    [Test]
     public void IndependentInfectionsPreserveProgressAndRejectExtraStacksOrFutureEarnings()
     {
         var data = GameplayTestData.Load();
@@ -115,9 +173,24 @@ public sealed class AbilitySnapshotTests
         Assert.That(decoded[0].Stats.HealthCapacity, Is.EqualTo(88).Within(1e-8));
         using var stacks = row[3].AsGodotArray();
         using var first = stacks[0].AsGodotArray();
-        first[11] = 256;
+        var flags = first[8].AsInt64();
+        var effect = first[11].AsInt64();
+        var source = first[3].AsInt64();
+        first[8] = true;
         Assert.That(GameplaySnapshotCodec.TryDecode(baseline, data, out _), Is.False);
-        first[11] = 0;
+        first[8] = flags | (7 << 1);
+        Assert.That(GameplaySnapshotCodec.TryDecode(baseline, data, out _), Is.False);
+        first[8] = (data.AbilityDefinitions.All.Count + 1) << 4;
+        Assert.That(GameplaySnapshotCodec.TryDecode(baseline, data, out _), Is.False);
+        first[8] = long.MaxValue;
+        Assert.That(GameplaySnapshotCodec.TryDecode(baseline, data, out _), Is.False);
+        first[8] = flags;
+        first[11] = (data.Effects.All.Count + 1) << 4;
+        Assert.That(GameplaySnapshotCodec.TryDecode(baseline, data, out _), Is.False);
+        first[11] = effect;
+        first[3] = 1L << 32;
+        Assert.That(GameplaySnapshotCodec.TryDecode(baseline, data, out _), Is.False);
+        first[3] = source;
         first[10] = int.MaxValue;
         Assert.That(GameplaySnapshotCodec.TryDecode(baseline, data, out _), Is.False);
         first[10] = 0;
@@ -145,7 +218,7 @@ public sealed class AbilitySnapshotTests
         using var encoded = new Godot.Collections.Array { GameplaySnapshotCodec.Encode(entity, host.CaptureForSync(), data) };
         Assert.That(GameplaySnapshotCodec.TryDecode(encoded, data, out var entries), Is.True);
         Assert.That(entries[0].Behaviours, Is.EqualTo(host.ActiveBehaviours));
-        foreach (var mode in new[] { "sameSource", "zeroSource", "negativeSource", "unknownKind", "timedSource", "sourceOnTimedDefinition" })
+        foreach (var mode in new[] { "sameSource", "zeroSource", "negativeSource", "unknownKind", "timedSource", "psionicSun", "sourceOnTimedDefinition" })
         {
             using var row = GameplaySnapshotCodec.Encode(entity, host.CaptureForSync(), data);
             using var behaviours = row[3].AsGodotArray();
@@ -155,6 +228,7 @@ public sealed class AbilitySnapshotTests
             else if (mode == "negativeSource") second[4] = -1;
             else if (mode == "unknownKind") second[3] = int.MaxValue;
             else if (mode == "timedSource") second[2] = 100;
+            else if (mode == "psionicSun") second[8] = second[8].AsInt64() | ((int)EffectSource.Runtime << 1);
             else second[0] = data.Behaviours.GetIndexById("shieldCapacityBoost");
             using var invalid = new Godot.Collections.Array { row };
             Assert.That(GameplaySnapshotCodec.TryDecode(invalid, data, out _), Is.False, mode);

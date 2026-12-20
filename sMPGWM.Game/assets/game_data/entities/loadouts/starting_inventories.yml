@@ -102,11 +102,9 @@ StartingInventories:
     Quantity: 2
   - ItemId: psionic_runtime_disruptive_explosion
     Quantity: 1
-  - ItemId: psionic_runtime_remove_disrupted
+  - ItemId: psionic_runtime_purge
     Quantity: 1
   - ItemId: psionic_runtime_infection
-    Quantity: 1
-  - ItemId: psionic_runtime_remove_infection
     Quantity: 1
   - ItemId: psionic_runtime_delayed_explosion
     Quantity: 1

@@ -7,6 +7,7 @@ using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.ProjectileSystem;
 using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.WeaponSystem;
 using sMPGWM.Tests.Support;
 
 namespace sMPGWM.Tests.ProjectileSystem;
@@ -66,6 +67,77 @@ public sealed class ProjectileBlastTests
         Assert.That(flight.Targets, Is.EqualTo(TargetCategories.Self | TargetCategories.Enemy));
         Assert.That(flight.AffectedTargets, Is.EqualTo(TargetCategories.Allied | TargetCategories.Neutral));
         Assert.That(flight.IgnoreShooterUntilClear, Is.EqualTo(!self));
+    }
+
+    [Test]
+    public void PurgeOnlyRemovesTheRuntimeStackWhenThreeSourcesFireTheSameRocket()
+    {
+        var data = GameplayTestData.LoadWithProjectileAbility((file, document) =>
+        {
+            if (file == "effect_definitions.yml")
+                GameplayTestData.Find((JArray)document["EffectDefinitions"]!, "launchShockwave")["ProjectileId"] = "hazardous_rocket";
+            if (file == "psionic_runtime.yml")
+                GameplayTestData.Find((JArray)document["Items"]!, "psionic_runtime_infection")["Abilities"]![0]!["AbilityId"] = "launchShockwave";
+        });
+        using var context = new TestWorldContext(new DevelopmentLoadout());
+        var world = context.GameWorld;
+        using var abilities = new AbilityRuntime(data);
+        abilities.Bind(world);
+        var session = Guid.NewGuid();
+        using var weapons = new WeaponSimulation(world, abilities) { Session = () => session, EntityIndex = _ => 1 };
+        world.ApproveSpawn(1, PlayerStartupData.Create());
+        world.ApproveSpawn(2, PlayerStartupData.Create());
+        var shooter = world.Players[1].ControlledShip!;
+        var target = world.Players[2].ControlledShip!;
+        shooter.Teleport(new(10000, 10000), 0, Vector2.Zero);
+        target.Teleport(shooter.GlobalPosition + Vector2.Right * 300, 0, Vector2.Zero);
+        target.ShipRuntime.SetFaction(2);
+        var equipment = shooter.EquipmentController;
+        var slot = equipment.FindSlot("weapon_2");
+        ItemFixture.MoveAway(world.ItemStore, equipment.ItemContainer, slot);
+        ItemFixture.Place(world.ItemStore, equipment.ItemContainer, slot, "hazardous_rocket_launcher_mk1");
+        equipment.ApplyWeaponGroupDefinition(["weapon_2"], []);
+        shooter.ShipRuntime.CommitConfiguration(0);
+        for (var tick = 1; tick <= 100; tick++) shooter.ShipRuntime.AdvanceResources(tick);
+
+        var cast = new AbilityActivationContext(shooter.ShipRuntime, target.ShipRuntime, 300 * 300)
+            { Origin = shooter, Recipient = target };
+        var provider = new ItemEntity(ItemEntityId.Create(), data.Items.GetById("psionic_runtime_infection"), 1);
+        Assert.That(abilities.ActivateEntry(provider.GetAbility(0), cast, 100, (long)provider.Id.Value, provider, 0),
+            Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(abilities.ActivateEntry(new("launchShockwave", 0, []), cast, 100, 0, null, 0),
+            Is.EqualTo(AbilityActivationResult.Accepted));
+        shooter.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, equipment.Revision));
+        weapons.Step(100, _ => true);
+        shooter.ClearInput();
+        var saved = world.CaptureState(100, abilities.CaptureSequence());
+        Assert.That(saved.Projectiles, Has.Count.EqualTo(3));
+        Assert.That(saved.Projectiles[0].SourceId, Is.EqualTo(EffectSource.Runtime));
+        Assert.That(saved.Projectiles[1].SourceId, Is.EqualTo(EffectSource.None));
+        Assert.That(saved.Projectiles[2].SourceId, Is.EqualTo(EffectSource.Weapon));
+        world.Projectiles.Restore(saved.Projectiles, saved.CompletedTick);
+
+        var shape = PhysicsServer2D.CircleShapeCreate();
+        try
+        {
+            PhysicsServer2D.ShapeSetData(shape, 40f);
+            PhysicsServer2D.BodySetMode(target.GetRid(), PhysicsServer2D.BodyMode.Static);
+            PhysicsServer2D.BodyAddShape(target.GetRid(), shape);
+            PhysicsServer2D.BodySetState(target.GetRid(), PhysicsServer2D.BodyState.Transform, target.GlobalTransform);
+            for (var tick = 101; tick <= 130; tick++) weapons.Step(tick, _ => true);
+            var victim = target.ShipRuntime;
+            Assert.That(victim.ActiveBehaviours, Has.Count.EqualTo(3));
+            Assert.That(abilities.Cast("purge", new(victim, victim, 0), 131), Is.EqualTo(AbilityActivationResult.Accepted));
+            Assert.That(victim.ActiveBehaviours, Has.Count.EqualTo(2));
+            foreach (var stack in victim.ActiveBehaviours)
+            {
+                Assert.That(stack.DefinitionId, Is.EqualTo("infection"));
+                Assert.That(stack.SourceId, Is.Not.EqualTo(EffectSource.Runtime));
+            }
+            Assert.That(victim.ActiveBehaviours[0].SourceId, Is.EqualTo(EffectSource.None));
+            Assert.That(victim.ActiveBehaviours[1].SourceId, Is.EqualTo(EffectSource.Weapon));
+        }
+        finally { PhysicsServer2D.FreeRid(shape); }
     }
 
     [Test]

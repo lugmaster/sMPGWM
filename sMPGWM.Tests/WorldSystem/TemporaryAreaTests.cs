@@ -78,6 +78,80 @@ public sealed class TemporaryAreaTests
     }
 
     [Test]
+    public void OverlappingCloudsFromDifferentSourcesHaveIndependentPurgesAndFades()
+    {
+        using var context = new TestWorldContext();
+        var world = context.GameWorld;
+        var data = GameplayDefinitions.Current;
+        using var abilities = new AbilityRuntime(data);
+        var caster = world.AgentSpawner.Spawn("alien_fighter", Vector2.Zero, 0, 1);
+        var target = world.AgentSpawner.Spawn("alien_fighter", new(100, 0), 0, 2);
+        var ship = target.ShipRuntime;
+        var effect = (CreateAreaEffect)data.Effects.GetById("psionic_drain");
+        var ability = data.AbilityDefinitions.GetById("psionic_drain");
+        var ally = world.AgentSpawner.Spawn("alien_fighter", new(500, 0), 0, 2).ShipRuntime;
+        world.CreateArea(effect, Vector2.Zero, caster, abilities.NextIdentity(), 0, data, TargetCategories.Enemy,
+            EffectSource.Runtime, ability);
+        world.CreateArea(effect, new(200, 0), caster, abilities.NextIdentity(), 0, data, TargetCategories.Enemy,
+            EffectSource.Equipment, ability);
+        Tick(world, abilities, 1);
+        Assert.That(ship.ActiveBehaviours, Has.Count.EqualTo(2));
+        var active = ship.ActiveBehaviours[1];
+        Assert.That(active.SourceId, Is.EqualTo(EffectSource.Equipment));
+        Assert.That(abilities.Cast("purge", new(ally, ship, 0), 1), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(ship.ActiveBehaviours, Has.Count.EqualTo(1));
+        Assert.That(ship.ActiveBehaviours[0], Is.EqualTo(active));
+        target.GlobalPosition = new(-50, 0);
+        Tick(world, abilities, 2);
+        Assert.That(ship.ActiveBehaviours[0].RuntimeId, Is.EqualTo(active.RuntimeId));
+        Assert.That(ship.ActiveBehaviours[0].FadeDeadline, Is.EqualTo(62));
+        Assert.That(ship.ActiveBehaviours[1].SourceId, Is.EqualTo(EffectSource.Runtime));
+        target.GlobalPosition = new(-300, 0);
+        Tick(world, abilities, 3);
+        Assert.That(abilities.Cast("purge", new(ally, ship, 0), 3), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(ship.ActiveBehaviours, Has.Count.EqualTo(1));
+        Tick(world, abilities, 62);
+        Assert.That(ship.ActiveBehaviours, Is.Empty);
+    }
+
+    [Test]
+    public void IndependentCloudsKeepNewestFieldsPerSourceAndFadeIndividually()
+    {
+        using var context = new TestWorldContext();
+        var world = context.GameWorld;
+        var data = GameplayDefinitions.Current;
+        using var abilities = new AbilityRuntime(data);
+        var caster = world.AgentSpawner.Spawn("alien_fighter", Vector2.Zero, 0, 1);
+        var target = world.AgentSpawner.Spawn("alien_fighter", new(100, 0), 0, 2);
+        var effect = (CreateAreaEffect)data.Effects.GetById("psionic_drain");
+        var ability = data.AbilityDefinitions.GetById("psionic_drain") with
+        {
+            StackingPolicy = new(MaxStacks: 2)
+        };
+        for (var i = 0; i < 3; i++)
+            world.CreateArea(effect, new(i * 100, 0), caster, abilities.NextIdentity(), 0, data,
+                TargetCategories.Enemy, EffectSource.Runtime, ability);
+        world.CreateArea(effect, Vector2.Zero, caster, abilities.NextIdentity(), 0, data,
+            TargetCategories.Enemy, EffectSource.Weapon, ability);
+        Tick(world, abilities, 1);
+        var sequence = abilities.CaptureSequence();
+        Tick(world, abilities, 2);
+        var active = target.ShipRuntime.ActiveBehaviours;
+        Assert.That(abilities.CaptureSequence(), Is.EqualTo(sequence));
+        Assert.That(active, Has.Count.EqualTo(3));
+        Assert.That(active[0].Source.Index, Is.EqualTo(world.Areas[1].Id));
+        Assert.That(active[1].Source.Index, Is.EqualTo(world.Areas[2].Id));
+        Assert.That(active[2].Source.Index, Is.EqualTo(world.Areas[3].Id));
+        target.GlobalPosition = new(350, 0);
+        Tick(world, abilities, 3);
+        Assert.That(active[0].FadeDeadline, Is.EqualTo(63));
+        Assert.That(active[1].FadeDeadline, Is.Zero);
+        Assert.That(active[2].FadeDeadline, Is.EqualTo(63));
+        Tick(world, abilities, 63);
+        Assert.That(active, Has.Count.EqualTo(1));
+    }
+
+    [Test]
     public void PointAreaSeparatesCasterFromAlliesAndReevaluatesNeutralCoverage()
     {
         using var context = new TestWorldContext();

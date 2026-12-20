@@ -91,7 +91,8 @@ public partial class GameWorld
                 !AbilityRuntime.Eligible(target, profile) || ship.GlobalPosition.DistanceSquaredTo(centre) > radius * radius ||
                 target.BehaviourRejection(behaviour) != null) continue;
             target.ShipEffectState.Runtime = runtime;
-            if (target.ApplyBehaviour(behaviour, tick, runtime.NextIdentity(), out _, default, orb.CasterId, orb.Faction, targets))
+            if (target.ApplyBehaviour(behaviour, tick, runtime.NextIdentity(), out _, default, orb.CasterId, orb.Faction,
+                targets, orb.SourceId, ability, data.Effects.GetIndexById(effect.Id) + 1))
                 target.PublishChanges();
         }
     }

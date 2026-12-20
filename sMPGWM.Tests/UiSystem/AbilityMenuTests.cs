@@ -119,15 +119,15 @@ public sealed class AbilityMenuTests
                 inventory.Revision, equipment.Revision, RuntimeSlot: position)), Is.EqualTo(TransferResult.Success));
         }
 
-        Install("psionic_runtime_remove_disrupted", 0);
+        Install("psionic_runtime_purge", 0);
         Install("psionic_runtime_infection", 2);
         Assign(Find(slot, "infection"), 1, new EquipmentAbilityHotbarBinding(slot, "infection"));
-        Assign(Find(slot, "removeDisrupted"), 2, new EquipmentAbilityHotbarBinding(slot, "removeDisrupted"));
+        Assign(Find(slot, "purge"), 2, new EquipmentAbilityHotbarBinding(slot, "purge"));
         Assert.That(Menu.GetNode<PopupMenu>("AbilityChooser").Visible, Is.False);
         Assert.That(owner.Transfer(new(0, address, module.Id, ItemCellAddress.Inventory(index), null,
             inventory.Revision, equipment.Revision, RuntimeSlot: 2)), Is.EqualTo(TransferResult.Success));
         Assert.That(Find(slot, "infection"), Is.Null);
-        Assert.That(Find(slot, "removeDisrupted"), Is.Not.Null);
+        Assert.That(Find(slot, "purge"), Is.Not.Null);
     }
 
     private ClickableIcon? Find(string key, string? ability = null)

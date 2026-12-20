@@ -91,8 +91,11 @@ internal static class GameplayDefinitionParser
         Text(r, "Id"), Text(r, "DisplayName"), Text(r, "Description"), OptionalIcon(r, "Icon"), OptionalIcon(r, "ActiveIcon"),
         Text(r, "TargetingId"), TargetCategoryParser.Read(r, "Targets", allowEmpty: true),
         r["AffectedTargets"] == null ? null : TargetCategoryParser.Read(r, "AffectedTargets", allowEmpty: true),
-        Text(r, "EffectId"), EnumValue<ActivationKind>(r, "Activation"),
+        Text(r, "EffectId"), Stacking(r["StackingPolicy"]), EnumValue<ActivationKind>(r, "Activation"),
         Strings(r, "BlockedByConditions"));
+
+    private static AbilityStackingPolicy Stacking(JToken? row) => row == null ? AbilityStackingPolicy.Default :
+        new(EnumValue<StackMode>(row, "Mode"), (int?)row["MaxStacks"] ?? AbilityStackingPolicy.Default.MaxStacks);
 
     public static AbilitySourceEntry[] Abilities(JToken? entries)
     {
@@ -132,12 +135,12 @@ internal static class GameplayDefinitionParser
     }
 
     private static ModifierDefinition Modifier(JToken r) => new(Text(r, "StatId"),
-        EnumValue<ModifierValueKind>(r, "ValueKind"), EnumValue<ModifierOperation>(r, "Operation"), Number(r, "Value"));
+        EnumValue<ModifierValueKind>(r, "ValueKind"), EnumValue<ModifierOperation>(r, "Operation"), Number(r, "Value"),
+        OptionalNumber(r, "MaxPerTarget"));
 
     public static BehaviourDefinition Behaviour(JToken r)
     {
         var lifetime = r["Lifetime"]!;
-        var stacking = r["Stacking"]!;
         var removal = r["OnRemove"];
         var lethal = r["LethalProtection"];
         var periodic = r["PeriodicAccumulator"];
@@ -145,8 +148,6 @@ internal static class GameplayDefinitionParser
         return new(Text(r, "Id"), Text(r, "DisplayName"), Text(r, "Description"), OptionalIcon(r, "Icon"),
             EnumValue<BehaviourDisposition>(r, "Disposition"),
             new(EnumValue<BehaviourLifetimeKind>(lifetime, "Kind"), OptionalNumber(lifetime, "DurationMs")),
-            new(EnumValue<StackingScope>(stacking, "Scope"), EnumValue<StackingPolicy>(stacking, "Policy"),
-                (int?)stacking["MaxStacks"], OptionalEnum<StackOverflowPolicy>(stacking, "Overflow")),
             (bool)r["OrdinaryRemoval"]!, Strings(r, "ClassificationIds"), List(r["Modifiers"], Modifier),
             Strings(r, "GrantedConditions"), Strings(r, "GrantedConditionsAfterFirstTick"), Strings(r, "BlockedByConditions"),
             OptionalEnum<BlockedBehaviourPolicy>(r, "BlockedPolicy"), Enums<ExecutionPhase>(r, "Interrupts"),
@@ -182,7 +183,8 @@ internal static class GameplayDefinitionParser
                 var selector = r["Selector"]!;
                 return new RemoveBehavioursEffect(id, name, description,
                     new(Strings(selector, "ClassificationIds"), OptionalEnum<BehaviourDisposition>(selector, "Disposition"),
-                        Strings(selector, "ModifiedStatIds")), (int?)r["MaxCount"], EnumValue<BehaviourRemovalOrder>(r, "Order"));
+                        Strings(selector, "ModifiedStatIds"), (bool?)selector["FromPsionicRuntime"] ?? false),
+                    (int?)r["MaxCount"], EnumValue<BehaviourRemovalOrder>(r, "Order"), (bool?)r["AllowEmpty"] ?? false);
             case "Sequence": return new SequenceEffect(id, name, description, Strings(r, "EffectIds"), (bool)r["ContinueOnFailure"]!);
             case "DealDamage": return new DealDamageEffect(id, name, description, Text(r, "DamageSourceId"), Number(r, "Amount"));
             case "SearchArea": return new SearchAreaEffect(id, name, description, Text(r, "TargetingId"), Text(r, "EffectId"));

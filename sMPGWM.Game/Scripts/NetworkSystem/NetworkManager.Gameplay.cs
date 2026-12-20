@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Godot;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.AbilitySystem;
+using sMPGWM.Scripts.ShipSystem;
 using Array = Godot.Collections.Array;
 
 namespace sMPGWM.Scripts.NetworkSystem;
@@ -21,6 +22,10 @@ public partial class NetworkManager
     private long _nextRequest;
     public AbilityRuntime AbilityRuntime { get; init; } = null!;
     public event Action<AbilityActivationResult>? AbilityFeedback;
+    internal event Action<ShipController, long>? PurgeReceived;
+    private readonly (int Target, long Tick)[] _stagedPurges =
+        new (int, long)[AbilityCommandProcessor.Capacity * SimulationTiming.StepsPerNetworkTick];
+    private int _stagedPurgeCount;
 
     // An idle ship can go several seconds without a gameplay delta.
     internal long AbilityPresentationTick(long confirmedTick) =>
@@ -111,7 +116,43 @@ public partial class NetworkManager
         PublishWeaponStates(tick);
         PublishGameplayDeltas();
         PublishConsumableUses();
+        PublishPurges();
         PublishScannerSummaries();
+    }
+
+    internal void StagePurge(ShipController target, long tick)
+    {
+        if (!IsHost() || SynchronizationCoordinator == null || tick <= WeaponBaselineCutoff) return;
+        var index = GetNetworkEntityIndex(target.EntityId);
+        if (index <= 0) return;
+        PurgeReceived?.Invoke(target, tick);
+        if (_stagedPurgeCount == _stagedPurges.Length) PublishPurges();
+        _stagedPurges[_stagedPurgeCount++] = (index, tick);
+    }
+
+    private void PublishPurges()
+    {
+        if (_stagedPurgeCount == 0) return;
+        var session = SynchronizationCoordinator!.SessionWireIdentity;
+        foreach (var (peer, join) in _joins.Snapshot())
+        {
+            if (join.Phase != PeerJoinPhase.Ready || !CanSendToPeer(peer)) continue;
+            for (var i = 0; i < _stagedPurgeCount; i++)
+            {
+                var (target, tick) = _stagedPurges[i];
+                RpcId(peer, MethodName.ReceivePurge, (ReadOnlySpan<Variant>)[session, target, tick]);
+            }
+        }
+        _stagedPurgeCount = 0;
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ReceivePurge(string session, int target, long tick)
+    {
+        if (!IsHostMessage() || _clientJoin.Phase != ClientJoinPhase.Ready || SynchronizationCoordinator is not { } sync ||
+            session != sync.SessionWireIdentity || tick <= WeaponBaselineCutoff || tick > sync.HostEstimate + 32 ||
+            ResolveNetworkEntity(target) is not { } entity || !GameWorld.Entities.TryGetValue(entity, out var ship)) return;
+        PurgeReceived?.Invoke(ship, tick);
     }
 
     internal void CompleteAbility(int peer, long request, AbilityActivationResult result)
@@ -196,6 +237,7 @@ public partial class NetworkManager
     {
         _pendingAbilitySelection = null;
         _simulation?.Dispose(); _abilityResults.Clear(); AbilityFeedback = null;
+        PurgeReceived = null;
         ClearGameplayDeltas();
         AbilityRuntime?.Dispose();
     }

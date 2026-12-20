@@ -190,6 +190,8 @@ properties:
             additionalProperties: false
             required: []
             properties:
+              FromPsionicRuntime:
+                const: true
               ClassificationIds:
                 type: array
                 items:
@@ -208,6 +210,8 @@ properties:
                   pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
                 minItems: 1
             minProperties: 1
+          AllowEmpty:
+            type: boolean
           MaxCount:
             type: integer
             minimum: 1

@@ -65,6 +65,8 @@ internal static class OrbTransportScenario
         var orb = world.Orbs[0];
         Assert.That(orb.Destination, Is.EqualTo(point));
         Assert.That(orb.Owner, Is.EqualTo(source.Entity));
+        Assert.That(orb.SourceId, Is.EqualTo(EffectSource.Runtime));
+        var data = network.AbilityRuntime.GameplayCatalogues;
         Assert.That(caster.ShipRuntime.AbilityDeadline(ability, source), Is.Zero);
         await session.Until(() => sync.HostEstimate >= orb.LaunchTick + 40, "orb reaches point");
         network.ActivateAbility(ability, caster.EntityId, source);
@@ -73,6 +75,10 @@ internal static class OrbTransportScenario
             "replicated detonation and cooldown");
         var burst = world.Orbs[0];
         Assert.That(burst.Id, Is.EqualTo(orb.Id));
+        Assert.That(burst.SourceId, Is.EqualTo(EffectSource.Runtime));
+        var disruption = target.ShipRuntime.ActiveBehaviours[0];
+        Assert.That(disruption.SourceId, Is.EqualTo(EffectSource.Runtime));
+        Assert.That(disruption.Ability, Is.SameAs(data.AbilityDefinitions.All[orb.Ability]));
         Assert.That(burst.DetonationTick - orb.LaunchTick, Is.LessThan(300));
         Assert.That(caster.ShipRuntime.AbilityDeadline(ability, source), Is.EqualTo(burst.DetonationTick + 240));
         File.WriteAllText(done, "");

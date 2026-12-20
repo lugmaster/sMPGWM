@@ -177,7 +177,7 @@ public sealed class ConsumablePresentationTests
         var target = _target.ShipRuntime;
         target.Expire(entry.Tick);
         Assert.That(data.AbilityDefinitions.TryGetBehaviour("disrupted", out var disruption), Is.True);
-        Assert.That(target.ApplyBehaviour(disruption, entry.Tick, 1, out _), Is.True);
+        Assert.That(target.ApplyBehaviour(disruption, entry.Tick, 1, out _, sourceId: EffectSource.Consumable), Is.True);
         _effects.Enqueue(entry, _caster, _target, true);
         _effects.Advance(10, 0, null);
         Assert.That(Voice.Playing, Is.True);

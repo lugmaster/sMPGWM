@@ -17,6 +17,7 @@ public sealed class SoundEffectDefinitions : DefinitionSet<SoundEffectDefinition
     public SoundEffectDefinition Kits { get; }
     public SoundEffectDefinition DisruptiveExplosionCast { get; }
     public SoundEffectDefinition DisruptiveExplosionBlast { get; }
+    public SoundEffectDefinition PurgeCast { get; }
 
     internal SoundEffectDefinitions(JObject document)
         : base(CatalogueParser.Parse(document, Source, row => new SoundEffectDefinition(Text(row, "Id"),
@@ -33,5 +34,6 @@ public sealed class SoundEffectDefinitions : DefinitionSet<SoundEffectDefinition
         Kits = RequiredReference(ship, "KitsId", this);
         DisruptiveExplosionCast = RequiredReference(ship, "DisruptiveExplosionCastId", this);
         DisruptiveExplosionBlast = RequiredReference(ship, "DisruptiveExplosionBlastId", this);
+        PurgeCast = RequiredReference(ship, "PurgeCastId", this);
     }
 }

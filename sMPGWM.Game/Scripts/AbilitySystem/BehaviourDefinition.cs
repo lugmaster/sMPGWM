@@ -6,7 +6,7 @@ namespace sMPGWM.Scripts.AbilitySystem;
 
 public sealed record BehaviourDefinition(
     string Id, string DisplayName, string Description, IconDefinition? Icon,
-    BehaviourDisposition Disposition, BehaviourLifetime Lifetime, BehaviourStacking Stacking, bool OrdinaryRemoval,
+    BehaviourDisposition Disposition, BehaviourLifetime Lifetime, bool OrdinaryRemoval,
     IReadOnlyList<string> ClassificationIds, IReadOnlyList<ModifierDefinition> Modifiers,
     IReadOnlyList<string> GrantedConditions, IReadOnlyList<string> GrantedConditionsAfterFirstTick,
     IReadOnlyList<string> BlockedByConditions, BlockedBehaviourPolicy? BlockedPolicy,

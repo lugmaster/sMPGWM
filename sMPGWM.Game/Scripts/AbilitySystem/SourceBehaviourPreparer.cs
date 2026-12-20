@@ -9,7 +9,6 @@ internal static class SourceBehaviourPreparer
         if (definition.ContinuousDamage is not { } damage ||
             !double.IsFinite(damage.DamagePerSecond) || damage.DamagePerSecond < 0 || !Enum.IsDefined(damage.Falloff) ||
             definition.Lifetime.Kind != BehaviourLifetimeKind.UntilRemoved || definition.Lifetime.DurationMs != null ||
-            definition.Stacking.Scope != StackingScope.PerTargetDefinitionSource || definition.Stacking.Policy != StackingPolicy.Discard ||
             definition.OrdinaryRemoval || definition.Modifiers.Count != 0 || definition.GrantedConditions.Count != 0 ||
             definition.GrantedConditionsAfterFirstTick.Count != 0 || definition.DisabledCapabilities.Count != 0 ||
             definition.Interrupts.Count != 0 || definition.OnApplyEffectId != null || definition.OnExpireEffectId != null ||

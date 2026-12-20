@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using BitOperations = System.Numerics.BitOperations;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.WorldSystem;
@@ -67,7 +68,7 @@ public sealed class AreaEffectSimulation : IDisposable
         if (_disposed || !_world.Entities.TryGetValue(ship.EntityId, out var registered) || !ReferenceEquals(registered, ship)) return;
         var tracked = new TrackedShip(ship);
         foreach (var behaviour in ship.ShipRuntime.ActiveBehaviours)
-            if (behaviour.Source.Kind == BehaviourSourceKind.Area && _sourceSlots.TryGetValue(behaviour.Source.Index, out var slot) &&
+            if (behaviour.Source.Kind == BehaviourSourceKind.Area && _sourceSlots.TryGetValue((int)behaviour.Source.Index, out var slot) &&
                 !tracked.PendingSources.Contains(slot)) tracked.PendingSources.Add(slot);
         _ships.Add(tracked);
         ship.Releasing += Untrack;
@@ -103,35 +104,66 @@ public sealed class AreaEffectSimulation : IDisposable
         {
             var target = ship.ShipRuntime;
             if (!target.IsAlive) continue;
-            var active = target.ActiveBehaviours;
-            for (var i = active.Count - 1; i >= 0; i--)
-            {
-                if (active[i].Source.Kind != BehaviourSourceKind.Cloud) continue;
-                var id = active[i].DefinitionId;
-                var covered = false;
-                for (var j = 0; j < areas.Count; j++)
-                {
-                    var area = areas[j];
-                    var effect = (CreateAreaEffect)data.Effects.All[area.Effect];
-                    if (effect.BehaviourId == id && Covers(ship, area, data.Targeting.GetById(effect.TargetingId)))
-                    { covered = true; break; }
-                }
-                target.SetCoverage(id, covered, tick);
-            }
+            // Each bit represents one of the world's 64 fields. Test geometry only once per ship and field.
+            var covered = 0UL;
             for (var i = 0; i < areas.Count; i++)
             {
                 var area = areas[i];
                 var effect = (CreateAreaEffect)data.Effects.All[area.Effect];
-                var source = new BehaviourSource(BehaviourSourceKind.Cloud, data.Behaviours.GetIndexById(effect.BehaviourId) + 1);
-                if (target.ShipEffectState.Contains(effect.BehaviourId, source) ||
-                    !Covers(ship, area, data.Targeting.GetById(effect.TargetingId)) ||
-                    !data.AbilityDefinitions.TryGetBehaviour(effect.BehaviourId, out var behaviour) ||
-                    target.Blocked(behaviour.Definition.BlockedByConditions)) continue;
-                target.ShipEffectState.Runtime = runtime;
-                if (target.ApplyBehaviour(behaviour, tick, runtime.NextIdentity(), out _, source, area.CasterId, area.Faction, area.AffectedTargets))
-                    target.PublishChanges();
+                if (Covers(ship, area, data.Targeting.GetById(effect.TargetingId))) covered |= 1UL << i;
+            }
+            var active = target.ActiveBehaviours;
+            for (var i = active.Count - 1; i >= 0; i--)
+            {
+                var instance = active[i];
+                if (instance.Source.Kind != BehaviourSourceKind.Cloud) continue;
+                var remaining = covered;
+                while (remaining != 0 && !instance.CoveredBy(areas[BitOperations.TrailingZeroCount(remaining)]))
+                    remaining &= remaining - 1;
+                if (remaining == 0) target.SetCoverage(instance, null, tick);
+            }
+            while (covered != 0)
+            {
+                var first = BitOperations.TrailingZeroCount(covered);
+                var area = areas[first];
+                var key = area.StackGroup;
+                var group = 1UL << first;
+                for (var bits = covered & (covered - 1); bits != 0; bits &= bits - 1)
+                {
+                    var i = BitOperations.TrailingZeroCount(bits);
+                    if (areas[i].StackGroup == key) group |= 1UL << i;
+                }
+                covered &= ~group;
+                var policy = area.Ability?.StackingPolicy;
+                if (policy?.Independent != true)
+                {
+                    ApplyCloud(target, area, runtime, tick);
+                    continue;
+                }
+                // Fields are in creation order. Skip older overlaps before applying to avoid replacing them every tick.
+                while (BitOperations.PopCount(group) > policy.MaxStacks) group &= group - 1;
+                for (; group != 0; group &= group - 1)
+                    ApplyCloud(target, areas[BitOperations.TrailingZeroCount(group)], runtime, tick);
             }
         }
+    }
+
+    private static void ApplyCloud(ShipRuntime target, in TemporaryArea area, AbilityRuntime runtime, long tick)
+    {
+        var owner = area.Ability?.StackingPolicy.Independent == true ? area.Id : 0;
+        if (target.ShipEffectState.TryGetCloud(area.StackGroup, owner, out var current))
+        {
+            target.SetCoverage(current, area, tick);
+            return;
+        }
+        var data = runtime.GameplayCatalogues;
+        var effect = (CreateAreaEffect)data.Effects.All[area.Effect];
+        if (!data.AbilityDefinitions.TryGetBehaviour(effect.BehaviourId, out var behaviour) ||
+            target.Blocked(behaviour.Definition.BlockedByConditions)) return;
+        target.ShipEffectState.Runtime = runtime;
+        if (target.ApplyBehaviour(behaviour, tick, runtime.NextIdentity(), out _, new(BehaviourSourceKind.Cloud, area.Id),
+            area.CasterId, area.Faction, area.AffectedTargets, area.SourceId, area.Ability, area.Effect + 1))
+            target.PublishChanges();
     }
 
     internal static bool Covers(ShipController ship, TemporaryArea area, TargetingDefinition profile) =>

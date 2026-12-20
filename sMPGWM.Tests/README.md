@@ -32,7 +32,7 @@ dotnet test sMPGWM.Tests -p:RunSettingsFilePath= --filter 'FullyQualifiedName~St
 dotnet test sMPGWM.Tests -p:RunSettingsFilePath= --filter 'FullyQualifiedName~DesignerAbilityExportTests'
 ```
 
-The presentation transport scenario checks a live shot, a drone launch and a kit use, then deliberately drops another shot while requesting movement recovery. It verifies the client sees each shield contact and consumable use once and that the HUD effect expires.
+The presentation transport scenario checks a live shot, a drone launch, a kit use and a Purge cast. It drops a second shot and Purge during movement recovery and verifies the client sees each shield contact, consumable use and accepted Purge cue once. It also checks that the HUD effect expires.
 
 The orb transport scenario equips the remote player with Disruptive Explosion. It checks that the client can place and detonate an orb and that both peers agree on disruption and the cooldown deadline.
 

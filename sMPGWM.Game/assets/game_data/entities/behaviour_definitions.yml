@@ -8,9 +8,6 @@ BehaviourDefinitions:
   Disposition: Debuff
   Lifetime:
     Kind: UntilRemoved
-  Stacking:
-    Scope: PerTargetDefinitionSource
-    Policy: Discard
   OrdinaryRemoval: false
   ContinuousDamage:
     DamageSourceId: laser
@@ -23,9 +20,6 @@ BehaviourDefinitions:
   Lifetime:
     Kind: Timed
     DurationMs: 1500
-  Stacking:
-    Scope: PerTargetDefinition
-    Policy: RefreshDuration
   OrdinaryRemoval: true
   ClassificationIds:
   - disruption
@@ -45,16 +39,11 @@ BehaviourDefinitions:
   Icon: IconsOne.Alchemy.PotionVialBottleLightningBoltZapSpeedEmpty
 - Id: infection
   DisplayName: Infection
-  Description: "Slow the ship, reduce energy production and accumulate a temporary maximum health penalty."
+  Description: "Each stack reduces speed, afterburner speed and energy production by 5%, up to 25% combined. Maximum health falls by 2% per stack each second, up to 20%."
   Disposition: Debuff
   Lifetime:
     Kind: Timed
     DurationMs: 5000
-  Stacking:
-    Scope: PerTargetDefinition
-    Policy: Independent
-    Overflow: ReplaceOldest
-    MaxStacks: 5
   OrdinaryRemoval: true
   ClassificationIds:
   - infection
@@ -63,14 +52,17 @@ BehaviourDefinitions:
     ValueKind: Value
     Operation: AddBaselineFraction
     Value: -0.05
+    MaxPerTarget: 0.25
   - StatId: afterburner_speed
     ValueKind: Value
     Operation: AddBaselineFraction
     Value: -0.05
+    MaxPerTarget: 0.25
   - StatId: energy_production
     ValueKind: Value
     Operation: AddBaselineFraction
     Value: -0.05
+    MaxPerTarget: 0.25
   GrantedConditions:
   - infected
   BlockedByConditions:
@@ -97,9 +89,6 @@ BehaviourDefinitions:
   Lifetime:
     Kind: Timed
     DurationMs: 20000
-  Stacking:
-    Scope: PerTargetDefinition
-    Policy: RefreshDuration
   OrdinaryRemoval: true
   LethalProtection:
     HealthFraction: 0.1
@@ -114,9 +103,6 @@ BehaviourDefinitions:
   Lifetime:
     Kind: Timed
     DurationMs: 2000
-  Stacking:
-    Scope: PerTargetDefinition
-    Policy: Independent
   OrdinaryRemoval: true
   ClassificationIds:
   - attachedExplosive
@@ -129,9 +115,6 @@ BehaviourDefinitions:
   Lifetime:
     Kind: Timed
     DurationMs: 2500
-  Stacking:
-    Scope: PerTargetDefinition
-    Policy: RefreshDuration
   OrdinaryRemoval: true
   Modifiers:
   - StatId: energy_production
@@ -145,10 +128,6 @@ BehaviourDefinitions:
   Disposition: Debuff
   Lifetime:
     Kind: UntilRemoved
-  Stacking:
-    Scope: PerTargetDefinition
-    Policy: Discard
-    MaxStacks: 1
   OrdinaryRemoval: true
   ClassificationIds:
   - energyStorageMalfunction
@@ -172,9 +151,6 @@ BehaviourDefinitions:
   Lifetime:
     Kind: Timed
     DurationMs: 5000
-  Stacking:
-    Scope: PerTargetDefinition
-    Policy: Discard
   OrdinaryRemoval: true
   ClassificationIds:
   - overheating
@@ -200,9 +176,6 @@ BehaviourDefinitions:
   Lifetime:
     Kind: Timed
     DurationMs: 2500
-  Stacking:
-    Scope: PerTargetDefinition
-    Policy: Discard
   OrdinaryRemoval: false
   ClassificationIds:
   - overheatedPenalty
@@ -221,9 +194,6 @@ BehaviourDefinitions:
   Lifetime:
     Kind: Timed
     DurationMs: 30000
-  Stacking:
-    Scope: PerTargetDefinition
-    Policy: RefreshDuration
   OrdinaryRemoval: true
   Modifiers:
   - StatId: shield
@@ -238,9 +208,6 @@ BehaviourDefinitions:
   Lifetime:
     Kind: Timed
     DurationMs: 2500
-  Stacking:
-    Scope: PerTargetDefinition
-    Policy: RefreshDuration
   OrdinaryRemoval: true
   Modifiers:
   - StatId: energy_production
@@ -255,9 +222,6 @@ BehaviourDefinitions:
   Lifetime:
     Kind: Timed
     DurationMs: 10000
-  Stacking:
-    Scope: PerTargetDefinition
-    Policy: RefreshDuration
   OrdinaryRemoval: true
   Modifiers:
   - StatId: mining_efficiency

@@ -1009,7 +1009,7 @@ public sealed class WeaponSimulationTests
         var areas = new TemporaryArea[world.Areas.Count];
         var packet = new byte[AreaSnapshotCodec.HeaderBytes + areas.Length * AreaSnapshotCodec.RowBytes];
         AreaSnapshotCodec.EncodeInto(session, tick, world.AreaRevision,
-            System.Runtime.InteropServices.CollectionsMarshal.AsSpan(world.Areas), [], index, packet);
+            System.Runtime.InteropServices.CollectionsMarshal.AsSpan(world.Areas), [], data, index, packet);
         valid &= AreaSnapshotCodec.TryDecode(packet, session, -1, 0, data, id => ships[id - 1].EntityId,
             areas, [], out _, out _, out var areaCount, out _);
         var flights = new ProjectileEvent[world.Projectiles.Count];

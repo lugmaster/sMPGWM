@@ -201,6 +201,16 @@ internal static class GameSessionFactory
         scope.Defer(() => ReleaseNode(consumablePresentation));
         world.AddChild(consumablePresentation);
         consumablePresentation.Initialize(network, consumableEffects);
+        var purge = new VfxSystem.PurgePresentation { Name = "Purge" };
+        scope.Defer(() => ReleaseNode(purge));
+        world.AddChild(purge);
+        purge.Initialize(network);
+        void PresentCast(string ability, ShipSystem.ShipController target, long tick)
+        {
+            if (ability == "purge") network.StagePurge(target, tick);
+        }
+        abilities.CastAccepted += PresentCast;
+        scope.Defer(() => abilities.CastAccepted -= PresentCast);
         var orbs = new VfxSystem.DisruptiveExplosionPresentation { Name = "DisruptiveExplosion" };
         scope.Defer(() => ReleaseNode(orbs));
         world.AddChild(orbs);
@@ -340,7 +350,7 @@ internal static class GameSessionFactory
             var position = orb.PositionAt(tick, effect);
             var baseline = orb.LaunchTick <= network.WeaponBaselineCutoff;
             if (orb.Active || tick < orb.DetonationTick || !baseline && tick - orb.LaunchTick < SimulationTiming.StepsPerSecond)
-                effects.UpdateOrb(orb.Id, orb.Origin, position, tick - orb.LaunchTick, baseline);
+                effects.UpdateOrb(orb.Id, orb.LaunchPosition, position, tick - orb.LaunchTick, baseline);
             if (!orb.Active && tick >= orb.DetonationTick)
                 effects.Detonate(orb.Id, position, (float)data.Targeting.GetById(effect.TargetingId).Radius!.Value,
                     tick - orb.DetonationTick);

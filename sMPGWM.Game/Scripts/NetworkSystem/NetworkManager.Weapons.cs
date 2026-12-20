@@ -161,6 +161,7 @@ public partial class NetworkManager
     {
         ClearToolPulses(session, cutoff);
         _stagedConsumableCount = 0;
+        _stagedPurgeCount = 0;
         _consumableSequences.Clear(session, cutoff);
         _stagedProjectileCount = 0;
         _projectileQueue.Clear(session, cutoff);

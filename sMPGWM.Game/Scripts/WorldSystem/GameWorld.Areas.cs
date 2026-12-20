@@ -17,11 +17,13 @@ public partial class GameWorld
     private AreaOverlay? _areaOverlay;
 
     internal void CreateArea(CreateAreaEffect effect, Vector2 point, ShipController caster, long identity,
-        long tick, GameplayCatalogues data, TargetCategories affectedTargets)
+        long tick, GameplayCatalogues data, TargetCategories affectedTargets, EffectSource sourceId = EffectSource.None,
+        AbilityDefinition? ability = null)
     {
         var radius = (float)data.Targeting.GetById(effect.TargetingId).Radius!.Value;
         Areas.Add(new(identity, data.Effects.GetIndexById(effect.Id), point, radius,
-            checked(tick + SimulationTiming.MillisecondsToTicks(effect.DurationMs)), caster.ShipRuntime.FactionId, caster.EntityId, affectedTargets));
+            checked(tick + SimulationTiming.MillisecondsToTicks(effect.DurationMs)), caster.ShipRuntime.FactionId, caster.EntityId,
+            affectedTargets) { SourceId = sourceId, Ability = ability });
         AreasChanged();
     }
 

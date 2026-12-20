@@ -11,6 +11,7 @@ ShipSounds:
   KitsId: kits
   DisruptiveExplosionCastId: disruptive_explosion_cast
   DisruptiveExplosionBlastId: disruptive_explosion_blast
+  PurgeCastId: casting_common
 SoundEffects:
 - Id: shooting_smg_standard
   PitchScales: [0.96, 1, 1.04]
@@ -112,6 +113,10 @@ SoundEffects:
 - Id: disruptive_explosion_blast
   SoundPaths:
   - res://assets/audio/sound_effects/runtimes/disruptive_explosion/explosion/explosion_large_002.wav
+- Id: casting_common
+  SoundPaths:
+  - res://assets/audio/sound_effects/runtimes/casting_common/weapon_energy_beam_005.wav
+  - res://assets/audio/sound_effects/runtimes/casting_common/weapon_energy_beam_006.wav
 - Id: engine_c_low
   SoundPaths:
   - res://assets/audio/sound_effects/engines/engine_c/engine_c_low.wav

@@ -123,10 +123,8 @@ def ability_errors(documents, entities):
                 if action in ('ApplyBehaviour', 'DeployOrb') and behaviour['Lifetime']['Kind'] != 'Timed':
                     errors.append(f"{owner}: {row['BehaviourId']} requires a timed lifetime")
                 if action == 'CreateArea' and (behaviour['Lifetime']['Kind'] != 'UntilRemoved'
-                                               or 'ContinuousDamage' in behaviour
-                                               or behaviour['Stacking'].get('MaxStacks') != 1
-                                               or behaviour['Stacking']['Scope'] != 'PerTargetDefinition'):
-                    errors.append(f"{owner}: {row['BehaviourId']} requires one shared, area-controlled stack")
+                                               or 'ContinuousDamage' in behaviour):
+                    errors.append(f"{owner}: {row['BehaviourId']} requires UntilRemoved without ContinuousDamage")
             elif action == 'SearchArea':
                 dependencies[node] = [('effects', row['EffectId'])]
             elif action == 'Sequence':
@@ -145,16 +143,13 @@ def ability_errors(documents, entities):
                 extra = ('Modifiers', 'GrantedConditions', 'GrantedConditionsAfterFirstTick', 'DisabledCapabilities',
                          'Interrupts', 'OnApplyEffectId', 'OnExpireEffectId', 'OnRemove', 'LethalProtection',
                          'PeriodicAccumulator')
-                if (row['Lifetime']['Kind'] != 'UntilRemoved' or row['Stacking']['Policy'] != 'Discard'
-                        or row['Stacking']['Scope'] != 'PerTargetDefinitionSource' or row['OrdinaryRemoval']
+                if (row['Lifetime']['Kind'] != 'UntilRemoved' or row['OrdinaryRemoval']
                         or row.get('BlockedPolicy', 'Remove') != 'Remove' or any(row.get(field) for field in extra)):
                     errors.append(f'{owner}: continuous damage requires a source-bound, non-dispellable behaviour alone')
-            elif row['Stacking']['Scope'] == 'PerTargetDefinitionSource':
-                errors.append(f'{owner}: source-bound behaviours require continuous damage')
             if len(modifiers) + int('PeriodicAccumulator' in row) > 32:
                 errors.append(f'{owner}: at most 32 modifiers including the periodic modifier')
-            if row['Stacking'].get('MaxStacks', 1) > 64 or row['Lifetime'].get('DurationMs', 0) > 3600000:
-                errors.append(f'{owner}: too many stacks or excessive lifetime')
+            if row['Lifetime'].get('DurationMs', 0) > 3600000:
+                errors.append(f'{owner}: excessive lifetime')
             totals = {}
             for value in modifiers:
                 modifier(owner, value)

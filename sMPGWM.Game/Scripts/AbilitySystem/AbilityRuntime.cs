@@ -17,6 +17,7 @@ public sealed class AbilityRuntime : IDisposable
     internal long NextIdentity() => checked(++_nextInstance);
     public GameplayCatalogues GameplayCatalogues { get; }
     internal event Action<ConsumableUse>? ConsumableUsed;
+    internal event Action<string, ShipController, long>? CastAccepted;
 
     public AbilityRuntime(GameplayCatalogues definitions)
     {
@@ -66,6 +67,15 @@ public sealed class AbilityRuntime : IDisposable
         return ActivateEntry(entry, context, tick, 0, null, 0);
     }
 
+    internal static EffectSource SourceFor(ItemDefinition? item) => item switch
+    {
+        null => EffectSource.None,
+        PsionicRuntimeItemDefinition => EffectSource.Runtime,
+        ConsumableItemDefinition => EffectSource.Consumable,
+        WeaponItemDefinition => EffectSource.Weapon,
+        _ => EffectSource.Equipment
+    };
+
     internal AbilityActivationResult ActivateEntry(AbilitySourceEntry entry, in AbilityActivationContext context,
         long tick, long owner, ItemEntity? provider, int index, Action? commitSource = null)
     {
@@ -76,6 +86,7 @@ public sealed class AbilityRuntime : IDisposable
             return GameplayCatalogues.AbilityDefinitions.TryGetById(abilityId, out _) ? AbilityActivationResult.UnsupportedAbility : AbilityActivationResult.AbilityNotGranted;
         var consumable = provider?.ItemDefinition as ConsumableItemDefinition;
         var equipment = consumable == null ? provider : null;
+        var sourceId = SourceFor(provider?.ItemDefinition);
         if (AbilityEligibility.Rejection(plan.Definition, plan.Targeting, context, consumable) is { } rejection) return rejection;
         if (tick < 0) return AbilityActivationResult.InvalidGameplayValues;
         if (tick < context.Caster.Deadline(abilityId, owner) || equipment != null && tick < equipment.CooldownDeadlineTicks[index]) return AbilityActivationResult.OnCooldown;
@@ -128,22 +139,24 @@ public sealed class AbilityRuntime : IDisposable
                 consumableUse = new(tick, instance, caster.EntityId, target.EntityId,
                     GameplayCatalogues.Items.GetIndexById(consumable.Id), caster.GlobalTransform * caster.ShipRuntime.ToolFixturePoint);
             var affectedTargets = consumable?.AffectedTargets ?? plan.Definition.AffectedTargets ?? TargetCategories.None;
-            var result = context.Caster.CommitAbility(this, context, plan, tick, instance, cost, cooldown, deadline, owner, equipment, affectedTargets);
+            var result = context.Caster.CommitAbility(this, context, plan, tick, instance, cost, cooldown, deadline, owner,
+                equipment, affectedTargets, sourceId);
             if (result != AbilityActivationResult.Accepted) return result;
             if (equipment != null && plan.Effect is not (CloakEffect or DeployOrbEffect))
                 equipment.CooldownDeadlineTicks[index] = cooldown == 0 ? 0 : deadline;
             if (plan.Effect is LaunchProjectileEffect launch)
                 _world!.Projectiles.LaunchAbility(_world, context.Origin!, context.Recipient!, launch, instance, tick,
-                    GameplayCatalogues, consumable?.Targets ?? plan.Definition.Targets, affectedTargets);
+                    GameplayCatalogues, consumable?.Targets ?? plan.Definition.Targets, affectedTargets, sourceId);
             else if (plan.Effect is CreateAreaEffect area)
-                _world!.CreateArea(area, context.Destination, context.Origin!, instance, tick, GameplayCatalogues, affectedTargets);
+                _world!.CreateArea(area, context.Destination, context.Origin!, instance, tick, GameplayCatalogues,
+                    affectedTargets, sourceId, plan.Definition);
         }
         catch (Exception error) when (error is OverflowException or InvalidOperationException or ArgumentOutOfRangeException)
         { return AbilityActivationResult.InvalidGameplayValues; }
         // Observer failures must escape after commit, never masquerade as a rejected activation.
         if (orbAbility >= 0)
             _world!.DeployOrb(new(instance, orbAbility, owner, context.Origin!.EntityId, context.Caster.FactionId,
-                context.Origin.GlobalPosition, context.Destination, tick));
+                context.Origin.GlobalPosition, context.Destination, tick) { SourceId = sourceId });
         if (plan.Effect is TeleportEffect && context.TeleportShip is { } ship)
         {
             ship.Teleport(context.Destination, ship.GlobalRotation, ship.Velocity);
@@ -153,11 +166,12 @@ public sealed class AbilityRuntime : IDisposable
         context.Target.PublishChanges();
         if (!ReferenceEquals(context.Target, context.Caster)) context.Caster.PublishChanges();
         if (consumableUse is { } use) ConsumableUsed?.Invoke(use);
+        if (context.Recipient is { } recipient) CastAccepted?.Invoke(abilityId, recipient, tick);
         return AbilityActivationResult.Accepted;
     }
 
     internal void ActivateImpact(AbilitySourceEntry entry, ShipRuntime? caster, string shooterId, int factionId,
-        ReadOnlySpan<ShipController> targets, long tick)
+        ReadOnlySpan<ShipController> targets, long tick, EffectSource sourceId = EffectSource.Weapon)
     {
         if (_disposed || !GameplayCatalogues.AbilityDefinitions.TryGetPlan(entry.AbilityId, out var plan)) return;
         var cost = entry.EnergyCost;
@@ -169,7 +183,7 @@ public sealed class AbilityRuntime : IDisposable
             var ship = target.ShipRuntime;
             if (!Eligible(ship, plan.Targeting) ||
                 Execute(ship, plan.Effect, tick, NextIdentity(), shooterId, factionId,
-                    plan.Definition.AffectedTargets ?? TargetCategories.None) != AbilityActivationResult.Accepted) continue;
+                    plan.Definition.AffectedTargets ?? TargetCategories.None, sourceId, plan.Definition) != AbilityActivationResult.Accepted) continue;
             if (!charged && cost > 0)
             {
                 caster!.TrySpendEnergy(cost);
@@ -186,11 +200,12 @@ public sealed class AbilityRuntime : IDisposable
     {
         if (!_disposed && target.IsAlive)
             Execute(target, GameplayCatalogues.Effects.GetById(effect), tick, NextIdentity(), active.CasterId,
-                active.Faction, active.AffectedTargets);
+                active.Faction, active.AffectedTargets, active.SourceId, active.Ability);
     }
 
     internal AbilityActivationResult Execute(ShipRuntime target, EffectDefinition effect, long tick, long instance,
-        string? casterId, int faction, TargetCategories affectedTargets = TargetCategories.None)
+        string? casterId, int faction, TargetCategories affectedTargets = TargetCategories.None,
+        EffectSource sourceId = EffectSource.None, AbilityDefinition? ability = null)
     {
         if (_depth >= 32) return AbilityActivationResult.InvalidGameplayValues;
         _depth++;
@@ -202,7 +217,7 @@ public sealed class AbilityRuntime : IDisposable
                 for (var i = 0; i < sequence.EffectIds.Count; i++)
                 {
                     var child = GameplayCatalogues.Effects.GetById(sequence.EffectIds[i]);
-                    var outcome = Execute(target, child, tick, NextIdentity(), casterId, faction, affectedTargets);
+                    var outcome = Execute(target, child, tick, NextIdentity(), casterId, faction, affectedTargets, sourceId, ability);
                     if (outcome == AbilityActivationResult.Accepted) result = outcome;
                     else if (!sequence.ContinueOnFailure)
                         return result == AbilityActivationResult.Accepted ? result : outcome;
@@ -223,13 +238,14 @@ public sealed class AbilityRuntime : IDisposable
                         if (ship != carrier && !affectedTargets.Allows(faction, ship.ShipRuntime.FactionId, ship.EntityId == casterId) ||
                             !Eligible(ship.ShipRuntime, profile) ||
                             ship.GlobalPosition.DistanceSquaredTo(centre) > radius * radius) continue;
-                        if (Execute(ship.ShipRuntime, child, tick, NextIdentity(), casterId, faction, affectedTargets) == AbilityActivationResult.Accepted)
+                        if (Execute(ship.ShipRuntime, child, tick, NextIdentity(), casterId, faction, affectedTargets,
+                            sourceId, ability) == AbilityActivationResult.Accepted)
                             ship.ShipRuntime.PublishChanges();
                     }
                     return AbilityActivationResult.Accepted;
                 }
             }
-            return target.ApplyAbilityEffect(this, effect, tick, instance, casterId, faction, affectedTargets);
+            return target.ApplyAbilityEffect(this, effect, tick, instance, casterId, faction, affectedTargets, sourceId, ability);
         }
         finally { _depth--; }
     }
@@ -238,5 +254,6 @@ public sealed class AbilityRuntime : IDisposable
     {
         _disposed = true;
         ConsumableUsed = null;
+        CastAccepted = null;
     }
 }

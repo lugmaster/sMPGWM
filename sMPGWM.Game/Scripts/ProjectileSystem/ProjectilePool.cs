@@ -35,7 +35,8 @@ public sealed class ProjectilePool
     }
 
     internal void LaunchAbility(GameWorld world, ShipController ship, ShipController target, LaunchProjectileEffect effect,
-        long instance, long tick, GameplayCatalogues data, TargetCategories targets, TargetCategories affectedTargets)
+        long instance, long tick, GameplayCatalogues data, TargetCategories targets, TargetCategories affectedTargets,
+        EffectSource sourceId = EffectSource.None)
     {
         if (!world.AuthoritativeItems || world.Projectiles != this || Count == Capacity)
             throw new InvalidOperationException("Ability flight requires a free authoritative projectile slot.");
@@ -48,6 +49,7 @@ public sealed class ProjectilePool
             direction * (float)projectile.Flight.Speed, projectile.Flight.DurationTicks, DamageRequest.Neutral(0), targets, affectedTargets)
         {
             ShooterInstanceId = ship.ShipInstanceId,
+            SourceId = sourceId,
             IgnoreShooterUntilClear = (targets & TargetCategories.Self) != 0 && !ReferenceEquals(target, ship),
             Definition = projectile,
             Target = projectile.Flight.Guidance == null ? default : new(target.EntityId, 0, target.DiscontinuityRevision)

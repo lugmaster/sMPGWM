@@ -152,11 +152,11 @@ public sealed class WeaponSustainedDpsTests
         runtime.InitializeResources();
         var baseline = runtime.ResolveWeaponValues(Weapon());
         var revision = runtime.WeaponModifierRevision;
-        Assert.That(runtime.ApplyBehaviour(behaviour, 0, 1, out _), Is.True);
+        Assert.That(runtime.ApplyBehaviour(behaviour, 0, 1, out _, ability: ability), Is.True);
         Assert.That(runtime.ResolveWeaponValues(Weapon()).Damage, Is.EqualTo(baseline.Damage * 2));
         Assert.That(runtime.WeaponModifierRevision, Is.GreaterThan(revision));
         revision = runtime.WeaponModifierRevision;
-        runtime.ApplyBehaviour(behaviour, 5, 2, out _);
+        runtime.ApplyBehaviour(behaviour, 5, 2, out _, ability: ability);
         Assert.That(runtime.WeaponModifierRevision, Is.EqualTo(revision));
         runtime.Expire(10);
         Assert.That(runtime.ResolveWeaponValues(Weapon()).Damage, Is.EqualTo(baseline.Damage * 2));

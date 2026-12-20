@@ -54,6 +54,29 @@ properties:
         EffectId:
           type: string
           pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+        StackingPolicy:
+          description: Controls repeated applications of the same effect from the same source category.
+          type: object
+          additionalProperties: false
+          required: [Mode]
+          properties:
+            Mode:
+              type: string
+              enum: [IndependentStacks, RefreshDuration, Discard]
+              default: IndependentStacks
+            MaxStacks:
+              description: At this limit, each new stack replaces the oldest in its source category.
+              type: integer
+              minimum: 1
+              maximum: 64
+              default: 64
+          if:
+            properties:
+              Mode:
+                const: IndependentStacks
+          else:
+            not:
+              required: [MaxStacks]
         Activation:
           type: string
           enum:

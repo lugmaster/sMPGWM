@@ -240,6 +240,7 @@ public sealed class PresentationCatalogueTests
     [TestCase("ShipSounds", "KitsId")]
     [TestCase("ShipSounds", "DisruptiveExplosionCastId")]
     [TestCase("ShipSounds", "DisruptiveExplosionBlastId")]
+    [TestCase("ShipSounds", "PurgeCastId")]
     [TestCase("ShipPresentations", "EngineIdleId")]
     [TestCase("ShipPresentations", "EngineAcceleratingId")]
     [TestCase("ShipPresentations", "EngineCruisingId")]

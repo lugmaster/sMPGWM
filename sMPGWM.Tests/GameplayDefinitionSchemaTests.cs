@@ -57,16 +57,73 @@ public sealed class GameplayDefinitionSchemaTests
         AssertSchema(document, schema, false);
     }
 
-    [TestCase("behaviour_definitions.yml", "behaviour_schema.yml", "BehaviourDefinitions", "infection", "Stacking.MaxStacks")]
-    [TestCase("effect_definitions.yml", "effect_definition_schema.yml", "EffectDefinitions", "removeInfection", "MaxCount")]
-    public void CountsCannotOverflowRuntimeIntegers(string file, string schema, string root, string id, string field)
+    [Test]
+    public void DispelCountCannotOverflowRuntimeIntegers()
     {
-        var document = GameplayTestData.Read(file, schema);
-        var row = GameplayTestData.Find((JArray)document[root]!, id);
-        row.SelectToken(field)!.Replace(new JValue(int.MaxValue));
+        const string schema = "effect_definition_schema.yml";
+        var document = GameplayTestData.Read("effect_definitions.yml", schema);
+        var row = GameplayTestData.Find((JArray)document["EffectDefinitions"]!, "purge");
+        row["MaxCount"] = int.MaxValue;
         AssertSchema(document, schema, true);
-        row.SelectToken(field)!.Replace(new JValue((long)int.MaxValue + 1));
+        row["MaxCount"] = (long)int.MaxValue + 1;
         AssertSchema(document, schema, false);
+    }
+
+    [Test]
+    public void StackingIsOptionalAndBelongsToTheAbility()
+    {
+        const string schema = "ability_schema.yml";
+        var document = GameplayTestData.Read("ability_definitions.yml", schema);
+        var row = GameplayTestData.Find((JArray)document["AbilityDefinitions"]!, "infection");
+        row.Remove("StackingPolicy");
+        AssertSchema(document, schema, true);
+        row["StackingPolicy"] = "PerSource";
+        AssertSchema(document, schema, false);
+        var policy = new JObject();
+        row["StackingPolicy"] = policy;
+        AssertSchema(document, schema, false);
+        policy["Mode"] = "IndependentStacks";
+        AssertSchema(document, schema, true);
+        foreach (var limit in new[] { 0, 1, 64, 65 })
+        {
+            policy["MaxStacks"] = limit;
+            AssertSchema(document, schema, limit is >= 1 and <= 64);
+        }
+        var behaviours = GameplayTestData.Read("behaviour_definitions.yml", "behaviour_schema.yml");
+        behaviours["BehaviourDefinitions"]![0]!["Stacking"] = new JObject { ["Scope"] = "PerTargetDefinition", ["Policy"] = "Discard" };
+        AssertSchema(behaviours, "behaviour_schema.yml", false);
+    }
+
+    [Test]
+    public void OnlyIndependentStacksAcceptALimit()
+    {
+        const string schema = "ability_schema.yml";
+        var document = GameplayTestData.Read("ability_definitions.yml", schema);
+        var row = GameplayTestData.Find((JArray)document["AbilityDefinitions"]!, "infection");
+        var policy = (JObject)row["StackingPolicy"]!;
+        foreach (var mode in new[] { "Discard", "RefreshDuration" })
+        {
+            policy["Mode"] = mode;
+            policy["MaxStacks"] = 2;
+            AssertSchema(document, schema, false);
+            policy.Remove("MaxStacks");
+            AssertSchema(document, schema, true);
+        }
+        policy["Mode"] = "Unknown";
+        AssertSchema(document, schema, false);
+    }
+
+    [Test]
+    public void ModifierLimitsAreOptionalAndPositive()
+    {
+        const string schema = "behaviour_schema.yml";
+        var document = GameplayTestData.Read("behaviour_definitions.yml", schema);
+        var row = GameplayTestData.Find((JArray)document["BehaviourDefinitions"]!, "infection");
+        var modifier = (JObject)row["Modifiers"]![0]!;
+        modifier["MaxPerTarget"] = 0;
+        AssertSchema(document, schema, false);
+        modifier.Remove("MaxPerTarget");
+        AssertSchema(document, schema, true);
     }
 
     [Test]

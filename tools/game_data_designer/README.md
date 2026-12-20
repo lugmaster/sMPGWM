@@ -108,6 +108,8 @@ Set `KitsId` in `ShipSounds` to the sound group shared by all kits. Each audible
 
 Set `DisruptiveExplosionCastId` and `DisruptiveExplosionBlastId` in `ShipSounds` to choose separate sounds for the orb's launch and detonation. The launch uses the Abilities bus and the blast uses the Explosions bus.
 
+Set `PurgeCastId` in `ShipSounds` to choose the sound group for Purge. Audible casts cycle through `SoundPaths` in order at the target's position.
+
 ## Configure weapon and tool presentations
 
 Open `weapon_presentations` to edit the effects shared by weapons, enemies and tools. To change only one item, click **+** on an existing presentation to copy it, then give it a unique `Id` within its collection. You can also use **Create entry** and select a collection to start from scratch. Use Godot `res://` paths. The designer validates the path format and the game loads the referenced resources at startup.
@@ -182,13 +184,41 @@ A drone's categories override the shared ability's categories. Range, visibility
 
 Consumables require a ship target. They cannot place areas, teleport or cloak. A drone cannot grant the caster-only `ShieldBlock` effect. A kit cannot target a wreck, aim a projectile or trigger an area effect.
 
-For a reusable skill, create an item in `items/psionic_runtime.yml` with category `psionic_runtime`, one skill, a positive cooldown and a positive energy cost. Leave stacking disabled. Set `RuntimeSlots.Count` on equipment to 1–3 and `RuntimeSlots.CategoryId` to `psionic_runtime`. The bundled `psionic_amplifier` has three positions. A loadout equipment entry can use `RuntimeIds: [null, psionic_runtime_infection, null]` to preinstall Infection in the second position. Use **Empty slot** to keep an unused position. Duplicate skills are invalid even when runtime IDs differ. Select the skill using the equipment slot key in `SelectedAbilities`.
+For a reusable skill, create an item in `items/psionic_runtime.yml` with category `psionic_runtime`, one skill, a positive cooldown and a positive energy cost. Leave inventory stacking disabled for this item. Set `RuntimeSlots.Count` on equipment to 1–3 and `RuntimeSlots.CategoryId` to `psionic_runtime`. The bundled `psionic_amplifier` has three positions. A loadout equipment entry can use `RuntimeIds: [null, psionic_runtime_infection, null]` to preinstall Infection in the second position. Use **Empty slot** to keep an unused position. Duplicate skills are invalid even when runtime IDs differ. Select the skill using the equipment slot key in `SelectedAbilities`.
+
+Purge uses `Selector.FromPsionicRuntime` to remove only behaviours triggered by a psionic runtime. Orbs, areas, projectiles and behaviour hooks inherit the source of the cast. This works automatically for new runtimes. If a ship has Infection stacks from a runtime and a rocket launcher, Purge leaves the launcher stacks intact. `AllowEmpty` lets the cast spend energy and start its cooldown even when nothing matches. To change eligible ships, edit only the `Targets` list for `purge` in `ability_definitions.yml`.
 
 In `projectile_definitions`, create a flight for movement and guidance. Select its `FlightId` on a projectile and omit `BlastRadius` for direct contact. A projectile's abilities use the impact geometry and must target living ships. Each accepted ability charges the firing ship once per impact. Set damage, damage source, presentation and reload on the weapon. To fire a projectile from a skill, use a `LaunchProjectile` effect with `ProjectileId` and `PresentationId`. Avoid chains that lead back to the same ability, including behaviour hooks.
 
 For a remotely detonated orb, choose a `Point` targeting profile with a positive `MaxRange`, set `Targets: []` and list the categories in `AffectedTargets`. The `DeployOrb` effect needs an `Area` profile, a timed `BehaviourId`, `Speed` in world units per second and `DurationMs` from launch. The orb passes through obstacles and waits at the selected point. Reactivating the skill or reaching the time limit detonates it at its current position and starts the source's cooldown. See `disruptiveExplosion` in the ability and effect definitions.
 
-For a temporary cloud, choose a `Point` targeting profile with a positive `MaxRange`. A `CreateArea` effect selects a radius profile, `DurationMs` and a shared behaviour with `UntilRemoved` and `MaxStacks: 1`. Its `FadeOutMs` starts after the last contributing area ends. For periodic stat changes, set `PeriodicAccumulator.MaxPerTarget` to the positive magnitude limit in the modifier's units. Infection uses `0.2` for a 20% aggregate cap.
+For a temporary cloud, choose a `Point` targeting profile with a positive `MaxRange`. A `CreateArea` effect selects a radius profile, `DurationMs` and a behaviour with an `UntilRemoved` lifetime. Its `FadeOutMs` starts after the last contributing area ends.
+
+### Configure buff and debuff stacks
+
+The game groups repeated applications by effect definition and source category on each ship. Runtimes, equipment, consumables and weapons each get their own HUD icon and stack count. Two rocket launchers share the weapon category. A projectile fired by a runtime keeps the runtime category.
+
+Set `StackingPolicy` on the ability in `ability_definitions.yml` to control how repeats work within each group. Infection uses this policy.
+
+```yaml
+StackingPolicy:
+  Mode: IndependentStacks
+  MaxStacks: 5
+```
+
+Omit the policy to use independent stacks with a limit of 64. If you include the policy, choose a `Mode`.
+
+| Mode | On a repeated application | Example |
+| --- | --- | --- |
+| `IndependentStacks` | Each stack expires separately. At the limit, a new stack replaces the oldest in the group. | Infection |
+| `RefreshDuration` | Reset the timer on the existing effect. | Disrupt |
+| `Discard` | Keep the existing effect and ignore the repeat. | Overheating |
+
+Only `IndependentStacks` accepts `MaxStacks`, an optional limit of 1 to 64 per group. The designer removes it when you switch modes.
+
+In `behaviour_definitions.yml`, set a modifier's `MaxPerTarget` to a positive number to cap its combined contribution across all source categories. Infection sets this limit to `0.25` for normal speed, afterburner speed and energy production. Its `PeriodicAccumulator.MaxPerTarget` of `0.2` limits the maximum health penalty to 20%.
+
+For example, three runtime stacks and three weapon stacks together reduce speed by 25%. Purge removes the runtime stacks, leaving the three weapon stacks with their original timers and a 15% speed penalty.
 
 ## Configure enemies
 

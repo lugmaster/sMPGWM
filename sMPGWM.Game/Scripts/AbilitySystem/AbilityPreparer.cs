@@ -13,6 +13,9 @@ internal static class AbilityPreparer
         var path = $"Ability '{ability.Id}'";
         if (ability.Activation != ActivationKind.Instant)
             return path + ": only instant activation is implemented.";
+        var stacking = ability.StackingPolicy;
+        if (stacking.MaxStacks is < 1 or > ShipRuntime.MaxBehaviours)
+            return path + ": invalid StackingPolicy.";
         var targeting = definitions.Targeting.GetById(ability.TargetingId);
         var effect = definitions.Effects.GetById(ability.EffectId);
         if ((targeting.LifeState == TargetLifeState.RevivableWreck) != (effect is ReviveEffect) ||
@@ -37,16 +40,23 @@ internal static class AbilityPreparer
         var count = behaviour.Modifiers.Count;
         var periodic = behaviour.PeriodicAccumulator;
         if (count + (periodic == null ? 0 : 1) > StatsController.MaximumModifiersPerSource ||
-            behaviour.Stacking.MaxStacks is < 1 or > ShipSystem.ShipRuntime.MaxBehaviours ||
             periodic is { MaxPerTarget: <= 0 } or { IntervalMs: <= 0 } ||
             behaviour.Lifetime.DurationMs is <= 0 or > 3600000 || behaviour.FadeOutMs is < 0 or > 3600000)
             throw new System.ArgumentException($"Invalid limits on behaviour '{behaviour.Id}'.");
         var modifiers = new StatModifier[count];
-        for (var i = 0; i < count; i++) modifiers[i] = CompileModifier(behaviour.Modifiers[i]);
-        StatsController.SortCompiledModifiers(modifiers);
+        var limited = false;
+        for (var i = 0; i < count; i++)
+        {
+            var modifier = behaviour.Modifiers[i];
+            modifiers[i] = CompileModifier(modifier);
+            limited |= modifier.MaxPerTarget.HasValue;
+        }
+        // Limited modifiers stay in definition order until their individual caps have been applied.
+        if (!limited) StatsController.SortCompiledModifiers(modifiers);
         return new(behaviour, SimulationTiming.MillisecondsToTicks(behaviour.Lifetime.DurationMs ?? 0))
         {
             Modifiers = modifiers,
+            HasModifierLimits = limited,
             Periodic = periodic == null ? null : CompileModifier(periodic.Modifier),
             Interval = SimulationTiming.MillisecondsToTicks(periodic?.IntervalMs ?? 0),
             FadeTicks = SimulationTiming.MillisecondsToTicks(behaviour.FadeOutMs)

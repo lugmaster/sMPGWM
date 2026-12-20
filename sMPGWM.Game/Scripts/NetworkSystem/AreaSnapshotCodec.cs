@@ -10,11 +10,11 @@ namespace sMPGWM.Scripts.NetworkSystem;
 internal static class AreaSnapshotCodec
 {
     internal const int HeaderBytes = 34;
-    internal const int RowBytes = 37;
-    internal const int OrbBytes = 60;
+    internal const int RowBytes = 42;
+    internal const int OrbBytes = 61;
 
     internal static void EncodeInto(Guid session, long tick, long revision, ReadOnlySpan<TemporaryArea> areas,
-        ReadOnlySpan<DeployedOrb> orbs, Func<string, int> entityIndex, Span<byte> bytes)
+        ReadOnlySpan<DeployedOrb> orbs, GameplayCatalogues data, Func<string, int> entityIndex, Span<byte> bytes)
     {
         if (session == Guid.Empty || tick is < 0 or > SnapshotEnvelope.MaxTick || revision < areas.Length + orbs.Length ||
             revision == long.MaxValue || areas.Length > GameWorld.MaximumAreas ||
@@ -35,6 +35,8 @@ internal static class AreaSnapshotCodec
             writer.Int(area.Faction);
             writer.Int(area.CasterId == null ? 0 : entityIndex(area.CasterId));
             writer.Byte((byte)area.AffectedTargets);
+            writer.Int(area.Ability == null ? 0 : data.AbilityDefinitions.GetIndexById(area.Ability.Id) + 1);
+            writer.Byte((byte)area.SourceId);
         }
         foreach (ref readonly var orb in orbs)
         {
@@ -47,6 +49,7 @@ internal static class AreaSnapshotCodec
             writer.Vector(orb.Destination);
             writer.Long(orb.LaunchTick);
             writer.Long(orb.DetonationTick);
+            writer.Byte((byte)orb.SourceId);
         }
     }
 
@@ -76,11 +79,16 @@ internal static class AreaSnapshotCodec
             var faction = reader.Int();
             var casterIndex = reader.Int();
             var caster = casterIndex > 0 ? resolveEntity(casterIndex) : null;
-            if (casterIndex < 0 || casterIndex != 0 && caster == null ||
+            var targets = (TargetCategories)reader.Byte();
+            var ability = reader.Int();
+            var sourceId = (EffectSource)reader.Byte();
+            if (ability < 0 || ability > data.AbilityDefinitions.All.Count ||
+                casterIndex < 0 || casterIndex != 0 && caster == null ||
                 (uint)effectIndex >= data.Effects.All.Count || data.Effects.All[effectIndex] is not CreateAreaEffect effect)
                 return false;
             var radius = (float)data.Targeting.GetById(effect.TargetingId).Radius!.Value;
-            var area = new TemporaryArea(id, effectIndex, centre, radius, deadline, faction, caster, (TargetCategories)reader.Byte());
+            var area = new TemporaryArea(id, effectIndex, centre, radius, deadline, faction, caster, targets)
+                { SourceId = sourceId, Ability = ability == 0 ? null : data.AbilityDefinitions.All[ability - 1] };
             if (!area.IsValid(data, tick)) return false;
             for (var j = 0; j < i; j++)
                 if (destination[j].Id == id) return false;
@@ -95,7 +103,7 @@ internal static class AreaSnapshotCodec
             var caster = casterIndex > 0 ? resolveEntity(casterIndex) : null;
             if (casterIndex < 0 || casterIndex != 0 && caster == null) return false;
             var orb = new DeployedOrb(id, ability, owner, caster, reader.Int(), reader.Vector(), reader.Vector(),
-                reader.Long(), reader.Long());
+                reader.Long(), reader.Long()) { SourceId = (EffectSource)reader.Byte() };
             if (!orb.IsValid(data, tick) || !orb.IsUnique(destination[..length], orbs[..i])) return false;
             orbs[i] = orb;
         }

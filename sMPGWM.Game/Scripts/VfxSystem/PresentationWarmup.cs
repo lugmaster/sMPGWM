@@ -45,6 +45,7 @@ internal static class PresentationWarmup
             var lightning = assets.DisruptiveExplosion.CreateLightning();
             layer.AddChild(lightning);
             lightning.Emitting = true;
+            layer.AddChild(new Sprite2D { Texture = assets.PurgeSparkle, Hframes = PurgePresentation.Frames });
             for (var i = 0; i < assets.WeaponProfileCount; i++)
             {
                 var profile = assets.GetWeaponProfile(i);

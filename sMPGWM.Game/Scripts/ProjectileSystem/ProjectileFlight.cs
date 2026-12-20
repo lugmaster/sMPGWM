@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.CombatSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.ShipSystem;
@@ -18,6 +19,7 @@ public readonly record struct ProjectileFlight(string ShooterId, int FactionId, 
     internal TargetCategories AllowedTargets { get; init; } = TargetCategories.All;
     internal ProjectileTarget Target { get; init; }
     internal ProjectileDefinition? Definition { get; init; }
+    internal EffectSource SourceId { get; init; } = EffectSource.Weapon;
     internal bool IgnoreShooterUntilClear { get; init; }
     internal long SegmentTick { get; private init; } = LaunchTick;
     internal Vector2 SegmentOrigin { get; private init; } = Origin;

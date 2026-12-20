@@ -25,9 +25,10 @@ public sealed class ImplementedAbilityReplicationTests
         const string id = "energyStorageMalfunction";
         Assert.That(data.AbilityDefinitions.TryGetBehaviour(id, out var drain), Is.True);
         var source = new BehaviourSource(BehaviourSourceKind.Cloud, data.Behaviours.GetIndexById(id) + 1);
-        Assert.That(host.ApplyBehaviour(drain, 0, runtime.NextIdentity(), out _, source), Is.True);
+        Assert.That(host.ApplyBehaviour(drain, 0, runtime.NextIdentity(), out _, source,
+            ability: data.AbilityDefinitions.GetById("psionic_drain")), Is.True);
         host.Expire(240);
-        host.SetCoverage(id, false, 240);
+        host.SetCoverage(host.ActiveBehaviours[^1], null, 240);
         using var context = new TestWorldContext(authoritative: false);
         var world = context.GameWorld;
         world.ApproveSpawn(1, PlayerStartupData.Create());
@@ -65,16 +66,28 @@ public sealed class ImplementedAbilityReplicationTests
         using var publisher = new GameplayDeltaState(id => id == caster && present ? 2 : 0);
         using var receiver = new GameplayDeltaReceiver();
         Assert.That(data.AbilityDefinitions.TryGetBehaviour("infection", out var infection), Is.True);
-        Assert.That(host.ApplyBehaviour(infection, 0, runtime.NextIdentity(), out _, casterId: caster), Is.True);
+        var ability = data.AbilityDefinitions.GetById("infection");
+        Assert.That(host.ApplyBehaviour(infection, 0, runtime.NextIdentity(), out _, casterId: caster,
+            sourceId: EffectSource.Runtime, ability: ability), Is.True);
+        Assert.That(host.ApplyBehaviour(infection, 0, runtime.NextIdentity(), out _, casterId: caster,
+            sourceId: EffectSource.Weapon, ability: ability), Is.True);
         using var initial = publisher.Encode(1, host.CaptureForSync())!.Duplicate(true);
         using var baseline = new Godot.Collections.Array { initial };
         Assert.That(receiver.Apply(baseline, world, data, Resolve), Is.True);
         Assert.That(ship.ShipRuntime.ActiveBehaviours[0].CasterId, Is.EqualTo(caster));
+        Assert.That(ship.ShipRuntime.ActiveBehaviours, Is.EqualTo(host.ActiveBehaviours));
         present = false;
         host.SetFaction(2);
         using var changed = new Godot.Collections.Array { publisher.Encode(1, host.CaptureForSync())! };
         Assert.That(receiver.Apply(changed, world, data, Resolve), Is.True);
         Assert.That(ship.ShipRuntime.ActiveBehaviours[0].CasterId, Is.Null);
+        Assert.That(ship.ShipRuntime.ActiveBehaviours[0].SourceId, Is.EqualTo(EffectSource.Runtime));
+        Assert.That(ship.ShipRuntime.ActiveBehaviours[1].SourceId, Is.EqualTo(EffectSource.Weapon));
+        Assert.That(runtime.Cast("purge", new(host, host, 0), 0), Is.EqualTo(AbilityActivationResult.Accepted));
+        using var purged = new Godot.Collections.Array { publisher.Encode(1, host.CaptureForSync())! };
+        Assert.That(receiver.Apply(purged, world, data, Resolve), Is.True);
+        Assert.That(ship.ShipRuntime.ActiveBehaviours, Has.Count.EqualTo(1));
+        Assert.That(ship.ShipRuntime.ActiveBehaviours[0].SourceId, Is.EqualTo(EffectSource.Weapon));
         Assert.That(ship.ShipRuntime.Conditions, Does.Contain("infected"));
     }
 

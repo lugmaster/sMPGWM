@@ -20,6 +20,7 @@ public sealed class VfxAssetProvider
     private Color?[] _kitColors = [];
     internal PreparedKitParticles KitParticles { get; }
     internal PreparedDisruptiveExplosion DisruptiveExplosion { get; }
+    internal Texture2D PurgeSparkle { get; }
     internal ShaderMaterial DroneMaterial { get; }
     internal QuadMesh DroneQuad { get; } = new() { Size = Vector2.One };
     public static VfxAssetProvider Current => _current ?? throw new InvalidOperationException("VFX assets have not been prepared.");
@@ -45,7 +46,8 @@ public sealed class VfxAssetProvider
         IReadOnlyList<WeaponPresentationDefinition> presentations, IReadOnlyList<ToolPresentationDefinition> tools)
     {
         // A single MultiMeshInstance2D holds all drone, beam and impact quads.
-        var nodes = 1 + KitEffectPool.Capacity + DisruptiveExplosionPresentation.PoolNodes + ShotPresentationController.ShieldCapacity +
+        var nodes = 1 + KitEffectPool.Capacity + DisruptiveExplosionPresentation.PoolNodes +
+            PurgePresentation.Capacity + ShotPresentationController.ShieldCapacity +
             (long)explosions.Count * ExplosionPresentationController.CapacityPerAnimation;
         foreach (var weapon in presentations)
         {
@@ -63,6 +65,9 @@ public sealed class VfxAssetProvider
             Load<Texture2D>("res://assets/vfx/pulses/lightning_pulse.png"),
             Load<Texture2D>("res://assets/vfx/projectiles/projectile_emp_ball/Tempest.png"),
             LoadCanvasShader("res://assets/shaders/disruptive_explosion.gdshader"));
+        PurgeSparkle = Load<Texture2D>("res://assets/vfx/sparkle/blue_sparkle.png");
+        if (PurgeSparkle.GetWidth() != PurgeSparkle.GetHeight() * PurgePresentation.Frames)
+            throw new InvalidOperationException($"Expected {PurgePresentation.Frames} square frames in {PurgeSparkle.ResourcePath}.");
         _weapons = new WeaponPresentationProfile[presentations.Count];
         for (var i = 0; i < _weapons.Length; i++)
         {

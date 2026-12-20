@@ -8,7 +8,7 @@ public sealed partial class ShipRuntime
 {
     internal AbilityActivationResult CommitAbility(AbilityRuntime runtime, in AbilityActivationContext context, AbilityExecutionPlan plan,
         long tick, long instance, double cost, long cooldown, long deadline, long owner, ItemSystem.ItemEntity? equipment,
-        TargetCategories affectedTargets)
+        TargetCategories affectedTargets, EffectSource sourceId)
     {
         if (_committing || context.Target._committing) return AbilityActivationResult.Busy;
         _ = checked(Revision + 6);
@@ -28,7 +28,8 @@ public sealed partial class ShipRuntime
             if (cost > 0) _energySystem.Spend(cost);
             if (effect is not (CloakEffect or ShieldBlockEffect or TeleportEffect or LaunchProjectileEffect or CreateAreaEffect or DeployOrbEffect))
             {
-                var result = runtime.Execute(context.Target, effect, tick, instance, context.Origin?.EntityId, FactionId, affectedTargets);
+                var result = runtime.Execute(context.Target, effect, tick, instance, context.Origin?.EntityId,
+                    FactionId, affectedTargets, sourceId, plan.Definition);
                 if (result != AbilityActivationResult.Accepted) return result;
             }
             accepted = true;
@@ -86,21 +87,24 @@ public sealed partial class ShipRuntime
     }
 
     internal AbilityActivationResult ApplyAbilityEffect(AbilityRuntime runtime, EffectDefinition effect,
-        long tick, long instance, string? casterId, int faction, TargetCategories affectedTargets)
+        long tick, long instance, string? casterId, int faction, TargetCategories affectedTargets,
+        EffectSource sourceId, AbilityDefinition? ability)
     {
         ShipEffectState.Runtime = runtime;
         if (effect is ApplyBehaviourEffect apply &&
             runtime.GameplayCatalogues.AbilityDefinitions.TryGetBehaviour(apply.BehaviourId, out var behaviour))
         {
             if (BehaviourRejection(behaviour) is { } rejection) return rejection;
-            return ApplyBehaviour(behaviour, tick, instance, out _, default, casterId, faction, affectedTargets)
+            return ApplyBehaviour(behaviour, tick, instance, out _, default, casterId, faction, affectedTargets, sourceId,
+                ability, runtime.GameplayCatalogues.Effects.GetIndexById(effect.Id) + 1)
                 ? AbilityActivationResult.Accepted : AbilityActivationResult.BehaviourLimit;
         }
         if (effect is RemoveBehavioursEffect remove)
         {
             var previous = ResolvedShipStats;
             var movement = MovementAvailable;
-            if (ShipEffectState.Dispel(remove, tick) == 0) return AbilityActivationResult.BlockedByCondition;
+            if (ShipEffectState.Dispel(remove, tick) == 0)
+                return remove.AllowEmpty ? AbilityActivationResult.Accepted : AbilityActivationResult.BlockedByCondition;
             ShipEffectState.SynchronizeConditions(_conditions);
             ApplyStatConsequences(previous, movement);
             Revision++;
@@ -153,12 +157,12 @@ public sealed partial class ShipRuntime
         return AbilityActivationResult.UnsupportedAbility;
     }
 
-    internal void SetCoverage(string id, bool covered, long tick)
+    internal void SetCoverage(in BehaviourInstance instance, TemporaryArea? covering, long tick)
     {
         var revision = ShipEffectState.Revision;
         var previous = ResolvedShipStats;
         var movement = MovementAvailable;
-        ShipEffectState.SetCoverage(id, covered, tick);
+        ShipEffectState.SetCoverage(instance.RuntimeId, covering, tick);
         if (revision == ShipEffectState.Revision) return;
         ShipEffectState.SynchronizeConditions(_conditions);
         ApplyStatConsequences(previous, movement);

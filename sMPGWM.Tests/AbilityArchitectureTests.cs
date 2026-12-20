@@ -19,7 +19,7 @@ public sealed class AbilityArchitectureTests
         var ability = data.AbilityDefinitions.GetById("shieldCapacityBoost");
         Assert.That(data.Effects.GetById(ability.EffectId), Is.TypeOf<ApplyBehaviourEffect>());
         Assert.That(data.Effects.GetById("disruptiveExplosion"), Is.TypeOf<DeployOrbEffect>());
-        Assert.That(data.Effects.GetById("removeDisrupted"), Is.TypeOf<SequenceEffect>());
+        Assert.That(data.Effects.GetById("purge"), Is.TypeOf<RemoveBehavioursEffect>());
         Assert.That(data.Behaviours.GetById("overheating").OnRemove!.EffectId, Is.EqualTo("overheatingCooldown"));
         Assert.That(data.Behaviours.GetById("infection").PeriodicAccumulator!.IntervalMs, Is.EqualTo(1000));
         Assert.That(data.Projectiles.GetById("heavy_canon_standard").Flight.Speed, Is.EqualTo(800));
@@ -212,11 +212,13 @@ public sealed class AbilityArchitectureTests
             var child = "restoreEnergy";
             for (var index = 0; index < 33; index++)
             {
-                var sequence = (JObject)GameplayTestData.Find(effects, "removeDisrupted").DeepClone();
-                sequence["Id"] = "nested" + index;
-                sequence["EffectIds"] = new JArray(child);
-                effects.Add(sequence);
-                child = (string)sequence["Id"]!;
+                var id = "nested" + index;
+                effects.Add(new JObject
+                {
+                    ["Id"] = id, ["DisplayName"] = id, ["Description"] = "Nested sequence",
+                    ["Kind"] = "Sequence", ["EffectIds"] = new JArray(child), ["ContinueOnFailure"] = true
+                });
+                child = id;
             }
         }));
         Assert.That(error!.Message, Does.Contain("32 levels").And.Contain("nested"));

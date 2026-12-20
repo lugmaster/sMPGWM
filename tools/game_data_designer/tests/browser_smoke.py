@@ -16,6 +16,30 @@ def field(container, pointer):
     return container.locator("[data-path='" + json.dumps(pointer, separators=(',', ':')) + "']")
 
 
+def check_stacking_policy(page):
+    page.locator('#entity-select').select_option('ability_definitions.yml')
+    board = page.locator('#board')
+    records = page.request.get('/records?document=ability_definitions.yml').json()
+    infection = next(record for record in records if record['key'] == 'infection')
+    pointer = infection['pointer'] + ['StackingPolicy']
+    mode = field(board, pointer + ['Mode'])
+    limit = field(board, pointer + ['MaxStacks'])
+    add_limit = mode.locator('xpath=ancestor::div[@class="schema-object"][1]').get_by_role('button', name='Add field')
+    expect(limit).to_have_value('5')
+    limit.fill('65')
+    expect(page.locator('#commit')).to_be_disabled()
+    for label in ('RefreshDuration', 'Discard'):
+        mode.select_option(label=label)
+        expect(limit).to_have_count(0)
+        expect(add_limit).to_have_count(0)
+        expect(page.locator('#commit')).to_be_enabled()
+    mode.select_option(label='IndependentStacks')
+    add_limit.click()
+    expect(limit).to_have_value('64')
+    limit.fill('5')
+    expect(page.locator('#draft-count')).to_have_text('0')
+
+
 def check_world_forms(page):
     select = page.locator('#entity-select')
     board = page.locator('#board')
@@ -225,6 +249,7 @@ def check_draft_workflow(page):
     exports = page.request.get('/exports').json()
     assert [item['version'] for item in exports] == ['5.1', '5.2', '5.3']
     check_expanded_editor(page)
+    check_stacking_policy(page)
     check_world_forms(page)
 
 

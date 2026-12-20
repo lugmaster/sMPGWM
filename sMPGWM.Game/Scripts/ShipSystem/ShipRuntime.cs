@@ -545,14 +545,22 @@ public sealed partial class ShipRuntime : IDisposable
     }
 
     internal bool ApplyBehaviour(SupportedBehaviour definition, long tick, long instance, out bool created,
-        BehaviourSource source = default, string? casterId = null, int faction = 0, TargetCategories affectedTargets = TargetCategories.None)
+        BehaviourSource source = default, string? casterId = null, int faction = 0,
+        TargetCategories affectedTargets = TargetCategories.None, EffectSource sourceId = EffectSource.None,
+        AbilityDefinition? ability = null, int effectIndex = 0)
     {
         if (!IsAlive) { created = false; return false; }
         ValidateReloadCancellation();
         var nextRevision = checked(Revision + 1);
         var previous = ResolvedShipStats;
         var movementAvailable = MovementAvailable;
-        if (!ShipEffectState.Apply(definition, tick, instance, out created, source, casterId, faction, affectedTargets)) return false;
+        var application = new BehaviourInstance(definition.Definition.Id, instance, 0)
+        {
+            Source = source, CasterId = casterId, Faction = faction, AffectedTargets = affectedTargets,
+            SourceId = sourceId, Ability = ability, EffectIndex = effectIndex
+        };
+        if (!ShipEffectState.Apply(definition, tick, application, out created))
+            return false;
         ShipEffectState.SynchronizeConditions(_conditions);
         ApplyStatConsequences(previous, movementAvailable);
         Revision = nextRevision;

@@ -128,7 +128,8 @@ def gameplay_references(document):
                 'ShieldUpId': 'sound_effects', 'WeaponSystemToggleId': 'sound_effects',
                 'LandingId': 'sound_effects', 'TakeOffId': 'sound_effects',
                 'DronesId': 'sound_effects', 'KitsId': 'sound_effects',
-                'DisruptiveExplosionCastId': 'sound_effects', 'DisruptiveExplosionBlastId': 'sound_effects'}, {}
+                'DisruptiveExplosionCastId': 'sound_effects', 'DisruptiveExplosionBlastId': 'sound_effects',
+                'PurgeCastId': 'sound_effects'}, {}
     if document in ('items/light_weapon.yml', 'items/medium_weapon.yml', 'items/heavy_weapon.yml',
                     'items/turrets.yml', 'effect_definitions.yml'):
         return _WEAPON_SCALARS, _GAMEPLAY_ARRAYS

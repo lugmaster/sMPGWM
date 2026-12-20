@@ -48,6 +48,7 @@ internal static class PresentationTransportScenario
                 player.GlobalTransform * player.ShipRuntime.ToolFixturePoint));
             network.StageConsumableUse(new(sync.CompletedTick, 18, player.EntityId, player.EntityId, kit,
                 player.GlobalTransform * player.ShipRuntime.ToolFixturePoint));
+            network.StagePurge(target, sync.CompletedTick);
             world.DestroyEntity(shooter.EntityId);
             await session.Until(() => File.Exists(recovering), "client requests movement recovery");
 
@@ -55,6 +56,7 @@ internal static class PresentationTransportScenario
             network.StageShot(new AcceptedShot(sync.Session, sync.CompletedTick, 124, network.GetNetworkEntityIndex(player.EntityId),
                 world.LocalParticipant!.ControlGeneration, 1, profile, 0, player.GlobalPosition, target.ToGlobal(lostPoint), Vector2.Left, true, true)
                 { ShieldImpact = Hit(lostPoint) });
+            network.StagePurge(target, sync.CompletedTick);
             network.ClearShotPresentation(sync.Session, sync.CompletedTick);
             await session.Until(() => File.Exists(done), "client presentation and expiry");
             return;
@@ -82,6 +84,11 @@ internal static class PresentationTransportScenario
         var sawLostShot = false;
         var launches = 0;
         var kits = 0;
+        var purges = 0;
+        network.PurgeReceived += (target, _) =>
+        {
+            if (target == ship) purges++;
+        };
         network.ConsumableUseReceived += launch =>
         {
             if (launch.Session == sync.Session && launch.Sequence == 18 && launch.ItemIndex == kit &&
@@ -106,8 +113,8 @@ internal static class PresentationTransportScenario
             sawHud |= grid.IsVisibleInTree() && grid.GetChildCount() != 0 &&
                 grid.GetChild<Control>(0).TooltipText.StartsWith("Shield Block", StringComparison.Ordinal);
             if (Time.GetTicksMsec() > deadline)
-                throw new TimeoutException($"Client presentation failed. Shot={sawLiveShot}, drones={launches}, kits={kits}, hit={sawHit}, ripple={sawRipple}, tint={sawTint}, HUD={sawHud}.");
-            return launches > 0 && kits > 0 && sawLiveShot && sawHit && sawRipple && sawTint && sawHud && !world.Entities.ContainsKey(shooterId);
+                throw new TimeoutException($"Client presentation failed. Shot={sawLiveShot}, drones={launches}, kits={kits}, purges={purges}, hit={sawHit}, ripple={sawRipple}, tint={sawTint}, HUD={sawHud}.");
+            return launches > 0 && kits > 0 && purges > 0 && sawLiveShot && sawHit && sawRipple && sawTint && sawHud && !world.Entities.ContainsKey(shooterId);
         }, "confirmed flash, shield ripple, block tint and HUD icon");
 
         var previousHit = ship.ShipRuntime.LastHitRevision;
@@ -127,6 +134,7 @@ internal static class PresentationTransportScenario
             throw new InvalidOperationException("The dropped shot arrived or a shield contact was presented twice.");
         if (launches != 1) throw new InvalidOperationException("A drone launch was presented twice.");
         if (kits != 1) throw new InvalidOperationException("A kit was presented twice.");
+        if (purges != 1) throw new InvalidOperationException("A Purge was presented twice.");
         File.WriteAllText(done, "");
     }
 }

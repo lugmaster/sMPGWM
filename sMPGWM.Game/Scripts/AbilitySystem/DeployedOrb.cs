@@ -9,7 +9,8 @@ namespace sMPGWM.Scripts.AbilitySystem;
 public readonly record struct DeployedOrb(long Id, int Ability, long Owner, string? CasterId, int Faction,
     Vector2 CasterPosition, Vector2 Destination, long LaunchTick, long DetonationTick = -1)
 {
-    internal Vector2 Origin => CasterPosition + Vector2.Up * 48;
+    public EffectSource SourceId { get; init; }
+    internal Vector2 LaunchPosition => CasterPosition + Vector2.Up * 48;
     internal bool Active => DetonationTick == -1;
 
     internal bool IsUnique(ReadOnlySpan<TemporaryArea> areas, ReadOnlySpan<DeployedOrb> others)
@@ -27,13 +28,14 @@ public readonly record struct DeployedOrb(long Id, int Ability, long Owner, stri
     internal Vector2 PositionAt(double tick, DeployOrbEffect effect)
     {
         var elapsed = Math.Max(0, (Active ? tick : Math.Min(tick, DetonationTick)) - LaunchTick);
-        return Origin.MoveToward(Destination, (float)(elapsed * SimulationTiming.DeltaSeconds * effect.Speed));
+        return LaunchPosition.MoveToward(Destination, (float)(elapsed * SimulationTiming.DeltaSeconds * effect.Speed));
     }
 
     internal bool IsValid(GameplayCatalogues data, long tick)
     {
         if (Id is <= 0 or long.MaxValue || Owner is <= 0 or long.MaxValue || Faction < 0 ||
-            !Origin.IsFinite() || !Destination.IsFinite() || LaunchTick < 0 || LaunchTick > tick ||
+            SourceId > EffectSource.Weapon ||
+            !LaunchPosition.IsFinite() || !Destination.IsFinite() || LaunchTick < 0 || LaunchTick > tick ||
             (uint)Ability >= data.AbilityDefinitions.All.Count ||
             !data.AbilityDefinitions.TryGetPlan(data.AbilityDefinitions.All[Ability].Id, out var plan) ||
             plan.Effect is not DeployOrbEffect effect) return false;

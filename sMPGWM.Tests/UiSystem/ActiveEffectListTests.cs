@@ -49,12 +49,65 @@ public sealed class ActiveEffectListTests
 
     private IconWithLabel Icon(int index) => _grid.GetChild<IconWithLabel>(index);
     private string Caption(int index) => Icon(index).GetNode<Label>("Value").Text;
+    private string Badge(int index) => Icon(index).GetNode<Label>("Icon/Source").Text;
 
-    private void Apply(string effect, long tick)
+    private void Apply(string id, long tick, EffectSource sourceId = EffectSource.None)
     {
-        var definition = GameplayDefinitions.Current.Effects.GetById(effect);
-        Assert.That(_abilities.Execute(_ship.ShipRuntime, definition, tick, _abilities.NextIdentity(), _ship.EntityId, 0),
-            Is.EqualTo(AbilityActivationResult.Accepted));
+        var data = GameplayDefinitions.Current;
+        var ability = data.AbilityDefinitions.GetById(id);
+        var definition = data.Effects.GetById(ability.EffectId);
+        Assert.That(_abilities.Execute(_ship.ShipRuntime, definition, tick, _abilities.NextIdentity(), _ship.EntityId, 0,
+            sourceId: sourceId, ability: ability), Is.EqualTo(AbilityActivationResult.Accepted));
+    }
+
+    [Test]
+    public void SeparateSourcesShowTheirOwnStacksAndTimersAndRebindAfterPurge()
+    {
+        var state = _ship.ShipRuntime;
+        EffectSource[] sources = [EffectSource.Runtime, EffectSource.Equipment,
+            EffectSource.Consumable, EffectSource.Weapon];
+        for (var i = 0; i < sources.Length; i++)
+        {
+            state.Expire(i * 60);
+            Apply("infection", i * 60, sources[i]);
+        }
+        foreach (var sourceId in sources) Apply("infection", 180, sourceId);
+        _panel._Process(0);
+        Assert.That(_grid.GetChildCount(), Is.EqualTo(4));
+        for (var i = 0; i < sources.Length; i++)
+        {
+            Assert.That(Icon(i).TooltipText, Does.Contain(sources[i].ToString()));
+            Assert.That(Badge(i), Is.EqualTo(sources[i].ToString()[..1]));
+            Assert.That(Caption(i), Is.EqualTo($"{i + 2}s ×2"));
+        }
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 120; i++) _panel._Process(0);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.That(allocated, Is.Zero);
+
+        Apply("purge", 180, EffectSource.Runtime);
+        _panel._Process(0);
+        Assert.That(Icon(3).Visible, Is.False);
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.That(Icon(i).TooltipText, Does.Contain(sources[i + 1].ToString()));
+            Assert.That(Badge(i), Is.EqualTo(sources[i + 1].ToString()[..1]));
+            Assert.That(Caption(i), Is.EqualTo($"{i + 3}s ×2"));
+        }
+        state.Expire(360);
+        _panel._Process(0);
+        Assert.That(Badge(0), Is.EqualTo("C"));
+        Assert.That(Caption(0), Is.EqualTo("1s ×2"));
+        Assert.That(Badge(1), Is.EqualTo("W"));
+        Assert.That(Caption(1), Is.EqualTo("2s ×2"));
+        Assert.That(Badge(2), Is.EqualTo("E"));
+        Assert.That(Caption(2), Is.EqualTo("2s"));
+        state.Expire(480);
+        Apply("infection", 480);
+        _panel._Process(0);
+        Assert.That(Badge(0), Is.Empty);
+        Assert.That(Icon(0).TooltipText, Does.Not.Contain("Equipment"));
+        Assert.That(Icon(1).Visible, Is.False);
     }
 
     [Test]
@@ -71,8 +124,10 @@ public sealed class ActiveEffectListTests
         Assert.That(_grid.GetChildCount(), Is.EqualTo(2));
         Assert.That(Icon(0).LabelBelow, Is.True);
         Assert.That(Icon(0).TooltipText, Does.StartWith("Infection (debuff)"));
+        Assert.That(Icon(0).TooltipText, Does.Contain("next stack expires"));
         Assert.That(Caption(0), Is.EqualTo("4s ×2"));
         Assert.That(Icon(1).TooltipText, Does.StartWith("Shield Capacity Boost (buff)"));
+        Assert.That(Icon(1).TooltipText, Does.Not.Contain("next stack expires"));
         Assert.That(Caption(1), Is.EqualTo("30s"));
         var before = GC.GetAllocatedBytesForCurrentThread();
         for (var i = 0; i < 120; i++) _panel._Process(0);
@@ -99,17 +154,60 @@ public sealed class ActiveEffectListTests
         Assert.That(_grid.IsVisibleInTree(), Is.False);
     }
 
+    [TestCase(EffectSource.Consumable)]
+    [TestCase(EffectSource.Runtime)]
+    public void CloudsShowTheNextExpiryAndFadePerSource(EffectSource second)
+    {
+        var world = _context.GameWorld;
+        var data = GameplayDefinitions.Current;
+        var ability = data.AbilityDefinitions.GetById("psionic_drain");
+        if (second == EffectSource.Runtime) ability = ability with { StackingPolicy = new(StackMode.IndependentStacks) };
+        var cloud = (CreateAreaEffect)data.Effects.GetById(ability.EffectId);
+        _ship.GlobalPosition = new(100, 0);
+        world.CreateArea(cloud, Vector2.Zero, _ship, _abilities.NextIdentity(), 0, data,
+            TargetCategories.Self, EffectSource.Runtime, ability);
+        world.CreateArea(cloud, new(200, 0), _ship, _abilities.NextIdentity(), 60, data,
+            TargetCategories.Self, second, ability);
+        _ship.ShipRuntime.Expire(120);
+        AreaEffectSimulation.StepTemporary(world, _abilities, 120);
+        _panel._Process(0);
+        Assert.That(Badge(0), Is.EqualTo("R"));
+        if (second == EffectSource.Runtime)
+        {
+            Assert.That(_grid.GetChildCount(), Is.EqualTo(1));
+            Assert.That(Caption(0), Is.EqualTo("Area 3s ×2"));
+        }
+        else
+        {
+            Assert.That(_grid.GetChildCount(), Is.EqualTo(2));
+            Assert.That(Caption(0), Is.EqualTo("Area 3s"));
+            Assert.That(Badge(1), Is.EqualTo("C"));
+            Assert.That(Caption(1), Is.EqualTo("Area 4s"));
+        }
+
+        _ship.GlobalPosition = new(-50, 0);
+        AreaEffectSimulation.StepTemporary(world, _abilities, 120);
+        _panel._Process(0);
+        if (second == EffectSource.Runtime) Assert.That(Caption(0), Is.EqualTo("Fade 1s ×2"));
+        else
+        {
+            Assert.That(Caption(0), Is.EqualTo("Area 3s"));
+            Assert.That(Caption(1), Is.EqualTo("Fade 1s"));
+        }
+    }
+
     [Test]
     public void CloudsUseTheLastCoveringDeadlineThenFadeWhileSunExposureCountsSources()
     {
         var world = _context.GameWorld;
         var data = GameplayDefinitions.Current;
-        var cloud = (CreateAreaEffect)data.Effects.GetById("psionic_drain");
+        var ability = data.AbilityDefinitions.GetById("psionic_drain");
+        var cloud = (CreateAreaEffect)data.Effects.GetById(ability.EffectId);
         var state = _ship.ShipRuntime;
         _ship.GlobalPosition = Vector2.Zero;
-        world.CreateArea(cloud, Vector2.Zero, _ship, _abilities.NextIdentity(), 0, data, TargetCategories.Self);
-        world.CreateArea(cloud, Vector2.Zero, _ship, _abilities.NextIdentity(), 60, data, TargetCategories.Self);
-        world.CreateArea(cloud, new(800, 0), _ship, _abilities.NextIdentity(), 120, data, TargetCategories.Self);
+        world.CreateArea(cloud, Vector2.Zero, _ship, _abilities.NextIdentity(), 0, data, TargetCategories.Self, ability: ability);
+        world.CreateArea(cloud, Vector2.Zero, _ship, _abilities.NextIdentity(), 60, data, TargetCategories.Self, ability: ability);
+        world.CreateArea(cloud, new(800, 0), _ship, _abilities.NextIdentity(), 120, data, TargetCategories.Self, ability: ability);
         state.Expire(120);
         AreaEffectSimulation.StepTemporary(world, _abilities, 120);
         _abilities.ApplySourceBehaviour(state, "sunExposure", BehaviourSource.Area(1), 120);

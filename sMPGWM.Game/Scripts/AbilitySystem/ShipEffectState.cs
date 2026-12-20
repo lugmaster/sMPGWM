@@ -29,30 +29,32 @@ public sealed class ShipEffectState
     internal AbilityRuntime? Runtime { get; set; }
     internal bool Disables(DisabledCapability capability) => (_disabledMask & (1 << (int)capability)) != 0;
 
-    internal bool Apply(SupportedBehaviour definition, long tick, long identity, out bool created,
-        BehaviourSource source = default, string? casterId = null, int faction = 0, TargetCategories affectedTargets = TargetCategories.None)
+    internal bool Apply(SupportedBehaviour definition, long tick, in BehaviourInstance application, out bool created)
     {
-        if (tick < 0 || identity <= 0) throw new ArgumentOutOfRangeException(nameof(tick));
+        if (tick < 0 || application.RuntimeId <= 0) throw new ArgumentOutOfRangeException(nameof(tick));
         var data = definition.Definition;
+        var source = application.Source;
         if (!source.IsValid || (data.Lifetime.Kind == BehaviourLifetimeKind.UntilRemoved) != (source.Kind != BehaviourSourceKind.None))
             throw new ArgumentException("Behaviour source does not match lifetime.", nameof(source));
         var deadline = source.Kind == BehaviourSourceKind.None ? checked(tick + definition.DurationTicks) : 0;
         var next = definition.Interval == 0 ? 0 : checked(tick + definition.Interval);
         _tick = tick;
         created = false;
-        if (!CanStack(data, source, out var refresh, out var replace)) return false;
+        var instance = application with { Deadline = deadline, NextTick = next };
+        if (!CanStack(instance, out var refresh, out var replace)) return false;
         if (refresh >= 0)
         {
             _instances[refresh] = _instances[refresh] with
-                { Deadline = deadline, CasterId = casterId, Faction = faction, AffectedTargets = affectedTargets };
+            {
+                Deadline = deadline, CasterId = instance.CasterId, Faction = instance.Faction,
+                AffectedTargets = instance.AffectedTargets, Ability = instance.Ability
+            };
             Revision++;
             return true;
         }
         if (replace >= 0) Remove(replace, BehaviourRemovalReason.Replaced);
         if (_instances.Count >= ShipRuntime.MaxBehaviours) return false;
-        var instance = new BehaviourInstance(data.Id, identity, deadline)
-            { Source = source, NextTick = next, CasterId = casterId, Faction = faction, AffectedTargets = affectedTargets };
-        Install(_stats, definition, instance, 0, tick);
+        Install(_stats, definition, instance, UsedBefore(_instances, _instances.Count, definition, tick), tick);
         _instances.Add(instance);
         _definitions.Add(definition);
         _lastContinuousTicks.Add(-1);
@@ -62,35 +64,35 @@ public sealed class ShipEffectState
         return true;
     }
 
-    internal bool CanStack(BehaviourDefinition data, BehaviourSource source, out int refresh, out int replace)
+    internal bool CanStack(in BehaviourInstance incoming, out int refresh, out int replace)
     {
         refresh = replace = -1;
+        var policy = incoming.Policy;
+        var group = incoming.StackGroup;
         var first = -1;
         var count = 0;
         for (var i = 0; i < _instances.Count; i++)
         {
             var active = _instances[i];
-            if (active.DefinitionId != data.Id || active.Source != source) continue;
-            if (data.Stacking.Policy == StackingPolicy.Discard) return false;
-            if (data.Stacking.Policy == StackingPolicy.RefreshDuration)
+            if (!active.Matches(group, incoming.Source)) continue;
+            if (policy.Mode == StackMode.Discard) return false;
+            if (policy.Mode == StackMode.RefreshDuration)
             {
                 refresh = i;
                 return true;
             }
             if (first < 0) first = i;
-            count++;
-        }
-        if (count >= data.Stacking.MaxStacks)
-        {
-            if (data.Stacking.Overflow != StackOverflowPolicy.ReplaceOldest) return false;
-            replace = first;
-            return true;
+            if (++count == policy.MaxStacks)
+            {
+                replace = first;
+                return true;
+            }
         }
         return _instances.Count < ShipRuntime.MaxBehaviours;
     }
 
-    internal static double Install(StatsController stats, SupportedBehaviour prepared, BehaviourInstance active,
-        double used, long tick)
+    private static (double Stacks, double Ticks) Install(StatsController stats, SupportedBehaviour prepared,
+        in BehaviourInstance active, (double Stacks, double Ticks) used, long tick)
     {
         var source = new StatContributionSource(StatContributionKind.Effect, active.RuntimeId);
         if (active.Suppressed)
@@ -104,29 +106,53 @@ public sealed class ShipEffectState
         return used;
     }
 
-    private static int CalculateModifiers(SupportedBehaviour prepared, in BehaviourInstance active,
-        long tick, Span<StatModifier> modifiers, ref double used)
+    private static double Scale(SupportedBehaviour prepared, in BehaviourInstance active, long tick) =>
+        active.FadeDeadline == 0 ? 1 : Math.Clamp((active.FadeDeadline - tick) / (double)prepared.FadeTicks, 0, 1);
+
+    private static double LimitedValue(double value, double scale, double used, double limit)
     {
-        var scale = active.FadeDeadline == 0 ? 1 : Math.Clamp((active.FadeDeadline - tick) / (double)prepared.FadeTicks, 0, 1);
-        var count = 0;
-        foreach (var m in prepared.Modifiers) modifiers[count++] = m with { Value = m.Value * scale };
+        var magnitude = Math.Abs(value);
+        var remaining = Math.Max(0, limit - magnitude * used);
+        return Math.CopySign(Math.Min(remaining, magnitude * scale), value);
+    }
+
+    private static int CalculateModifiers(SupportedBehaviour prepared, in BehaviourInstance active,
+        long tick, Span<StatModifier> modifiers, ref (double Stacks, double Ticks) used)
+    {
+        var scale = Scale(prepared, active, tick);
+        var count = prepared.Modifiers.Length;
+        for (var i = 0; i < count; i++)
+        {
+            var modifier = prepared.Modifiers[i];
+            var value = prepared.HasModifierLimits && prepared.Definition.Modifiers[i].MaxPerTarget is { } limit
+                ? LimitedValue(modifier.Value, scale, used.Stacks, limit)
+                : modifier.Value * scale;
+            modifiers[i] = modifier with { Value = value };
+        }
+        used.Stacks += scale;
         if (prepared.Periodic is { } periodic)
         {
-            var remaining = prepared.Definition.PeriodicAccumulator!.MaxPerTarget - used;
-            var value = Math.Min(Math.Max(0, remaining), Math.Abs(periodic.Value) * active.EarnedTicks);
-            used += value;
-            modifiers[count++] = periodic with { Value = Math.CopySign(value * scale, periodic.Value) };
+            var ticks = active.EarnedTicks * scale;
+            var value = LimitedValue(periodic.Value, ticks, used.Ticks, prepared.Definition.PeriodicAccumulator!.MaxPerTarget);
+            modifiers[count++] = periodic with { Value = value };
+            used.Ticks += ticks;
         }
         return count;
     }
 
-    private static double UsedBefore(IReadOnlyList<BehaviourInstance> active, int index, SupportedBehaviour prepared)
+    private static (double Stacks, double Ticks) UsedBefore(IReadOnlyList<BehaviourInstance> active, int index,
+        SupportedBehaviour prepared, long tick)
     {
-        if (prepared.Periodic is not { } periodic) return 0;
-        var used = 0d;
+        if (!prepared.HasSharedLimits) return default;
+        var used = (Stacks: 0d, Ticks: 0d);
         for (var i = 0; i < index; i++)
-            if (active[i].DefinitionId == prepared.Definition.Id && !active[i].Suppressed)
-                used += Math.Abs(periodic.Value) * active[i].EarnedTicks;
+        {
+            var previous = active[i];
+            if (previous.DefinitionId != prepared.Definition.Id || previous.Suppressed) continue;
+            var scale = Scale(prepared, previous, tick);
+            used.Stacks += scale;
+            used.Ticks += previous.EarnedTicks * scale;
+        }
         return used;
     }
 
@@ -134,12 +160,12 @@ public sealed class ShipEffectState
         IReadOnlyList<SupportedBehaviour> prepared, long tick)
     {
         for (var i = 0; i < active.Count; i++)
-            Install(stats, prepared[i], active[i], UsedBefore(active, i, prepared[i]), tick);
+            Install(stats, prepared[i], active[i], UsedBefore(active, i, prepared[i], tick), tick);
     }
 
     private void Recompute(SupportedBehaviour prepared)
     {
-        var used = 0d;
+        var used = (Stacks: 0d, Ticks: 0d);
         for (var i = 0; i < _instances.Count; i++)
             if (_definitions[i] == prepared) used = Install(_stats, prepared, _instances[i], used, _tick);
     }
@@ -154,7 +180,7 @@ public sealed class ShipEffectState
         _lastContinuousTicks.RemoveAt(index);
         Revision++;
         if (prepared == null) return;
-        if (prepared.Periodic != null) Recompute(prepared);
+        if (prepared.HasSharedLimits) Recompute(prepared);
         if (reason == null)
         {
             if (prepared.Definition.OnExpireEffectId is { } id && !active.Suppressed) Runtime?.Hook(_owner, id, active, _tick);
@@ -172,9 +198,11 @@ public sealed class ShipEffectState
         return false;
     }
 
-    private static bool Matches(BehaviourDefinition data, BehaviourSelector selector)
+    private bool Matches(int index, BehaviourSelector selector)
     {
-        if (!data.OrdinaryRemoval || selector.Disposition != null && selector.Disposition != data.Disposition) return false;
+        if (_definitions[index]?.Definition is not { } data) return false;
+        if (selector.FromPsionicRuntime ? _instances[index].SourceId != EffectSource.Runtime : !data.OrdinaryRemoval) return false;
+        if (selector.Disposition != null && selector.Disposition != data.Disposition) return false;
         for (var i = 0; i < selector.ClassificationIds.Count; i++)
             if (!Includes(data.ClassificationIds, selector.ClassificationIds[i])) return false;
         for (var i = 0; i < selector.ModifiedStatIds.Count; i++)
@@ -189,8 +217,8 @@ public sealed class ShipEffectState
 
     internal bool CanDispel(BehaviourSelector selector)
     {
-        foreach (var prepared in _definitions)
-            if (prepared != null && Matches(prepared.Definition, selector)) return true;
+        for (var i = 0; i < _instances.Count; i++)
+            if (Matches(i, selector)) return true;
         return false;
     }
 
@@ -201,25 +229,39 @@ public sealed class ShipEffectState
         var maxId = _instances.Count == 0 ? 0 : _instances[^1].RuntimeId;
         for (var i = 0; i < _instances.Count && removed < (effect.MaxCount ?? ShipRuntime.MaxBehaviours);)
         {
-            if (_instances[i].RuntimeId > maxId || _definitions[i] is not { } prepared ||
-                !Matches(prepared.Definition, effect.Selector)) { i++; continue; }
+            var active = _instances[i];
+            if (active.RuntimeId > maxId || !Matches(i, effect.Selector)) { i++; continue; }
             Remove(i, BehaviourRemovalReason.Dispel);
             removed++;
         }
         return removed;
     }
 
-    internal bool SetCoverage(string id, bool covered, long tick)
+    internal bool SetCoverage(long runtimeId, TemporaryArea? covering, long tick)
     {
         _tick = tick;
         for (var i = 0; i < _instances.Count; i++)
         {
             var instance = _instances[i];
-            if (instance.DefinitionId != id || instance.Source.Kind != BehaviourSourceKind.Cloud) continue;
+            if (instance.RuntimeId != runtimeId || instance.Source.Kind != BehaviourSourceKind.Cloud) continue;
             var prepared = _definitions[i]!;
-            if (covered == (instance.FadeDeadline == 0)) return true;
-            if (!covered && prepared.FadeTicks == 0) { Remove(i); return true; }
-            _instances[i] = instance with { FadeDeadline = covered ? 0 : checked(tick + prepared.FadeTicks) };
+            if (covering is { } area)
+            {
+                if (instance.FadeDeadline == 0 && instance.Source.Index == area.Id) return true;
+                _instances[i] = instance with
+                {
+                    Source = new(BehaviourSourceKind.Cloud, area.Id),
+                    FadeDeadline = 0, CasterId = area.CasterId, Faction = area.Faction,
+                    AffectedTargets = area.AffectedTargets, SourceId = area.SourceId,
+                    Ability = area.Ability, EffectIndex = area.Effect + 1
+                };
+            }
+            else
+            {
+                if (instance.FadeDeadline != 0) return true;
+                if (prepared.FadeTicks == 0) { Remove(i); return true; }
+                _instances[i] = instance with { FadeDeadline = checked(tick + prepared.FadeTicks) };
+            }
             Recompute(prepared);
             Revision++;
             return true;
@@ -250,17 +292,33 @@ public sealed class ShipEffectState
             for (var j = 0; j < periodic.BlockedByConditions.Count; j++)
                 if (Includes(_owner.Conditions, periodic.BlockedByConditions[j])) blocked = true;
             var steps = (tick - active.NextTick) / prepared.Interval + 1;
-            _instances[i] = active with { NextTick = checked(active.NextTick + steps * prepared.Interval),
-                EarnedTicks = blocked ? active.EarnedTicks : checked(active.EarnedTicks + (int)steps) };
+            _instances[i] = active with
+            {
+                NextTick = checked(active.NextTick + steps * prepared.Interval),
+                EarnedTicks = blocked ? active.EarnedTicks : checked(active.EarnedTicks + (int)steps)
+            };
             Recompute(prepared);
             Revision++;
         }
         return previous != Revision;
     }
-    internal bool Contains(string definitionId, BehaviourSource source)
+    internal bool Contains(string definitionId, BehaviourSource source, EffectSource? sourceId = null)
     {
         foreach (var instance in _instances)
-            if (instance.DefinitionId == definitionId && instance.Source == source) return true;
+            if (instance.DefinitionId == definitionId && instance.Source == source &&
+                (!sourceId.HasValue || instance.SourceId == sourceId)) return true;
+        return false;
+    }
+    internal bool TryGetCloud(in StackIdentity group, long areaId, out BehaviourInstance active)
+    {
+        foreach (var instance in _instances)
+            if (instance.Source.Kind == BehaviourSourceKind.Cloud && (areaId == 0 || instance.Source.Index == areaId) &&
+                instance.StackGroup == group)
+            {
+                active = instance;
+                return true;
+            }
+        active = default;
         return false;
     }
     internal bool RemoveSource(string definitionId, BehaviourSource source)
@@ -348,14 +406,14 @@ public sealed class ShipEffectState
     {
         var active = _instances[index];
         var modifiers = prepared.Modifiers;
-        if (active.FadeDeadline != 0 || prepared.Periodic != null)
+        if (active.FadeDeadline != 0 || prepared.HasSharedLimits)
         {
             // Compiled modifiers are shared by every ship. Only dynamic values need a per-replica buffer.
             _replicaModifiers ??= new StatModifier[ShipRuntime.MaxBehaviours][];
             var count = modifiers.Length + (prepared.Periodic == null ? 0 : 1);
             if (_replicaModifiers[index]?.Length != count) _replicaModifiers[index] = new StatModifier[count];
             modifiers = _replicaModifiers[index];
-            var used = UsedBefore(_instances, index, prepared);
+            var used = UsedBefore(_instances, index, prepared, _tick);
             CalculateModifiers(prepared, active, _tick, modifiers, ref used);
             StatsController.SortCompiledModifiers(modifiers);
         }

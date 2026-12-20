@@ -18,6 +18,8 @@ internal sealed class AbilityTargetPreview
     private readonly EffectDefinition? _impact;
     private readonly SupportedBehaviour? _behaviour;
     private readonly BehaviourSource _source;
+    private readonly EffectSource _sourceId;
+    private readonly int _areaEffect;
     private readonly ProjectileDefinition? _projectile;
 
     internal AbilityExecutionPlan Plan { get; }
@@ -26,22 +28,25 @@ internal sealed class AbilityTargetPreview
     internal float Radius { get; }
 
     internal AbilityTargetPreview(GameplayCatalogues data, AbilityExecutionPlan plan,
-        ConsumableItemDefinition? consumable, double energyCost)
+        ItemDefinition? provider, double energyCost)
     {
         _data = data;
         Plan = plan;
-        _consumable = consumable;
+        _consumable = provider as ConsumableItemDefinition;
+        _sourceId = AbilityRuntime.SourceFor(provider);
         _energyCost = energyCost;
         Range = (float)(plan.Effect is TeleportEffect jump ? jump.Range : plan.Targeting.MaxRange ?? 0);
-        _affectedTargets = consumable?.AffectedTargets ?? plan.Definition.AffectedTargets ?? TargetCategories.None;
+        _affectedTargets = _consumable?.AffectedTargets ?? plan.Definition.AffectedTargets ?? TargetCategories.None;
         if (!plan.Definition.AffectedTargets.HasValue) return;
         switch (FindArea(plan.Effect))
         {
             case DeployOrbEffect orb:
+                _areaEffect = data.Effects.GetIndexById(orb.Id) + 1;
                 _area = data.Targeting.GetById(orb.TargetingId);
                 data.AbilityDefinitions.TryGetBehaviour(orb.BehaviourId, out _behaviour);
                 break;
             case CreateAreaEffect cloud:
+                _areaEffect = data.Effects.GetIndexById(cloud.Id) + 1;
                 _area = data.Targeting.GetById(cloud.TargetingId);
                 data.AbilityDefinitions.TryGetBehaviour(cloud.BehaviourId, out _behaviour);
                 _source = new(BehaviourSourceKind.Cloud, data.Behaviours.GetIndexById(cloud.BehaviourId) + 1);
@@ -93,16 +98,21 @@ internal sealed class AbilityTargetPreview
                     ship.ShipPresentation.Visuals.GlobalTransform, centre, Radius)) return false;
             foreach (var entry in _projectile.Abilities)
                 if (_data.AbilityDefinitions.TryGetPlan(entry.AbilityId, out var impact) &&
-                    AbilityRuntime.Eligible(target, impact.Targeting) && EffectRejection(impact.Effect, target, tick, 0) == null)
+                    AbilityRuntime.Eligible(target, impact.Targeting) &&
+                    EffectRejection(impact.Effect, target, tick, 0, impact.Definition) == null)
                     return true;
             return false;
         }
         if (_area == null || ship.DisplayedPosition.DistanceSquaredTo(centre) > Radius * Radius ||
             !AbilityRuntime.Eligible(target, _area)) return false;
         if (_behaviour != null)
+        {
+            var application = Application(_behaviour, _areaEffect, Plan.Definition, _source);
             return target.BehaviourRejection(_behaviour) == null &&
-                (_source.Kind == BehaviourSourceKind.Cloud && target.ShipEffectState.Contains(_behaviour.Definition.Id, _source) ||
-                 target.ShipEffectState.CanStack(_behaviour.Definition, _source, out _, out _));
+                (_source.Kind == BehaviourSourceKind.Cloud && !Plan.Definition.StackingPolicy.Independent &&
+                 target.ShipEffectState.TryGetCloud(application.StackGroup, 0, out _) ||
+                 target.ShipEffectState.CanStack(application, out _, out _));
+        }
         return _impact != null && EffectRejection(_impact, target, tick, 0) == null;
     }
 
@@ -144,7 +154,12 @@ internal sealed class AbilityTargetPreview
         return EffectRejection(Plan.Effect, context.Target, tick, caster == target ? cost : 0);
     }
 
-    private AbilityActivationResult? EffectRejection(EffectDefinition effect, ShipRuntime target, long tick, double reservedEnergy)
+    private BehaviourInstance Application(SupportedBehaviour behaviour, int effectIndex, AbilityDefinition ability,
+        BehaviourSource source = default) => new(behaviour.Definition.Id, 0, 0)
+        { SourceId = _sourceId, Ability = ability, EffectIndex = effectIndex, Source = source };
+
+    private AbilityActivationResult? EffectRejection(EffectDefinition effect, ShipRuntime target, long tick,
+        double reservedEnergy, AbilityDefinition? ability = null)
     {
         switch (effect)
         {
@@ -152,9 +167,10 @@ internal sealed class AbilityTargetPreview
                 return target.RestoreRejection(restore, tick, out _, reservedEnergy);
             case ApplyBehaviourEffect apply when _data.AbilityDefinitions.TryGetBehaviour(apply.BehaviourId, out var behaviour):
                 if (target.BehaviourRejection(behaviour) is { } rejection) return rejection;
-                return target.ShipEffectState.CanStack(behaviour.Definition, default, out _, out _)
+                var application = Application(behaviour, _data.Effects.GetIndexById(apply.Id) + 1, ability ?? Plan.Definition);
+                return target.ShipEffectState.CanStack(application, out _, out _)
                     ? null : AbilityActivationResult.BehaviourLimit;
-            case RemoveBehavioursEffect remove when !target.ShipEffectState.CanDispel(remove.Selector):
+            case RemoveBehavioursEffect { AllowEmpty: false } remove when !target.ShipEffectState.CanDispel(remove.Selector):
             case DealDamageEffect when target.IsInvulnerable:
                 return AbilityActivationResult.BlockedByCondition;
             case SequenceEffect sequence:
@@ -162,7 +178,7 @@ internal sealed class AbilityTargetPreview
                 for (var i = 0; i < sequence.EffectIds.Count; i++)
                 {
                     var child = _data.Effects.GetById(sequence.EffectIds[i]);
-                    var result = EffectRejection(child, target, tick, reservedEnergy);
+                    var result = EffectRejection(child, target, tick, reservedEnergy, ability);
                     if (result == null || !sequence.ContinueOnFailure) return result;
                 }
                 return AbilityActivationResult.BlockedByCondition;

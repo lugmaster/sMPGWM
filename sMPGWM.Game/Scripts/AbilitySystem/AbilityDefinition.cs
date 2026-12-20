@@ -8,5 +8,5 @@ namespace sMPGWM.Scripts.AbilitySystem;
 public sealed record AbilityDefinition(
     string Id, string DisplayName, string Description, IconDefinition? Icon, IconDefinition? ActiveIcon,
     string TargetingId, TargetCategories Targets, TargetCategories? AffectedTargets,
-    string EffectId, ActivationKind Activation, IReadOnlyList<string> BlockedByConditions)
+    string EffectId, AbilityStackingPolicy StackingPolicy, ActivationKind Activation, IReadOnlyList<string> BlockedByConditions)
     : GameplayDefinition(Id, DisplayName, Description, Icon);

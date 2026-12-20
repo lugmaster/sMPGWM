@@ -158,6 +158,40 @@ class CatalogTests(unittest.TestCase):
                 abilities[skill].clear()
                 abilities[skill].update(original)
 
+    def test_ability_stack_limit_only_applies_to_independent_stacks(self):
+        documents = copy.deepcopy(self.documents)
+        path = 'ability_definitions.yml'
+        abilities = {row['Id']: row for row in documents[path]['AbilityDefinitions']}
+        abilities['disruptiveExplosion']['StackingPolicy'] = dict(Mode='IndependentStacks', MaxStacks=1)
+        abilities['infection']['StackingPolicy'] = dict(Mode='IndependentStacks', MaxStacks=64)
+        abilities['psionic_drain'].pop('StackingPolicy')
+        self.assertEqual([], validate_documents(documents, self.schemas))
+        for invalid in ('Shared', {}, dict(MaxStacks=3), dict(Mode='Unknown'),
+                        dict(Mode='RefreshDuration', MaxStacks=1), dict(Mode='Discard', MaxStacks=2),
+                        dict(Mode='IndependentStacks', MaxStacks=1.5), dict(Mode='IndependentStacks', MaxStacks=0),
+                        dict(Mode='IndependentStacks', MaxStacks=65), dict(Mode='Discard', Scope='global')):
+            with self.subTest(invalid=invalid):
+                abilities['infection']['StackingPolicy'] = invalid
+                errors = schema_errors(documents[path], self.schemas['ability_schema.yml'], path)
+                self.assertTrue(any('/StackingPolicy' in error for error in errors), errors)
+        path = 'behaviour_definitions.yml'
+        documents[path]['BehaviourDefinitions'][0]['Stacking'] = dict(Scope='PerTargetDefinition', Policy='Discard')
+        self.assertTrue(schema_errors(documents[path], self.schemas['behaviour_schema.yml'], path))
+
+    def test_behaviour_modifier_target_limit_is_optional_and_positive(self):
+        path = 'behaviour_definitions.yml'
+        schema = self.schemas['behaviour_schema.yml']
+        document = copy.deepcopy(self.documents[path])
+        infection = next(row for row in document['BehaviourDefinitions'] if row['Id'] == 'infection')
+        modifier = infection['Modifiers'][0]
+        modifier.pop('MaxPerTarget')
+        self.assertEqual([], schema_errors(document, schema, path))
+        for limit in (0, -0.5, '25%'):
+            with self.subTest(limit=limit):
+                modifier['MaxPerTarget'] = limit
+                errors = schema_errors(document, schema, path)
+                self.assertTrue(any('/Modifiers/0/MaxPerTarget' in error for error in errors), errors)
+
     def test_orb_requires_point_cast_area_blast_and_timed_behaviour(self):
         documents = copy.deepcopy(self.documents)
         effects = documents['effect_definitions.yml']['EffectDefinitions']
@@ -218,7 +252,7 @@ class CatalogTests(unittest.TestCase):
     def test_excessive_depth_is_rejected_when_children_are_defined_first(self):
         documents = copy.deepcopy(self.documents)
         effects = documents['effect_definitions.yml']['EffectDefinitions']
-        sequence = next(row for row in effects if row['Id'] == 'removeDisrupted')
+        sequence = dict(DisplayName='Sequence', Description='Nested sequence', Kind='Sequence', ContinueOnFailure=True)
         child = 'restoreEnergy'
         for index in range(33):
             effects.append(dict(sequence, Id=f'nested{index}', EffectIds=[child]))

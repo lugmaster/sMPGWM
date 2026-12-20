@@ -17,6 +17,10 @@ internal static class GameplaySnapshotCodec
     internal const int CasterField = 10;
     internal const int CooldownFields = 3;
 
+    // Keep each optional catalogue index above its compact flags. Zero means no definition.
+    private const int AbilityShift = 4;  // sourceId (3), suppressed (1)
+    private const int EffectShift = 4;   // target categories
+
     internal static void WriteStats(ResolvedShipStats s, Span<double> values)
     {
         values[0] = s.Speed; values[1] = s.AfterBurnerSpeed; values[2] = s.RotationSpeed;
@@ -33,6 +37,7 @@ internal static class GameplaySnapshotCodec
     internal static void WriteBehaviour(Godot.Collections.Array row, in BehaviourInstance active,
         GameplayCatalogues data, Func<string, int>? entityIndex)
     {
+        var ability = active.Ability == null ? 0 : data.AbilityDefinitions.GetIndexById(active.Ability.Id) + 1;
         row[0] = data.Behaviours.GetIndexById(active.DefinitionId);
         row[1] = active.RuntimeId;
         row[2] = active.Deadline;
@@ -41,10 +46,10 @@ internal static class GameplaySnapshotCodec
         row[5] = active.Faction;
         row[6] = active.NextTick;
         row[7] = active.EarnedTicks;
-        row[8] = active.Suppressed;
+        row[8] = ((long)ability << AbilityShift) | ((long)active.SourceId << 1) | (active.Suppressed ? 1L : 0L);
         row[9] = active.FadeDeadline;
         row[CasterField] = active.CasterId == null ? 0 : entityIndex?.Invoke(active.CasterId) ?? 0;
-        row[11] = (int)active.AffectedTargets;
+        row[11] = ((long)active.EffectIndex << EffectShift) | (byte)active.AffectedTargets;
     }
 
     internal static void WriteCooldown(Godot.Collections.Array row, AbilityCooldownState cooldown, GameplayCatalogues data)
@@ -261,29 +266,35 @@ internal static class GameplaySnapshotCodec
             using var behaviourValue = values[j];
             if (behaviourValue.VariantType != Variant.Type.Array) return false;
             using var value = behaviourValue.AsGodotArray();
-            if (value.Count != BehaviourFields || value[11].VariantType != Variant.Type.Int || value[11].AsInt64() is < 0 or > (long)TargetCategories.All ||
-                value[CasterField].VariantType != Variant.Type.Int || value[CasterField].AsInt64() is < 0 or > int.MaxValue || value[0].VariantType != Variant.Type.Int ||
-                value[5].VariantType != Variant.Type.Int || value[6].VariantType != Variant.Type.Int ||
-                value[7].VariantType != Variant.Type.Int || value[8].VariantType != Variant.Type.Bool ||
-                value[9].VariantType != Variant.Type.Int ||
-                value[1].VariantType != Variant.Type.Int || value[2].VariantType != Variant.Type.Int ||
-                value[3].VariantType != Variant.Type.Int || value[4].VariantType != Variant.Type.Int) return false;
+            if (value.Count != BehaviourFields) return false;
+            for (var field = 0; field < BehaviourFields; field++)
+                if (value[field].VariantType != Variant.Type.Int) return false;
             var defIndex = value[0].AsInt64();
+            var kind = value[3].AsInt64();
+            var flags = value[8].AsInt64();
+            var ability = flags >> AbilityShift;
+            var sourceId = (EffectSource)((flags >> 1) & 7);
+            var effectFlags = value[11].AsInt64();
+            var effect = effectFlags >> EffectShift;
             if (defIndex < 0 || defIndex >= definitions.Behaviours.All.Count ||
+                kind < 0 || kind > (long)BehaviourSourceKind.Cloud || sourceId > EffectSource.Weapon ||
+                ability < 0 || ability > definitions.AbilityDefinitions.All.Count ||
+                effect < 0 || effect > definitions.Effects.All.Count ||
+                value[CasterField].AsInt64() is < 0 or > int.MaxValue ||
                 value[5].AsInt64() is < 0 or > int.MaxValue || value[7].AsInt64() is < 0 or > int.MaxValue) return false;
             var id = definitions.Behaviours.All[(int)defIndex].Id;
             var instance = value[1].AsInt64(); var deadline = value[2].AsInt64();
-            var kind = value[3].AsInt64(); var sourceIndex = value[4].AsInt64();
-            if (kind < 0 || kind > (int)BehaviourSourceKind.Cloud || sourceIndex < 0 || sourceIndex > int.MaxValue) return false;
-            var source = new BehaviourSource((BehaviourSourceKind)kind, (int)sourceIndex);
+            var source = new BehaviourSource((BehaviourSourceKind)kind, value[4].AsInt64());
             var casterIndex = value[CasterField].AsInt32();
             var caster = casterIndex == 0 ? null : resolve?.Invoke(casterIndex);
             if (casterIndex != 0 && caster == null) return false;
             var decodedBehaviour = new BehaviourInstance(id, instance, deadline)
             {
-                Source = source, CasterId = caster, AffectedTargets = (TargetCategories)value[11].AsInt32(),
+                Source = source, CasterId = caster, AffectedTargets = (TargetCategories)(effectFlags & (long)TargetCategories.All),
                 Faction = value[5].AsInt32(), NextTick = value[6].AsInt64(),
-                EarnedTicks = value[7].AsInt32(), Suppressed = value[8].AsBool(), FadeDeadline = value[9].AsInt64()
+                EarnedTicks = value[7].AsInt32(), FadeDeadline = value[9].AsInt64(),
+                Ability = ability == 0 ? null : definitions.AbilityDefinitions.All[(int)ability - 1],
+                SourceId = sourceId, EffectIndex = (int)effect, Suppressed = (flags & 1) != 0
             };
             if (!decodedBehaviour.ValidFor(definitions, tick, behaviours, behaviours.Count)) return false;
             behaviours.Add(decodedBehaviour);

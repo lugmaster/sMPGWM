@@ -57,7 +57,7 @@ internal sealed class DroneSwarm
         var runtime = _target.ShipRuntime;
         // A launch may precede the replicated revive or status change.
         if (runtime.AuthoritativeTick >= _tick && (!runtime.IsAlive ||
-            _profile.BehaviourId is { } id && !runtime.ShipEffectState.Contains(id, default))) return false;
+            _profile.BehaviourId is { } id && !runtime.ShipEffectState.Contains(id, default, EffectSource.Consumable))) return false;
 
         var target = _target.ShipPresentation.Visuals.GlobalTransform;
         var age = (float)(elapsed * SimulationTiming.DeltaSeconds);

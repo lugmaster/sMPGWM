@@ -20,7 +20,6 @@ properties:
       - Description
       - Disposition
       - Lifetime
-      - Stacking
       - OrdinaryRemoval
       properties:
         Id:
@@ -68,65 +67,6 @@ properties:
           type: number
           minimum: 0
           maximum: 3600000
-        Stacking:
-          oneOf:
-          - type: object
-            additionalProperties: false
-            required:
-            - Scope
-            - Policy
-            properties:
-              Scope:
-                type: string
-                enum:
-                - PerTargetDefinition
-                - PerTargetDefinitionSource
-              MaxStacks:
-                const: 1
-              Policy:
-                type: string
-                enum:
-                - RefreshDuration
-                - Discard
-          - type: object
-            additionalProperties: false
-            required:
-            - Scope
-            - Policy
-            properties:
-              Scope:
-                type: string
-                enum:
-                - PerTargetDefinition
-              Policy:
-                type: string
-                enum:
-                - Independent
-          - type: object
-            additionalProperties: false
-            required:
-            - Scope
-            - Policy
-            - MaxStacks
-            - Overflow
-            properties:
-              Scope:
-                type: string
-                enum:
-                - PerTargetDefinition
-              Policy:
-                type: string
-                enum:
-                - Independent
-              MaxStacks:
-                type: integer
-                minimum: 1
-                maximum: 2147483647
-              Overflow:
-                type: string
-                enum:
-                - ReplaceOldest
-                - RejectNewest
         OrdinaryRemoval:
           type: boolean
         ClassificationIds:
@@ -161,6 +101,10 @@ properties:
                 - AddBaselineFraction
               Value:
                 type: number
+              MaxPerTarget:
+                description: Maximum absolute contribution of this modifier across all active stacks on one ship.
+                type: number
+                exclusiveMinimum: 0
           minItems: 1
         GrantedConditions:
           type: array

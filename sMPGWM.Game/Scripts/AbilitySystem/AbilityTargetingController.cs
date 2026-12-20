@@ -102,7 +102,7 @@ public partial class AbilityTargetingController : Node
             return;
         }
         ClearHover();
-        _aim = new(data, plan, consumable, item.ItemDefinition.Abilities[index].EnergyCost);
+        _aim = new(data, plan, item.ItemDefinition, item.ItemDefinition.Abilities[index].EnergyCost);
         if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Targeting started: ability={abilityId}, caster={ship.EntityId}.");
         _source = source;
         _caster = ship.EntityId;

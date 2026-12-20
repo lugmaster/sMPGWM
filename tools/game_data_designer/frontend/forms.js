@@ -56,6 +56,8 @@ export function createForm(container, {
             let parent = data;
             for (const part of path.slice(0, -1)) parent = parent[part];
             parent[path.at(-1)] = replacement;
+            if (path.at(-2) === 'StackingPolicy' && path.at(-1) === 'Mode' && replacement !== 'IndependentStacks')
+                delete parent.MaxStacks;
             if (path.at(-1) === 'EngineMode' && replacement === 'simple') {
                 for (const key of complexEngineFields) delete parent[key];
             }
@@ -326,6 +328,7 @@ export function createForm(container, {
             renderNode(body, field, path.concat(key), key, required.has(key), !required.has(key));
         }
         const missing = Object.keys(properties).filter(key => !Object.hasOwn(current, key) && !required.has(key)
+            && !(key === 'MaxStacks' && path.at(-1) === 'StackingPolicy' && current.Mode !== 'IndependentStacks')
             && !(hideRange && key === 'Range')
             && !(hideMagazine && magazineFields.includes(key))
             && !(current.EngineMode === 'simple' && complexEngineFields.includes(key))

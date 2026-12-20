@@ -21,6 +21,8 @@ AbilityDefinitions:
   Targets: []
   AffectedTargets: [Enemy]
   EffectId: disruptiveExplosion
+  StackingPolicy:
+    Mode: RefreshDuration
   Activation: Instant
   BlockedByConditions:
   - dead
@@ -29,12 +31,12 @@ AbilityDefinitions:
   - silenced
   Icon: IconsOne.Alchemy.PotionVialBottleLightningBoltZapSpeedEmpty
   ActiveIcon: IconsTwo.Lorc.BrightExplosion
-- Id: removeDisrupted
-  DisplayName: Remove Disrupted
-  Description: "Remove disruption and restore 10% of maximum stored energy, even if the ship was already clear."
+- Id: purge
+  DisplayName: Purge
+  Description: "Remove all buffs and debuffs applied by psionic runtimes. Casting on a clean ship still costs energy and starts the cooldown."
   TargetingId: ship
-  Targets: [Self, Allied]
-  EffectId: removeDisrupted
+  Targets: [Self, Allied, Neutral]
+  EffectId: purge
   Activation: Instant
   BlockedByConditions:
   - dead
@@ -44,10 +46,13 @@ AbilityDefinitions:
   Icon: IconsOne.Software.WiFiWirelessSignal2
 - Id: infection
   DisplayName: Infection
-  Description: "Slow the target and reduce its energy production and maximum health for five seconds. Stacks up to five times."
+  Description: "Each five-second stack reduces normal speed, afterburner speed and energy production by 5% (up to 25% total) and maximum health by 2% per second (up to 20% total). Up to five stacks per source category."
   TargetingId: ship
   Targets: [Enemy]
   EffectId: infection
+  StackingPolicy:
+    Mode: IndependentStacks
+    MaxStacks: 5
   Activation: Instant
   BlockedByConditions:
   - dead
@@ -55,19 +60,6 @@ AbilityDefinitions:
   - disrupted
   - silenced
   Icon: IconsOne.Hats.GasMaskCommando
-- Id: removeInfection
-  DisplayName: Remove Infection
-  Description: "Remove up to three Infection stacks from the target."
-  TargetingId: ship
-  Targets: [Self, Allied]
-  EffectId: removeInfection
-  Activation: Instant
-  BlockedByConditions:
-  - dead
-  - disabled
-  - disrupted
-  - silenced
-  Icon: IconsOne.Misc.HeartbeatLine1
 - Id: shieldRecharge
   DisplayName: Shield Recharge
   Description: "Restore up to half of the target's maximum shield. Requires an active shield outside downtime."
@@ -87,6 +79,8 @@ AbilityDefinitions:
   TargetingId: ship
   Targets: [Self, Allied]
   EffectId: onDeathFailSafe
+  StackingPolicy:
+    Mode: RefreshDuration
   Activation: Instant
   BlockedByConditions:
   - dead
@@ -101,6 +95,8 @@ AbilityDefinitions:
   Targets: [Enemy]
   AffectedTargets: [Enemy]
   EffectId: delayedExplosion
+  StackingPolicy:
+    Mode: IndependentStacks
   Activation: Instant
   BlockedByConditions:
   - dead
@@ -114,6 +110,8 @@ AbilityDefinitions:
   TargetingId: ship
   Targets: [Self, Allied]
   EffectId: energyProductionSurge
+  StackingPolicy:
+    Mode: RefreshDuration
   Activation: Instant
   BlockedByConditions:
   - dead
@@ -128,6 +126,8 @@ AbilityDefinitions:
   Targets: []
   AffectedTargets: [Enemy]
   EffectId: psionic_drain
+  StackingPolicy:
+    Mode: Discard
   Activation: Instant
   BlockedByConditions:
   - dead
@@ -167,6 +167,8 @@ AbilityDefinitions:
   TargetingId: ship
   Targets: [Self, Allied]
   EffectId: overheating
+  StackingPolicy:
+    Mode: Discard
   Activation: Instant
   BlockedByConditions:
   - dead
@@ -182,6 +184,8 @@ AbilityDefinitions:
   TargetingId: ship
   Targets: [Self, Allied]
   EffectId: shieldCapacityBoost
+  StackingPolicy:
+    Mode: RefreshDuration
   Activation: Instant
   BlockedByConditions:
   - dead
@@ -195,6 +199,8 @@ AbilityDefinitions:
   TargetingId: mechanical
   Targets: [Enemy]
   EffectId: applyDisrupted
+  StackingPolicy:
+    Mode: RefreshDuration
   Activation: Instant
   BlockedByConditions:
   - dead
@@ -248,6 +254,8 @@ AbilityDefinitions:
   TargetingId: ship
   Targets: [Enemy]
   EffectId: energyProductionPenalty
+  StackingPolicy:
+    Mode: RefreshDuration
   Activation: Instant
   BlockedByConditions:
   - dead
@@ -261,6 +269,8 @@ AbilityDefinitions:
   TargetingId: self
   Targets: [Self]
   EffectId: miningEfficiencyBoost
+  StackingPolicy:
+    Mode: RefreshDuration
   Activation: Instant
   BlockedByConditions:
   - dead

@@ -23,7 +23,7 @@ public partial class NetworkManager
         var packet = _areaPackets[areas.Length, orbs.Length] ??= new byte[AreaSnapshotCodec.HeaderBytes +
             areas.Length * AreaSnapshotCodec.RowBytes + orbs.Length * AreaSnapshotCodec.OrbBytes];
         AreaSnapshotCodec.EncodeInto(SynchronizationCoordinator!.Session, SynchronizationCoordinator.CompletedTick,
-            GameWorld.AreaRevision, areas, orbs, _areaEntityIndex ??= GetNetworkEntityIndex, packet);
+            GameWorld.AreaRevision, areas, orbs, AbilityRuntime.GameplayCatalogues, _areaEntityIndex ??= GetNetworkEntityIndex, packet);
         return packet;
     }
 

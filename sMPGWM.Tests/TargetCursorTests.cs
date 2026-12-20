@@ -68,6 +68,23 @@ public sealed class TargetCursorTests
     }
 
     [Test]
+    public void PurgeAllowsCleanShipsWithinRangeOnlyForConfiguredTargets()
+    {
+        var aim = Aim("purge");
+        CursorKind Preview(AbilityTargetPreview preview) => preview.CursorFor(_caster, _target, _target.GlobalPosition, 0);
+        Assert.That(_target.ShipRuntime.ActiveBehaviours, Is.Empty);
+        Assert.That(aim.CursorFor(_caster, _caster, Vector2.Zero, 0), Is.EqualTo(CursorKind.LightBlueCrosshair));
+        Assert.That(Preview(aim), Is.EqualTo(CursorKind.LightBlueCrosshair));
+        _target.ShipRuntime.SetFaction(2);
+        Assert.That(Preview(aim), Is.EqualTo(CursorKind.Disabled));
+        Assert.That(Preview(Aim("purge", targets: TargetCategories.All)), Is.EqualTo(CursorKind.RedCrosshair));
+        _target.ShipRuntime.SetFaction(0);
+        Assert.That(Preview(aim), Is.EqualTo(CursorKind.LightBlueCrosshair));
+        _target.GlobalPosition = new(601, 0);
+        Assert.That(Preview(aim), Is.EqualTo(CursorKind.Disabled));
+    }
+
+    [Test]
     public void PreviewRejectsWrongLifeStateRangeImmunityAndFullHealthWithoutApplyingEffects()
     {
         var world = _context.GameWorld;

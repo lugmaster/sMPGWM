@@ -36,30 +36,13 @@ EffectDefinitions:
   BlockedByConditions:
   - dead
   - incurable
-- Id: removeDisruption
-  DisplayName: removeDisruption
-  Description: "Remove ordinarily removable disruption contributions."
+- Id: purge
+  DisplayName: Purge
+  Description: "Remove every buff and debuff stack applied by a psionic runtime."
   Kind: RemoveBehaviours
   Selector:
-    ClassificationIds:
-    - disruption
-  Order: OldestFirst
-- Id: removeDisrupted
-  DisplayName: removeDisrupted
-  Description: "Cleanse disruption, then restore energy even when nothing was removed."
-  Kind: Sequence
-  EffectIds:
-  - removeDisruption
-  - restoreEnergy
-  ContinueOnFailure: true
-- Id: removeInfection
-  DisplayName: removeInfection
-  Description: "Remove up to three independent infection stacks; source-bound grants are excluded."
-  Kind: RemoveBehaviours
-  Selector:
-    ClassificationIds:
-    - infection
-  MaxCount: 3
+    FromPsionicRuntime: true
+  AllowEmpty: true
   Order: OldestFirst
 - Id: removeProductionBuffs
   DisplayName: removeProductionBuffs

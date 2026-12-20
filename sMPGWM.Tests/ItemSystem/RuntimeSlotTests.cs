@@ -9,7 +9,7 @@ namespace sMPGWM.Tests.ItemSystem;
 public sealed class RuntimeSlotTests
 {
     private const string Infection = "psionic_runtime_infection";
-    private const string Dispel = "psionic_runtime_remove_disrupted";
+    private const string Purge = "psionic_runtime_purge";
     private const string Amplifier = "psionic_amplifier";
 
     [Test]
@@ -23,8 +23,8 @@ public sealed class RuntimeSlotTests
         var module = Create(Amplifier);
         module.RuntimeSlots[0] = Create(Infection);
         module.RuntimeSlots[0]!.CooldownDeadlineTicks[0] = 180;
-        module.RuntimeSlots[1] = Create(Dispel);
-        module.RuntimeSlots[2] = Create("psionic_runtime_remove_infection");
+        module.RuntimeSlots[1] = Create(Purge);
+        module.RuntimeSlots[2] = Create("psionic_runtime_delayed_explosion");
         var replacement = Create("psionic_runtime_psionic_drain");
         Assert.That(store.Confirm(cargo, [replacement], 1, equipment, [module], 1), Is.True);
         TransferResult Change(int slot, long tick, ItemEntityId? item, long revision) =>
@@ -34,7 +34,7 @@ public sealed class RuntimeSlotTests
         Assert.That(store.GetItem(module.Id), Is.SameAs(module));
         Assert.That(Change(1, 179, replacement.Id, 1), Is.EqualTo(TransferResult.Success));
         Assert.That(cargo.Slots[0], Is.EqualTo(module.RuntimeSlots[1]!.Id));
-        Assert.That(store.GetItem(module.Id).TryGetAbility("removeDisrupted", out _, out _), Is.False);
+        Assert.That(store.GetItem(module.Id).TryGetAbility("purge", out _, out _), Is.False);
         Assert.That(store.GetItem(module.Id).TryGetAbility("psionic_drain", out var installed, out _), Is.True);
         Assert.That(installed!.Id, Is.EqualTo(replacement.Id));
         Assert.That(Change(0, 180, cargo.Slots[0], 1), Is.EqualTo(TransferResult.StaleRevision));
@@ -81,7 +81,7 @@ public sealed class RuntimeSlotTests
         Assert.That(store.Confirm(cargo, [null], 1, equipment, [module], 1), Is.True);
         var removed = module.Copy();
         removed.RuntimeSlots[0] = null;
-        var changed = new ItemEntity(runtime.Id, items.GetById(Dispel), 1);
+        var changed = new ItemEntity(runtime.Id, items.GetById(Purge), 1);
         Assert.That(store.Confirm(cargo, [changed], 2, equipment, [removed], 2), Is.False);
         Assert.That(equipment.Revision, Is.EqualTo(1));
         var stale = new ItemEntity(runtime.Id, items.GetById(Infection), 1);
@@ -122,7 +122,7 @@ public sealed class RuntimeSlotTests
         Assert.That(module.GetAbility(0).EnergyCost, Is.EqualTo(9));
     }
 
-    [TestCase(Infection, Dispel, true)]
+    [TestCase(Infection, Purge, true)]
     [TestCase(Infection, Infection, false)]
     [TestCase(Infection, "repair_drone", false)]
     [TestCase(Infection, "missing_runtime", false)]

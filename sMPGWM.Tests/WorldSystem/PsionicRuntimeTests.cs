@@ -72,7 +72,7 @@ public sealed class PsionicRuntimeTests
         Assert.That(world.Projectiles.Count, Is.Zero);
         Assert.That(world.Orbs, Has.Count.EqualTo(1));
         var orb = world.Orbs[0];
-        Assert.That(orb.Origin, Is.EqualTo(origin));
+        Assert.That(orb.LaunchPosition, Is.EqualTo(origin));
         Assert.That(orb.PositionAt(115, orb.Effect(data)), Is.EqualTo(centre));
         Assert.That(near.IsDisrupted, Is.False);
         Assert.That(caster.Energy.Current, Is.EqualTo(energy - 20));
@@ -133,6 +133,7 @@ public sealed class PsionicRuntimeTests
         Assert.That(restored.GameWorld.Orbs[0].DetonationTick, Is.EqualTo(400));
         Assert.That(owner.AbilityDeadline(id, source), Is.EqualTo(640));
         Assert.That(victim.IsDisrupted, Is.True);
+        Assert.That(victim.ActiveBehaviours[0].SourceId, Is.EqualTo(EffectSource.Runtime));
         Assert.That(victim.ActiveBehaviours[0].Deadline, Is.EqualTo(490));
         after.Step(401, _ => false, (_, _, _) => Assert.Fail());
         Assert.That(victim.ActiveBehaviours[0].Deadline, Is.EqualTo(490));
@@ -207,6 +208,12 @@ public sealed class PsionicRuntimeTests
         Assert.That(world.Areas, Has.Count.EqualTo(1));
         Assert.That(world.Areas[0].Centre, Is.EqualTo(destination));
         Assert.That(world.Areas[0].Deadline, Is.EqualTo(400));
+        Assert.That(world.Areas[0].SourceId, Is.EqualTo(EffectSource.Runtime));
+        AreaEffectSimulation.StepTemporary(world, abilities, 101);
+        var target = other.ShipRuntime;
+        Assert.That(target.ActiveBehaviours[0].SourceId, Is.EqualTo(EffectSource.Runtime));
+        Assert.That(abilities.Cast("purge", new(target, target, 0), 102), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(target.ActiveBehaviours, Is.Empty);
     }
 
     [Test]
@@ -254,14 +261,15 @@ public sealed class PsionicRuntimeTests
         ShipRuntime Runtime(int peer) => restored.GameWorld.Players[peer].ControlledShip!.ShipRuntime;
         var charge = Runtime(2).ActiveBehaviours[0];
         Assert.That(charge.AffectedTargets, Is.EqualTo(TargetCategories.Self | TargetCategories.Allied));
-        Runtime(2).ShipEffectState.Runtime = resumed;
+        Assert.That(resumed.Cast("purge", new(Runtime(1), Runtime(2), 0), 2), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(Runtime(2).ActiveBehaviours[0], Is.EqualTo(charge));
         Runtime(2).CommitConfiguration(charge.Deadline);
         foreach (var peer in new[] { 1, 2, 4 }) Assert.That(Runtime(peer).Shield.Current, Is.LessThan(Runtime(peer).Shield.Capacity));
         foreach (var peer in new[] { 3, 5 }) Assert.That(Runtime(peer).Shield.Current, Is.EqualTo(Runtime(peer).Shield.Capacity));
     }
 
     [TestCase("expiry")]
-    [TestCase("disarm")]
+    [TestCase("purge")]
     [TestCase("death")]
     public void RestoredChargeFollowsCarrierAndUsesOriginalFactionOnlyOnNaturalExpiry(string reason)
     {
@@ -307,13 +315,8 @@ public sealed class PsionicRuntimeTests
         Assert.That(Runtime(1).Energy.Current, Is.EqualTo(caster.ShipRuntime.Energy.Current));
         target.ShipEffectState.Runtime = resumed;
         if (reason == "death") target.SetHealthCurrent(0);
-        if (reason == "disarm")
-        {
-            var disarm = new RemoveBehavioursEffect("disarm", "Disarm", "Remove attached charges",
-                new(["attachedExplosive"], null, []), null, BehaviourRemovalOrder.OldestFirst);
-            Assert.That(resumed.Execute(target, disarm, 200, resumed.NextIdentity(), null, faction),
-                Is.EqualTo(AbilityActivationResult.Accepted));
-        }
+        if (reason == "purge")
+            Assert.That(resumed.Cast("purge", new(target, target, 0), 200), Is.EqualTo(AbilityActivationResult.Accepted));
         target.CommitConfiguration(219);
         Assert.That(Runtime(3).Shield.Current, Is.EqualTo(before));
         target.CommitConfiguration(220);

@@ -13,14 +13,14 @@ Items:
     Costs:
     - StatId: energy_storage
       Amount: 20
-- Id: psionic_runtime_remove_disrupted
-  DisplayName: Remove Disrupted Runtime
+- Id: psionic_runtime_purge
+  DisplayName: Purge Runtime
   CategoryId: psionic_runtime
-  Description: "Cleanse disruption and restore 10% of maximum stored energy."
+  Description: "Remove all buffs and debuffs applied by psionic runtimes. Casting on a clean ship still costs energy and starts the cooldown."
   Mass: 1
   Icon: IconsOne.Software.WiFiWirelessSignal2
   Abilities:
-  - AbilityId: removeDisrupted
+  - AbilityId: purge
     CooldownMs: 3000
     Costs:
     - StatId: energy_storage
@@ -37,18 +37,6 @@ Items:
     Costs:
     - StatId: energy_storage
       Amount: 15
-- Id: psionic_runtime_remove_infection
-  DisplayName: Remove Infection Runtime
-  CategoryId: psionic_runtime
-  Description: "Cleanse up to three Infection stacks from yourself or an ally."
-  Mass: 1
-  Icon: IconsOne.Misc.HeartbeatLine1
-  Abilities:
-  - AbilityId: removeInfection
-    CooldownMs: 3000
-    Costs:
-    - StatId: energy_storage
-      Amount: 10
 - Id: psionic_runtime_delayed_explosion
   DisplayName: Delayed Explosion Runtime
   CategoryId: psionic_runtime
