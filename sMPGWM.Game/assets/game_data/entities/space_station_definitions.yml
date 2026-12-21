@@ -1,4 +1,4 @@
-Version: "5.0"
+Version: "5.4"
 SchemaVersion: "5.0"
 SpaceStations:
 - Id: trading_station
@@ -111,7 +111,7 @@ SpaceStations:
   ShieldCapacity: 1000
   RechargeTime: 5000
   DownTime: 8000
-- Id: pirate_station
+- Id: pirate_station_t2
   FactionId: 2
   EnergyProduction: 60
   EnergyConsumption: 10
@@ -121,13 +121,45 @@ SpaceStations:
   LandingFine: 100
   UpgradeEquipmentCategoryIds: []
   CraftingRecipeIds: []
-  SpawnerIds: [pirate_fighters, pirate_frigates, pirate_destroyers]
-  TurretIds: [laser_turret_mk1, laser_turret_mk1, laser_turret_mk1, laser_turret_mk1]
-  Name: Pirate Station
+  SpawnerIds:
+  - pirate_fighters
+  - pirate_frigates
+  - pirate_destroyers
+  TurretIds:
+  - laser_turret_mk1
+  - laser_turret_mk1
+  - laser_turret_mk1
+  - laser_turret_mk1
+  Name: Pirate Station T2
   Description: "A pirate outpost armed with four laser turrets. It launches fighters, frigates, and destroyers."
   PresentationId: pirate_station
   Icon: IconsTwo.Lorc.PirateSkull
-  Mass: 1000.0
+  Mass: 1000
+  Health: 600
+  HealthRegeneration: 0
+  ShieldCapacity: 200
+  RechargeTime: 20000
+  DownTime: 8000
+- Id: pirate_station_t1
+  FactionId: 2
+  EnergyProduction: 60
+  EnergyConsumption: 10
+  EnergyStorage: 100
+  ToleratedHits: 0
+  HitResetTime: 5000
+  LandingFine: 100
+  UpgradeEquipmentCategoryIds: []
+  CraftingRecipeIds: []
+  SpawnerIds:
+  - pirate_fighters
+  - pirate_fighters
+  - pirate_fighters
+  TurretIds: []
+  Name: Pirate Station T1
+  Description: "A pirate outpost armed with four laser turrets. It launches fighters, frigates, and destroyers."
+  PresentationId: pirate_station
+  Icon: IconsTwo.Lorc.PirateSkull
+  Mass: 1000
   Health: 600
   HealthRegeneration: 0
   ShieldCapacity: 200

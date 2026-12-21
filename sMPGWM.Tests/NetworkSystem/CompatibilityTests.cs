@@ -77,14 +77,18 @@ public class CompatibilityTests
 
     [Test, Category("Godot")]
     [NonParallelizable]
-    public void ShieldPaddingIsLocalAndWeaponDelayStillAffectsCompatibility()
+    public void CameraZoomAndShieldPaddingAreLocalAndWeaponDelayStillAffectsCompatibility()
     {
         var loader = ConfigLoader.Instance;
+        using var minZoom = loader.GetValue("camera", "min_zoom");
+        using var maxZoom = loader.GetValue("camera", "max_zoom");
         using var padding = loader.GetValue("shield", "outline_padding_px");
         using var delay = loader.GetValue("weapons", "idle_reload_delay_ms");
         var before = ChecksumGenerator.Compute(loader.CaptureValues());
         try
         {
+            loader.SetValue("camera", "min_zoom", minZoom.AsSingle() * .5f);
+            loader.SetValue("camera", "max_zoom", maxZoom.AsSingle() * 2);
             loader.SetValue("shield", "outline_padding_px", padding.AsInt32() == 0 ? 1 : 0);
             Assert.That(ChecksumGenerator.Compute(loader.CaptureValues()), Is.EqualTo(before));
             loader.SetValue("weapons", "idle_reload_delay_ms", delay.AsDouble() == 1000 ? 2000 : 1000);
@@ -92,6 +96,8 @@ public class CompatibilityTests
         }
         finally
         {
+            loader.SetValue("camera", "min_zoom", minZoom);
+            loader.SetValue("camera", "max_zoom", maxZoom);
             loader.SetValue("shield", "outline_padding_px", padding);
             loader.SetValue("weapons", "idle_reload_delay_ms", delay);
         }

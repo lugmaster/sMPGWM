@@ -1,4 +1,4 @@
-Version: "5.0"
+Version: "5.4"
 SchemaVersion: "5.0"
 BehaviourDefinitions:
 - Id: sunExposure
@@ -39,7 +39,8 @@ BehaviourDefinitions:
   Icon: IconsOne.Alchemy.PotionVialBottleLightningBoltZapSpeedEmpty
 - Id: infection
   DisplayName: Infection
-  Description: "Each stack reduces speed, afterburner speed and energy production by 5%, up to 25% combined. Maximum health falls by 2% per stack each second, up to 20%."
+  Description: "Each stack reduces speed, afterburner speed and energy production by 5%, up to 25% combined. Maximum health\
+    \ falls by 2% per stack each second, up to 20%."
   Disposition: Debuff
   Lifetime:
     Kind: Timed

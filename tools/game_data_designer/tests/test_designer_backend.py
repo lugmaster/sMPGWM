@@ -105,7 +105,7 @@ class DesignerBackendTests(StoreTest):
             self.assertEqual(dict(record['value'], PresentationId='shared_fighter'), at_pointer(exported, record['pointer']))
         stations = parse_yaml((folder / station['document']).read_bytes())['SpaceStations']
         for row in stations:
-            expected = 'pirate_station' if row['Id'] == 'pirate_station' else 'updated_station'
+            expected = 'pirate_station' if row['Id'] in ('pirate_station_t1', 'pirate_station_t2') else 'updated_station'
             self.assertEqual(expected, row['PresentationId'])
         for record in (profile, ship_profile):
             exported = parse_yaml((folder / record['document']).read_bytes())
@@ -131,7 +131,7 @@ class DesignerBackendTests(StoreTest):
 
     def test_pirate_station_preserves_ordered_turrets_and_spawner_references_on_rename(self):
         snapshot = self.store.snapshot()
-        station = self.record(snapshot, 'stations', 'pirate_station')
+        station = self.record(snapshot, 'stations', 'pirate_station_t2')
         turret = self.record(snapshot, 'items', station['value']['TurretIds'][0])
         presentation = self.record(snapshot, 'turret_presentations', turret['value']['TurretPresentationId'])
         spawner = self.record(snapshot, 'agent_spawners', station['value']['SpawnerIds'][0])
@@ -152,7 +152,7 @@ class DesignerBackendTests(StoreTest):
         self.assertEqual('twin_barrel', exported(turret)['TurretPresentationId'])
 
     def test_repeated_station_spawners_keep_each_reference_on_rename_and_export(self):
-        station = self.record(self.store.snapshot(), 'stations', 'pirate_station')
+        station = self.record(self.store.snapshot(), 'stations', 'pirate_station_t2')
         station['value']['SpawnerIds'] = ['pirate_fighters', 'pirate_frigates', 'pirate_fighters']
         self.store.update_record(station['id'], station['value'])
         snapshot = self.store.snapshot()

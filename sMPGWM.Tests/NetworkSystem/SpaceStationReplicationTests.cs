@@ -59,7 +59,7 @@ public sealed class SpaceStationReplicationTests
             var initial = InstallUniverse(host);
             client.InstallUniverse(host.Universe!);
             var definitions = GameplayDefinitions.Current.SpaceStations;
-            var index = definitions.GetIndexById("pirate_station");
+            var index = definitions.GetIndexById("pirate_station_t2");
             var pirate = definitions.All[index];
             var row = initial with { DefinitionIndex = index, Health = pirate.Health, Energy = 13.5 };
             Assert.That(host.ApplySpaceStations([row], true), Is.True);

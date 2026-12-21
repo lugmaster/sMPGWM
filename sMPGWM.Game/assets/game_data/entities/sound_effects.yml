@@ -1,4 +1,4 @@
-Version: "5.0"
+Version: "5.4"
 SchemaVersion: "5.0"
 ShipSounds:
   ShieldDownId: shield_down
@@ -14,7 +14,10 @@ ShipSounds:
   PurgeCastId: casting_common
 SoundEffects:
 - Id: shooting_smg_standard
-  PitchScales: [0.96, 1, 1.04]
+  PitchScales:
+  - 0.96
+  - 1
+  - 1.04
   SoundPaths:
   - res://assets/audio/sound_effects/shooting_smg_standard/weapon_gatling_013.wav
 - Id: shooting_laser_standard
@@ -24,7 +27,10 @@ SoundEffects:
   - res://assets/audio/sound_effects/shooting_laser_standard/weapon_laser_008.wav
   - res://assets/audio/sound_effects/shooting_laser_standard/weapon_laser_009.wav
 - Id: shooting_heavy_canon_standard
-  PitchScales: [0.96, 1, 1.04]
+  PitchScales:
+  - 0.96
+  - 1
+  - 1.04
   SoundPaths:
   - res://assets/audio/sound_effects/shooting_heavy_canon_standard/shooting_heavy_canon_standard.wav
 - Id: shooting_plasma_standard
@@ -98,7 +104,10 @@ SoundEffects:
   SoundPaths:
   - res://assets/audio/sound_effects/boarding/take_off/mechanical_004.wav
 - Id: drones
-  PitchScales: [0.96, 1, 1.04]
+  PitchScales:
+  - 0.96
+  - 1
+  - 1.04
   SoundPaths:
   - res://assets/audio/sound_effects/drones/mechanical_servo_008.wav
   - res://assets/audio/sound_effects/drones/mechanical_servo_009.wav

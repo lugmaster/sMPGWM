@@ -17,10 +17,21 @@ public class SpaceStationDefinitionTests
         SpaceStationDefinitionParser.Parse(row, _ => new IconDefinition(), GameplayTestData.LoadStationPresentations());
 
     [Test]
-    public void PirateStationArmsFourOrderedMountsAndLaunchesThreeShipClassesWithoutDockingHubs()
+    public void PirateStationT1LaunchesOnlyFightersWithoutTurretsOrDockingHubs()
     {
         var data = GameplayTestData.Load();
-        var pirate = data.SpaceStations.GetById("pirate_station");
+        var pirate = data.SpaceStations.GetById("pirate_station_t1");
+        Assert.That(pirate.HasHubs, Is.False);
+        Assert.That(pirate.Turrets, Is.Empty);
+        Assert.That(pirate.Spawners, Has.Count.EqualTo(3));
+        Assert.That(pirate.Spawners, Has.All.SameAs(data.AgentSpawners.GetById("pirate_fighters")));
+    }
+
+    [Test]
+    public void PirateStationT2ArmsFourOrderedMountsAndLaunchesThreeShipClassesWithoutDockingHubs()
+    {
+        var data = GameplayTestData.Load();
+        var pirate = data.SpaceStations.GetById("pirate_station_t2");
         Assert.That(pirate.HasHubs, Is.False);
         Assert.That(pirate.FactionId, Is.EqualTo(2));
         Assert.That(pirate.Spawners, Has.Count.EqualTo(3));
@@ -44,11 +55,11 @@ public class SpaceStationDefinitionTests
         var data = GameplayTestData.Load(edit: (file, document) =>
         {
             if (file != "space_station_definitions.yml") return;
-            var pirate = GameplayTestData.Find((JArray)document["SpaceStations"]!, "pirate_station");
+            var pirate = GameplayTestData.Find((JArray)document["SpaceStations"]!, "pirate_station_t2");
             pirate.Remove("SpawnerIds");
             pirate.Remove("TurretIds");
         });
-        var station = data.SpaceStations.GetById("pirate_station");
+        var station = data.SpaceStations.GetById("pirate_station_t2");
         Assert.That(station.HasHubs, Is.False);
         Assert.That(station.Spawners, Is.Empty);
         Assert.That(station.Turrets, Is.Empty);
@@ -64,7 +75,7 @@ public class SpaceStationDefinitionTests
         var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.Load(edit: (file, document) =>
         {
             if (file == "space_station_definitions.yml")
-                GameplayTestData.Find((JArray)document["SpaceStations"]!, "pirate_station")[field] = JArray.Parse(values);
+                GameplayTestData.Find((JArray)document["SpaceStations"]!, "pirate_station_t2")[field] = JArray.Parse(values);
         }));
         Assert.That(error!.CatalogueSource, Is.EqualTo(GameplayCatalogueLoader.SpaceStationSource));
         Assert.That(error.Message, Does.Contain(field));

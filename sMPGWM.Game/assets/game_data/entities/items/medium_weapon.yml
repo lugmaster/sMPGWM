@@ -1,4 +1,4 @@
-Version: "5.0"
+Version: "5.4"
 SchemaVersion: "5.0"
 Items:
 - Id: plasma_mk1
@@ -13,7 +13,10 @@ Items:
   Mass: 5
   Archetype: Plasma
   DeliveryType: HitScan
-  Targets: [Allied, Neutral, Enemy]
+  Targets:
+  - Allied
+  - Neutral
+  - Enemy
   PresentationId: plasma_standard
   Range: 800
   Supply:
@@ -31,7 +34,10 @@ Items:
   Mass: 5
   Archetype: Plasma
   DeliveryType: HitScan
-  Targets: [Allied, Neutral, Enemy]
+  Targets:
+  - Allied
+  - Neutral
+  - Enemy
   PresentationId: plasma_standard
   Range: 800
   Supply:
@@ -49,7 +55,10 @@ Items:
   Mass: 5
   Archetype: Plasma
   DeliveryType: HitScan
-  Targets: [Allied, Neutral, Enemy]
+  Targets:
+  - Allied
+  - Neutral
+  - Enemy
   PresentationId: plasma_standard
   Range: 800
   Supply:
@@ -67,7 +76,10 @@ Items:
   Mass: 5
   Archetype: Plasma
   DeliveryType: HitScan
-  Targets: [Allied, Neutral, Enemy]
+  Targets:
+  - Allied
+  - Neutral
+  - Enemy
   PresentationId: plasma_standard
   Range: 800
   Supply:
@@ -85,7 +97,10 @@ Items:
   Mass: 5
   Archetype: Plasma
   DeliveryType: HitScan
-  Targets: [Allied, Neutral, Enemy]
+  Targets:
+  - Allied
+  - Neutral
+  - Enemy
   PresentationId: plasma_standard
   Range: 800
   Supply:
@@ -99,9 +114,15 @@ Items:
   Mass: 5
   Archetype: RocketLauncher
   DeliveryType: Projectile
-  Targets: [Allied, Neutral, Enemy]
+  Targets:
+  - Allied
+  - Neutral
+  - Enemy
   ProjectileId: standard_rocket
-  AffectedTargets: [Allied, Neutral, Enemy]
+  AffectedTargets:
+  - Allied
+  - Neutral
+  - Enemy
   PresentationId: rocket_standard
   AttackSpeed: 1
   EnergyConsumption: 5
@@ -119,9 +140,15 @@ Items:
   Mass: 5
   Archetype: RocketLauncher
   DeliveryType: Projectile
-  Targets: [Allied, Neutral, Enemy]
+  Targets:
+  - Allied
+  - Neutral
+  - Enemy
   ProjectileId: standard_rocket
-  AffectedTargets: [Allied, Neutral, Enemy]
+  AffectedTargets:
+  - Allied
+  - Neutral
+  - Enemy
   PresentationId: rocket_standard
   AttackSpeed: 1
   EnergyConsumption: 5
@@ -139,9 +166,15 @@ Items:
   Mass: 5
   Archetype: RocketLauncher
   DeliveryType: Projectile
-  Targets: [Allied, Neutral, Enemy]
+  Targets:
+  - Allied
+  - Neutral
+  - Enemy
   ProjectileId: standard_rocket
-  AffectedTargets: [Allied, Neutral, Enemy]
+  AffectedTargets:
+  - Allied
+  - Neutral
+  - Enemy
   PresentationId: rocket_standard
   AttackSpeed: 1
   EnergyConsumption: 5
@@ -159,9 +192,15 @@ Items:
   Mass: 5
   Archetype: RocketLauncher
   DeliveryType: Projectile
-  Targets: [Allied, Neutral, Enemy]
+  Targets:
+  - Allied
+  - Neutral
+  - Enemy
   ProjectileId: standard_rocket
-  AffectedTargets: [Allied, Neutral, Enemy]
+  AffectedTargets:
+  - Allied
+  - Neutral
+  - Enemy
   PresentationId: rocket_standard
   AttackSpeed: 1
   EnergyConsumption: 5
@@ -179,9 +218,15 @@ Items:
   Mass: 5
   Archetype: RocketLauncher
   DeliveryType: Projectile
-  Targets: [Allied, Neutral, Enemy]
+  Targets:
+  - Allied
+  - Neutral
+  - Enemy
   ProjectileId: standard_rocket
-  AffectedTargets: [Allied, Neutral, Enemy]
+  AffectedTargets:
+  - Allied
+  - Neutral
+  - Enemy
   PresentationId: rocket_standard
   AttackSpeed: 1
   EnergyConsumption: 5
@@ -199,9 +244,15 @@ Items:
   Mass: 5
   Archetype: RocketLauncher
   DeliveryType: Projectile
-  Targets: [Allied, Neutral, Enemy]
+  Targets:
+  - Allied
+  - Neutral
+  - Enemy
   ProjectileId: hazardous_rocket
-  AffectedTargets: [Allied, Neutral, Enemy]
+  AffectedTargets:
+  - Allied
+  - Neutral
+  - Enemy
   PresentationId: rocket_standard
   AttackSpeed: 1
   EnergyConsumption: 5
@@ -219,9 +270,15 @@ Items:
   Mass: 5
   Archetype: RocketLauncher
   DeliveryType: Projectile
-  Targets: [Allied, Neutral, Enemy]
+  Targets:
+  - Allied
+  - Neutral
+  - Enemy
   ProjectileId: hazardous_rocket
-  AffectedTargets: [Allied, Neutral, Enemy]
+  AffectedTargets:
+  - Allied
+  - Neutral
+  - Enemy
   PresentationId: rocket_standard
   AttackSpeed: 1
   EnergyConsumption: 5
@@ -239,9 +296,15 @@ Items:
   Mass: 5
   Archetype: RocketLauncher
   DeliveryType: Projectile
-  Targets: [Allied, Neutral, Enemy]
+  Targets:
+  - Allied
+  - Neutral
+  - Enemy
   ProjectileId: hazardous_rocket
-  AffectedTargets: [Allied, Neutral, Enemy]
+  AffectedTargets:
+  - Allied
+  - Neutral
+  - Enemy
   PresentationId: rocket_standard
   AttackSpeed: 1
   EnergyConsumption: 5
@@ -259,9 +322,15 @@ Items:
   Mass: 5
   Archetype: RocketLauncher
   DeliveryType: Projectile
-  Targets: [Allied, Neutral, Enemy]
+  Targets:
+  - Allied
+  - Neutral
+  - Enemy
   ProjectileId: hazardous_rocket
-  AffectedTargets: [Allied, Neutral, Enemy]
+  AffectedTargets:
+  - Allied
+  - Neutral
+  - Enemy
   PresentationId: rocket_standard
   AttackSpeed: 1
   EnergyConsumption: 5
@@ -279,9 +348,15 @@ Items:
   Mass: 5
   Archetype: RocketLauncher
   DeliveryType: Projectile
-  Targets: [Allied, Neutral, Enemy]
+  Targets:
+  - Allied
+  - Neutral
+  - Enemy
   ProjectileId: hazardous_rocket
-  AffectedTargets: [Allied, Neutral, Enemy]
+  AffectedTargets:
+  - Allied
+  - Neutral
+  - Enemy
   PresentationId: rocket_standard
   AttackSpeed: 1
   EnergyConsumption: 5

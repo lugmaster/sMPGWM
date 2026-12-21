@@ -1,16 +1,19 @@
-Version: "5.0"
+Version: "5.4"
 SchemaVersion: "5.0"
 Items:
 - Id: hercules_mk1
   DisplayName: Hercules Mk1
   Tier: 1
   CategoryId: heavy_weapon
-  Description: Slow firing devastating weapon.
+  Description: "Slow firing devastating weapon."
   DamageSource: physical
   Mass: 7
   Archetype: Canon
   DeliveryType: Projectile
-  Targets: [Allied, Neutral, Enemy]
+  Targets:
+  - Allied
+  - Neutral
+  - Enemy
   ProjectileId: heavy_canon_standard
   Damage: 350
   AttackSpeed: 1
@@ -24,12 +27,15 @@ Items:
   DisplayName: Hercules Mk2
   Tier: 2
   CategoryId: heavy_weapon
-  Description: Slow firing devastating weapon.
+  Description: "Slow firing devastating weapon."
   DamageSource: physical
   Mass: 7
   Archetype: Canon
   DeliveryType: Projectile
-  Targets: [Allied, Neutral, Enemy]
+  Targets:
+  - Allied
+  - Neutral
+  - Enemy
   ProjectileId: heavy_canon_standard
   Damage: 400
   AttackSpeed: 1
@@ -43,12 +49,15 @@ Items:
   DisplayName: Hercules Mk3
   Tier: 3
   CategoryId: heavy_weapon
-  Description: Slow firing devastating weapon.
+  Description: "Slow firing devastating weapon."
   DamageSource: physical
   Mass: 7
   Archetype: Canon
   DeliveryType: Projectile
-  Targets: [Allied, Neutral, Enemy]
+  Targets:
+  - Allied
+  - Neutral
+  - Enemy
   ProjectileId: heavy_canon_standard
   Damage: 450
   AttackSpeed: 1
@@ -62,12 +71,15 @@ Items:
   DisplayName: Hercules Mk4
   Tier: 4
   CategoryId: heavy_weapon
-  Description: Slow firing devastating weapon.
+  Description: "Slow firing devastating weapon."
   DamageSource: physical
   Mass: 7
   Archetype: Canon
   DeliveryType: Projectile
-  Targets: [Allied, Neutral, Enemy]
+  Targets:
+  - Allied
+  - Neutral
+  - Enemy
   ProjectileId: heavy_canon_standard
   Damage: 500
   AttackSpeed: 1
@@ -81,12 +93,15 @@ Items:
   DisplayName: Hercules Mk5
   Tier: 5
   CategoryId: heavy_weapon
-  Description: Slow firing devastating weapon.
+  Description: "Slow firing devastating weapon."
   DamageSource: physical
   Mass: 7
   Archetype: Canon
   DeliveryType: Projectile
-  Targets: [Allied, Neutral, Enemy]
+  Targets:
+  - Allied
+  - Neutral
+  - Enemy
   ProjectileId: heavy_canon_standard
   Damage: 550
   AttackSpeed: 1

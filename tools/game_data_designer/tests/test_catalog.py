@@ -361,7 +361,7 @@ class CatalogTests(unittest.TestCase):
     def test_turret_picker_restricts_items_and_checks_mount_count(self):
         documents = copy.deepcopy(self.documents)
         station = next(row for row in documents['space_station_definitions.yml']['SpaceStations']
-                       if row['Id'] == 'pirate_station')
+                       if row['Id'] == 'pirate_station_t2')
         rule = next(rule for rule in reference_rules(documents) if rule['document'] == 'space_station_definitions.yml'
                     and rule['path'] == ['**', 'TurretIds', '*'])
         self.assertEqual({'field': 'CategoryId', 'equals': 'turret'}, rule['target_where'])

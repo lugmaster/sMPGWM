@@ -252,7 +252,8 @@ public class GameSessionFactoryTests
         SpaceStationInstance? pirate = null;
         foreach (var station in world.SpaceStations)
         {
-            if (station.Definition.Id != "pirate_station") continue;
+            if (station.Definition.HasHubs) continue;
+            Assert.That(station.Definition.Id, Is.EqualTo("pirate_station_t1"));
             Assert.That(pirate, Is.Null);
             pirate = station;
             Assert.That(station.PlanetId, Is.EqualTo(world.Universe!.SpawnBodyId));
@@ -260,18 +261,22 @@ public class GameSessionFactoryTests
         }
         Assert.That(pirate != null, Is.EqualTo(enabled));
         if (pirate is { Active: false }) world.StepSpaceStations(new SimulationStep(0));
-        for (var elapsed = 0; elapsed < 90; elapsed += 15) world.StepAgentSpawners(15);
+        world.StepAgentSpawners(15);
+        world.StepAgentSpawners(15);
         Assert.That(world.Players.Count, Is.EqualTo(1));
-        Assert.That(world.Entities.Count, Is.EqualTo(enabled ? 5 : 1));
+        Assert.That(world.Entities.Count, Is.EqualTo(enabled ? 7 : 1));
         if (pirate == null) return;
-        foreach (var spawner in pirate.Definition.Spawners)
+        var slots = world.CaptureStationSpawners();
+        Assert.That(slots, Has.Length.EqualTo(3));
+        for (var i = 0; i < slots.Length; i++)
         {
+            var spawner = pirate.Definition.Spawners[i];
             var minimum = spawner.MinimumDistance(world.StationAssets!.Get(pirate.DefinitionIndex).Radius);
-            var count = 0;
-            foreach (var ship in world.Entities.Values)
+            Assert.That(slots[i].Entities, Has.Length.EqualTo(spawner.MaximumPopulation));
+            foreach (var id in slots[i].Entities)
             {
-                if (ship.Definition.Id != spawner.ShipId) continue;
-                count++;
+                var ship = world.Entities[id];
+                Assert.That(ship.Definition.Id, Is.EqualTo("alien_fighter"));
                 Assert.That(ship.ControllingPlayer, Is.Null);
                 Assert.That(ship.ShipRuntime.FactionId, Is.EqualTo(2));
                 Assert.That(ship.Agent!.CaptureState().Origin.DistanceTo(pirate.Position),
@@ -283,7 +288,6 @@ public class GameSessionFactoryTests
                 Assert.That(ship.ShipRuntime.Energy.Capacity, Is.EqualTo(spawner.Ship.Enemy!.Stats.EnergyStorage));
                 Assert.That(ship.GetNode<Sprite2D>("ShipVisuals/Sprite2D").IsVisibleInTree(), Is.True);
             }
-            Assert.That(count, Is.EqualTo(spawner.MaximumPopulation), spawner.ShipId);
         }
     }
 

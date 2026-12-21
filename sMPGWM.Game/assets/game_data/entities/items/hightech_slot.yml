@@ -1,4 +1,4 @@
-Version: "5.0"
+Version: "5.4"
 SchemaVersion: "5.0"
 Items:
 - Id: cloaking_device
@@ -6,7 +6,8 @@ Items:
   Tier: 1
   CategoryId: hightech_slot
   Icon: IconsTwo.Lorc.CloakDagger
-  Description: "Conceals the ship from hostile targeting, disables shields and afterburner, and draws extra energy. Hits still damage the hull."
+  Description: "Conceals the ship from hostile targeting, disables shields and afterburner, and draws extra energy. Hits still\
+    \ damage the hull."
   Mass: 15
   EnergyConsumption: 5
   Abilities:

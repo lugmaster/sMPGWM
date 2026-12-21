@@ -1,10 +1,11 @@
-Version: "5.0"
+Version: "5.4"
 SchemaVersion: "5.0"
 Items:
 - Id: psionic_runtime_disruptive_explosion
   DisplayName: Disruptive Explosion Runtime
   CategoryId: psionic_runtime
-  Description: "Send an orb to a chosen point. Detonate it early or let it burst 5 seconds after launch to disrupt nearby hostile mechanical ships."
+  Description: "Send an orb to a chosen point. Detonate it early or let it burst 5 seconds after launch to disrupt nearby\
+    \ hostile mechanical ships."
   Mass: 1
   Icon: IconsOne.Alchemy.PotionVialBottleLightningBoltZapSpeedEmpty
   Abilities:
@@ -16,7 +17,8 @@ Items:
 - Id: psionic_runtime_purge
   DisplayName: Purge Runtime
   CategoryId: psionic_runtime
-  Description: "Remove all buffs and debuffs applied by psionic runtimes. Casting on a clean ship still costs energy and starts the cooldown."
+  Description: "Remove all buffs and debuffs applied by psionic runtimes. Casting on a clean ship still costs energy and starts\
+    \ the cooldown."
   Mass: 1
   Icon: IconsOne.Software.WiFiWirelessSignal2
   Abilities:

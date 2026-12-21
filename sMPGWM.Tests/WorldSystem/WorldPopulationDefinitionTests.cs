@@ -58,7 +58,7 @@ public sealed class WorldPopulationDefinitionTests
         var empty = DevelopmentWorldFixture.Create(false, false, 42);
         var complete = DevelopmentWorldFixture.Create(true, true, 42);
         Assert.That(empty.SpawnStationId, Is.Null);
-        Assert.That(complete.SpawnStationId, Is.EqualTo("pirate_station"));
+        Assert.That(complete.SpawnStationId, Is.EqualTo("pirate_station_t1"));
         Assert.That(complete.Players[0].Origin, Is.EqualTo(empty.Players[0].Origin));
         Assert.That(complete.Players[0].LoadoutId, Is.Not.EqualTo(empty.Players[0].LoadoutId));
         Assert.That(catalogues.Loadouts.GetById(complete.Players[0].LoadoutId).StartingInventoryId,

@@ -23,6 +23,8 @@ public static class GameConfig
     public static int ConnectionTimeout { get; private set; }
     /// <summary>Automatic player respawn delay, in milliseconds.</summary>
     public static double RespawnInterval { get; private set; } = 90000;
+    public static float MinCameraZoom { get; private set; } = .7f;
+    public static float MaxCameraZoom { get; private set; } = 1f;
     public static long CloakDamageGraceTicks { get; private set; } = SimulationTiming.MillisecondsToTicks(1500);
     public static int ShieldOutlinePadding { get; private set; } = 10;
     public static long WeaponIdleReloadDelayTicks { get; private set; } = 2 * SimulationTiming.StepsPerSecond;
@@ -63,6 +65,10 @@ public static class GameConfig
             RespawnInterval = GetConfigValue("general", "respawn_interval").AsDouble();
             if (!double.IsFinite(RespawnInterval) || RespawnInterval <= 0 || RespawnInterval > 86400000)
                 throw new InvalidOperationException("respawn_interval must be greater than 0 and at most 86400000 milliseconds.");
+            MinCameraZoom = CameraZoom("min_zoom");
+            MaxCameraZoom = CameraZoom("max_zoom");
+            if (MinCameraZoom > MaxCameraZoom)
+                throw new InvalidOperationException("[camera] min_zoom must not exceed max_zoom.");
             CloakDamageGraceTicks = ParseCloakDamageGrace(GetConfigValue("cloak", "damage_grace_ms").AsDouble());
             var padding = GetConfigValue("shield", "outline_padding_px");
             if (padding.VariantType != Variant.Type.Int || padding.AsInt64() is < 0 or > 32)
@@ -141,6 +147,15 @@ public static class GameConfig
         if (value is not ("small" or "medium" or "large"))
             throw new InvalidOperationException("[universe] size must be small, medium, or large.");
         return value;
+    }
+
+    private static float CameraZoom(string key)
+    {
+        using var value = GetConfigValue("camera", key);
+        var zoom = value.VariantType is Variant.Type.Float or Variant.Type.Int ? value.AsSingle() : float.NaN;
+        if (!float.IsFinite(zoom) || zoom <= 0)
+            throw new InvalidOperationException($"[camera] {key} must be a positive finite number.");
+        return zoom;
     }
 
     private static long WeaponDelay(string key)

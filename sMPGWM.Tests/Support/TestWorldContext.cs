@@ -26,7 +26,7 @@ internal sealed class TestWorldContext : IDisposable
         }
     }
 
-    internal static void InstallPirateStations(GameWorld world, int count, bool active = true, string stationId = "pirate_station")
+    internal static void InstallPirateStations(GameWorld world, int count, bool active = true, string stationId = "pirate_station_t2")
     {
         var universe = UniverseGenerator.GenerateDefault();
         world.InstallUniverse(universe);

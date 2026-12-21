@@ -147,7 +147,7 @@ def check_expanded_editor(page):
 def check_station_spawner_tiers(page):
     page.locator('#entity-select').select_option('space_station_definitions.yml')
     page.locator('#fit').click()
-    station = page.get_by_role('article', name='stations: Pirate Station', exact=True)
+    station = page.get_by_role('article', name='stations: Pirate Station T2', exact=True)
     station.locator('.graph-relation').filter(has_text='pirate_frigates').click()
     page.locator('#fit').click()
     spawner = page.get_by_role('article', name='agent_spawners: pirate_frigates', exact=True)
@@ -183,7 +183,7 @@ def check_station_spawner_tiers(page):
 def check_station_creation(page):
     page.locator('#entity-select').select_option('space_station_definitions.yml')
     page.locator('#fit').click()
-    station = page.get_by_role('article', name='stations: Pirate Station', exact=True)
+    station = page.get_by_role('article', name='stations: Pirate Station T2', exact=True)
     create = page.locator('#create-form')
     prefix = ['SpaceStations', 0]
     fighters = create.get_by_role('combobox', name='Spawned ship and tier for pirate_fighters')

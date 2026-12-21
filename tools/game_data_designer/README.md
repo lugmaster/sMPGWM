@@ -81,7 +81,7 @@ Open `space_station_presentations` to configure the texture, docking hub points,
 
 ## Arm a station or ship
 
-Open `space_station_definitions` and select `pirate_station` for a working example. Its presentation omits `HubPoints`, so pilots cannot request landing permission. Docking hubs, turret mounts and spawners are independent.
+Open `space_station_definitions` and select `pirate_station_t2` for a working example. Its presentation omits `HubPoints`, so pilots cannot request landing permission. Docking hubs, turret mounts and spawners are independent.
 
 1. In `space_station_presentations` or `ship_presentations`, add `TurretPoints` as offsets from the sprite center. To convert a zero-based pixel index to its center, add 0.5 and subtract half the texture size on each axis. Pixel `[112, 110]` on a 256×256 station becomes `[-15.5, -17.5]`.
 2. In `turret_presentations`, set the sprite, the rotation `Pivot` measured from the top left texture edge and the `MuzzlePoints` relative to the pivot when facing right. Shots alternate between the listed muzzle points.

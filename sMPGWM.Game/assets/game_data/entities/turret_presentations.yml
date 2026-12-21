@@ -1,9 +1,13 @@
-Version: "5.0"
+Version: "5.4"
 SchemaVersion: "5.0"
 TurretPresentations:
 - Id: gun_tower
   TexturePath: res://assets/mocks/gun_tower.png
-  Pivot: [11, 16]
+  Pivot:
+  - 11
+  - 16
   MuzzlePoints:
-  - [20, -4.5]
-  - [20, 4.5]
+  - - 20
+    - -4.5
+  - - 20
+    - 4.5

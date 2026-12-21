@@ -32,7 +32,7 @@ public static class SpaceStationRenderingTests
             var observer = new Vector2(44342, 389179);
             var position = observer + new Vector2(-233, 200);
             var definitions = GameplayDefinitions.Current.SpaceStations;
-            var pirateIndex = definitions.GetIndexById("pirate_station");
+            var pirateIndex = definitions.GetIndexById("pirate_station_t2");
             var piratePosition = observer + new Vector2(233, -180);
             var service = new SpaceStationInstance(1, 0, planetId, position, definitions.All[0], 0);
             var pirate = new SpaceStationInstance(2, pirateIndex, planetId, piratePosition, definitions.All[pirateIndex], 0);

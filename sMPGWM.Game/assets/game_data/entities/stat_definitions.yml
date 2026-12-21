@@ -1,4 +1,4 @@
-Version: "5.0"
+Version: "5.4"
 SchemaVersion: "5.0"
 StatDefinitions:
 - Id: health
@@ -85,7 +85,8 @@ StatDefinitions:
   Description: "Maximum flight time in milliseconds before a projectile expires without hitting a target."
 - Id: projectile_mobility
   DisplayName: Projectile Mobility
-  Description: "Improves a guided projectile's turn rate and lock break angle by the same percentage. The angle is capped at 180 degrees."
+  Description: "Improves a guided projectile's turn rate and lock break angle by the same percentage. The angle is capped\
+    \ at 180 degrees."
 - Id: blast_radius
   DisplayName: Blast Radius
   Description: "Distance from the impact point within which a projectile deals area damage."

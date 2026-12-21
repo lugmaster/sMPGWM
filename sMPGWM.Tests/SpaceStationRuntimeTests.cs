@@ -12,7 +12,7 @@ public class SpaceStationRuntimeTests
     [Test]
     public void TurretsShareStoredEnergyAndPayPassiveDemandDuringElapsedTime()
     {
-        var pirate = GameplayTestData.Load().SpaceStations.GetById("pirate_station");
+        var pirate = GameplayTestData.Load().SpaceStations.GetById("pirate_station_t2");
         var station = new SpaceStationRuntime(pirate, 0);
         Assert.That(station.Energy, Is.EqualTo(pirate.EnergyStorage));
         Assert.That(station.TrySpendEnergy(pirate.EnergyStorage - 2), Is.True);
@@ -33,7 +33,7 @@ public class SpaceStationRuntimeTests
     [Test]
     public void PassiveDemandCanDepleteStationAndCannotOverdrawBattery()
     {
-        var pirate = GameplayTestData.Load().SpaceStations.GetById("pirate_station") with { EnergyProduction = 0 };
+        var pirate = GameplayTestData.Load().SpaceStations.GetById("pirate_station_t2") with { EnergyProduction = 0 };
         var station = new SpaceStationRuntime(pirate, 0);
         station.Refresh(100);
         Assert.That(station.Energy, Is.Zero);

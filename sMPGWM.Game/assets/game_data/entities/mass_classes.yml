@@ -1,11 +1,11 @@
-Version: "5.0"
+Version: "5.4"
 SchemaVersion: "5.0"
 MassClasses:
 - Id: light
   MinMass: 0
-  RotationFactor: 0.30
-  AccelerationFactor: 1.00
-  BrakingFactor: 1.00
+  RotationFactor: 0.3
+  AccelerationFactor: 1.0
+  BrakingFactor: 1.0
 - Id: medium
   MinMass: 500
   RotationFactor: 0.25
@@ -15,7 +15,7 @@ MassClasses:
   MinMass: 540
   RotationFactor: 0.21
   AccelerationFactor: 0.84
-  BrakingFactor: 0.90
+  BrakingFactor: 0.9
 - Id: very_heavy
   MinMass: 580
   RotationFactor: 0.17

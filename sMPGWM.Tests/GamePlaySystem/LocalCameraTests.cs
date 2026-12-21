@@ -2,6 +2,7 @@ using sMPGWM.Scripts.GameplayDataSystem;
 using System.Reflection;
 using Godot;
 using sMPGWM.Scripts.EquipmentSystem;
+using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.InputSystem;
 using sMPGWM.Scripts.InventorySystem;
@@ -20,14 +21,22 @@ namespace sMPGWM.Tests.GamePlaySystem;
 [Category("Godot")]
 public class LocalCameraTests
 {
-    [Test]
-    public void MouseWheelZoomsFromFullSizeToSeventyPercentOnlyDuringFlight()
+    [TestCase(.7f, 1f, 1f)]
+    [TestCase(.5f, 1.5f, 1f)]
+    [TestCase(.6f, .9f, .9f)]
+    public void MouseWheelRespectsConfiguredZoomLimitsOnlyDuringFlight(float minimum, float maximum, float initial)
     {
         var focused = InputController.IsWindowFocused;
         var focus = typeof(InputController).GetProperty(nameof(InputController.IsWindowFocused))!;
-        using var context = new TestSessionContext();
+        var loader = ConfigLoader.Instance;
+        using var previousMin = loader.GetValue("camera", "min_zoom");
+        using var previousMax = loader.GetValue("camera", "max_zoom");
         try
         {
+            loader.SetValue("camera", "min_zoom", minimum);
+            loader.SetValue("camera", "max_zoom", maximum);
+            GameConfig.Load();
+            using var context = new TestSessionContext();
             context.GameWorld.EnrollPlayer(1, "test:camera-zoom");
             context.GameWorld.ApproveSpawn(1, PlayerStartupData.Create());
             var player = context.GameSession.PlayerController;
@@ -52,24 +61,30 @@ public class LocalCameraTests
 
             focus.SetValue(null, true);
             player.SetSessionActive(true);
-            Assert.That(camera.Zoom, Is.EqualTo(Vector2.One));
+            Assert.That(camera.Zoom, Is.EqualTo(Vector2.One * initial));
             Scroll(MouseButton.WheelDown);
-            Assert.That(camera.Zoom, Is.EqualTo(Vector2.One * .95f));
-            Scroll(MouseButton.WheelDown, 10);
-            Assert.That(camera.Zoom, Is.EqualTo(Vector2.One * .7f));
+            Assert.That(camera.Zoom, Is.EqualTo(Vector2.One * (initial - .05f)));
+            Scroll(MouseButton.WheelDown, 30);
+            Assert.That(camera.Zoom, Is.EqualTo(Vector2.One * minimum));
             player.PlayerInputPolicy.SetAbilityTargeting(true, false);
             Scroll(MouseButton.WheelUp);
-            Assert.That(camera.Zoom, Is.EqualTo(Vector2.One * .7f));
+            Assert.That(camera.Zoom, Is.EqualTo(Vector2.One * minimum));
             player.PlayerInputPolicy.SetAbilityTargeting(false, false);
-            Scroll(MouseButton.WheelUp, 10);
-            Assert.That(camera.Zoom, Is.EqualTo(Vector2.One));
+            Scroll(MouseButton.WheelUp, 30);
+            Assert.That(camera.Zoom, Is.EqualTo(Vector2.One * maximum));
 
             context.UiCanvas.AddChild(new Control { Size = view.Size });
             Scroll(MouseButton.WheelDown);
             Assert.That(context.UiCanvas.IsPointerOverInteractiveUi(), Is.True);
-            Assert.That(camera.Zoom, Is.EqualTo(Vector2.One));
+            Assert.That(camera.Zoom, Is.EqualTo(Vector2.One * maximum));
         }
-        finally { focus.SetValue(null, focused); }
+        finally
+        {
+            focus.SetValue(null, focused);
+            loader.SetValue("camera", "min_zoom", previousMin);
+            loader.SetValue("camera", "max_zoom", previousMax);
+            GameConfig.Load();
+        }
     }
 
     [Test]

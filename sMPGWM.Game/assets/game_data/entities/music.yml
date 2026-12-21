@@ -1,14 +1,12 @@
-Version: "5.0"
+Version: "5.4"
 SchemaVersion: "5.0"
-
-# Each playlist shuffles and loops. Custom Ogg Vorbis files can use user://music/ paths.
 Music:
   Intro:
-    - res://assets/audio/music/intro/a_whole_universe_ahead.ogg
+  - res://assets/audio/music/intro/a_whole_universe_ahead.ogg
   Peaceful:
-    - res://assets/audio/music/peaceful/astronaut_sven.ogg
-    - res://assets/audio/music/peaceful/Into_the_void.ogg
-    - res://assets/audio/music/peaceful/Peaceful_stars.ogg
+  - res://assets/audio/music/peaceful/astronaut_sven.ogg
+  - res://assets/audio/music/peaceful/Into_the_void.ogg
+  - res://assets/audio/music/peaceful/Peaceful_stars.ogg
   Combat:
-    - res://assets/audio/music/combat/dangerzone.ogg
-    - res://assets/audio/music/combat/galactic_inferno.ogg
+  - res://assets/audio/music/combat/dangerzone.ogg
+  - res://assets/audio/music/combat/galactic_inferno.ogg

@@ -2,6 +2,7 @@ using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
 using Godot;
 using sMPGWM.Scripts.EquipmentSystem;
+using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.InputSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.UiSystem;
@@ -12,7 +13,6 @@ namespace sMPGWM.Scripts.PlayerControllerSystem;
 public partial class PlayerController : Node
 {
     private static readonly ContextLogger Log = new(nameof(PlayerController));
-    private const float MinimumCameraZoom = .7f;
     private const float CameraZoomStep = .05f;
 
     public PlayerInputPolicy PlayerInputPolicy { get; } = new();
@@ -75,7 +75,7 @@ public partial class PlayerController : Node
         canvas.InventoryPreparationChanged += PlayerInputPolicy.SetPresentationPreparing;
         PlayerInputPolicy.CanControlPlayerChanged += ApplyAvailability;
         _camera = new Camera2D { Name = "LocalCamera", PositionSmoothingEnabled = true,
-            PositionSmoothingSpeed = 5f };
+            PositionSmoothingSpeed = 5f, Zoom = ClampedZoom(1) };
         world.AddChild(_camera);
         PlayerInputPolicy.SetHasBlockingWindow(canvas.HasBlockingWindow);
         ApplyAvailability(false);
@@ -148,11 +148,13 @@ public partial class PlayerController : Node
         if (_shutdown || _ship == null || !_authorityReady || !IsMultiplayerAuthority()) return;
         ShipSensorController?.SelectAt(_ship.GetCanvasTransform().AffineInverse() * viewportPosition);
     }
+    private static Vector2 ClampedZoom(double zoom) =>
+        Vector2.One * (float)Math.Clamp(zoom, GameConfig.MinCameraZoom, GameConfig.MaxCameraZoom);
+
     private void ZoomCamera(double steps)
     {
         if (_shutdown || _ship == null || !_authorityReady || !IsMultiplayerAuthority() || !_camera.Enabled) return;
-        var zoom = (float)Math.Clamp(_camera.Zoom.X + steps * CameraZoomStep, MinimumCameraZoom, 1);
-        _camera.Zoom = Vector2.One * zoom;
+        _camera.Zoom = ClampedZoom(_camera.Zoom.X + steps * CameraZoomStep);
     }
     private void PresentCamera(Vector2 position) => _camera.GlobalPosition = position;
     private void SnapCamera()

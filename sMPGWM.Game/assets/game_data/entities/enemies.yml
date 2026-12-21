@@ -1,4 +1,4 @@
-Version: "5.0"
+Version: "5.4"
 SchemaVersion: "5.0"
 Enemies:
 - Name: alien_fighter
@@ -21,7 +21,8 @@ Enemies:
   Abilities: []
   Weapon:
     DeliveryType: HitScan
-    Targets: [Enemy]
+    Targets:
+    - Enemy
     SupplyMode: Energy
     PresentationId: laser_standard
     DamageSource: laser
@@ -53,7 +54,8 @@ Enemies:
   Abilities: []
   Weapon:
     DeliveryType: HitScan
-    Targets: [Enemy]
+    Targets:
+    - Enemy
     SupplyMode: Energy
     PresentationId: laser_standard
     DamageSource: laser
@@ -85,7 +87,8 @@ Enemies:
   Abilities: []
   Weapon:
     DeliveryType: HitScan
-    Targets: [Enemy]
+    Targets:
+    - Enemy
     SupplyMode: Energy
     PresentationId: laser_standard
     DamageSource: laser
@@ -117,7 +120,8 @@ Enemies:
   Abilities: []
   Weapon:
     DeliveryType: HitScan
-    Targets: [Enemy]
+    Targets:
+    - Enemy
     SupplyMode: Energy
     PresentationId: laser_standard
     DamageSource: laser
@@ -149,7 +153,8 @@ Enemies:
   Abilities: []
   Weapon:
     DeliveryType: HitScan
-    Targets: [Enemy]
+    Targets:
+    - Enemy
     SupplyMode: Energy
     PresentationId: laser_standard
     DamageSource: laser
@@ -165,7 +170,8 @@ Enemies:
   Tier: 1
   Description: "A patrol frigate with a heavy cannon and an automatic plasma turret."
   PresentationId: alien_frigate
-  TurretIds: [plasma_turret_mk1]
+  TurretIds:
+  - plasma_turret_mk1
   Health: 155
   Armor: 5
   Mass: 510
@@ -182,7 +188,8 @@ Enemies:
   Abilities: []
   Weapon:
     DeliveryType: Projectile
-    Targets: [Enemy]
+    Targets:
+    - Enemy
     ProjectileId: heavy_canon_standard
     SupplyMode: Ammunition
     AmmoCapacity: 1
@@ -201,7 +208,8 @@ Enemies:
   Tier: 2
   Description: "An armored frigate with a heavy cannon and an automatic plasma turret."
   PresentationId: alien_frigate
-  TurretIds: [plasma_turret_mk1]
+  TurretIds:
+  - plasma_turret_mk1
   Health: 200
   Armor: 7
   Mass: 510
@@ -218,7 +226,8 @@ Enemies:
   Abilities: []
   Weapon:
     DeliveryType: Projectile
-    Targets: [Enemy]
+    Targets:
+    - Enemy
     ProjectileId: heavy_canon_standard
     SupplyMode: Ammunition
     AmmoCapacity: 1
@@ -237,7 +246,8 @@ Enemies:
   Tier: 3
   Description: "A veteran frigate with stronger shields and a heavier cannon round."
   PresentationId: alien_frigate
-  TurretIds: [plasma_turret_mk1]
+  TurretIds:
+  - plasma_turret_mk1
   Health: 255
   Armor: 10
   Mass: 510
@@ -254,7 +264,8 @@ Enemies:
   Abilities: []
   Weapon:
     DeliveryType: Projectile
-    Targets: [Enemy]
+    Targets:
+    - Enemy
     ProjectileId: heavy_canon_standard
     SupplyMode: Ammunition
     AmmoCapacity: 1
@@ -273,7 +284,8 @@ Enemies:
   Tier: 4
   Description: "An elite frigate with reinforced armor and a plasma turret for close defense."
   PresentationId: alien_frigate
-  TurretIds: [plasma_turret_mk1]
+  TurretIds:
+  - plasma_turret_mk1
   Health: 320
   Armor: 13
   Mass: 510
@@ -290,7 +302,8 @@ Enemies:
   Abilities: []
   Weapon:
     DeliveryType: Projectile
-    Targets: [Enemy]
+    Targets:
+    - Enemy
     ProjectileId: heavy_canon_standard
     SupplyMode: Ammunition
     AmmoCapacity: 1
@@ -309,7 +322,8 @@ Enemies:
   Tier: 5
   Description: "A command frigate with heavy shielding and a powerful main cannon."
   PresentationId: alien_frigate
-  TurretIds: [plasma_turret_mk1]
+  TurretIds:
+  - plasma_turret_mk1
   Health: 400
   Armor: 16
   Mass: 510
@@ -326,7 +340,8 @@ Enemies:
   Abilities: []
   Weapon:
     DeliveryType: Projectile
-    Targets: [Enemy]
+    Targets:
+    - Enemy
     ProjectileId: heavy_canon_standard
     SupplyMode: Ammunition
     AmmoCapacity: 1
@@ -345,7 +360,9 @@ Enemies:
   Tier: 1
   Description: "A slow destroyer with guided rockets and twin automatic laser turrets."
   PresentationId: alien_destroyer
-  TurretIds: [laser_turret_mk1, laser_turret_mk1]
+  TurretIds:
+  - laser_turret_mk1
+  - laser_turret_mk1
   Health: 225
   Armor: 8
   Mass: 650
@@ -362,9 +379,11 @@ Enemies:
   Abilities: []
   Weapon:
     DeliveryType: Projectile
-    Targets: [Enemy]
+    Targets:
+    - Enemy
     ProjectileId: standard_rocket
-    AffectedTargets: [Enemy]
+    AffectedTargets:
+    - Enemy
     SupplyMode: Ammunition
     AmmoCapacity: 1
     ReloadDuration: 2000
@@ -382,7 +401,9 @@ Enemies:
   Tier: 2
   Description: "An armored destroyer with upgraded rocket warheads and twin laser turrets."
   PresentationId: alien_destroyer
-  TurretIds: [laser_turret_mk1, laser_turret_mk1]
+  TurretIds:
+  - laser_turret_mk1
+  - laser_turret_mk1
   Health: 285
   Armor: 10
   Mass: 650
@@ -399,9 +420,11 @@ Enemies:
   Abilities: []
   Weapon:
     DeliveryType: Projectile
-    Targets: [Enemy]
+    Targets:
+    - Enemy
     ProjectileId: standard_rocket
-    AffectedTargets: [Enemy]
+    AffectedTargets:
+    - Enemy
     SupplyMode: Ammunition
     AmmoCapacity: 1
     ReloadDuration: 2000
@@ -419,7 +442,9 @@ Enemies:
   Tier: 3
   Description: "A slow, heavily shielded destroyer with a guided rocket launcher and twin automatic laser turrets."
   PresentationId: alien_destroyer
-  TurretIds: [laser_turret_mk1, laser_turret_mk1]
+  TurretIds:
+  - laser_turret_mk1
+  - laser_turret_mk1
   Health: 360
   Armor: 12
   Mass: 650
@@ -436,9 +461,11 @@ Enemies:
   Abilities: []
   Weapon:
     DeliveryType: Projectile
-    Targets: [Enemy]
+    Targets:
+    - Enemy
     ProjectileId: standard_rocket
-    AffectedTargets: [Enemy]
+    AffectedTargets:
+    - Enemy
     SupplyMode: Ammunition
     AmmoCapacity: 1
     ReloadDuration: 2000
@@ -456,7 +483,9 @@ Enemies:
   Tier: 4
   Description: "An elite destroyer with reinforced armor and high-yield guided rockets."
   PresentationId: alien_destroyer
-  TurretIds: [laser_turret_mk1, laser_turret_mk1]
+  TurretIds:
+  - laser_turret_mk1
+  - laser_turret_mk1
   Health: 450
   Armor: 15
   Mass: 650
@@ -473,9 +502,11 @@ Enemies:
   Abilities: []
   Weapon:
     DeliveryType: Projectile
-    Targets: [Enemy]
+    Targets:
+    - Enemy
     ProjectileId: standard_rocket
-    AffectedTargets: [Enemy]
+    AffectedTargets:
+    - Enemy
     SupplyMode: Ammunition
     AmmoCapacity: 1
     ReloadDuration: 2000
@@ -493,7 +524,9 @@ Enemies:
   Tier: 5
   Description: "A command destroyer with thick armor, heavy shields and devastating guided rockets."
   PresentationId: alien_destroyer
-  TurretIds: [laser_turret_mk1, laser_turret_mk1]
+  TurretIds:
+  - laser_turret_mk1
+  - laser_turret_mk1
   Health: 560
   Armor: 19
   Mass: 650
@@ -510,9 +543,11 @@ Enemies:
   Abilities: []
   Weapon:
     DeliveryType: Projectile
-    Targets: [Enemy]
+    Targets:
+    - Enemy
     ProjectileId: standard_rocket
-    AffectedTargets: [Enemy]
+    AffectedTargets:
+    - Enemy
     SupplyMode: Ammunition
     AmmoCapacity: 1
     ReloadDuration: 2000

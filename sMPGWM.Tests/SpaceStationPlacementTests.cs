@@ -106,7 +106,7 @@ public sealed class SpaceStationPlacementTests
     {
         var universe = Universe();
         var definitions = GameplayTestData.Load().SpaceStations;
-        var index = definitions.GetIndexById("pirate_station");
+        var index = definitions.GetIndexById("pirate_station_t1");
         var stations = SpaceStationPlacement.GenerateServices(universe, definitions.All, _ => 180, (_, _) => true, index);
         Assert.That(stations, Has.Length.EqualTo(9));
         var pirate = stations[^1];

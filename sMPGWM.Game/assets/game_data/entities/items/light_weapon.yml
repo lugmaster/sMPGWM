@@ -1,4 +1,4 @@
-Version: "5.0"
+Version: "5.4"
 SchemaVersion: "5.0"
 Items:
 - Id: vulcan_mk1
@@ -9,7 +9,10 @@ Items:
   Mass: 3
   Archetype: SMG
   DeliveryType: HitScan
-  Targets: [Allied, Neutral, Enemy]
+  Targets:
+  - Allied
+  - Neutral
+  - Enemy
   PresentationId: smg_standard
   DamageSource: physical
   Damage: 2.8
@@ -29,7 +32,10 @@ Items:
   Mass: 3
   Archetype: Laser
   DeliveryType: HitScan
-  Targets: [Allied, Neutral, Enemy]
+  Targets:
+  - Allied
+  - Neutral
+  - Enemy
   PresentationId: laser_standard
   DamageSource: laser
   Damage: 6
@@ -47,7 +53,10 @@ Items:
   Mass: 3
   Archetype: Laser
   DeliveryType: HitScan
-  Targets: [Allied, Neutral, Enemy]
+  Targets:
+  - Allied
+  - Neutral
+  - Enemy
   PresentationId: laser_standard
   DamageSource: laser
   Damage: 8
@@ -65,7 +74,10 @@ Items:
   Mass: 3
   Archetype: SMG
   DeliveryType: HitScan
-  Targets: [Allied, Neutral, Enemy]
+  Targets:
+  - Allied
+  - Neutral
+  - Enemy
   PresentationId: smg_standard
   DamageSource: physical
   Damage: 3.5
@@ -85,7 +97,10 @@ Items:
   Mass: 3
   Archetype: Laser
   DeliveryType: HitScan
-  Targets: [Allied, Neutral, Enemy]
+  Targets:
+  - Allied
+  - Neutral
+  - Enemy
   PresentationId: laser_standard
   DamageSource: laser
   Damage: 10
@@ -103,7 +118,10 @@ Items:
   Mass: 3
   Archetype: SMG
   DeliveryType: HitScan
-  Targets: [Allied, Neutral, Enemy]
+  Targets:
+  - Allied
+  - Neutral
+  - Enemy
   PresentationId: smg_standard
   DamageSource: physical
   Damage: 4
@@ -123,7 +141,10 @@ Items:
   Mass: 3
   Archetype: Laser
   DeliveryType: HitScan
-  Targets: [Allied, Neutral, Enemy]
+  Targets:
+  - Allied
+  - Neutral
+  - Enemy
   PresentationId: laser_standard
   DamageSource: laser
   Damage: 12
@@ -141,7 +162,10 @@ Items:
   Mass: 3
   Archetype: SMG
   DeliveryType: HitScan
-  Targets: [Allied, Neutral, Enemy]
+  Targets:
+  - Allied
+  - Neutral
+  - Enemy
   PresentationId: smg_standard
   DamageSource: physical
   Damage: 4.5
@@ -161,7 +185,10 @@ Items:
   Mass: 3
   Archetype: Laser
   DeliveryType: HitScan
-  Targets: [Allied, Neutral, Enemy]
+  Targets:
+  - Allied
+  - Neutral
+  - Enemy
   PresentationId: laser_standard
   DamageSource: laser
   Damage: 14
@@ -179,7 +206,10 @@ Items:
   Mass: 3
   Archetype: SMG
   DeliveryType: HitScan
-  Targets: [Allied, Neutral, Enemy]
+  Targets:
+  - Allied
+  - Neutral
+  - Enemy
   PresentationId: smg_standard
   DamageSource: physical
   Damage: 5
@@ -199,7 +229,10 @@ Items:
   Mass: 3
   Archetype: Laser
   DeliveryType: HitScan
-  Targets: [Allied, Neutral, Enemy]
+  Targets:
+  - Allied
+  - Neutral
+  - Enemy
   PresentationId: laser_standard
   DamageSource: laser
   Damage: 16

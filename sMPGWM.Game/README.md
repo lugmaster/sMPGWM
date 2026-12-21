@@ -66,7 +66,7 @@ Gameplay YAML fields use PascalCase. Identifier values, dictionary keys represen
 
 The host supplies the session parallax factor, used for both visual projection and gameplay footprints (`radius / factor`). Celestial gameplay residency follows chunks while visible-camera requests and chunk prefetch share one texture cache. Sun exposure is configured by `sunExposure` in `assets/game_data/entities/behaviour_definitions.yml`: the default `ContinuousDamage` uses `laser`, a maximum of 150 damage per second, and linear inward falloff. Damage follows the existing shield and combat rules.
 
-`DevelopmentWorldFixture` sets up player spawn grids and starting loadouts. With `use_dev_spawning_fixture=true`, the host also places a single `pirate_station` near the starting planet. Look north of the spawn point first. Placement searches clockwise for an opening when another body or station blocks that direction. Asteroid generation reserves space for stations, hub approaches, player spawns, and fighter launches.
+`DevelopmentWorldFixture` sets up player spawn grids and starting loadouts. With `use_dev_spawning_fixture=true`, the host also places one `pirate_station_t1` near the starting planet. Look north of the spawn point first. Placement searches clockwise for an opening when another body or station blocks that direction. Asteroid generation reserves space for stations, hub approaches, player spawns, and fighter launches.
 
 The host assigns new players to spawn grids in round-robin order and tracks a separate slot index for each grid. `use_dev_loadout` selects the development ship loadout. Respawning keeps the ship’s equipment and cargo.
 
@@ -108,9 +108,9 @@ Set `ColliderType` to `provided` and supply a polygon in `ColliderPoints`, or us
 
 ### Space stations
 
-Each entry in [space_station_definitions.yml](assets/game_data/entities/space_station_definitions.yml) selects a `PresentationId` from [space_station_presentations.yml](assets/game_data/entities/space_station_presentations.yml). The four service stations share `standard_station`. The pirate outpost uses `pirate_station`, with four laser mounts and no docking hubs. Each presentation defines the texture, generated collider and optional `ExplosionId`. The optional `HubPoints` and `TurretPoints` lists use pixel offsets from the texture center, with positive Y pointing down. Each station can independently specify `SpawnerIds` to launch fighters.
+Each entry in [space_station_definitions.yml](assets/game_data/entities/space_station_definitions.yml) selects a `PresentationId` from [space_station_presentations.yml](assets/game_data/entities/space_station_presentations.yml). The four service stations share `standard_station`. Both pirate tiers share `pirate_station`, which has four turret mounts and no docking hubs. T1 leaves the mounts empty. Each presentation defines the texture, generated collider and optional `ExplosionId`. The optional `HubPoints` and `TurretPoints` lists use pixel offsets from the texture center, with positive Y pointing down. Each station can independently specify `SpawnerIds` to launch ships.
 
-The station definition sets `FactionId`. Zero is neutral, matching positive IDs are allied and different positive IDs are hostile. Players belong to faction 1 and the pirate station and its fighters belong to faction 2.
+The station definition sets `FactionId`. Zero is neutral, matching positive IDs are allied and different positive IDs are hostile. Players belong to faction 1 and both pirate stations and their ships belong to faction 2.
 
 Only stations with hubs offer landing communications or issue fines. They track damaging hits to the hull or shields separately for each player. They forgive up to `ToleratedHits` and reset that count after `HitResetTime` milliseconds without a hit. The next hit over the limit triggers a cease-fire call and revokes landing clearance. To restore access, request landing permission in Communications, pay the displayed `LandingFine` in credits, then request permission again.
 
@@ -118,11 +118,11 @@ Only stations with hubs offer landing communications or issue fines. They track 
 
 Set `TurretPoints` on a ship or station presentation and assign one item from [turrets.yml](assets/game_data/entities/items/turrets.yml) per point in the definition's `TurretIds`, in the same order. Up to 16 mounts are supported. Omit `TurretIds` or leave it empty to keep the mounts unarmed. Turrets have no inventory tab, crafting recipe or loot drop.
 
-Each turret tracks the nearest living, uncloaked hostile ship in range. The host resolves shots using the weapon's cadence, energy cost and hitscan collision rules. The pirate station mounts four `laser_turret_mk1` items. Their `TurretPresentationId` selects the sprite, pivot and muzzle offsets in [turret_presentations.yml](assets/game_data/entities/turret_presentations.yml). The `gun_tower` pivot at `[11, 16]` lies between the four center pixels of the rotating base. Its muzzle offsets are relative to that pivot. The weapon's `PresentationId` selects muzzle, tracer and impact effects in [weapon_presentations.yml](assets/game_data/entities/weapon_presentations.yml).
+Each turret tracks the nearest living, uncloaked hostile ship in range. The host resolves shots using the weapon's cadence, energy cost and hitscan collision rules. `pirate_station_t2` mounts four `laser_turret_mk1` items. Their `TurretPresentationId` selects the sprite, pivot and muzzle offsets in [turret_presentations.yml](assets/game_data/entities/turret_presentations.yml). The `gun_tower` pivot at `[11, 16]` lies between the four center pixels of the rotating base. Its muzzle offsets are relative to that pivot. The weapon's `PresentationId` selects muzzle, tracer and impact effects in [weapon_presentations.yml](assets/game_data/entities/weapon_presentations.yml).
 
 Idle turret tracking uses displayed positions. On the firing frame the host and clients use the accepted shot direction for that mount, including weapon spread. Shots identify the firing ship or station and the mount index.
 
-Stations start with a full `EnergyStorage` reserve. Each second, the pirate station produces 60 energy, spends 10 on base consumption and spends 5 per mounted turret. The remaining 30 charges the shared reserve up to 100. Each laser pulse costs another 2 energy. Sustained fire from all four lasers draws 40 per second, so the battery drains and turrets must wait for enough charge to fire.
+Stations start with a full `EnergyStorage` reserve. Each second, `pirate_station_t2` produces 60 energy, spends 10 on base consumption and spends 5 per mounted turret. The remaining 30 charges the shared reserve up to 100. Each laser pulse costs another 2 energy. Sustained fire from all four lasers draws 40 per second, so the battery drains and turrets must wait for enough charge to fire.
 
 ### Music and volume
 
@@ -241,9 +241,9 @@ During loading, an offscreen viewport draws the ship, shield, thruster, weapon, 
 
 ### Enemy ships
 
-Each entry in a station’s optional `SpawnerIds` list references [agent_spawners.yml](assets/game_data/entities/agent_spawners.yml). The host runs each slot independently while its station is active. Repeating an ID gives each copy its own timer and live ship limit. With three `pirate_fighters` slots, the station launches three fighters after 15 seconds and up to three more after 30 seconds, with a combined limit of six. Destroying the station stops new launches. Existing ships remain in play.
+Each entry in a station’s optional `SpawnerIds` list references [agent_spawners.yml](assets/game_data/entities/agent_spawners.yml). The host runs each slot independently while its station is active. Repeating an ID gives each copy its own timer and live ship limit. With three `pirate_fighters` slots, `pirate_station_t1` launches three fighters after 15 seconds and up to three more after 30 seconds, with a combined limit of six. Destroying the station stops new launches. Existing ships remain in play.
 
-| Pirate station ship | Launch interval | Live cap per station | Main weapon | Automatic turrets |
+| `pirate_station_t2` ship | Launch interval | Live cap per station | Main weapon | Automatic turrets |
 |---|---:|---:|---|---|
 | `alien_fighter` | 15 s | 2 | Laser | None |
 | `alien_frigate_t2` | 60 s | 1 | Heavy cannon | 1 plasma |
@@ -253,7 +253,7 @@ Each entry in a station’s optional `SpawnerIds` list references [agent_spawner
 
 Each enemy requires an integer `Tier` from 1 to 5. The tier sets the rank icon. Combat stats and drops come directly from the same entry. For tier 1, use `alien_fighter`, `alien_frigate` or `alien_destroyer`. Append `_t2` through `_t5` for higher tiers. All five tiers of each class share the same presentation and weapon mounts.
 
-Each enemy defines its own health, armor, mass, movement and shield values. The game adds turret mass to `Mass` before applying the mass class factors for turning, acceleration and braking. The pirate station’s tier 1 fighter turns at 9.6 radians per second, its tier 2 frigate at 6 and its tier 3 destroyer at 2.72.
+Each enemy defines its own health, armor, mass, movement and shield values. The game adds turret mass to `Mass` before applying the mass class factors for turning, acceleration and braking. The T2 station’s tier 1 fighter turns at 9.6 radians per second, its tier 2 frigate at 6 and its tier 3 destroyer at 2.72.
 
 Each enemy has one built-in weapon that alternates between the fixture points in its ship presentation. `Range` limits when the agent will fire. `HitScan` weapons resolve immediately. `Projectile` weapons use `ProjectileId` for flight and impact behavior. Guided rockets follow the agent’s target. Projectiles with a blast radius require `AffectedTargets` for collateral damage.
 
@@ -386,6 +386,8 @@ The host validates transfers, equipped consumable types and beam toggles. Each p
 **Responsibilities during GamePlay Phase:** Validate and apply item moves, swaps, and merges while maintaining consistent quantities and locations. Notify equipment and interface systems when contents change. Allow players to assign, rearrange, or clear hotbar shortcuts, and update shortcut availability as the inventory or loadout changes.
 
 ### MovementSystem
+
+Use the mouse wheel during flight to zoom in or out. The `[camera]` section of [config.cfg](config/config.cfg) sets the local limits. Lower `min_zoom` (default `0.7`) for a wider view or raise `max_zoom` (default `1.0`) for a closer view. The camera starts at `1.0` or the nearest allowed zoom. These settings leave the star map unchanged.
 
 **Ownership:** Each ship owns its position, rotation, velocity, and movement configuration. Its controlling player supplies movement input. The host determines authoritative movement; clients predict their own ship's movement and display synchronized movement for other players. The local player owns their camera and input settings.
 

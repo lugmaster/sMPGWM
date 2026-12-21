@@ -134,7 +134,7 @@ public sealed class WorldPopulationTests
         using var source = new TestWorldContext();
         using var restored = new TestWorldContext();
         var world = source.GameWorld;
-        TestWorldContext.InstallPirateStations(world, 1, stationId: GameplayTestData.FighterStationId);
+        TestWorldContext.InstallPirateStations(world, 1, stationId: "pirate_station_t1");
         world.StepAgentSpawners(15);
         Assert.That(world.Entities, Has.Count.EqualTo(3));
         world.StepAgentSpawners(15);
@@ -167,7 +167,7 @@ public sealed class WorldPopulationTests
     {
         using var host = new TestWorldContext();
         using var client = new TestWorldContext(authoritative: false);
-        TestWorldContext.InstallPirateStations(host.GameWorld, 1, stationId: GameplayTestData.FighterStationId);
+        TestWorldContext.InstallPirateStations(host.GameWorld, 1, stationId: "pirate_station_t1");
         host.GameWorld.StepAgentSpawners(15);
         var registry = new SessionEntityRegistry();
         using var wire = WorldTopologyCodec.Encode(host.GameWorld.CaptureTopology(), registry.GetOrAdd);

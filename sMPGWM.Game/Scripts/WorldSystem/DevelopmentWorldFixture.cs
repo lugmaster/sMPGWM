@@ -10,6 +10,6 @@ public static class DevelopmentWorldFixture
     public static WorldPopulationDefinition Create(bool developmentLoadout, bool includePirateStation, ulong seed)
     {
         var player = developmentLoadout ? DefaultPlayerSpawner with { LoadoutId = "development" } : DefaultPlayerSpawner;
-        return new WorldPopulationDefinition(seed, [player], includePirateStation ? "pirate_station" : null);
+        return new WorldPopulationDefinition(seed, [player], includePirateStation ? "pirate_station_t1" : null);
     }
 }

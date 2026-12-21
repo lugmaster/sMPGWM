@@ -150,7 +150,7 @@ public sealed class SpaceStationSensorCombatTests
             scanner._Process(.1);
             Assert.That(SensorPalette.StationColor(observer.ShipRuntime.FactionId, station.Definition.FactionId),
                 Is.EqualTo(ShipRelationPalette.Hostile));
-            Assert.That(scanner.GetNode<Label>("Stats").Text, Does.Contain("Pirate Station (Hostile)"));
+            Assert.That(scanner.GetNode<Label>("Stats").Text, Does.Contain("Pirate Station T2 (Hostile)"));
             Assert.That(station.Runtime.TrySpendEnergy(8), Is.True);
             scanner._Process(.1);
             Assert.That(scanner.GetNode<Label>("DetailsPanel/Scroll/Details").Text, Does.Contain("Energy 92/100"));
