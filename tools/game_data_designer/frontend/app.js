@@ -13,6 +13,7 @@ let busy = false;
 let createFormView;
 let createDocument;
 let createCollection;
+const createShipIds = new Map();
 let storageWarning = false;
 let viewKey;
 
@@ -60,7 +61,8 @@ function persist(action) {
 
 function recordById(id) { return snapshot.records.find(record => String(record.id) === String(id)); }
 function documentByPath(path) { return snapshot.documents.find(item => item.path === path); }
-function recordValue(id) { return workspace.drafts.get(String(id))?.value ?? recordById(id)?.value; }
+function draftValue(id) { return workspace.drafts.get(String(id))?.value; }
+function recordValue(id) { return draftValue(id) ?? recordById(id)?.value; }
 function recordSchema(record) { return schemaAtPointer(documentByPath(record.document).schema, record.pointer); }
 
 function invalidDrafts() {
@@ -105,19 +107,38 @@ function updateControls() {
   $('board-notice').textContent = stale ? 'Stale data found — hit Refresh! Your local drafts are retained.' : 'Some drafts conflict with saved data or refer to missing entries. Open Drafts to resolve them.';
 }
 
+function editRecord(id, value) {
+  persist(() => workspace.edit(recordById(id), value));
+  board.refreshRecord(id);
+  updateControls();
+}
+
+function spawnerShip(key, pending) {
+  const record = snapshot.records.find(item => item.kind === 'agent_spawners' && item.key === key);
+  if (!record) return null;
+  const options = relationChoices(snapshot, record.document, record.pointer, draftValue);
+  const value = () => draftValue(record.id) ?? record.value;
+  return {
+    choices: options([...record.pointer, 'ShipId'], value()),
+    getValue: () => pending?.get(record) ?? value().ShipId,
+    onChange(shipId) {
+      if (!pending) return editRecord(record.id, {...value(), ShipId: shipId});
+      if (shipId === value().ShipId) pending.delete(record);
+      else pending.set(record, shipId);
+      createFormView.refreshRelations();
+    },
+  };
+}
+
 function renderFields(container, record) {
   const definition = documentByPath(record.document);
-  const form = createForm(container, {
+  return createForm(container, {
     schema: recordSchema(record), rootSchema: definition.schema, value: recordValue(record.id),
     pathPrefix: record.pointer, compact: true,
-    relationOptions: relationChoices(snapshot, record.document, record.pointer),
-    onChange(value) {
-      persist(() => workspace.edit(recordById(record.id), value));
-      board.refreshRecord(record.id);
-      updateControls();
-    },
+    relationOptions: relationChoices(snapshot, record.document, record.pointer, draftValue),
+    spawnerShip,
+    onChange: value => editRecord(record.id, value),
   });
-  return form;
 }
 
 function expandEditor(record, fields) {
@@ -215,6 +236,7 @@ function validateCreate() {
 function buildCreateForm() {
   createFormView?.destroy();
   createFormView = null;
+  createShipIds.clear();
   $('create-form').replaceChildren();
   $('create-errors').textContent = '';
   createDocument = documentByPath($('create-entity').value);
@@ -228,7 +250,14 @@ function buildCreateForm() {
   const schema = schemaAtPointer(createDocument.schema, pointer);
   createFormView = createForm($('create-form'), {
     schema, rootSchema: createDocument.schema, value: defaultValue(schema, createDocument.schema), pathPrefix: pointer,
-    relationOptions: relationChoices(snapshot, createDocument.path, pointer), onChange: () => validateCreate(),
+    relationOptions: relationChoices(snapshot, createDocument.path, pointer, draftValue),
+    spawnerShip: key => spawnerShip(key, createShipIds),
+    onChange(value) {
+      for (const record of createShipIds.keys()) {
+        if (!value.SpawnerIds?.includes(record.key)) createShipIds.delete(record);
+      }
+      validateCreate();
+    },
   });
   validateCreate();
 }
@@ -265,11 +294,17 @@ async function submitCreate() {
   setBusy(true);
   try {
     await request('/records', body);
+    for (const [record, shipId] of createShipIds) {
+      persist(() => workspace.edit(record, {...recordValue(record.id), ShipId: shipId}));
+    }
+    if (createShipIds.size) board.render();
     $('create-dialog').close();
     markStale();
-    notify('Entry created. Hit Refresh to fetch the latest changes.');
+    notify(createShipIds.size
+      ? 'Station created. Refresh the board, then commit drafts to save the spawner changes.'
+      : 'Entry created. Hit Refresh to fetch the latest changes.');
   } catch (error) { $('create-errors').textContent = error.message; }
-  finally { setBusy(false); validateCreate(); }
+  finally { setBusy(false); }
 }
 
 function element(tag, text, className) {
@@ -424,6 +459,7 @@ window.addEventListener('storage', event => {
   try {
     workspace = new DraftWorkspace(snapshot.database_id, localStorage);
     board.render();
+    if ($('create-dialog').open) createFormView?.refreshRelations();
     updateControls();
     if ($('stats-dialog').open) updateStatBrowser();
     if ($('drafts-dialog').open) renderDraftList();

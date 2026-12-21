@@ -1,8 +1,10 @@
+import re
 import unittest
 
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from tools.game_data_designer.app import create_app
+from tools.game_data_designer.app import create_app, mount_frontend
 from tools.game_data_designer.tests.database import DatabaseTest, SEED
 from tools.game_data_designer.yaml_io import parse_yaml
 
@@ -12,6 +14,49 @@ class ApiTests(DatabaseTest):
         super().setUp()
         app = create_app(self.database, SEED, self.exports)
         self.client = self.enterContext(TestClient(app))
+
+    def test_asset_urls_follow_nested_content_and_preserve_cached_builds(self):
+        root = self.root / "frontend"
+        (root / "vendor").mkdir(parents=True)
+        (root / "index.html").write_text('<script src="/static/app.js"></script>', encoding="utf-8")
+        (root / "app.js").write_text("import './vendor/module.js';", encoding="utf-8")
+        module = root / "vendor/module.js"
+        module.write_bytes(b"export default 1")
+
+        def build():
+            app = FastAPI()
+            mount_frontend(app, root)
+            client = self.enterContext(TestClient(app))
+            url = client.get("/").text.split('"')[1]
+            return client, url.removesuffix("app.js")
+
+        first, prefix = build()
+        module.touch()
+        self.assertEqual(build()[1], prefix)
+        module.write_bytes(b"export default 2")
+        second, updated = build()
+        self.assertNotEqual(updated, prefix)
+        self.assertEqual(first.get(prefix + "vendor/module.js").content, b"export default 1")
+        self.assertEqual(second.get(updated + "vendor/module.js").content, b"export default 2")
+        self.assertEqual(second.get(prefix + "app.js").status_code, 404)
+
+    def test_html_is_fresh_and_styles_and_modules_share_an_immutable_url_prefix(self):
+        page = self.client.get("/")
+        self.assertEqual(page.headers["cache-control"], "no-store")
+        urls = re.findall(r'(?:href|src)="(/static/[^"]+)"', page.text)
+        self.assertTrue(urls)
+        prefix = urls[0].rsplit("/", 1)[0]
+        self.assertRegex(prefix, r"^/static/[0-9a-f]{64}$")
+        self.assertIn(f"{prefix}/app.js", urls)
+        self.assertIn(f"{prefix}/app.css", urls)
+        for url in [*urls, f"{prefix}/forms.js", f"{prefix}/vendor/ajv7.js"]:
+            self.assertTrue(url.startswith(prefix + "/"))
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("immutable", response.headers["cache-control"])
+            media_type = "text/javascript" if url.endswith(".js") else "text/css"
+            self.assertTrue(response.headers["content-type"].startswith(media_type))
+        self.assertEqual(self.client.get("/static/app.js").status_code, 404)
 
     def test_mass_class_settings_in_snapshot_follow_document_edits(self):
         url = "/document?path=mass_classes.yml"

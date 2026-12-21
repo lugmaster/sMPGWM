@@ -4,6 +4,7 @@
 .schema-field { min-width: 0; }
 .schema-field > .schema-object, .schema-field > .schema-array { padding: 10px 0 0 12px; border-left: 1px solid var(--border, #334055); margin-left: 3px; }
 .schema-label-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 23px; margin-bottom: 5px; }
+.schema-input + .schema-label-row { margin-top: 8px; }
 .schema-label { color: var(--muted, #a5b2c7); font-size: 0.875rem; overflow-wrap: anywhere; }
 .schema-required { color: #78889f; }
 .schema-input { display: block; width: 100%; min-width: 0; min-height: 34px; padding: 7px 9px; border: 1px solid var(--border, #334055); border-radius: 5px; color: var(--text, #e0e6f0); background: var(--input, #111923); font: inherit; outline: none; }

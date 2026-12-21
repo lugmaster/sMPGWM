@@ -129,6 +129,56 @@ public sealed class WorldPopulationTests
     }
 
     [Test]
+    public void RepeatedFighterSpawnersKeepIndependentCapsTimersAndShipsAcrossRestore()
+    {
+        using var source = new TestWorldContext();
+        using var restored = new TestWorldContext();
+        var world = source.GameWorld;
+        TestWorldContext.InstallPirateStations(world, 1, stationId: GameplayTestData.FighterStationId);
+        world.StepAgentSpawners(15);
+        Assert.That(world.Entities, Has.Count.EqualTo(3));
+        world.StepAgentSpawners(15);
+        Assert.That(world.Entities, Has.Count.EqualTo(6));
+        world.StepAgentSpawners(15);
+        Assert.That(world.Entities, Has.Count.EqualTo(6));
+        foreach (var ship in world.Entities.Values)
+            Assert.That(ship.Definition.Id, Is.EqualTo("alien_fighter"));
+
+        var slots = world.CaptureStationSpawners();
+        Assert.That(slots, Has.Length.EqualTo(3));
+        world.Entities[slots[1].Entities[0]].ShipRuntime.SetHealthCurrent(0);
+        world.StepAgentSpawners(1);
+        world.StepAgentSpawners(5);
+        var state = world.CaptureState(3060, 0);
+        var resumed = restored.GameWorld;
+        resumed.RestoreState(state);
+        var loaded = resumed.CaptureStationSpawners();
+        Assert.That(loaded, Has.Length.EqualTo(3));
+        for (var i = 0; i < loaded.Length; i++)
+        {
+            Assert.That(loaded[i].Entities, Has.Length.EqualTo(2));
+            Assert.That(loaded[i].Entities, Is.EqualTo(state.SpaceStations!.Spawners[i].Entities));
+            Assert.That(loaded[i].ElapsedMs, Is.EqualTo(i == 1 ? 5000 : 15000));
+        }
+    }
+
+    [Test]
+    public void RepeatedSpawnerShipsReplicateAsDistinctEntities()
+    {
+        using var host = new TestWorldContext();
+        using var client = new TestWorldContext(authoritative: false);
+        TestWorldContext.InstallPirateStations(host.GameWorld, 1, stationId: GameplayTestData.FighterStationId);
+        host.GameWorld.StepAgentSpawners(15);
+        var registry = new SessionEntityRegistry();
+        using var wire = WorldTopologyCodec.Encode(host.GameWorld.CaptureTopology(), registry.GetOrAdd);
+        Assert.That(WorldTopologyCodec.TryRead(wire, registry.Resolve, out var topology), Is.True);
+        client.GameWorld.ApplyTopology(topology);
+        Assert.That(client.GameWorld.Entities, Has.Count.EqualTo(3));
+        foreach (var id in host.GameWorld.Entities.Keys)
+            Assert.That(client.GameWorld.Entities[id].Definition.Id, Is.EqualTo("alien_fighter"));
+    }
+
+    [Test]
     public void StationSpawnersRestoreTimersAndCountExistingShips()
     {
         using var source = new TestWorldContext();

@@ -1,16 +1,42 @@
 """Local REST service for authoring and explicitly exporting game data."""
 
 from contextlib import asynccontextmanager
+from hashlib import sha256
 import os
 from pathlib import Path
 from typing import Any
 
-from fastapi import Body, FastAPI, Request, Response
-from fastapi.responses import FileResponse, JSONResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi import Body, FastAPI, HTTPException, Request, Response
+from fastapi.responses import HTMLResponse, JSONResponse
 
 from .errors import DesignerError
 from .store import Store
+
+
+def mount_frontend(app: FastAPI, directory: Path):
+    # A shared URL prefix keeps relative module imports on the same build.
+    media_types = {".js": "text/javascript", ".css": "text/css"}
+    assets = {}
+    for path in directory.rglob("*"):
+        if path.suffix in media_types and path.is_file() and not path.is_symlink():
+            assets[path.relative_to(directory).as_posix()] = (path.read_bytes(), media_types[path.suffix])
+
+    digest = sha256()
+    for name in sorted(assets):
+        digest.update(name.encode("utf-8") + b"\0" + sha256(assets[name][0]).digest())
+    prefix = f"/static/{digest.hexdigest()}/"
+    html = (directory / "index.html").read_text(encoding="utf-8").replace("/static/", prefix)
+
+    @app.get("/", include_in_schema=False)
+    async def index():
+        return HTMLResponse(html, headers={"Cache-Control": "no-store"})
+
+    @app.api_route(prefix + "{name:path}", methods=["GET", "HEAD"], include_in_schema=False)
+    async def asset(name: str):
+        if name not in assets:
+            raise HTTPException(status_code=404)
+        content, media_type = assets[name]
+        return Response(content, media_type=media_type, headers={"Cache-Control": "public, max-age=31536000, immutable"})
 
 
 def create_app(database_path=None, seed_path=None, export_path=None):
@@ -110,11 +136,5 @@ def create_app(database_path=None, seed_path=None, export_path=None):
             raise DesignerError("Restore requires database_id, revision, and directory", 422)
         return app.state.store.restore(body["directory"], body["database_id"], body["revision"])
 
-    frontend = Path(__file__).with_name("frontend")
-    app.mount("/static", StaticFiles(directory=frontend, check_dir=False), name="frontend")
-
-    @app.get("/", include_in_schema=False)
-    def index():
-        return FileResponse(frontend / "index.html", headers={"Cache-Control": "no-cache"})
-
+    mount_frontend(app, Path(__file__).with_name("frontend"))
     return app

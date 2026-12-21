@@ -241,7 +241,7 @@ During loading, an offscreen viewport draws the ship, shield, thruster, weapon, 
 
 ### Enemy ships
 
-Each entry in a station’s optional `SpawnerIds` list references [agent_spawners.yml](assets/game_data/entities/agent_spawners.yml). The host runs each spawner independently while its station is active. Destroying the station stops new launches. Existing ships remain in play.
+Each entry in a station’s optional `SpawnerIds` list references [agent_spawners.yml](assets/game_data/entities/agent_spawners.yml). The host runs each slot independently while its station is active. Repeating an ID gives each copy its own timer and live ship limit. With three `pirate_fighters` slots, the station launches three fighters after 15 seconds and up to three more after 30 seconds, with a combined limit of six. Destroying the station stops new launches. Existing ships remain in play.
 
 | Pirate station ship | Launch interval | Live cap per station | Main weapon | Automatic turrets |
 |---|---:|---:|---|---|

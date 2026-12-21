@@ -34,11 +34,12 @@ function get(value, path) {
 
 export function createForm(container, {
     schema, rootSchema = schema, value, onChange = () => {}, relationOptions = () => null,
-    pathPrefix = [], compact = false,
+    pathPrefix = [], compact = false, spawnerShip,
 }) {
     let data = copy(value === undefined ? defaultValue(schema, rootSchema) : value);
     let destroyed = false;
     let controls = new Map();
+    const liveChoices = [];
     let showErrors = false;
     const enemyWeapon = pathPrefix[0] === 'Enemies' && schema.properties?.Weapon;
     const weaponItem = pathPrefix[0] === 'Items' && schema.properties?.DeliveryType;
@@ -216,6 +217,45 @@ export function createForm(container, {
         renderValue(wrapper, resolved, path, label);
     }
 
+    function choiceInput({choices, value, getValue, reference = true, onChange}) {
+        const control = element('select', 'schema-input');
+        const placeholder = element('option', '', reference ? 'Choose reference…' : 'Choose value…');
+        placeholder.value = '';
+        placeholder.disabled = true;
+        control.append(placeholder);
+        const items = choices.map((_, index) => new Option('', String(index)));
+        control.append(...items);
+
+        let missing;
+        function refresh() {
+            const current = getValue ? getValue() : value;
+            let selected = '';
+            choices.forEach((choice, index) => {
+                const item = items[index];
+                const label = choice.label;
+                if (item.textContent !== label) item.textContent = label;
+                if (Object.is(choice.value, current)) selected = item.value;
+            });
+            if (selected === '' && current !== undefined && current !== '') {
+                missing ??= new Option('', 'missing');
+                missing.disabled = true;
+                missing.textContent = `${String(current)} (unavailable)`;
+                control.append(missing);
+                selected = 'missing';
+            } else {
+                missing?.remove();
+            }
+            if (control.value !== selected) control.value = selected;
+        }
+        refresh();
+        if (getValue) liveChoices.push(refresh);
+        control.addEventListener('change', () => {
+            const option = choices[Number(control.value)];
+            if (option) onChange(copy(option.value));
+        });
+        return control;
+    }
+
     function renderValue(wrapper, resolved, path, label) {
         const current = get(data, path);
         if (resolved.type === 'null' || nullableSwitch(wrapper, resolved, current, path)) {
@@ -238,29 +278,11 @@ export function createForm(container, {
             control.readOnly = true;
             control.title = 'Fixed by the schema';
         } else if (choices) {
-            control = element('select', 'schema-input');
-            const placeholder = element('option', '', relation !== null ? 'Choose reference…' : 'Choose value…');
-            placeholder.value = '';
-            placeholder.disabled = true;
-            control.append(placeholder);
-            let selected = '';
-            choices.forEach((option, index) => {
-                const item = element('option', '', option.label);
-                item.value = String(index);
-                if (Object.is(option.value, current)) selected = String(index);
-                control.append(item);
-            });
-            if (selected === '' && current !== undefined && current !== '') {
-                const missing = element('option', '', `${String(current)} (unavailable)`);
-                missing.value = 'missing';
-                missing.disabled = true;
-                control.append(missing);
-                selected = 'missing';
-            }
-            control.value = selected;
-            control.addEventListener('change', () => {
-                const option = choices[Number(control.value)];
-                if (option) assign(path, copy(option.value), true);
+            const ship = pathPrefix[0] === 'AgentSpawners' && label === 'ShipId';
+            control = choiceInput({
+                choices, value: current, reference: relation !== null,
+                getValue: ship ? () => get(data, path) : undefined,
+                onChange: value => assign(path, value, true),
             });
         } else if (type === 'boolean') {
             control = element('select', 'schema-input');
@@ -304,6 +326,15 @@ export function createForm(container, {
         register(control, path);
         control.addEventListener('blur', () => updateValidation(true));
         wrapper.append(control);
+        if (path.at(-2) === 'SpawnerIds' && current && spawnerShip) {
+            const ship = spawnerShip(current);
+            if (ship) {
+                const picker = choiceInput(ship);
+                picker.id = control.id + '/ShipId';
+                picker.setAttribute('aria-label', `Spawned ship and tier for ${current}`);
+                wrapper.append(labelFor('Spawned ship and tier', path.concat('ShipId')), picker);
+            }
+        }
         if (!compact && resolved.description) wrapper.append(element('p', 'schema-hint', resolved.description));
     }
 
@@ -394,6 +425,10 @@ export function createForm(container, {
             wrapper.append(group);
             return;
         }
+        if (path.at(-1) === 'SpawnerIds' && spawnerShip && current.length) {
+            const hint = 'Each slot has its own timer and live ship limit. Slots with the same ID share the ship and tier across stations.';
+            wrapper.append(element('p', 'schema-hint', compact ? hint : hint + ' Ship and tier changes go to Drafts when you create the station.'));
+        }
         const body = element('div', 'schema-array');
         wrapper.append(body);
         for (let index = 0; index < current.length; index++) {
@@ -416,6 +451,7 @@ export function createForm(container, {
     function render() {
         if (destroyed) return;
         controls = new Map();
+        liveChoices.length = 0;
         fields.replaceChildren();
         const resolved = effectiveSchema(schema, data, rootSchema);
         if (fieldType(resolved, data) === 'object' && !resolved.oneOf && !resolved.anyOf) renderObject(fields, resolved, []);
@@ -426,6 +462,7 @@ export function createForm(container, {
     updateValidation(false);
     return {
         getValue: () => copy(data),
+        refreshRelations() { for (const refresh of liveChoices) refresh(); },
         validate: () => updateValidation(true),
         setValue(next) { data = copy(next); render(); updateValidation(false); },
         destroy() { destroyed = true; host.remove(); controls.clear(); },

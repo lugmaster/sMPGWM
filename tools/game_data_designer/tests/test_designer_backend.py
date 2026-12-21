@@ -151,6 +151,22 @@ class DesignerBackendTests(StoreTest):
         self.assertEqual('pirate_fighter', exported(spawner)['ShipId'])
         self.assertEqual('twin_barrel', exported(turret)['TurretPresentationId'])
 
+    def test_repeated_station_spawners_keep_each_reference_on_rename_and_export(self):
+        station = self.record(self.store.snapshot(), 'stations', 'pirate_station')
+        station['value']['SpawnerIds'] = ['pirate_fighters', 'pirate_frigates', 'pirate_fighters']
+        self.store.update_record(station['id'], station['value'])
+        snapshot = self.store.snapshot()
+        spawner = self.record(snapshot, 'agent_spawners', 'pirate_fighters')
+        pointers = [link['pointer'] for link in snapshot['references']
+                    if link['source_id'] == station['id'] and link['target_id'] == spawner['id']]
+        self.assertCountEqual([['SpawnerIds', 0], ['SpawnerIds', 2]], pointers)
+
+        spawner['value']['Id'] = 'defenders'
+        result = self.commit(snapshot, [spawner])
+        path = self.exports / result['export']['directory'] / station['document']
+        exported = at_pointer(parse_yaml(path.read_bytes()), station['pointer'])
+        self.assertEqual(['defenders', 'pirate_frigates', 'defenders'], exported['SpawnerIds'])
+
     def test_custom_weapon_presentation_creation_rename_and_export(self):
         base = self.record(self.store.snapshot(), 'weapon_presentations', 'smg_standard')
         profile = dict(base['value'], Id='custom_smg', TracerShaderPath='res://assets/shaders/custom.gdshader')

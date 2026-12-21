@@ -42,9 +42,8 @@ properties:
           maxLength: 64
           pattern: ^[A-Za-z][A-Za-z0-9_]*(?![\s\S])
         SpawnerIds:
-          description: Agent spawners owned by this station.
+          description: Each entry has its own timer and live ship limit. Repeat an ID to run multiple copies of the same spawner.
           type: array
-          uniqueItems: true
           items:
             type: string
             maxLength: 64

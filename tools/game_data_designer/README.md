@@ -22,6 +22,8 @@ The build installs the Python dependencies inside the image. Startup creates the
 
 Open the designer at **http://127.0.0.1:8766/**. Interactive REST documentation remains at **http://127.0.0.1:8766/docs**. Both are bound to the local machine. Frontend assets and the schema validator are bundled locally; the browser needs no CDN or internet access.
 
+After rebuilding the container, reload the browser tab normally. At startup the designer hashes the names and contents of all JavaScript and CSS files, including nested modules. The page loads the current set of assets under that hash. You can keep your browser cache, local drafts and board layout.
+
 ## Node browser and creation
 
 An **entity** in this UI is a YAML data file. Select one to show its entries horizontally across the board. Drag the grid or middle-drag to pan, use the mouse wheel over the grid to zoom, or use the toolbar. Fields and relationships scroll inside long nodes; Ctrl+wheel zooms over a node. Keyboard controls on the board are arrow keys to pan, `+`/`-` to zoom, and `0` to reset.
@@ -89,6 +91,12 @@ Open `space_station_definitions` and select `pirate_station` for a working examp
 The station starts with a full `EnergyStorage` reserve. Each second it receives `EnergyProduction` and spends its base `EnergyConsumption` plus the passive consumption of each turret. Each accepted shot also spends its `Supply.EnergyPerShot`.
 
 To launch fighters, create an `agent_spawners` entry and select it under the station's `SpawnerIds`. Set `ShipId` to an enemy, `MaximumPopulation` to the live ship limit, `IntervalMs` to the launch interval and `Radius` to the scatter distance beyond the hulls. Each active station runs its own timers and gives launched ships its faction.
+
+You can select the same ID in multiple slots. Each slot runs its own timer and tracks its own live ships. Select `pirate_fighters` three times for three fighters every 15 seconds of active time, up to six live fighters with the bundled settings. Use separate spawner IDs for different tiers or launch intervals.
+
+To change the tier, open the station and choose **Spawned ship and tier** below the spawner ID. For example, under `pirate_frigates`, choose **Tier 5 · alien_frigate_t5**. This changes the spawner's `ShipId` in Drafts. **Commit drafts** applies the change to every station using that spawner. For a station-specific choice, create a separate spawner and assign its ID to that station.
+
+The same picker appears in **Create entry** and **Create from this entry** once you select a spawner. Creating the station saves its spawner IDs immediately and adds any ship and tier changes to Drafts. Choose **Refresh**, then **Commit drafts** to save those changes. Cancelling the form leaves existing drafts untouched.
 
 ## Configure explosions and sounds
 
@@ -226,7 +234,7 @@ Open `enemies` to edit a ship or create a new enemy. Use a unique `Name` across 
 
 Set `Tier` to an integer from 1 to 5. Tier 1 has no icon. Tiers 2 through 4 show increasing ranks, and tier 5 shows a laurel crown. The scanner shows the selected enemy's rank. A smaller icon stays at the lower left of its targeting brackets even when unselected.
 
-Set stats separately for each enemy. For tier 1, set the spawner's `ShipId` to `alien_fighter`, `alien_frigate` or `alien_destroyer`. Append `_t2` through `_t5` for higher tiers. For example, `alien_destroyer_t5` selects the tier 5 destroyer.
+Set stats separately for each enemy. The spawner's `ShipId` picker shows each enemy's `Tier` and `Name`. Selecting a different enemy also selects its stats, weapon and drops. The bundled fighters, frigates and destroyers each have five variants.
 
 Shield recharge and downtime use milliseconds. Set all three shield fields to zero for an unshielded ship. Set `Mechanical` on ships and enemies for mechanical-only abilities. An enemy starts with full `EnergyStorage`. Its passive energy change per second is `EnergyProduction` minus `EnergyConsumption`. Every admitted shot spends `Weapon.EnergyPerShot`.
 
@@ -270,7 +278,7 @@ To use a copied backup, place its complete version folder under `tools/game_data
 
 | Location | Purpose |
 | --- | --- |
-| Podman named volume `designer-data-v9` (prefixed by the Compose project) | SQLite database at `/data/designer.sqlite3` with format marker `9` |
+| Podman named volume `designer-data-v10` (prefixed by the Compose project) | SQLite database at `/data/designer.sqlite3` with format marker `10` |
 | `sMPGWM.Game/assets/game_data` → `/seed` | Read-only initial import source |
 | `tools/game_data_designer/exports` → `/exports` | Exported version folders available on Windows |
 
@@ -280,7 +288,7 @@ Validation covers the imported version 5 schemas, duplicate identifiers, and kno
 
 The designer checks crafting outputs and ingredients, starting cargo duplicates and capacity, equipment stacking, station loadout IDs, trading rates and provided ship polygons. Starting inventories can hold up to 4,096 stacks and must list each item ID once. Keep the `basic`, `advanced` and `superior` station loadouts. Set the trader buy rate at or below the sell rate.
 
-Authoring database format 9 uses a fresh volume seeded with the bundled YAML and schemas for `DeployOrb` and the new casting and blast sounds. Rebuild and start the designer with `.\tools\game_data_designer\start.ps1 up --build -d --wait` to see these definitions. Earlier volumes stay untouched. Edits and browser drafts remain tied to their original database. A fresh database reserves existing `game_data_v5.<minor>` folder numbers so the first export uses the next available revision after the highest existing one.
+Authoring database format 10 uses a fresh volume seeded with the station schema that allows repeated spawner IDs. Rebuild and start the designer with `.\tools\game_data_designer\start.ps1 up --build -d --wait`. Earlier volumes stay untouched. Edits and browser drafts remain tied to their original database. A fresh database reserves existing `game_data_v5.<minor>` folder numbers so the first export uses the next available revision after the highest existing one.
 
 ## REST operations
 

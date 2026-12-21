@@ -9,7 +9,7 @@ export function valueAt(value, pointer) {
   return value;
 }
 
-export function relationChoices(snapshot, document, prefix) {
+export function relationChoices(snapshot, document, prefix, getDraft) {
   const rules = snapshot.reference_rules.filter(rule => rule.document === document);
   return (path, formValue) => {
     let restricted = false;
@@ -25,6 +25,15 @@ export function relationChoices(snapshot, document, prefix) {
       if (rule.target_field) {
         const values = new Set(targets.map(record => record.value[rule.target_field]));
         return [...values].map(value => ({value, label: String(value)}));
+      }
+      if (rule.target_kind === 'enemies') {
+        return targets.map(record => ({
+          value: record.key,
+          get label() {
+            const enemy = getDraft?.(record.id) ?? record.value;
+            return `Tier ${enemy.Tier || '?'} · ${enemy.Name || record.key}`;
+          },
+        }));
       }
       return targets.map(record => ({
         value: record.key,

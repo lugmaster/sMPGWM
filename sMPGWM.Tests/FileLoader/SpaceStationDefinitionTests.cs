@@ -56,6 +56,7 @@ public class SpaceStationDefinitionTests
     }
 
     [TestCase("SpawnerIds", "['unknown_spawner']")]
+    [TestCase("SpawnerIds", "['pirate_fighters', 'pirate_fighters', 'unknown_spawner']")]
     [TestCase("TurretIds", "['laser_turret_mk1']")]
     [TestCase("TurretIds", "['laser_mk1', 'laser_mk1', 'laser_mk1', 'laser_mk1']")]
     public void InvalidStationLoadoutReferencesReportTheStationSource(string field, string values)

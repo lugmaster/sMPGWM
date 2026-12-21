@@ -11,12 +11,13 @@ namespace sMPGWM.Tests;
 internal static class GameplayTestData
 {
     internal const string SupportFighterId = "test_support_fighter";
+    internal const string FighterStationId = "test_fighter_station";
 
     private static readonly object DocumentLock = new();
     private static readonly Dictionary<(string File, string Schema), JObject> Documents = new();
     private static readonly Dictionary<(string File, string Schema, string Content), JObject> EditedDocuments = new();
 
-    internal static void StageSupportFighter(string staging)
+    internal static void StageGameplayFixtures(string staging)
     {
         var document = Read("enemies.yml", "enemies.schema.yml");
         var enemies = (JArray)document["Enemies"]!;
@@ -30,6 +31,14 @@ internal static class GameplayTestData
         });
         enemies.Add(support);
         File.WriteAllText(Path.Combine(staging, "assets/game_data/entities/enemies.yml"), document.ToString());
+
+        var stationDocument = Read("space_station_definitions.yml", "space_station_schema.yml");
+        var stations = (JArray)stationDocument["SpaceStations"]!;
+        var fighterStation = (JObject)Find(stations, "pirate_station").DeepClone();
+        fighterStation["Id"] = FighterStationId;
+        fighterStation["SpawnerIds"] = new JArray("pirate_fighters", "pirate_fighters", "pirate_fighters");
+        stations.Add(fighterStation);
+        File.WriteAllText(Path.Combine(staging, "assets/game_data/entities/space_station_definitions.yml"), stationDocument.ToString());
     }
 
     internal static GameplayCatalogues LoadWithProjectileAbility(Action<string, JObject>? edit = null) =>

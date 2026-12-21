@@ -144,6 +144,97 @@ def check_expanded_editor(page):
     expect(page.locator('#draft-count')).to_have_text('0')
 
 
+def check_station_spawner_tiers(page):
+    page.locator('#entity-select').select_option('space_station_definitions.yml')
+    page.locator('#fit').click()
+    station = page.get_by_role('article', name='stations: Pirate Station', exact=True)
+    station.locator('.graph-relation').filter(has_text='pirate_frigates').click()
+    page.locator('#fit').click()
+    spawner = page.get_by_role('article', name='agent_spawners: pirate_frigates', exact=True)
+    radius = field(spawner, ['AgentSpawners', 1, 'Radius'])
+    ship = field(spawner, ['AgentSpawners', 1, 'ShipId'])
+    radius.fill('125')
+    ship.select_option(label='Tier 4 · alien_frigate_t4')
+    frigate = station.get_by_role('combobox', name='Spawned ship and tier').nth(1)
+    expect(frigate.locator('option:checked')).to_have_text('Tier 4 · alien_frigate_t4')
+    ship.select_option(label='Tier 2 · alien_frigate_t2')
+
+    station.get_by_role('button', name='Expand editor').click()
+    dialog = page.locator('#editor-dialog')
+    tiers = dialog.get_by_role('combobox', name='Spawned ship and tier')
+    expect(tiers.locator('option:checked')).to_have_text([
+        'Tier 1 · alien_fighter', 'Tier 2 · alien_frigate_t2', 'Tier 3 · alien_destroyer_t3',
+    ])
+    upgraded = 'Tier 5 · alien_frigate_t5'
+    tiers.nth(1).select_option(label=upgraded)
+    dialog.get_by_role('button', name='Done', exact=True).click()
+    expect(ship.locator('option:checked')).to_have_text(upgraded)
+    expect(radius).to_have_value('125')
+    expect(page.locator('#draft-count')).to_have_text('1')
+    page.reload()
+    expect(frigate.locator('option:checked')).to_have_text(upgraded)
+    page.locator('#commit').click()
+    expect(page.locator('#draft-count')).to_have_text('0')
+    records = page.request.get('/records?document=agent_spawners.yml').json()
+    saved = next(record['value'] for record in records if record['key'] == 'pirate_frigates')
+    assert saved['ShipId'] == 'alien_frigate_t5' and saved['Radius'] == 125
+
+
+def check_station_creation(page):
+    page.locator('#entity-select').select_option('space_station_definitions.yml')
+    page.locator('#fit').click()
+    station = page.get_by_role('article', name='stations: Pirate Station', exact=True)
+    create = page.locator('#create-form')
+    prefix = ['SpaceStations', 0]
+    fighters = create.get_by_role('combobox', name='Spawned ship and tier for pirate_fighters')
+    upgraded = 'Tier 4 · alien_fighter_t4'
+
+    page.locator('#create-open').click()
+    create.get_by_role('combobox', name='Optional field', exact=True).select_option('SpawnerIds')
+    create.get_by_role('button', name='Add field', exact=True).click()
+    spawners = create.locator('.schema-field').filter(has=page.locator('label', has_text='SpawnerIds'))
+    spawners.get_by_role('button', name='Add item', exact=True).click()
+    field(create, prefix + ['SpawnerIds', 0]).select_option(label='pirate_fighters')
+    fighters.select_option(label=upgraded)
+    page.keyboard.press('Escape')
+    expect(page.locator('#draft-count')).to_have_text('0')
+
+    station.get_by_role('button', name='Create from this entry').click()
+    field(create, prefix + ['Id']).fill('pirate_station_test')
+    expect(fighters.locator('option:checked')).to_have_text('Tier 1 · alien_fighter')
+    fighters.select_option(label='Tier 3 · alien_fighter_t3')
+    create.get_by_role('combobox', name='Spawned ship and tier for pirate_destroyers').select_option(label='Tier 5 · alien_destroyer_t5')
+    field(create, prefix + ['SpawnerIds', 2]).locator('..').get_by_role('button', name='Remove').click()
+    spawners.get_by_role('button', name='Add item', exact=True).click()
+    field(create, prefix + ['SpawnerIds', 2]).select_option(label='pirate_fighters')
+    expect(fighters.locator('option:checked')).to_have_text(['Tier 3 · alien_fighter_t3'] * 2)
+    fighters.last.select_option(label=upgraded)
+    expect(fighters.locator('option:checked')).to_have_text([upgraded] * 2)
+    expect(page.locator('#create-submit')).to_be_enabled()
+    page.route('**/records', lambda route: route.fulfill(status=422, json={'detail': 'Station rejected'}), times=1)
+    page.locator('#create-submit').click()
+    expect(page.locator('#create-errors')).to_have_text('Station rejected')
+    expect(fighters.locator('option:checked')).to_have_text([upgraded] * 2)
+    expect(page.locator('#draft-count')).to_have_text('0')
+    page.locator('#create-submit').click()
+    expect(page.locator('#create-dialog')).not_to_be_visible()
+    expect(page.locator('#draft-count')).to_have_text('1')
+    page.locator('#refresh').click()
+    copy = page.locator('.graph-node').filter(has=page.locator('.graph-node-identity', has_text='pirate_station_test'))
+    expect(copy.get_by_role('combobox', name='Spawned ship and tier')).to_have_count(3)
+    repeated = copy.get_by_role('combobox', name='Spawned ship and tier for pirate_fighters')
+    expect(repeated.locator('option:checked')).to_have_text([upgraded] * 2)
+    page.locator('#commit').click()
+    expect(page.locator('#draft-count')).to_have_text('0')
+    records = page.request.get('/records?document=agent_spawners.yml').json()
+    ships = {record['key']: record['value']['ShipId'] for record in records}
+    assert ships['pirate_fighters'] == 'alien_fighter_t4'
+    assert ships['pirate_destroyers'] == 'alien_destroyer_t3'
+    stations = page.request.get('/records?document=space_station_definitions.yml').json()
+    saved = next(record['value'] for record in stations if record['key'] == 'pirate_station_test')
+    assert saved['SpawnerIds'] == ['pirate_fighters', 'pirate_frigates', 'pirate_fighters']
+
+
 def check_stat_browser(page):
     page.locator('#stats-open').click()
     dialog = page.locator('#stats-dialog')
@@ -251,6 +342,8 @@ def check_draft_workflow(page):
     check_expanded_editor(page)
     check_stacking_policy(page)
     check_world_forms(page)
+    check_station_spawner_tiers(page)
+    check_station_creation(page)
 
 
 def run():

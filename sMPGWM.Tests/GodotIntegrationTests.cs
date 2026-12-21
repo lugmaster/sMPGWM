@@ -67,7 +67,7 @@ public class GodotIntegrationTests
         using var project = new GodotProject();
         var staging = project.Root;
         project.StageIntegration();
-        if (group is "gameplay" or "selected") GameplayTestData.StageSupportFighter(staging);
+        if (group is "gameplay" or "selected") GameplayTestData.StageGameplayFixtures(staging);
         var report = Path.Combine(staging, "results.xml");
         var start = fixtures == null
             ? project.StartInfo("--position", "-32000,-32000", "--resolution", "1024x768", "--audio-driver", "Dummy")

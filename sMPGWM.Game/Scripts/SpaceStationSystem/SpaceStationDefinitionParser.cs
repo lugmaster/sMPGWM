@@ -63,11 +63,6 @@ internal static class SpaceStationDefinitionParser
         var reset = Number(row["HitResetTime"], "HitResetTime");
         if (reset <= 0) throw new ArgumentException("Invalid station HitResetTime");
         if (health <= 0 || shield > 0 && recharge <= 0) throw new ArgumentException("Invalid station capacity or recharge time.");
-        var spawnerIds = row.ContainsKey("SpawnerIds") ? EquipmentCatalogueLoader.Strings(row, "SpawnerIds") : Array.Empty<string>();
-        var resolvedSpawners = new AgentSpawnerDefinition[spawnerIds.Count];
-        for (var i = 0; i < spawnerIds.Count; i++)
-            if (spawners == null || !spawners.TryGetById(spawnerIds[i], out resolvedSpawners[i]))
-                throw new ArgumentException($"Station '{Text("Id")}' references unknown SpawnerIds entry '{spawnerIds[i]}'.");
         return new SpaceStationDefinition(Text("Id"), Text("Name"), Text("Description"), resolveIcon(Text("Icon")),
             presentation, Number(row["Mass"], "Mass"), health,
             Number(row["HealthRegeneration"], "HealthRegeneration"), shield, recharge, Number(row["DownTime"], "DownTime"), recipeIds)
@@ -76,12 +71,26 @@ internal static class SpaceStationDefinitionParser
             EnergyProduction = Number(row["EnergyProduction"], "EnergyProduction"),
             EnergyConsumption = Number(row["EnergyConsumption"], "EnergyConsumption"),
             EnergyStorage = Number(row["EnergyStorage"], "EnergyStorage"),
-            Spawners = Array.AsReadOnly(resolvedSpawners),
+            Spawners = ParseSpawners(row, spawners),
             Turrets = TurretLoadout.Parse(row, presentation.TurretPoints.Count, items),
             ToleratedHits = Integer("ToleratedHits", 0, int.MaxValue - 1),
             HitResetTime = reset,
             LandingFine = Integer("LandingFine", 1),
             UpgradeEquipmentCategoryIds = EquipmentCatalogueLoader.Strings(row, "UpgradeEquipmentCategoryIds")
         };
+    }
+
+    private static IReadOnlyList<AgentSpawnerDefinition> ParseSpawners(JObject row, DefinitionSet<AgentSpawnerDefinition>? spawners)
+    {
+        if (row["SpawnerIds"] is null or JArray { Count: 0 }) return Array.Empty<AgentSpawnerDefinition>();
+        if (row["SpawnerIds"] is not JArray ids) throw new ArgumentException("Invalid station SpawnerIds.");
+        var result = new AgentSpawnerDefinition[ids.Count];
+        for (var i = 0; i < ids.Count; i++)
+        {
+            var id = ids[i].Type == JTokenType.String ? (string?)ids[i] : null;
+            if (string.IsNullOrWhiteSpace(id) || spawners == null || !spawners.TryGetById(id, out result[i]))
+                throw new ArgumentException($"Station '{row["Id"]}' has invalid SpawnerIds[{i}] '{ids[i]}'.");
+        }
+        return Array.AsReadOnly(result);
     }
 }

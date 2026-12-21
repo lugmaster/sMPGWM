@@ -26,13 +26,13 @@ internal sealed class TestWorldContext : IDisposable
         }
     }
 
-    internal static void InstallPirateStations(GameWorld world, int count, bool active = true)
+    internal static void InstallPirateStations(GameWorld world, int count, bool active = true, string stationId = "pirate_station")
     {
         var universe = UniverseGenerator.GenerateDefault();
         world.InstallUniverse(universe);
         var stations = GameplayDefinitions.Current.SpaceStations;
         SpaceStationPreparation.Prepare(stations.All);
-        var index = stations.GetIndexById("pirate_station");
+        var index = stations.GetIndexById(stationId);
         var snapshots = new SpaceStationSnapshot[count];
         for (var i = 0; i < count; i++)
         {

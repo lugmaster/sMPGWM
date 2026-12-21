@@ -369,6 +369,7 @@ export class NodeBoard {
         if (node.cycle) card.badges.append(element('span', 'graph-cycle-badge', 'Loop'));
         const valueJson = JSON.stringify(value);
         if (card.valueJson !== valueJson && !card.body.contains(document.activeElement)) card.form?.setValue?.(value);
+        else card.form?.refreshRelations?.();
         card.valueJson = valueJson;
         card.footer.replaceChildren();
         if (node.cycle) return;
