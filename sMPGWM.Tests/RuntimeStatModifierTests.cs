@@ -79,6 +79,8 @@ public sealed class RuntimeStatModifierTests
         Assert.That(ship.EnergyDepleted, Is.False);
         Assert.That(ship.Conditions, Does.Not.Contain("energyDepleted"));
         Assert.That(ship.MovementAvailable, Is.True);
+        Assert.That(ship.ShieldProtectionAvailable, Is.False);
+        ship.AdvanceResources(1);
         Assert.That(ship.ShieldProtectionAvailable, Is.True);
         Assert.That(ship.ConfigurationRevision, Is.EqualTo(configurationRevision + 2));
     }

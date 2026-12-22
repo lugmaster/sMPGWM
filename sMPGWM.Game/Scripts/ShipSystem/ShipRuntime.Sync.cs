@@ -17,6 +17,7 @@ public sealed partial class ShipRuntime
         state.ConfigurationRevision = ConfigurationRevision;
         state.AuthoritativeTick = AuthoritativeTick;
         state.ShieldDowntimeDeadline = ShieldDowntimeDeadline;
+        state.ShieldRecoveryRestored = ShieldRecoveryRestored;
         state.EnergyDepleted = EnergyDepleted;
         state.ShieldProtectionAvailable = ShieldProtectionAvailable;
         state.AfterburnerActive = AfterburnerActive;

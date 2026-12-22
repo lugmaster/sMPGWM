@@ -273,7 +273,7 @@ public sealed class WeaponSimulation : IDisposable
             else if (!AcceptStationShot(station!, binding, tracking)) continue;
 
             var sequence = binding.State.Sequence;
-            var muzzles = turrets.Weapons[i].TurretPresentation!.MuzzlePoints;
+            var muzzles = turrets.Weapons[i].TurretPresentation.MuzzlePoints;
             var muzzle = (int)((sequence - 1) % muzzles.Count);
             var origin = pivot + muzzles[muzzle].Rotated((target - pivot).Angle());
             var direction = (target - origin).Normalized().Rotated(Spread(binding.Id, sequence, binding.SpreadDegrees));

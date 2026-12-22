@@ -87,7 +87,6 @@ _GAMEPLAY_ARRAYS = {
     'ModifiedStatIds': 'stats', 'BlockedByConditions': 'conditions',
     'GrantedConditions': 'conditions', 'GrantedConditionsAfterFirstTick': 'conditions',
     'CraftingRecipeIds': 'recipes', 'UpgradeEquipmentCategoryIds': 'equipment_categories',
-    'TurretIds': 'items',
 }
 _WEAPON_SCALARS = {**_GAMEPLAY_SCALARS, 'PresentationId': 'weapon_presentations'}
 _TOOL_SCALARS = {**_GAMEPLAY_SCALARS, 'PresentationId': 'tool_presentations'}
@@ -119,11 +118,15 @@ ROW_REFERENCES = {
     'enemies.yml': {
         ('Enemies', 'PresentationId'): 'ship_presentations',
         ('Enemies', 'Weapon', 'PresentationId'): 'weapon_presentations',
+        ('Enemies', 'Turrets', '*', 'PresentationId'): 'weapon_presentations',
+        ('Enemies', 'Turrets', '*', 'TurretPresentationId'): 'turret_presentations',
     },
 }
 
 
 def gameplay_references(document):
+    if document in ('ship_definitions.yml', 'space_station_definitions.yml'):
+        return _GAMEPLAY_SCALARS, {**_GAMEPLAY_ARRAYS, 'TurretIds': 'items'}
     if document == 'spawning_definition.yml':
         return {'ShipId': 'enemies'}, {}
     if document == 'sound_effects.yml':
@@ -233,7 +236,12 @@ def describe_references(documents: dict) -> list[Reference]:
             walk(document, contents, (), *gameplay_references(document))
             for (root, *path), kind in ROW_REFERENCES.get(document, {}).items():
                 for index, row in enumerate(contents[root]):
-                    add(document, (root, index, *path), kind, value_at(row, path[:-1]).get(path[-1]))
+                    if '*' in path:
+                        collection, _, field = path
+                        for slot, entry in enumerate(row.get(collection, [])):
+                            add(document, (root, index, collection, slot, field), kind, entry.get(field))
+                    else:
+                        add(document, (root, index, *path), kind, value_at(row, path[:-1]).get(path[-1]))
             for index, item in enumerate(contents.get('Items', [])):
                 if 'Tier' in item:
                     add(document, ('Items', index, 'Tier'), 'equipment_tiers', item['Tier'])

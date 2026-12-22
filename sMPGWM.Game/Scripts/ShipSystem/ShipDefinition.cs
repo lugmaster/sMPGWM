@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using sMPGWM.Scripts.GameplayDataSystem;
-using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.WeaponSystem;
 
 namespace sMPGWM.Scripts.ShipSystem;
 
@@ -11,7 +11,7 @@ public sealed record ShipDefinition : GameplayDefinition
     public string Name { get; }
     public EnemyDefinition? Enemy { get; init; }
     public ShipPresentationDefinition Presentation { get; }
-    public IReadOnlyList<WeaponItemDefinition> Turrets { get; internal init; } = Array.Empty<WeaponItemDefinition>();
+    public IReadOnlyList<TurretDefinition> Turrets { get; internal init; } = Array.Empty<TurretDefinition>();
     public ShipStatModifiersDefinition StatModifiers { get; }
     public double Mass { get; }
     public double Health { get; }

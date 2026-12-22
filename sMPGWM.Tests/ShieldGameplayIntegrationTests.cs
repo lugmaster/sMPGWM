@@ -71,7 +71,7 @@ public sealed class ShieldGameplayIntegrationTests
                 ship.InventoryController.Revision, ship.EquipmentController.Revision)), Is.EqualTo(TransferResult.Pending));
             sync._PhysicsProcess(1d / 60);
             Assert.That(ship.AbilitySet.Contains("shieldRecharge"), Is.True);
-            Assert.That(ship.ShipRuntime.Shield.Current, Is.EqualTo(100d / 600).Within(.000001), "Reinstallation only permits one tick of regeneration.");
+            Assert.That(ship.ShipRuntime.Shield.Current, Is.EqualTo(5d / 60).Within(.000001), "Reinstallation only permits one tick of regeneration.");
             for (var i = 0; i < 300; i++) sync._PhysicsProcess(1d / 60);
             ship.ShipRuntime.SetShieldCurrent(40);
             using var hotbar = new ItemHotbarController(ship.InventoryController, ship.EquipmentController, transfers);
@@ -87,7 +87,7 @@ public sealed class ShieldGameplayIntegrationTests
             Assert.That(targeting.IsTargeting, Is.False);
             sync._PhysicsProcess(1d / 60);
             Assert.That(ship.ShipRuntime.Shield.Capacity, Is.EqualTo(100));
-            Assert.That(ship.ShipRuntime.Shield.Current, Is.EqualTo(90 + 100d / 600).Within(.000001));
+            Assert.That(ship.ShipRuntime.Shield.Current, Is.EqualTo(90 + 5d / 60).Within(.000001));
             var deadline = ship.ShipRuntime.AbilityCooldowns[0].Deadline;
             var receive = typeof(NetworkManager).GetMethod("QueueAbility", BindingFlags.NonPublic | BindingFlags.Instance)!;
             var shipIndex = network.GetNetworkEntityIndex(ship.EntityId);

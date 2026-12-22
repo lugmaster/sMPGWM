@@ -27,6 +27,6 @@ public sealed class SpaceStationInstance
         PlanetId = planetId;
         Position = position;
         Runtime = new SpaceStationRuntime(definition, simulationTime);
-        if (definition.Turrets.Count > 0) Turrets = new(definition.Turrets, definition.Presentation.TurretPoints);
+        if (definition.Turrets.Count > 0) Turrets = new(TurretLoadout.FromItems(definition.Turrets), definition.Presentation.TurretPoints);
     }
 }

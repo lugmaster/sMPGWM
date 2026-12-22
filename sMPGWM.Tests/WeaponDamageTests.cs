@@ -73,6 +73,10 @@ public sealed class WeaponDamageTests
         ship.SetEnemyCombat(true);
         var weapon = (WeaponItemDefinition)data.Items.GetById("plasma_mk1");
         var shot = WeaponValueResolver.Resolve(weapon, new StatsController()).DamageRequest;
+        // A 1.5 second sequence restores exactly 25 points, so four hits leave no shield residue.
+        ship.SetStatModifiers(new(StatContributionKind.Player, 1),
+            [new(ShipStat.ShieldRegenerationPerSecond, StatModifierOperation.Flat,
+                25 / 1.5 - ship.ResolvedShipStats.ShieldRegenerationPerSecond)]);
         var lastHit = 3 * spacing;
         for (var tick = 0; tick <= lastHit; tick++)
         {
@@ -150,6 +154,9 @@ public sealed class WeaponDamageTests
         Assert.That(ship.Health.Current, Is.EqualTo(85));
         ship.ApplyTestStats(powered, 1);
         ship.CommitConfiguration(1);
+        Assert.That(ship.ShieldProtectionAvailable, Is.False);
+        ship.AdvanceResources(1);
+        Assert.That(ship.Energy.Current, Is.EqualTo(2));
         Assert.That(ship.ApplyDamage(2), Is.True);
         Assert.That(ship.Shield.Current, Is.EqualTo(3));
         Assert.That(ship.ApplyDamage(3), Is.True);

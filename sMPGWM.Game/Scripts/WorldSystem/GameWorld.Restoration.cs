@@ -204,19 +204,19 @@ public partial class GameWorld
                 throw new ArgumentException("Invalid restored orb effect, geometry or lifetime.");
             maximumItemIdentity = Math.Max(maximumItemIdentity, (ulong)orb.Owner);
         }
-        var turretIds = new HashSet<ItemEntityId>();
-        void ValidateTurrets(ItemEntity[] items)
+        var turretIds = new HashSet<ulong>();
+        void ValidateTurrets(MountedTurrets.State[] turrets)
         {
-            foreach (var item in items)
+            foreach (var turret in turrets)
             {
-                if (item.Id.Value is 0 or >= long.MaxValue || !turretIds.Add(item.Id) ||
-                    item.WeaponRuntimeState is not { } weapon || weapon.LastAcceptedTick > state.CompletedTick)
+                if (turret.Id is 0 or >= long.MaxValue || !turretIds.Add(turret.Id) ||
+                    turret.Weapon is not { Capacity: 0 } weapon || weapon.LastAcceptedTick > state.CompletedTick)
                     throw new ArgumentException("Invalid restored turret identity or timing.");
-                maximumItemIdentity = Math.Max(maximumItemIdentity, item.Id.Value);
+                maximumItemIdentity = Math.Max(maximumItemIdentity, turret.Id);
             }
         }
         if (state.SpaceStations != null)
-            foreach (var items in state.SpaceStations.Turrets.Values) ValidateTurrets(items);
+            foreach (var turrets in state.SpaceStations.Turrets.Values) ValidateTurrets(turrets);
         foreach (var flight in state.Projectiles)
         {
             var profiles = GameplayDefinitions.Current.WeaponPresentations.All;

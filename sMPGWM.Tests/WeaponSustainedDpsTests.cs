@@ -250,19 +250,28 @@ public sealed class WeaponSustainedDpsTests
         Assert.That(runtime.Energy.Current, Is.EqualTo(20));
     }
 
-    [Test]
-    public void SabotageSlowsSustainedEnemyFireWithoutAdvancingRejectedShotsAndPowerRecovers()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void SabotagedEnemyCanSustainFireDuringFreeRecoveryButNotPaidRegeneration(bool recovery)
     {
         var data = GameplayTestData.Load();
         var ship = data.Ships.GetById("alien_fighter");
         using var runtime = new ShipRuntime(ship);
         runtime.InitializeResources();
+        runtime.SetEnemyCombat(true);
+        runtime.ResolveDamage(recovery ? runtime.Shield.Current : runtime.Shield.Current / 2);
+        Assert.That(runtime.TrySpendEnergy(12), Is.True);
+        var start = runtime.ShieldDowntimeDeadline;
+        var end = start + 150;
+        runtime.CommitConfiguration(start);
+        Assert.That(runtime.ShieldRegenerationPerSecond, Is.EqualTo(recovery ? 8 : 4));
+        Assert.That(runtime.ShieldRechargeEnergyPerSecond, Is.EqualTo(recovery ? 0 : 4).Within(1e-9));
         var binding = runtime.BindEnemyWeapon(ship.Enemy!.Weapon);
         Assert.That(data.AbilityDefinitions.TryGetBehaviour("energyProductionPenalty", out var penalty), Is.True);
-        Assert.That(runtime.ApplyBehaviour(penalty, 0, 1, out _), Is.True);
+        Assert.That(runtime.ApplyBehaviour(penalty, start, 1, out _), Is.True);
         Assert.That(runtime.ResolvedShipStats.EnergyProduction, Is.EqualTo(30));
         var exhausted = false;
-        for (var tick = 0; tick < 150; tick++)
+        for (var tick = start; tick < end; tick++)
         {
             runtime.CommitConfiguration(tick);
             runtime.AdvanceResources(tick);
@@ -277,13 +286,18 @@ public sealed class WeaponSustainedDpsTests
                 Assert.That(runtime.Energy.Current, Is.EqualTo(charge));
             }
         }
-        Assert.That(exhausted, Is.True);
-        Assert.That(binding.State.Sequence, Is.LessThan(38));
-        runtime.CommitConfiguration(150);
+        Assert.That(exhausted, Is.EqualTo(!recovery));
+        if (recovery)
+        {
+            Assert.That(binding.State.Sequence, Is.EqualTo(38));
+            Assert.That(runtime.Shield.Current, Is.EqualTo(20).Within(1e-9));
+        }
+        else Assert.That(binding.State.Sequence, Is.LessThan(38));
+        runtime.CommitConfiguration(end);
         Assert.That(runtime.ResolvedShipStats.EnergyProduction, Is.EqualTo(40));
-        for (var tick = 150; tick < 190; tick++) runtime.AdvanceResources(tick);
+        for (var tick = end; tick < end + 40; tick++) runtime.AdvanceResources(tick);
         Assert.That(runtime.Energy.Current, Is.EqualTo(20));
-        Assert.That(runtime.PrepareShotAdmission(binding, 190, true, out _), Is.True);
+        Assert.That(runtime.PrepareShotAdmission(binding, end + 40, true, out _), Is.True);
     }
 
     [Test]

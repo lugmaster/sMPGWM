@@ -24,7 +24,7 @@ from .yaml_io import at_pointer, encode, parse_yaml, render_yaml, schema_valid, 
 
 
 class Store:
-    DATABASE_FORMAT = "14"
+    DATABASE_FORMAT = "15"
     EXPORT_MAJOR = 5
     EXPORT_DIRECTORY = re.compile(rf"game_data_v{EXPORT_MAJOR}\.([0-9]+)")
     COLLECTION_DOCUMENTS = frozenset(collection.document for collection in describe_collections())

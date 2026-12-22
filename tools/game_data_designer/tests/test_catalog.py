@@ -396,7 +396,8 @@ class CatalogTests(unittest.TestCase):
                     elif kind == 'space_station_presentations':
                         self.assertEqual(['SpaceStations', '*', 'PresentationId'], rule['path'])
                     elif rule['document'] == 'enemies.yml':
-                        self.assertEqual(['Enemies', '*', 'Weapon', 'PresentationId'], rule['path'])
+                        self.assertIn(rule['path'], (['Enemies', '*', 'Weapon', 'PresentationId'],
+                                                     ['Enemies', '*', 'Turrets', '*', 'PresentationId']))
                     else:
                         self.assertEqual(['**', 'PresentationId'], rule['path'])
                 refs = [ref for ref in describe_references(documents) if ref.target_kind == kind]
@@ -406,6 +407,20 @@ class CatalogTests(unittest.TestCase):
                 errors = validate_documents(documents, self.schemas)
                 self.assertEqual(len(refs), len(errors))
                 self.assertTrue(all(f'unknown {kind} reference' in error for error in errors))
+
+    def test_enemy_turrets_reference_presentations_and_match_mounts(self):
+        documents = copy.deepcopy(self.documents)
+        rules = [rule for rule in reference_rules(documents) if rule['document'] == 'enemies.yml']
+        self.assertFalse(any('TurretIds' in rule['path'] for rule in rules))
+        for field, kind in (('TurretPresentationId', 'turret_presentations'), ('PresentationId', 'weapon_presentations')):
+            self.assertIn({'document': 'enemies.yml', 'path': ['Enemies', '*', 'Turrets', '*', field],
+                           'target_kind': kind}, rules)
+        enemy = next(row for row in documents['enemies.yml']['Enemies'] if row['Name'] == 'alien_destroyer')
+        enemy['Turrets'].pop()
+        enemy['Turrets'][0]['PresentationId'] = 'rocket_standard'
+        errors = validate_documents(documents, self.schemas)
+        for expected in ('one turret per TurretPoint', 'Tracer sprite'):
+            self.assertTrue(any('alien_destroyer' in error and expected in error for error in errors), errors)
 
     def test_turret_picker_restricts_items_and_checks_mount_count(self):
         documents = copy.deepcopy(self.documents)
@@ -562,16 +577,41 @@ class CatalogTests(unittest.TestCase):
                 errors = schema_errors(document, self.schemas['enemies.schema.yml'], 'enemies.yml')
                 self.assertEqual(not errors, valid, errors)
 
+    def test_enemy_energy_budget_is_independent_of_weapons_and_shield_cost(self):
+        documents = copy.deepcopy(self.documents)
+        enemy = next(row for row in documents['enemies.yml']['Enemies'] if row['Name'] == 'alien_frigate')
+        enemy.update(EnergyRegenerationPerSecond=0, EnergyPerShieldPoint=0)
+        self.assertEqual([], validate_documents(documents, self.schemas))
+        enemy.update(ShieldCapacity=0, ShieldRegenerationPerSecond=0, DownTime=0)
+        self.assertEqual([], validate_documents(documents, self.schemas))
+        enemy['Turrets'][0]['EnergyPerShot'] = -1
+        enemy['EnergyRegenerationPerSecond'] = -1
+        errors = validate_documents(documents, self.schemas)
+        for field in ('EnergyPerShot', 'EnergyRegenerationPerSecond'):
+            self.assertTrue(any('alien_frigate' in error and field in error for error in errors), errors)
+
+    def test_shield_generator_requires_positive_regeneration_and_allows_free_regeneration(self):
+        path = 'items/shield_generator.yml'
+        schema = self.schemas[schema_for_path(path)]
+        document = copy.deepcopy(self.documents[path])
+        generator = document['Items'][0]
+        generator['EnergyPerShieldPoint'] = 0
+        self.assertEqual([], schema_errors(document, schema, path))
+        generator.update(ShieldRegenerationPerSecond=0, EnergyPerShieldPoint=-1)
+        errors = schema_errors(document, schema, path)
+        for field in ('ShieldRegenerationPerSecond', 'EnergyPerShieldPoint'):
+            self.assertTrue(any(field in error for error in errors), errors)
+
     def test_enemy_schema_reports_invalid_stats_abilities_drops_and_weapon(self):
         document = copy.deepcopy(self.documents['enemies.yml'])
         enemy = document['Enemies'][0]
         del enemy['Mass']
-        enemy.update(ShieldCapacity=0, RechargeTime=1, DownTime=1, Equipment=[])
+        enemy.update(ShieldCapacity=0, ShieldRegenerationPerSecond=1, EnergyPerShieldPoint=1, DownTime=1, Equipment=[])
         enemy['Abilities'] = [dict(Costs=[], AbilityId='shieldCapacityBoost', CooldownMs=-1)]
         enemy['Drops'][0]['Quantity'] = 1.5
         enemy['Weapon'].update(AttackSpeed=0, SpreadDegrees=181)
         errors = schema_errors(document, self.schemas['enemies.schema.yml'], 'enemies.yml')
-        for field in ('Mass', 'DownTime', 'RechargeTime', 'Equipment', 'CooldownMs',
+        for field in ('Mass', 'DownTime', 'ShieldRegenerationPerSecond', 'EnergyPerShieldPoint', 'Equipment', 'CooldownMs',
                       'Quantity', 'AttackSpeed', 'SpreadDegrees'):
             self.assertTrue(any(field in error for error in errors), errors)
 

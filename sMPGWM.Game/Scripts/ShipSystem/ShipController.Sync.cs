@@ -48,7 +48,7 @@ public partial class ShipController
                 entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent,
                 entry.InstalledShipConfiguration, entry.Cooldowns, entry.ToolEnergyConsumption,
                 (definitions ?? GameplayDefinitions.Current).AbilityDefinitions, entry.Hightech, entry.LastHitRevision,
-                entry.AttackPermissions, entry.WeaponReactivationTick);
+                entry.AttackPermissions, entry.WeaponReactivationTick, entry.ShieldRecoveryRestored);
             if (applied)
             {
                 _latestShieldContact = entry.LatestShieldContact;
@@ -68,7 +68,7 @@ public partial class ShipController
             entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, entry.HealthCurrent,
             entry.InstalledShipConfiguration, entry.Cooldowns, entry.ToolEnergyConsumption,
             (definitions ?? GameplayDefinitions.Current).AbilityDefinitions, entry.Hightech, entry.LastHitRevision,
-            entry.AttackPermissions, entry.WeaponReactivationTick);
+            entry.AttackPermissions, entry.WeaponReactivationTick, entry.ShieldRecoveryRestored);
         if (applied) ConfirmShieldContact(entry.LatestShieldContact);
         return applied;
     }
@@ -90,6 +90,7 @@ public partial class ShipController
         state.HealthCurrent = entry.HealthCurrent; state.ResolvedShipStats = entry.Stats; state.InstalledShipConfiguration = entry.InstalledShipConfiguration;
         state.FactionId = entry.FactionId; state.ConfigurationRevision = entry.ConfigurationRevision;
         state.AuthoritativeTick = entry.AuthoritativeTick; state.ShieldDowntimeDeadline = entry.ShieldDowntimeDeadline;
+        state.ShieldRecoveryRestored = entry.ShieldRecoveryRestored;
         state.EnergyDepleted = entry.EnergyDepleted; state.ShieldProtectionAvailable = entry.ShieldProtectionAvailable;
         state.AfterburnerActive = entry.AfterburnerActive;
         state.ToolEnergyConsumption = entry.ToolEnergyConsumption;

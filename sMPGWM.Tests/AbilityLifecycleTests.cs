@@ -10,7 +10,7 @@ public sealed class AbilityLifecycleTests
     private static ShipRuntime Ship(int faction, double production = 20)
     {
         var ship = new ShipRuntime(200);
-        ship.ApplyConfiguration(new ResolvedShipStats(100, 150, 1, 1, 1, 1, 0, 50, 5000, 2000, production, 5, 100)
+        ship.ApplyConfiguration(new ResolvedShipStats(100, 150, 1, 1, 1, 1, 0, 50, 10, 2000, production, 5, 100)
             { HealthCapacity = 200 }, new(true, false, true, true, true, 1));
         ship.SetFaction(faction);
         ship.InitializeResources();

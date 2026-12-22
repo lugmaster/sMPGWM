@@ -22,6 +22,7 @@ public partial class ScannerControl : Panel
     private TextureRect _image = null!;
     private TextureRect _targetIcon = null!;
     private Label _stats = null!;
+    private ProgressBar _enemyEnergy = null!;
     private PanelContainer _dropdown = null!;
     private Label _details = null!;
     private double _renderTime, _readoutTime;
@@ -44,6 +45,7 @@ public partial class ScannerControl : Panel
         _image = GetNode<TextureRect>("ScannerImage");
         _targetIcon = GetNode<TextureRect>("ScannerImage/TargetIcon");
         _stats = GetNode<Label>("Stats");
+        _enemyEnergy = GetNode<ProgressBar>("EnemyEnergyBar");
         _stats.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _dropdown = GetNode<PanelContainer>("DetailsPanel");
         _details = GetNode<Label>("DetailsPanel/Scroll/Details");
@@ -57,12 +59,16 @@ public partial class ScannerControl : Panel
     private void ApplyLayout()
     {
         const int padding = 8;
+        const int energyBarHeight = 6;
         var width = Mathf.Max(2, Size.X - padding * 2);
         _stats.Size = new(width, 0);
-        _imageHeight = Mathf.Max(32, Size.Y - Mathf.Max(100, _stats.GetMinimumSize().Y + padding * 3));
+        var energySpace = _enemyEnergy.Visible ? energyBarHeight + padding : 0;
+        _imageHeight = Mathf.Max(32, Size.Y - Mathf.Max(100, _stats.GetMinimumSize().Y + padding * 3 + energySpace));
         _image.Position = new(padding, padding);
         _image.Size = new(width, _imageHeight);
         _stats.Position = new(padding, _imageHeight + padding * 2);
+        _enemyEnergy.Position = new(padding, Size.Y - padding - energyBarHeight);
+        _enemyEnergy.Size = new(width, energyBarHeight);
         _viewport.Size = new Vector2I((int)width, (int)_imageHeight);
         _renderTime = 0;
     }
@@ -83,7 +89,7 @@ public partial class ScannerControl : Panel
     {
         _viewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
         Hide();
-        _image.Texture = null; _image.Hide(); _stats.Hide(); _dropdown.Hide();
+        _image.Texture = null; _image.Hide(); _stats.Hide(); _enemyEnergy.Hide(); _dropdown.Hide();
         _details.Text = "";
         _targetIcon.Texture = null; _targetIcon.Hide();
         _shownSummary = null; _framePending = false;
@@ -153,11 +159,13 @@ public partial class ScannerControl : Panel
             _text.Append(CultureInfo.InvariantCulture,
                 $"X {target.GlobalPosition.X:F2}  Y {target.GlobalPosition.Y:F2}\nHealth {runtime.Health.Current:F0}/{runtime.Health.Capacity:F0}  Shield {runtime.Shield.Current:F0}/{runtime.Shield.Capacity:F0}");
             if (runtime.IsOnStandby) _text.Append(" (off)");
-            _text.Append('\n');
-            if (!runtime.IsEnemy)
-                _text.Append(CultureInfo.InvariantCulture, $"Energy {runtime.Energy.Current:F0}/{runtime.Energy.Capacity:F0}  ");
-            _text.Append(CultureInfo.InvariantCulture, $"Speed {target.Velocity.Length():F2}");
-            SetStats(_text.ToString());
+            _text.Append(CultureInfo.InvariantCulture, $"\nEnergy {runtime.Energy.Current:F0}/{runtime.Energy.Capacity:F0}  Speed {target.Velocity.Length():F2}");
+            if (runtime.IsEnemy)
+            {
+                _enemyEnergy.MaxValue = runtime.Energy.Capacity;
+                _enemyEnergy.Value = runtime.Energy.Current;
+            }
+            SetStats(_text.ToString(), runtime.IsEnemy);
             PresentSummary();
         }
         UpdateDetailsVisibility();
@@ -173,10 +181,11 @@ public partial class ScannerControl : Panel
                 Mathf.Clamp(GlobalPosition.Y - _dropdown.Size.Y, 0, Mathf.Max(0, view.Y - _dropdown.Size.Y)));
         }
     }
-    private void SetStats(string text)
+    private void SetStats(string text, bool showEnemyEnergy = false)
     {
-        if (_stats.Text == text) return;
+        if (_stats.Text == text && _enemyEnergy.Visible == showEnemyEnergy) return;
         _stats.Text = text;
+        _enemyEnergy.Visible = showEnemyEnergy;
         ApplyLayout();
     }
     private void PresentStation(double delta)

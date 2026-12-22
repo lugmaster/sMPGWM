@@ -45,11 +45,10 @@ public sealed class ResourceOwnershipTests
         Assert.That(shield.DowntimeDeadline, Is.EqualTo(65));
         shield.Reconcile(0);
         shield.Reconcile(100);
-        shield.Advance(stats, true, true, new SimulationStep(64));
+        Assert.That(shield.RechargePerStep(stats, 64), Is.EqualTo((0d, 0d)));
         Assert.That(shield.Current, Is.Zero);
         Assert.That(shield.DowntimeDeadline, Is.EqualTo(65));
-        shield.Advance(stats, true, true, new SimulationStep(65));
-        Assert.That(shield.Current, Is.GreaterThan(0));
+        Assert.That(shield.RechargePerStep(stats, 65).Normal, Is.GreaterThan(0));
     }
 
     [Test]
@@ -69,7 +68,7 @@ public sealed class ResourceOwnershipTests
     public void ShieldAbsorptionPrecedesArmorWithoutDoubleDamage()
     {
         using var runtime = new ShipRuntime(100);
-        var stats = runtime.BaseStats with { Armor = 100, ShieldCapacity = 20, RechargeTime = 1000 };
+        var stats = runtime.BaseStats with { Armor = 100, ShieldCapacity = 20, ShieldRegenerationPerSecond = 1000 };
         runtime.ApplyConfiguration(stats, new InstalledShipConfiguration(false, true, true, false, false));
         runtime.InitializeResources();
         var result = runtime.ResolveDamage(60);

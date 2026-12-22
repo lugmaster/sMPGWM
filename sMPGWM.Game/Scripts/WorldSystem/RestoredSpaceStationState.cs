@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.SpaceStationSystem;
+using sMPGWM.Scripts.WeaponSystem;
 
 namespace sMPGWM.Scripts.WorldSystem;
 
@@ -10,7 +10,7 @@ public sealed class RestoredSpaceStationState
     public string ContentChecksum { get; }
     public IReadOnlyList<SpaceStationSnapshot> Stations { get; }
     internal RestoredAgentSpawnerState[] Spawners { get; private init; } = [];
-    internal Dictionary<long, ItemEntity[]> Turrets { get; } = new();
+    internal Dictionary<long, MountedTurrets.State[]> Turrets { get; } = new();
 
     internal static RestoredSpaceStationState Capture(GameWorld world)
     {

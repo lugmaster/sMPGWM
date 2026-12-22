@@ -26,8 +26,8 @@ public sealed class EquipmentPowerBalanceTests
             Assert.That(blocker.Mass, Is.EqualTo(deflector.Mass));
             Assert.That(blocker.EnergyConsumption, Is.EqualTo(deflector.EnergyConsumption));
             Assert.That(blocker.ShieldCapacity, Is.EqualTo(deflector.ShieldCapacity));
-            Assert.That(blocker.RechargeTime, Is.EqualTo(deflector.RechargeTime));
-            Assert.That(blocker.RechargeTime, Is.EqualTo(10000 - (tier - 1) * 500));
+            Assert.That(blocker.ShieldRegenerationPerSecond, Is.EqualTo(deflector.ShieldRegenerationPerSecond));
+            Assert.That(blocker.ShieldRegenerationPerSecond, Is.EqualTo(new[] { 5, 7, 9, 12, 16 }[tier - 1]));
             Assert.That(blocker.DownTime, Is.EqualTo(deflector.DownTime));
         }
     }

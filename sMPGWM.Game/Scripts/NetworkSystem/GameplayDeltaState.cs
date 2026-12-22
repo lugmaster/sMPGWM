@@ -13,7 +13,7 @@ internal sealed class GameplayDeltaState : IDisposable
 {
     internal static readonly int[] ConfigurationFields = [4, 6, 7, 15];
     internal static readonly int[] EffectFields = [3, 5, 17];
-    internal static readonly int[] ResourceFields = [1, 2, 8, 9, 10, 11, 12, 13, 14, 16, 18, 19, 20, 21];
+    internal static readonly int[] ResourceFields = [1, 2, 8, 9, 10, 11, 12, 13, 14, 16, 18, 19, 20, 21, 22];
     private readonly BehaviourInstance[] _behaviours = new BehaviourInstance[ShipRuntime.MaxBehaviours];
     private readonly string?[] _conditions = new string?[ShipRuntime.MaxConditions];
     private readonly AbilityCooldownState[] _cooldowns = new AbilityCooldownState[ShipRuntime.MaxAbilityCooldowns];
@@ -140,6 +140,7 @@ internal sealed class GameplayDeltaState : IDisposable
         _resources[10] = state.ToolEnergyConsumption;
         GameplaySnapshotCodec.WriteHightech(_hightech, state.Hightech);
         _resources[12] = state.LastHitRevision;
+        _resources[14] = state.ShieldRecoveryRestored ?? -1d;
         if (state.LatestShieldContact.Revision > _revision)
         {
             GameplaySnapshotCodec.WriteShieldContact(_shieldContact, state.LatestShieldContact);
@@ -157,6 +158,7 @@ internal sealed class GameplayDeltaState : IDisposable
     {
         update = default;
         if (values.Count != ResourceFields.Length || values[12].VariantType != Variant.Type.Int ||
+            values[14].VariantType != Variant.Type.Float ||
             !GameplaySnapshotCodec.TryReadSystems(values, 6, out var depleted, out var protection, out var afterburner,
                 out var permissions, out var reactivation)) return false;
         using var value = values[11];
@@ -170,10 +172,12 @@ internal sealed class GameplayDeltaState : IDisposable
         using var contactValue = values[13];
         var revision = values[0].AsInt64();
         if (!GameplaySnapshotCodec.TryReadShieldContact(contactValue, revision, out var contact)) return false;
+        var restored = values[14].AsDouble();
         update = new(revision, values[1].AsDouble(), values[2].AsDouble(), values[3].AsInt64(),
             values[4].AsInt64(), values[5].AsInt64(), depleted, protection, afterburner, values[9].AsDouble())
         {
             ToolEnergyConsumption = values[10].AsDouble(), Hightech = hightech, LastHitRevision = values[12].AsInt64(),
+            ShieldRecoveryRestored = restored == -1 ? null : restored,
             LatestShieldContact = contact,
             WeaponReactivationTick = reactivation, AttackPermissions = permissions
         };

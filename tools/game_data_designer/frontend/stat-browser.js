@@ -105,7 +105,14 @@ function renderEnergy(container, result) {
     const battery = duration == null ? dashed : format(Math.round(duration * 100) / 100, net > 0 ? ' s to fill' : ' s to empty');
     appendRow(body, [label, format(extra, '/s'), format(demand, '/s'), balance(net), battery]);
   }
-  grid.parentElement.after(element('p', 'Estimates assume all equipped weapons or lasers in each scenario are active. Firing uses average energy per second. Battery times use the full capacity.', 'muted'));
+  const note = element('p', 'Estimates use average demand for all equipped weapons or lasers in each scenario. Battery times assume continuous demand over the full battery capacity.', 'muted');
+  grid.parentElement.after(note);
+  if (result.stats.ShieldCapacity > 0) {
+    note.after(
+      element('p', 'Recovery rows assume recovery has started. At the end of downtime, production must exceed continuous demand before shield regeneration. Individual shots are excluded. Otherwise the shield stays empty until a surplus returns, then regenerates normally.', 'muted'),
+      element('p', 'The generator’s active draw applies to normal regeneration. Recovery restores one shield capacity at double speed for no extra energy, even across hits. Passive draw still applies.', 'muted'),
+    );
+  }
 }
 
 function renderEquipment(container, result) {
@@ -135,7 +142,7 @@ function renderEquipment(container, result) {
     }
     damageTable.parentElement.after(element('p', 'Both DPS values assume every shot hits the same target and include reloads. Hull DPS is before armor. Fixed penetration ignores upgrades and temporary effects.', 'muted'));
   }
-  const tools = equipment.filter(entry => !entry.weapon && entry.active != null);
+  const tools = equipment.filter(entry => entry.pulseSeconds != null);
   if (tools.length) {
     const toolTable = table(container, 'Tools', ['Slot', 'Tool', 'Slots used', 'Range', 'Pulse interval', 'Impact', 'Efficiency', 'Repair']);
     const rows = toolTable.createTBody();

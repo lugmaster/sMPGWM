@@ -21,6 +21,9 @@ internal sealed class ShipStatOverview
     private InstalledShipConfiguration _configuration;
     private long _sourceRevision;
     private double _energyDemand;
+    private double _shieldRegeneration;
+    private double _shieldEnergyPerPoint;
+    private double _shieldDraw;
     private double _firingDemand;
     private bool _boosting;
     private bool _docked;
@@ -42,10 +45,13 @@ internal sealed class ShipStatOverview
     internal bool Refresh(ShipDefinition definition, ShipRuntime runtime, EquipmentSnapshot equipment, ShipInputState input)
     {
         var firingDemand = ShipEnergyUsage.FiringDemand(runtime, equipment, input);
+        var shieldRegeneration = runtime.ShieldRegenerationPerSecond;
+        var shieldDraw = runtime.ShieldRechargeEnergyPerSecond;
         var sameEquipment = ReferenceEquals(_equipment, equipment);
         if (sameEquipment && ReferenceEquals(_ship, definition) && ReferenceEquals(_runtime, runtime) &&
             _stats == runtime.ResolvedShipStats && _configuration == runtime.InstalledShipConfiguration &&
             _sourceRevision == runtime.StatSourceRevision && _energyDemand == runtime.EnergyConsumption &&
+            _shieldRegeneration == shieldRegeneration && _shieldDraw == shieldDraw && _shieldEnergyPerPoint == runtime.ShieldEnergyPerPoint &&
             _firingDemand == firingDemand && _boosting == runtime.AfterburnerActive && _docked == runtime.StationDocked &&
             _weaponsEnabled == runtime.WeaponSystemsEnabled) return false;
 
@@ -58,6 +64,9 @@ internal sealed class ShipStatOverview
         _configuration = runtime.InstalledShipConfiguration;
         _sourceRevision = runtime.StatSourceRevision;
         _energyDemand = runtime.EnergyConsumption;
+        _shieldRegeneration = shieldRegeneration;
+        _shieldEnergyPerPoint = runtime.ShieldEnergyPerPoint;
+        _shieldDraw = shieldDraw;
         _firingDemand = firingDemand;
         _boosting = runtime.AfterburnerActive;
         _docked = runtime.StationDocked;
@@ -92,12 +101,13 @@ internal sealed class ShipStatOverview
 
         AddShipStat("Defense", ShipStat.Armor, "armor");
         AddShipStat("Defense", ShipStat.ShieldCapacity, "shield", label: "Max shield");
-        AddShipStat("Defense", ShipStat.RechargeTime, "shield_recharge_time", " ms", "Recharge time");
+        AddShipStat("Defense", ShipStat.ShieldRegenerationPerSecond, "shield_regeneration_per_second", "/s", "Shield regen");
+        AddShipStat("Defense", ShipStat.EnergyPerShieldPoint, "energy_per_shield_point", label: "Energy per point");
         AddShipStat("Defense", ShipStat.DownTime, "shield_down_time", " ms", "Down time");
 
         AddShipStat("Energy", ShipStat.EnergyStorage, "energy_storage", label: "Storage");
         AddShipStat("Energy", ShipStat.EnergyProduction, "energy_production", "/s", "Production");
-        var current = _docked ? 0 : runtime.EnergyConsumption + firingDemand;
+        var current = (_docked ? 0 : _energyDemand + firingDemand) + _shieldDraw;
         _rows.Add(new("Energy", "Consumption", FormatStat(current) + "/s", true, "energy_consumption", "/s", ShipStat.EnergyConsumption));
 
         AddItem("Fixtures", tools, "tool_slots", (tools?.BaseDefinition as ToolFixtureItemDefinition)?.ToolSlots ?? 0, equipment.MaxToolSlots);
@@ -130,6 +140,8 @@ internal sealed class ShipStatOverview
         var display = !available ? "—" : stat switch
         {
             ShipStat.Armor => FormatArmor(value),
+            ShipStat.ShieldRegenerationPerSecond => FormatStat(_shieldRegeneration) + unit,
+            ShipStat.EnergyPerShieldPoint => FormatStat(_shieldEnergyPerPoint),
             ShipStat.Speed => $"{FormatStat(value)} ({FormatStat(_stats.AfterBurnerSpeed)})",
             ShipStat.Acceleration => $"{FormatStat(_stats.Acceleration * factor)} ({FormatStat(_stats.AfterBurnerAcceleration * factor)})",
             ShipStat.RotationSpeed => FormatStat(_stats.RotationSpeed * factor),

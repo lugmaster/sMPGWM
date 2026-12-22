@@ -102,10 +102,24 @@ public class ShipDefinitionTests
         });
     }
 
+    [Test]
+    public void ShipModifiersAdjustShieldRateAndPointCostIndependently()
+    {
+        var document = GameplayTestData.Read("ship_definitions.yml", "ship_schema.yml");
+        var row = document["Ships"]![0]!["StatModifiers"]!;
+        row["ShieldRegenerationPerSecond"] = 2.5;
+        row["EnergyPerShieldPoint"] = -.25;
+        AssertSchema(document, "ship_schema.yml", true);
+        var modifiers = GameplayTestData.LoadShips(document).GetById("fighter").StatModifiers;
+        Assert.That(modifiers.ShieldRegenerationPerSecond, Is.EqualTo(2.5));
+        Assert.That(modifiers.EnergyPerShieldPoint, Is.EqualTo(-.25));
+    }
+
     [TestCase("Description", null)]
     [TestCase("ColliderType", "'generated'")]
     [TestCase("Health", "0")]
     [TestCase("StatModifiers", "{'Unknown':350}")]
+    [TestCase("StatModifiers", "{'RechargeTime':100}")]
     public void SchemaAndLoaderRejectInvalidShipFields(string field, string? json)
     {
         var document = GameplayTestData.Read("ship_definitions.yml", "ship_schema.yml");

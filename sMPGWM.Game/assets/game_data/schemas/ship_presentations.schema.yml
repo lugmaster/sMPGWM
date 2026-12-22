@@ -86,7 +86,7 @@ properties:
               minimum: -3.4028234663852886e+38
               maximum: 3.4028234663852886e+38
         TurretPoints:
-          description: Local turret mounts relative to the ship origin, in TurretIds order.
+          description: Local turret mounts relative to the ship origin, in player TurretIds or enemy Turrets order.
           type: array
           maxItems: 16
           items:

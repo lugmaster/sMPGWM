@@ -32,6 +32,7 @@ public static class GameConfig
     internal static int EnemyReactionTicks { get; private set; } = (int)SimulationTiming.MillisecondsToTicks(150);
     internal static int EnemyAimDelayTicks { get; private set; } = (int)SimulationTiming.MillisecondsToTicks(250);
     internal static int EnemyDamageAlertTicks { get; private set; } = 3 * SimulationTiming.StepsPerSecond;
+    public static double UnpoweredShieldDrainPercentPerSecond { get; private set; } = 100;
     public static int ShieldOutlinePadding { get; private set; } = 10;
     public static long WeaponIdleReloadDelayTicks { get; private set; } = 2 * SimulationTiming.StepsPerSecond;
     public static long WeaponReactivationCooldownTicks { get; private set; } = SimulationTiming.StepsPerSecond;
@@ -82,6 +83,11 @@ public static class GameConfig
             if (padding.VariantType != Variant.Type.Int || padding.AsInt64() is < 0 or > 32)
                 throw new InvalidOperationException("[shield] outline_padding_px must be an integer within 0..32.");
             ShieldOutlinePadding = padding.AsInt32();
+            var drain = GetConfigValue("shield", "unpowered_drain_percent_per_second");
+            if (drain.VariantType is not (Variant.Type.Int or Variant.Type.Float) ||
+                !double.IsFinite(drain.AsDouble()) || drain.AsDouble() <= 0)
+                throw new InvalidOperationException("[shield] unpowered_drain_percent_per_second must be positive.");
+            UnpoweredShieldDrainPercentPerSecond = drain.AsDouble();
             WeaponIdleReloadDelayTicks = WeaponDelay("idle_reload_delay_ms");
             WeaponReactivationCooldownTicks = WeaponDelay("reactivation_cooldown_ms");
             CelestialParallaxFactor = ParseCelestialParallaxPercent(GetConfigValue("universe", "celestial_parallax_factor").AsDouble());

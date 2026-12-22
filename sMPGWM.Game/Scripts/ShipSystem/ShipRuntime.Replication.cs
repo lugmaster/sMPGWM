@@ -11,7 +11,7 @@ public sealed partial class ShipRuntime
             update.LastHitRevision >= LastHitRevision && update.LastHitRevision <= update.Revision &&
             update.LatestShieldContact.IsValidFor(update.Revision) &&
             ValidWeaponSettings(update.AttackPermissions, update.WeaponReactivationTick) &&
-            ShieldSystem.ShieldSystem.IsValid(update.Shield, ResolvedShipStats.ShieldCapacity, update.ShieldDeadline) &&
+            ShieldSystem.ShieldSystem.IsValid(update.Shield, ResolvedShipStats.ShieldCapacity, update.ShieldDeadline, update.ShieldRecoveryRestored) &&
             EnergySystem.EnergySystem.IsValid(update.Energy, ResolvedShipStats.EnergyStorage) &&
             HealthSystem.HealthSystem.IsValid(update.Health, ResolvedShipStats.HealthCapacity) &&
             (ResolvedShipStats.HealthCapacity == 0 || dead == (update.Health == 0)) &&
@@ -23,7 +23,8 @@ public sealed partial class ShipRuntime
                 update.Hightech.Demand(ResolvedShipStats, update.Afterburner, update.ToolEnergyConsumption)) &&
             _conditions.Contains("energyDepleted") == update.Depleted &&
             update.Protected == ShieldSystem.ShieldSystem.ProtectionAvailable(InstalledShipConfiguration.HasShieldGenerator,
-                ShieldsAvailable && !IsOnStandby, update.Shield, update.Tick, update.ShieldDeadline);
+                PoweredSystemsAvailable && (!InstalledShipConfiguration.HasBattery || update.Energy > 0) &&
+                !ShipEffectState.Disables(AbilitySystem.DisabledCapability.Shields) && !IsOnStandby, update.Shield, update.Tick, update.ShieldDeadline);
     }
 
     internal bool ConfirmResources(ShipResourceUpdate update)
@@ -31,7 +32,7 @@ public sealed partial class ShipRuntime
         if (_disposed || update.Revision <= Revision || update.Tick < AuthoritativeTick ||
             update.ConfigurationRevision < ConfigurationRevision) return false;
         if (!ValidResources(update)) throw new ArgumentException("Invalid resource update.");
-        _shieldSystem.Install(update.Shield, update.ShieldDeadline);
+        _shieldSystem.Install(update.Shield, update.ShieldDeadline, update.ShieldRecoveryRestored);
         _energySystem.Install(update.Energy, _energySystem.BatteryIdentity, update.Depleted);
         _healthSystem.Install(update.Health);
         ConfigurationRevision = update.ConfigurationRevision;

@@ -4,6 +4,7 @@ using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.UiSystem;
@@ -29,7 +30,7 @@ public sealed class PlayerStatsPanelTests
         world.BindLocalPeer(1);
         world.ApproveSpawn(1, new("fighter"));
         var state = world.LocalParticipant!.ControlledShip!.ShipRuntime;
-        state.ApplyTestStats(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 3400, 0, 0, 0)
+        state.ApplyTestStats(new(0, 0, 0, 0, 0, 0, 0, 100, 10, 3400, 1, 0, 0)
             { HealthCapacity = state.Health.Capacity }, 0);
         state.InitializeResources();
         state.SetShieldCurrent(100);
@@ -77,12 +78,22 @@ public sealed class PlayerStatsPanelTests
             }
             Assert.That(progress.GetThemeStylebox("background"), Is.SameAs(background));
             Assert.That(progress.Value, Is.EqualTo(20).Within(.01));
+            Assert.That(shield.GetTooltip(), Does.Contain("Regeneration   20/s").And.Contain("Energy per point   0"));
             state.AdvanceResources(start + SimulationTiming.StepsPerSecond);
             panel._Process(0);
             Assert.That(value.Text, Is.EqualTo("20/100"));
             state.SetShieldCurrent(0);
             panel._Process(0);
             Assert.That(progress.GetThemeStylebox("background"), Is.SameAs(warning));
+            state.ApplyTestStats(state.BaseStats with { EnergyConsumption = 1 }, 0);
+            state.AdvanceResources(state.ShieldDowntimeDeadline);
+            panel._Process(0);
+            Assert.That(value.Text, Is.EqualTo("0/100"));
+            Assert.That(shield.GetTooltip(), Does.Contain("Waiting for an energy surplus"));
+            state.ApplyTestStats(state.BaseStats with { EnergyConsumption = 0 }, 0);
+            state.AdvanceResources(state.AuthoritativeTick + 1);
+            panel._Process(0);
+            Assert.That(shield.GetTooltip(), Does.Contain("Regeneration   10/s").And.Not.Contain("Recovery"));
             panel.Bind(null);
             Assert.That(progress.GetThemeStylebox("background"), Is.SameAs(background));
             Assert.That(value.Text, Is.EqualTo("0/0"));
@@ -97,14 +108,15 @@ public sealed class PlayerStatsPanelTests
     [Test]
     public void HoverDetailsTrackFlightArmorRechargeAndNetEnergy()
     {
-        using var context = new TestWorldContext();
+        using var context = new TestWorldContext(new StartLoadout());
         var world = context.GameWorld;
         world.BindLocalPeer(1);
         world.ApproveSpawn(1, new("fighter"));
         var ship = world.LocalParticipant!.ControlledShip!;
         var state = ship.ShipRuntime;
-        state.ApplyTestStats(new(200, 320, 1, 50, 80, 10, 100, 100, 5000, 3000, 25, 20, 100)
-            { HealthCapacity = ship.Definition.Health, EngineEnergyConsumption = 12 }, 1);
+        state.ApplyTestStats(new(200, 320, 1, 50, 80, 10, 100, 100, 20, 3000, 25, 20, 100)
+            { HealthCapacity = ship.Definition.Health, EngineEnergyConsumption = 12, EnergyPerShieldPoint = 1 },
+            state.InstalledShipConfiguration.BatteryIdentity);
         state.InitializeResources();
         state.SetShieldCurrent(100);
         ship.Velocity = new Vector2(30, 40);
@@ -139,12 +151,19 @@ public sealed class PlayerStatsPanelTests
             Assert.That(speedPopup.Text, Is.EqualTo(speed.GetTooltip()));
             Assert.That(energy.GetTooltip(), Does.Contain("+2/s"));
             Assert.That(balance.GetNode<Label>("Value").Text, Is.EqualTo("+2 /s"));
-            Assert.That(shieldPopup.Text, Does.Contain("20/s").And.Contain("paused during downtime"));
+            Assert.That(shieldPopup.Text, Does.Contain("Regeneration   0/s").And.Contain("paused during downtime"));
 
             state.AdvanceResources(state.ShieldDowntimeDeadline);
+            panel._Process(0);
+            Assert.That(shieldPopup.Text, Does.Contain("Regeneration   40/s").And.Contain("Energy per point   0")
+                .And.Contain("Current energy use   0/s").And.Contain("Recovery"));
+            Assert.That(energy.GetTooltip(), Does.Contain("+2/s"));
             state.SetStationDocking(true, true, null);
             panel._Process(0);
-            Assert.That(shieldPopup.Text, Does.Contain("20/s").And.Not.Contain("paused"));
+            Assert.That(energy.GetTooltip(), Does.Contain("+25/s"));
+            state.SetShieldCurrent(100);
+            panel._Process(0);
+            Assert.That(shieldPopup.Text, Does.Contain("Regeneration   20/s").And.Contain("Current energy use   0/s"));
             Assert.That(energy.GetTooltip(), Does.Contain("+25/s"));
             panel.Bind(null);
             Assert.That(speedPopup.Text, Does.Not.Contain("320"));
@@ -208,7 +227,7 @@ public sealed class PlayerStatsPanelTests
             world.ApproveSpawn(1, new("fighter"));
             var owner = world.Players[1];
             var ship = owner.ControlledShip!;
-            ship.ShipRuntime.ApplyTestStats(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 3000, 0, 0, 0) { HealthCapacity = ship.Definition.Health }, 0);
+            ship.ShipRuntime.ApplyTestStats(new(0, 0, 0, 0, 0, 0, 0, 100, 20, 3000, 0, 0, 0) { HealthCapacity = ship.Definition.Health }, 0);
             ship.ShipRuntime.InitializeResources();
             ship.ShipRuntime.SetShieldCurrent(28);
             if (bindBeforeReady) panel.Bind(network);
@@ -245,12 +264,14 @@ public sealed class PlayerStatsPanelTests
             ship.ShipRuntime.PublishChanges();
             panel._Process(1d / 60);
             Assert.That(value.Text, Is.EqualTo("18/150"));
-            Assert.That(bar.GetTooltip(), Does.Contain("30/s"));
+            Assert.That(bar.GetTooltip(), Does.Contain("20/s"));
             Assert.That(healthValue.Text, Is.EqualTo("82/150"));
             Assert.That(progress.MaxValue, Is.EqualTo(150));
 
             var authoritative = ShipRuntimeFixture.WithShield(100, 40);
-            authoritative.Confirm(20, 125, Array.Empty<BehaviourInstance>(), 0, Array.Empty<string>(), authoritative.ResolvedShipStats with { ShieldCapacity = 160, HealthCapacity = 150 }, 0, false, true, 0, 0, 1, false, 100, authoritative.InstalledShipConfiguration);
+            authoritative.Confirm(20, 125, Array.Empty<BehaviourInstance>(), 0, Array.Empty<string>(),
+                authoritative.ResolvedShipStats with { ShieldCapacity = 160, HealthCapacity = 150, ShieldRegenerationPerSecond = 24 },
+                0, false, true, 0, 0, 1, false, 100, authoritative.InstalledShipConfiguration);
             var entityNames = (SessionEntityRegistry)typeof(NetworkManager).GetField("_entityRegistry", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(network)!;
             entityNames.Register(1, ship.EntityId);
             var stateRow = GameplaySnapshotCodec.Encode(ship.EntityId, authoritative.CaptureForSync());
@@ -267,7 +288,7 @@ public sealed class PlayerStatsPanelTests
             Assert.That(apply.Invoke(network, new object[] { snapshot, false }), Is.True);
             panel._Process(1d / 60);
             Assert.That(value.Text, Is.EqualTo("125/160"));
-            Assert.That(bar.GetTooltip(), Does.Contain("32/s"));
+            Assert.That(bar.GetTooltip(), Does.Contain("24/s"));
             Assert.That(healthValue.Text, Is.EqualTo("100/150"));
             Assert.That(healthProgress.Value, Is.EqualTo(100));
             Assert.That(healthProgress.MaxValue, Is.EqualTo(150));

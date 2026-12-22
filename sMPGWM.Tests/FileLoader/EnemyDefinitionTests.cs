@@ -1,5 +1,6 @@
 using Godot;
 using Newtonsoft.Json.Linq;
+using sMPGWM.Scripts.CombatSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ShipSystem;
@@ -33,10 +34,11 @@ public sealed class EnemyDefinitionTests
             Assert.That(enemy.Stats.RotationSpeed, Is.EqualTo(source.Value<float>("RotationSpeed")));
             Assert.That(enemy.Stats.Acceleration, Is.EqualTo(source.Value<float>("Acceleration")));
             Assert.That(enemy.Stats.ShieldCapacity, Is.EqualTo(source.Value<double>("ShieldCapacity")));
-            Assert.That(enemy.Stats.RechargeTime, Is.EqualTo(source.Value<double>("RechargeTime")));
+            Assert.That(enemy.Stats.ShieldRegenerationPerSecond, Is.EqualTo(source.Value<double>("ShieldRegenerationPerSecond")));
+            Assert.That(enemy.Stats.EnergyPerShieldPoint, Is.EqualTo(source.Value<double>("EnergyPerShieldPoint")));
             Assert.That(enemy.Stats.DownTime, Is.EqualTo(source.Value<double>("DownTime")));
-            Assert.That(enemy.Stats.EnergyProduction, Is.EqualTo(40));
-            Assert.That(enemy.Stats.EnergyConsumption, Is.EqualTo(10));
+            Assert.That(enemy.Stats.EnergyProduction, Is.EqualTo(source.Value<double>("EnergyRegenerationPerSecond")));
+            Assert.That(enemy.Stats.EnergyConsumption, Is.Zero);
             Assert.That(enemy.Stats.EnergyStorage, Is.EqualTo(20));
             Assert.That(enemy.Abilities, Has.Count.EqualTo(((JArray)source["Abilities"]!).Count));
             Assert.That(enemy.Drops, Is.EqualTo(new[] { new EnemyDrop("iron_ore", 1) }));
@@ -105,7 +107,15 @@ public sealed class EnemyDefinitionTests
             (new Vector2(10, 20), new Vector2(10, 26)), (new Vector2(10, 37), new Vector2(10, 43))
         }));
         Assert.That(hull.TurretPoints, Is.EqualTo(new[] { new Vector2(58.5f, 31.5f) - center }));
-        Assert.That(ship.Turrets[0].Id, Is.EqualTo("plasma_turret_mk1"));
+        Assert.That(ship.Turrets, Has.Count.EqualTo(1));
+        var turret = ship.Turrets[0];
+        Assert.That(turret.TurretPresentation.Id, Is.EqualTo("gun_tower"));
+        Assert.That(turret.Presentation.Id, Is.EqualTo("plasma_standard"));
+        Assert.That(turret.DamageSource, Is.EqualTo("plasma"));
+        Assert.That(turret.DamageRequest, Is.EqualTo(new DamageRequest(15, 1.25, .75, 0)));
+        Assert.That(turret.AttackSpeed, Is.EqualTo(4));
+        Assert.That(turret.Range, Is.EqualTo(800));
+        Assert.That(turret.EnergyPerShot, Is.EqualTo(5));
         Assert.That(hull.WeaponFixturePoints, Is.EqualTo(new[] { new Vector2(90, 19) - center, new Vector2(90, 44) - center }));
         Assert.That(ship.Enemy!.Weapon.Projectile!.Id, Is.EqualTo("heavy_canon_standard"));
         Assert.That(ship.Enemy.Weapon.AffectedTargets, Is.EqualTo(TargetCategories.None));
@@ -125,8 +135,16 @@ public sealed class EnemyDefinitionTests
             (new Vector2(0, 54), new Vector2(0, 60))
         }));
         Assert.That(hull.TurretPoints, Is.EqualTo(new[] { new Vector2(46, 37) - center, new Vector2(46, 58) - center }));
-        Assert.That(ship.Turrets[0].Id, Is.EqualTo("laser_turret_mk1"));
-        Assert.That(ship.Turrets[1].Id, Is.EqualTo("laser_turret_mk1"));
+        Assert.That(ship.Turrets, Has.Count.EqualTo(2));
+        Assert.That(ship.Turrets[0], Is.EqualTo(ship.Turrets[1]));
+        var turret = ship.Turrets[0];
+        Assert.That(turret.TurretPresentation.Id, Is.EqualTo("gun_tower"));
+        Assert.That(turret.Presentation.Id, Is.EqualTo("laser_standard"));
+        Assert.That(turret.DamageSource, Is.EqualTo("laser"));
+        Assert.That(turret.DamageRequest, Is.EqualTo(DamageRequest.Neutral(6)));
+        Assert.That(turret.AttackSpeed, Is.EqualTo(5));
+        Assert.That(turret.Range, Is.EqualTo(1200));
+        Assert.That(turret.EnergyPerShot, Is.EqualTo(2));
         Assert.That(hull.WeaponFixturePoints, Is.EqualTo(new[] { new Vector2(88, 33) - center, new Vector2(88, 62) - center }));
         Assert.That(ship.Enemy!.Weapon.Projectile!.Id, Is.EqualTo("standard_rocket"));
         Assert.That(ship.Enemy.Weapon.AffectedTargets, Is.EqualTo(TargetCategories.Enemy));
@@ -202,7 +220,7 @@ public sealed class EnemyDefinitionTests
     {
         var data = Edit(row =>
         {
-            row["ShieldCapacity"] = row["RechargeTime"] = row["DownTime"] = 0;
+            row["ShieldCapacity"] = row["ShieldRegenerationPerSecond"] = row["EnergyPerShieldPoint"] = row["DownTime"] = 0;
             row["Mass"] = 85.5;
             row["PresentationId"] = "fighter";
             row["Abilities"] = ShieldBoost();
@@ -242,10 +260,27 @@ public sealed class EnemyDefinitionTests
     public void EnemyCombatLimitsAreEnforcedDuringLoading()
     {
         Reject(row => row["Drops"]![0]!["Quantity"] = int.MaxValue, "excessive loot");
-        Reject(row => row["RechargeTime"] = 0, "shield recharge");
+        Reject(row => row["ShieldRegenerationPerSecond"] = 0, "shield regeneration");
+        Reject(row => row["EnergyPerShieldPoint"] = -1, "negative shield cost");
+        Reject(row => row["EnergyRegenerationPerSecond"] = -1, "negative energy regeneration");
         Reject(row => row["Weapon"]!["DeliveryType"] = "Projectile", "missing projectile");
         Reject(row => row["Weapon"]!["ProjectileId"] = "standard_rocket", "hitscan with projectile");
         Reject(row => row["Weapon"]!["AttackSpeed"] = 61, "faster than simulation");
+    }
+
+    [TestCase("RechargeTime")]
+    [TestCase("EnergyProduction")]
+    [TestCase("EnergyConsumption")]
+    public void EnemyStatsRejectObsoleteFields(string field) => Reject(row => row[field] = 0, field);
+
+    [Test]
+    public void UnshieldedEnemiesCannotHaveRegenerationCosts()
+    {
+        Reject(row =>
+        {
+            row["ShieldCapacity"] = row["ShieldRegenerationPerSecond"] = row["DownTime"] = 0;
+            row["EnergyPerShieldPoint"] = 1;
+        }, "energy cost without shields");
     }
 
     [TestCase("unknown", false, "ProjectileId")]

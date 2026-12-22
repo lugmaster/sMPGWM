@@ -1,4 +1,4 @@
-Version: "5.10"
+Version: "5.18"
 SchemaVersion: "5.0"
 EquipmentCategoryDefinitions:
 - Id: engine
@@ -25,9 +25,7 @@ EquipmentCategoryDefinitions:
   - tool_energy_consumption_flat
 - Id: battery
   DisplayName: Batteries
-  AdditionalModifierIds:
-  - shield_recharge_time_decreased
-  - shield_recharge_time_flat
+  AdditionalModifierIds: []
 - Id: radar_system
   DisplayName: Radar Systems
   AdditionalModifierIds: []

@@ -28,7 +28,7 @@ public partial class PlayerStatsPanel : PanelContainer
     private LiveTooltip _speedTooltip = null!;
     private LiveTooltip _armorTooltip = null!;
     private (double Current, float Max, float Boost, bool Afterburning) _speed = (double.NaN, 0, 0, false);
-    private (double Rate, string Status) _recharge = (0, "");
+    private (double Rate, double Cost, double Draw, string Status) _recharge = (0, 0, 0, "");
     private double _armor = double.NaN;
     private double _energyRate = double.NaN;
     private double _shieldCurrent = double.NaN;
@@ -111,7 +111,8 @@ public partial class PlayerStatsPanel : PanelContainer
             _armorLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{HealthSystem.HealthSystem.ArmorReductionPercent(_armor):0.#}%");
             _armorTooltip.Invalidate();
         }
-        var net = state is { IsAlive: true } ? stats.EnergyProduction - (state.StationDocked ? 0 : state.EnergyConsumption) : 0;
+        var net = state is { IsAlive: true }
+            ? stats.EnergyProduction - (state.StationDocked ? 0 : state.EnergyConsumption) - _recharge.Draw : 0;
         var rate = Math.Round(net, 1);
         if (_energyRate != rate)
         {
@@ -166,21 +167,30 @@ public partial class PlayerStatsPanel : PanelContainer
     private void UpdateRecharge(ShipRuntime? state, long tick)
     {
         var rate = 0d;
+        var cost = 0d;
+        var draw = 0d;
         var status = "No shield generator installed.";
         if (state is { InstalledShipConfiguration.HasShieldGenerator: true })
         {
-            rate = ShieldSystem.ShieldSystem.RechargePerStep(state.ResolvedShipStats) * SimulationTiming.StepsPerSecond;
+            rate = state.ShieldRegenerationPerSecond;
+            cost = state.ShieldEnergyPerPoint;
+            draw = state.ShieldRechargeEnergyPerSecond;
             status = state.IsCloaked ? "Recharge paused while cloaked." :
                 tick < state.ShieldDowntimeDeadline ? "Recharge paused during downtime." :
-                !state.ShieldsAvailable ? "Recharge unavailable." : "Recharge pauses during downtime.";
+                state.ShieldWaitingForSurplus ? "Waiting for an energy surplus.\nNormal regeneration will resume." :
+                !state.ShieldsAvailable ? "Recharge unavailable." :
+                rate > state.ResolvedShipStats.ShieldRegenerationPerSecond
+                    ? "Recovery   ×2 regeneration at no extra cost\nRestores one full shield capacity in total,\neven if you take more damage."
+                    : "Recharge pauses during downtime.";
         }
-        if (_recharge == (rate, status)) return;
-        _recharge = (rate, status);
+        if (_recharge == (rate, cost, draw, status)) return;
+        _recharge = (rate, cost, draw, status);
         _shield.LiveTooltip!.Invalidate();
     }
 
     private string ShieldTooltip() =>
-        $"Shield\nRecharge   {FormatStat(_recharge.Rate)}/s\n{_recharge.Status}";
+        $"Shield\nRegeneration   {FormatStat(_recharge.Rate)}/s\nEnergy per point   {FormatStat(_recharge.Cost)}\n" +
+        $"Current energy use   {FormatStat(_recharge.Draw)}/s\n{_recharge.Status}";
 
     private string ArmorTooltip() =>
         $"Armor rating   {FormatStat(_armor)}\nHull damage reduction   {_armorLabel.Text}\n" +

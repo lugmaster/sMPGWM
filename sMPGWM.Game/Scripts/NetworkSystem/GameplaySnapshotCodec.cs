@@ -11,8 +11,8 @@ namespace sMPGWM.Scripts.NetworkSystem;
 
 internal static class GameplaySnapshotCodec
 {
-    internal const int FieldCount = 22;
-    internal const int StatCount = 15;
+    internal const int FieldCount = 23;
+    internal const int StatCount = 16;
     internal const int BehaviourFields = 12;
     internal const int CasterField = 10;
     internal const int CooldownFields = 3;
@@ -25,9 +25,10 @@ internal static class GameplaySnapshotCodec
     {
         values[0] = s.Speed; values[1] = s.AfterBurnerSpeed; values[2] = s.RotationSpeed;
         values[3] = s.Acceleration; values[4] = s.AfterBurnerAcceleration; values[5] = s.Mass;
-        values[6] = s.Armor; values[7] = s.ShieldCapacity; values[8] = s.RechargeTime;
+        values[6] = s.Armor; values[7] = s.ShieldCapacity; values[8] = s.ShieldRegenerationPerSecond;
         values[9] = s.DownTime; values[10] = s.EnergyProduction; values[11] = s.EnergyConsumption;
         values[12] = s.EnergyStorage; values[13] = s.EngineEnergyConsumption; values[14] = s.HealthCapacity;
+        values[15] = s.EnergyPerShieldPoint;
     }
 
     internal static int SystemFlags(InstalledShipConfiguration s) =>
@@ -91,7 +92,7 @@ internal static class GameplaySnapshotCodec
             state.FactionId, conditions, values, systems, state.EnergyCurrent, state.ConfigurationRevision,
             state.AuthoritativeTick, state.ShieldDowntimeDeadline, ResourceFlags(state), (int)state.AttackPermissions, state.WeaponReactivationTick,
             checked((long)state.InstalledShipConfiguration.BatteryIdentity), state.HealthCurrent, cooldowns, state.ToolEnergyConsumption,
-            hightech, state.LastHitRevision, contactValue };
+            hightech, state.LastHitRevision, contactValue, state.ShieldRecoveryRestored ?? -1d };
     }
 
     // Zero for idle rows, otherwise [contact revision, local x, local y].
@@ -215,7 +216,8 @@ internal static class GameplaySnapshotCodec
             row[9].VariantType != Variant.Type.Int || row[10].VariantType != Variant.Type.Int ||
             row[11].VariantType != Variant.Type.Int || row[15].VariantType != Variant.Type.Int ||
             row[16].VariantType != Variant.Type.Float || row[17].VariantType != Variant.Type.Array ||
-            row[18].VariantType != Variant.Type.Float || row[20].VariantType != Variant.Type.Int) return false;
+            row[18].VariantType != Variant.Type.Float || row[20].VariantType != Variant.Type.Int ||
+            row[22].VariantType != Variant.Type.Float) return false;
         var entity = entityValue.AsString();
         var revision = row[1].AsInt64();
         var current = row[2].AsDouble();
@@ -228,7 +230,7 @@ internal static class GameplaySnapshotCodec
         var stats = new ResolvedShipStats((float)statsValues[0], (float)statsValues[1], (float)statsValues[2],
             (float)statsValues[3], (float)statsValues[4], statsValues[5], statsValues[6], statsValues[7],
             statsValues[8], statsValues[9], statsValues[10], statsValues[11], statsValues[12])
-            { EngineEnergyConsumption = statsValues[13], HealthCapacity = statsValues[14] };
+            { EngineEnergyConsumption = statsValues[13], HealthCapacity = statsValues[14], EnergyPerShieldPoint = statsValues[15] };
         var energy = row[8].AsDouble();
         var configurationRevision = row[9].AsInt64();
         var tick = row[10].AsInt64();
@@ -302,6 +304,8 @@ internal static class GameplaySnapshotCodec
         decoded.Entity = entity; decoded.Revision = revision; decoded.Current = current;
         decoded.FactionId = (int)faction; decoded.ResolvedShipStats = stats; decoded.EnergyCurrent = energy;
         decoded.EnergyDepleted = depleted; decoded.ShieldProtectionAvailable = protection;
+        var restored = row[22].AsDouble();
+        decoded.ShieldRecoveryRestored = restored == -1 ? null : restored;
         decoded.ShieldDowntimeDeadline = shieldDeadline; decoded.AuthoritativeTick = tick;
         decoded.ConfigurationRevision = configurationRevision; decoded.AfterburnerActive = afterburnerActive;
         decoded.InstalledShipConfiguration = configuration; decoded.HealthCurrent = healthCurrent;

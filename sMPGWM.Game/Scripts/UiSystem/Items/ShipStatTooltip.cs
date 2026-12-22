@@ -58,6 +58,16 @@ internal static class ShipStatTooltip
             }
             if (row.Stat == ShipStat.Mass)
                 text.Append("\n\n").Append(MassClassDetails(data, (float)runtime.ResolvedShipStats.Mass));
+            if (row.Stat == ShipStat.ShieldRegenerationPerSecond)
+            {
+                if (runtime.AuthoritativeTick >= runtime.ShieldDowntimeDeadline && runtime.ShieldWaitingForSurplus)
+                    text.Append("\n\nWaiting for an energy surplus. Normal regeneration will resume.");
+                else if (runtime.ShieldRegenerationPerSecond == 0) text.Append("\n\nRegeneration paused");
+                else if (runtime.ShieldRegenerationPerSecond > runtime.ResolvedShipStats.ShieldRegenerationPerSecond)
+                    text.Append("\n\nRecovery after downtime   ×2 at no extra energy cost");
+            }
+            if (row.Stat == ShipStat.EnergyPerShieldPoint)
+                text.Append("\n\nApplies only to normal regeneration. Double-speed recovery is free.");
             if (row.Stat is ShipStat.Acceleration or ShipStat.RotationSpeed)
             {
                 var massClass = data.MassClasses.Resolve((float)runtime.ResolvedShipStats.Mass);
@@ -121,7 +131,8 @@ internal static class ShipStatTooltip
             ShipStat.RotationSpeed => values.RotationSpeed,
             ShipStat.Armor => values.Armor,
             ShipStat.ShieldCapacity => values.ShieldCapacity,
-            ShipStat.RechargeTime => values.RechargeTime,
+            ShipStat.ShieldRegenerationPerSecond => values.ShieldRegenerationPerSecond,
+            ShipStat.EnergyPerShieldPoint => values.EnergyPerShieldPoint,
             ShipStat.DownTime => values.DownTime,
             ShipStat.EnergyProduction => values.EnergyProduction,
             ShipStat.EnergyStorage => values.EnergyStorage,
@@ -132,7 +143,7 @@ internal static class ShipStatTooltip
     private static Color ChangeColor(string id, double value)
     {
         var lowerIsBetter = id is "mass" or "energy_consumption" or "energy_per_shot" or "tool_energy_consumption"
-            or "shield_recharge_time" or "shield_down_time" or "reload_duration";
+            or "energy_per_shield_point" or "shield_down_time" or "reload_duration";
         return (value < 0) == lowerIsBetter ? new Color(0.52f, 0.94f, 0.66f) : new Color(1f, 0.58f, 0.52f);
     }
 
@@ -210,11 +221,14 @@ internal static class ShipStatTooltip
         var stats = runtime.ResolvedShipStats;
         var idle = stats.EnergyConsumption;
         var boost = stats.GetEnergyConsumption(true);
+        var shieldDraw = runtime.ShieldRechargeEnergyPerSecond;
         var accent = new Color(0.67f, 0.88f, 1);
         text.Append("   ").Append(current);
         if (runtime.StationDocked) text.Append(" (docked)");
-        else if (!runtime.AfterburnerActive && runtime.ToolEnergyConsumption == 0 && !runtime.IsCloaked && !runtime.IsBlocking && firingDemand == 0) text.Append(" (idle)");
+        else if (!runtime.AfterburnerActive && runtime.ToolEnergyConsumption == 0 && !runtime.IsCloaked &&
+            !runtime.IsBlocking && firingDemand == 0 && shieldDraw == 0) text.Append(" (idle)");
         highlights?.Add(new(0, text.Length, accent));
+        if (shieldDraw > 0) text.Append("\n  Shield regeneration   ").Append(FormatStat(shieldDraw, true)).Append("/s");
         if (!runtime.StationDocked)
         {
             if (runtime.AfterburnerActive) text.Append("\n  Afterburner   ").Append(FormatStat(boost - idle, true)).Append("/s");

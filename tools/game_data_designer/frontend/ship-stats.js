@@ -197,8 +197,8 @@ export function previewShip(catalogue, shipKey, loadoutKey) {
     }
     const available = !!entries.length || field === 'Mass' || field === 'Range' || key === 'EnergyConsumption' || key === 'HealthCapacity';
     total = available ? Math.max(0, total) : 0;
-    if (available && key === 'RechargeTime' && total <= 0)
-      throw new Error('An installed shield generator needs a resolved recharge time above zero.');
+    if (available && key === 'ShieldRegenerationPerSecond' && total <= 0)
+      throw new Error('An installed shield generator needs a resolved regeneration rate above zero.');
     if (movement) total = Math.fround(total);
     if (!Number.isFinite(total)) throw new Error(`${name} exceeds the game’s numeric range.`);
     if (key) stats[key] = total;
@@ -218,7 +218,8 @@ export function previewShip(catalogue, shipKey, loadoutKey) {
   row('Health capacity', '', ship.Health, [], null, 'HealthCapacity');
   component('hull', 'Armor', 'Armor');
   component('shield_generator', 'ShieldCapacity', 'Shield capacity');
-  component('shield_generator', 'RechargeTime', 'Shield recharge', ' ms');
+  component('shield_generator', 'ShieldRegenerationPerSecond', 'Normal shield regeneration', '/s');
+  component('shield_generator', 'EnergyPerShieldPoint', 'Energy per shield point (normal)');
   component('shield_generator', 'DownTime', 'Shield downtime', ' ms');
   component('engine', 'Speed', 'Speed');
   component('engine', 'AfterBurnerSpeed', 'Afterburner speed');
@@ -246,10 +247,19 @@ export function previewShip(catalogue, shipKey, loadoutKey) {
     entry.share = stats.Mass ? item.Mass / stats.Mass : 0;
   }
   const boost = stats.EngineEnergyConsumption * 0.25;
-  const scenarios = [
+  const projections = [
     ['Idle', 0], ['Afterburner', boost], ['Firing', firing], ['Firing + afterburner', firing + boost],
     ['Active tools', tools], ['Tools + afterburner', tools + boost], ['Weapons + tools', firing + tools],
-  ].map(([label, extra]) => {
+  ];
+  const shieldDraw = stats.ShieldRegenerationPerSecond * stats.EnergyPerShieldPoint;
+  if (!Number.isFinite(2 * stats.ShieldRegenerationPerSecond)) throw new Error('Shield recovery rate exceeds the game’s numeric range.');
+  if (!Number.isFinite(shieldDraw)) throw new Error('Shield energy demand exceeds the game’s numeric range.');
+  if (stats.ShieldCapacity > 0) {
+    bySlot.get('shield_generator').active = shieldDraw;
+    projections.push(['Shield regeneration', shieldDraw], ['Shield recovery (2× rate, free)', 0]);
+    if (firing > 0) projections.push(['Firing + shield regeneration', firing + shieldDraw], ['Firing + free shield recovery', firing]);
+  }
+  const scenarios = projections.map(([label, extra]) => {
     const demand = stats.EnergyConsumption + extra;
     const balance = stats.EnergyProduction - demand;
     const duration = balance && stats.EnergyStorage ? stats.EnergyStorage / Math.abs(balance) : null;

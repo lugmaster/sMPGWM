@@ -103,6 +103,41 @@ public sealed class ShipStatOverviewTests
     }
 
     [Test]
+    public void ShieldRatesAndEnergyDrawRefreshAcrossDamageDowntimeAndRecovery()
+    {
+        var ship = Data.Ships.GetById("fighter");
+        var slots = new ItemEntity?[EquipmentSlotDefinition.Defaults.Count];
+        slots[Slot("shield_generator")] = new(ItemEntityId.Create(), Data.Items.GetById("shield_blocker"), 1);
+        slots[Slot("reactor")] = new(ItemEntityId.Create(), Data.Items.GetById("neutron_reactor"), 1);
+        var snapshot = new EquipmentSnapshot(1, slots);
+        using var runtime = CreateRuntime(ship, snapshot);
+        var view = new ShipStatOverview();
+        view.Refresh(ship, runtime, snapshot, default);
+        var regen = Find(view, "shield_regeneration_per_second");
+        var consumption = Find(view, "energy_consumption");
+        var passive = runtime.EnergyConsumption;
+        Assert.That(view.Rows[regen].Value, Is.EqualTo("5/s"));
+        Assert.That(view.Rows[Find(view, "energy_per_shield_point")].Value, Is.EqualTo("1"));
+        Assert.That(view.Rows[consumption].Value, Is.EqualTo($"{passive}/s"));
+
+        runtime.SetShieldCurrent(50);
+        Assert.That(view.Refresh(ship, runtime, snapshot, default), Is.True);
+        Assert.That(view.Rows[consumption].Value, Is.EqualTo($"{passive + 5}/s"));
+        Assert.That(view.Tooltip(consumption), Does.Contain("Shield regeneration   +5/s").And.Not.Contain("(idle)"));
+        runtime.SetShieldCurrent(0);
+        Assert.That(view.Refresh(ship, runtime, snapshot, default), Is.True);
+        Assert.That(view.Rows[regen].Value, Is.EqualTo("0/s"));
+        Assert.That(view.Rows[consumption].Value, Is.EqualTo($"{passive}/s"));
+        runtime.AdvanceResources(runtime.ShieldDowntimeDeadline);
+        Assert.That(view.Refresh(ship, runtime, snapshot, default), Is.True);
+        Assert.That(view.Rows[regen].Value, Is.EqualTo("10/s"));
+        Assert.That(view.Tooltip(regen), Does.Contain("Recovery after downtime").And.Contain("×2"));
+        Assert.That(view.Rows[consumption].Value, Is.EqualTo($"{passive}/s"));
+        Assert.That(view.Rows[Find(view, "energy_per_shield_point")].Value, Is.EqualTo("0"));
+        Assert.That(view.Refresh(ship, runtime, snapshot, default), Is.False);
+    }
+
+    [Test]
     public void MassBreakdownIncludesRuntimesInstalledInAnAmplifier()
     {
         var ship = Data.Ships.GetById("fighter");

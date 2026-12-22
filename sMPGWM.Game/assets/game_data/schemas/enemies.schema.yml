@@ -29,12 +29,12 @@ properties:
       - RotationSpeed
       - Acceleration
       - ShieldCapacity
-      - RechargeTime
+      - ShieldRegenerationPerSecond
+      - EnergyPerShieldPoint
       - DownTime
       - Weapon
       - Drops
-      - EnergyProduction
-      - EnergyConsumption
+      - EnergyRegenerationPerSecond
       - EnergyStorage
       - Mechanical
       - Abilities
@@ -44,15 +44,15 @@ properties:
             const: 0
       then:
         properties:
-          RechargeTime:
-            not:
-              exclusiveMinimum: 0
+          ShieldRegenerationPerSecond:
+            const: 0
+          EnergyPerShieldPoint:
+            const: 0
           DownTime:
-            not:
-              exclusiveMinimum: 0
+            const: 0
       else:
         properties:
-          RechargeTime:
+          ShieldRegenerationPerSecond:
             exclusiveMinimum: 0
       properties:
         Name:
@@ -82,11 +82,29 @@ properties:
         Description:
           type: string
           pattern: \S
-        TurretIds:
-          description: Optional fixed weapons in TurretPoints order.
+        Turrets:
+          description: Automatic hitscan weapons in TurretPoints order. Omit to leave all mounts unarmed.
           type: array
           maxItems: 16
-          items: {type: string, pattern: '\S'}
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - TurretPresentationId
+            - PresentationId
+            - DamageSource
+            - Damage
+            - AttackSpeed
+            - Range
+            - EnergyPerShot
+            properties:
+              TurretPresentationId: {type: string, pattern: '\S'}
+              PresentationId: {type: string, pattern: '\S'}
+              DamageSource: {type: string, pattern: '\S'}
+              Damage: {type: number, minimum: 0, maximum: 1.7976931348623157e+308}
+              AttackSpeed: {type: number, exclusiveMinimum: 0, maximum: 60}
+              Range: {type: number, exclusiveMinimum: 0, maximum: 3.4028234663852886e+38}
+              EnergyPerShot: {type: number, minimum: 0, maximum: 1.7976931348623157e+308}
         PresentationId:
           type: string
           pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
@@ -98,7 +116,7 @@ properties:
           type: number
           minimum: 0
         Mass:
-          description: Ship mass before adding mounted turrets. Total mass affects turning, acceleration and braking.
+          description: Total ship mass including fixed turrets. Mass affects turning, acceleration and braking.
           type: number
           minimum: 0
           maximum: 1.7014117331926443e+38
@@ -122,11 +140,16 @@ properties:
         ShieldCapacity:
           type: number
           minimum: 0
-        RechargeTime:
-          title: RechargeTime (ms)
-          description: Milliseconds to restore the full shield.
+        ShieldRegenerationPerSecond:
+          description: Shield points restored per second outside downtime.
           type: number
           minimum: 0
+          maximum: 1.7976931348623157e+308
+        EnergyPerShieldPoint:
+          description: Energy spent per shield point regenerated.
+          type: number
+          minimum: 0
+          maximum: 1.7976931348623157e+308
         DownTime:
           title: DownTime (ms)
           description: Milliseconds before a depleted shield starts recharging.
@@ -260,11 +283,8 @@ properties:
                 type: integer
                 minimum: 1
                 maximum: 2147483647
-        EnergyProduction:
-          type: number
-          minimum: 0
-          maximum: 1.7976931348623157e+308
-        EnergyConsumption:
+        EnergyRegenerationPerSecond:
+          description: Net energy gained each second before firing, shield regeneration and abilities.
           type: number
           minimum: 0
           maximum: 1.7976931348623157e+308

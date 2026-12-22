@@ -1,4 +1,4 @@
-Version: "5.10"
+Version: "5.18"
 SchemaVersion: "5.0"
 StardustDefinitions:
 - Id: red_stardust
@@ -42,6 +42,7 @@ StardustDefinitions:
   Mass: 10
   OfferedModifierIds:
   - energy_consumption_decreased
+  - energy_per_shield_point_decreased
   - energy_per_shot_decreased
   - energy_production_increased
   - mining_efficiency_increased
@@ -62,4 +63,4 @@ StardustDefinitions:
   - health_increased
   - shield_down_time_decreased
   - shield_increased
-  - shield_recharge_time_decreased
+  - shield_regeneration_per_second_increased

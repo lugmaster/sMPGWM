@@ -1,39 +1,44 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.UtilitySystem;
 using sMPGWM.Scripts.WorldSystem;
 
 namespace sMPGWM.Scripts.WeaponSystem;
 
 internal sealed class MountedTurrets
 {
-    private readonly ItemEntity[] _items;
+    internal readonly record struct State(ulong Id, TurretDefinition Definition, WeaponRuntimeState Weapon);
+
     private readonly ShipWeaponController.Binding[] _bindings;
     private long _modifierRevision = -1;
     internal IReadOnlyList<Vector2> Points { get; }
-    internal IReadOnlyList<WeaponItemDefinition> Weapons { get; }
+    internal IReadOnlyList<TurretDefinition> Weapons { get; }
 
-    internal MountedTurrets(IReadOnlyList<WeaponItemDefinition> weapons, IReadOnlyList<Vector2> points)
+    internal MountedTurrets(IReadOnlyList<TurretDefinition> weapons, IReadOnlyList<Vector2> points)
     {
         Weapons = weapons;
         Points = points;
-        _items = new ItemEntity[weapons.Count];
         _bindings = new ShipWeaponController.Binding[weapons.Count];
-        for (var i = 0; i < _items.Length; i++)
-            _items[i] = new ItemEntity(ItemEntityId.Create(), weapons[i], 1);
+        for (var i = 0; i < _bindings.Length; i++)
+        {
+            var turret = weapons[i];
+            _bindings[i] = new(RuntimeIds.Next(), new WeaponRuntimeState(0, 0), default, turret.Range,
+                turret.SpreadDegrees, turret.EnergyPerShot, turret.Presentation.Index, 0,
+                TargetCategories.Enemy, TargetCategories.None);
+        }
     }
 
     internal ReadOnlySpan<ShipWeaponController.Binding> Bind(ShipRuntime? ship)
     {
         var revision = ship?.WeaponModifierRevision ?? 0;
         if (revision == _modifierRevision) return _bindings;
-        for (var i = 0; i < _items.Length; i++)
+        for (var i = 0; i < _bindings.Length; i++)
         {
             var weapon = Weapons[i];
             var values = ship?.ResolveWeaponValues(weapon) ?? WeaponValueResolver.Resolve(weapon);
-            _bindings[i] = new(_items[i], weapon, values, _items[i].WeaponExecutionPlan!, 0);
+            _bindings[i] = _bindings[i] with { Values = values };
         }
         _modifierRevision = revision;
         return _bindings;
@@ -41,24 +46,27 @@ internal sealed class MountedTurrets
 
     internal void ResetCooldowns()
     {
-        foreach (var item in _items) item.WeaponRuntimeState!.ReloadFully(resetCooldown: true);
+        foreach (ref readonly var binding in _bindings.AsSpan()) binding.State.ReloadFully(resetCooldown: true);
     }
 
-    internal ItemEntity[] Capture()
+    internal State[] Capture()
     {
-        var items = new ItemEntity[_items.Length];
-        for (var i = 0; i < items.Length; i++) items[i] = _items[i].Copy();
-        return items;
+        var states = new State[_bindings.Length];
+        for (var i = 0; i < states.Length; i++)
+            states[i] = new(_bindings[i].Id, Weapons[i], _bindings[i].State.Capture());
+        return states;
     }
 
-    internal void Restore(ItemEntity[] items)
+    internal void Restore(State[] states)
     {
-        if (items.Length != _items.Length) throw new ArgumentException("Restored turret count does not match mount count.");
-        for (var i = 0; i < items.Length; i++)
+        if (states.Length != _bindings.Length) throw new ArgumentException("Restored turret count does not match mount count.");
+        for (var i = 0; i < states.Length; i++)
         {
-            if (!ReferenceEquals(items[i].ItemDefinition, Weapons[i]))
+            var state = states[i];
+            if (state.Definition != Weapons[i])
                 throw new ArgumentException("Restored turret does not match the mounted weapon.");
-            _items[i] = items[i].Copy();
+            _bindings[i].State.Restore(state.Weapon);
+            _bindings[i] = _bindings[i] with { Id = state.Id };
         }
         _modifierRevision = -1;
     }

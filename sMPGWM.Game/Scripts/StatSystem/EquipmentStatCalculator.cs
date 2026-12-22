@@ -14,7 +14,7 @@ public static class EquipmentStatCalculator
     private sealed class Values
     {
         internal readonly double Speed, AfterBurnerSpeed, RotationSpeed, Acceleration, AfterBurnerAcceleration;
-        internal readonly double Mass, Armor, ShieldCapacity, RechargeTime, DownTime, EnergyProduction, EnergyConsumption, EnergyStorage;
+        internal readonly double Mass, Armor, ShieldCapacity, ShieldRegenerationPerSecond, EnergyPerShieldPoint, DownTime, EnergyProduction, EnergyConsumption, EnergyStorage;
         internal Values(ItemDefinition item)
         {
             Mass = item.Mass;
@@ -33,7 +33,8 @@ public static class EquipmentStatCalculator
                     break;
                 case ShieldGeneratorItemDefinition shield:
                     ShieldCapacity = shield.ShieldCapacity;
-                    RechargeTime = shield.RechargeTime;
+                    ShieldRegenerationPerSecond = shield.ShieldRegenerationPerSecond;
+                    EnergyPerShieldPoint = shield.EnergyPerShieldPoint;
                     DownTime = shield.DownTime;
                     EnergyConsumption = shield.EnergyConsumption;
                     break;
@@ -118,15 +119,16 @@ public static class EquipmentStatCalculator
             Movement(engine, engine?.AfterBurnerAcceleration ?? 0, modifiers.AfterBurnerAcceleration),
             mass, Resolve(hull, hull?.Armor ?? 0, armorFlat, armorFraction),
             shield?.ShieldCapacity ?? 0,
-            Resolve(shield, shield?.RechargeTime ?? 0, modifiers.RechargeTime),
+            Resolve(shield, shield?.ShieldRegenerationPerSecond ?? 0, modifiers.ShieldRegenerationPerSecond),
             Resolve(shield, shield?.DownTime ?? 0, modifiers.DownTime),
             Resolve(reactor, reactor?.EnergyProduction ?? 0, productionFlat, productionFraction), demand,
             Resolve(battery, battery?.EnergyStorage ?? 0, storageFlat, storageFraction))
         {
+            EnergyPerShieldPoint = Resolve(shield, shield?.EnergyPerShieldPoint ?? 0, modifiers.EnergyPerShieldPoint),
             EngineEnergyConsumption = engineDemand,
             ShieldFlatModifier = shield == null ? 0 : modifiers.ShieldCapacity
         };
-        if (!InstalledShipConfiguration.FromEquipment(equipment).Allows(result)) throw new ArgumentException("Equipment resolves to invalid stats, recharge duration, or overflowing movement values.");
+        if (!InstalledShipConfiguration.FromEquipment(equipment).Allows(result)) throw new ArgumentException("Equipment resolves to invalid stats, shield regeneration, or overflowing movement values.");
         return result;
     }
 
@@ -184,7 +186,8 @@ public static class EquipmentStatCalculator
                 case HullItemDefinition: Add(ShipStat.Armor, value.Armor); break;
                 case ShieldGeneratorItemDefinition:
                     Add(ShipStat.ShieldCapacity, value.ShieldCapacity);
-                    Add(ShipStat.RechargeTime, value.RechargeTime);
+                    Add(ShipStat.ShieldRegenerationPerSecond, value.ShieldRegenerationPerSecond);
+                    Add(ShipStat.EnergyPerShieldPoint, value.EnergyPerShieldPoint);
                     Add(ShipStat.DownTime, value.DownTime);
                     break;
                 case ReactorItemDefinition: Add(ShipStat.EnergyProduction, value.EnergyProduction); break;

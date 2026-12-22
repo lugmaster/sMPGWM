@@ -30,6 +30,22 @@ public sealed class EquipmentUpgradeRulesTests
     }
 
     [Test]
+    public void GeneratorUpgradesCombineFlatAndPercentageRegenerationAndReduceEnergyCost()
+    {
+        var generator = (ShieldGeneratorItemDefinition)_data.Items.GetById("shield_blocker_mk5");
+        var shard = Ingredient("cyan_white_shard", "fractured", "shield_regeneration_per_second_flat");
+        var regen = Ingredient("purple_stardust", "impure", "shield_regeneration_per_second_increased");
+        var efficiency = Ingredient("yellow_stardust", "impure", "energy_per_shield_point_decreased");
+        Assert.That(EquipmentUpgradeRules.TryApply(generator, [shard, regen, efficiency], out var result, _data), Is.True);
+        var upgraded = (ShieldGeneratorItemDefinition)result;
+        Assert.That(upgraded.ShieldRegenerationPerSecond, Is.EqualTo(17.51).Within(1e-10));
+        Assert.That(upgraded.EnergyPerShieldPoint, Is.EqualTo(.97).Within(1e-10));
+        Assert.That(upgraded.ShieldCapacity, Is.EqualTo(generator.ShieldCapacity));
+        Assert.That(EquipmentUpgradeRules.IsCompatible(_data.Items.GetById("lithium_graphite_battery"),
+            _data.Modifiers.GetById("shield_regeneration_per_second_flat"), _data), Is.False);
+    }
+
+    [Test]
     public void LauncherUpgradeChangesEffectiveDamageWithoutChangingSharedProjectile()
     {
         var launcher = (WeaponItemDefinition)_data.Items.GetById("rocket_launcher_mk2");

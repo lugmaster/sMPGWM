@@ -1,4 +1,4 @@
-Version: "5.10"
+Version: "5.18"
 SchemaVersion: "5.0"
 Enemies:
 - Name: alien_fighter
@@ -7,18 +7,18 @@ Enemies:
   retreat_range: 650
   Description: "An agile hostile fighter with a rapid-fire laser."
   PresentationId: alien_fighter
-  Health: 75
+  Health: 65
   Armor: 3
   Mass: 200
   Speed: 450
   RotationSpeed: 32
-  Acceleration: 1.3
-  ShieldCapacity: 50
-  RechargeTime: 3000
-  DownTime: 2000
+  Acceleration: 1.2
+  ShieldCapacity: 60
+  ShieldRegenerationPerSecond: 4
+  EnergyPerShieldPoint: 1
+  DownTime: 3000
   Mechanical: true
-  EnergyProduction: 40
-  EnergyConsumption: 10
+  EnergyRegenerationPerSecond: 40
   EnergyStorage: 20
   Abilities: []
   Weapon:
@@ -28,7 +28,7 @@ Enemies:
     SupplyMode: Energy
     PresentationId: laser_standard
     DamageSource: laser
-    Damage: 1.42
+    Damage: 1.5
     AttackSpeed: 15
     EnergyPerShot: 2
     Range: 600
@@ -49,11 +49,11 @@ Enemies:
   RotationSpeed: 33
   Acceleration: 1.35
   ShieldCapacity: 65
-  RechargeTime: 1950
+  ShieldRegenerationPerSecond: 5
+  EnergyPerShieldPoint: 1
   DownTime: 2000
   Mechanical: true
-  EnergyProduction: 40
-  EnergyConsumption: 10
+  EnergyRegenerationPerSecond: 42
   EnergyStorage: 20
   Abilities: []
   Weapon:
@@ -84,11 +84,11 @@ Enemies:
   RotationSpeed: 34
   Acceleration: 1.4
   ShieldCapacity: 85
-  RechargeTime: 2550
+  ShieldRegenerationPerSecond: 7
+  EnergyPerShieldPoint: 1
   DownTime: 2000
   Mechanical: true
-  EnergyProduction: 40
-  EnergyConsumption: 10
+  EnergyRegenerationPerSecond: 46
   EnergyStorage: 20
   Abilities: []
   Weapon:
@@ -119,11 +119,11 @@ Enemies:
   RotationSpeed: 35
   Acceleration: 1.45
   ShieldCapacity: 110
-  RechargeTime: 3300
+  ShieldRegenerationPerSecond: 9
+  EnergyPerShieldPoint: 1
   DownTime: 2000
   Mechanical: true
-  EnergyProduction: 40
-  EnergyConsumption: 10
+  EnergyRegenerationPerSecond: 50
   EnergyStorage: 20
   Abilities: []
   Weapon:
@@ -154,11 +154,11 @@ Enemies:
   RotationSpeed: 36
   Acceleration: 1.5
   ShieldCapacity: 140
-  RechargeTime: 4200
+  ShieldRegenerationPerSecond: 12
+  EnergyPerShieldPoint: 1
   DownTime: 2000
   Mechanical: true
-  EnergyProduction: 40
-  EnergyConsumption: 10
+  EnergyRegenerationPerSecond: 56
   EnergyStorage: 20
   Abilities: []
   Weapon:
@@ -182,20 +182,26 @@ Enemies:
   retreat_range: 800
   Description: "A patrol frigate with a heavy cannon and an automatic plasma turret."
   PresentationId: alien_frigate
-  TurretIds:
-  - plasma_turret_mk1
+  Turrets:
+  - TurretPresentationId: gun_tower
+    PresentationId: plasma_standard
+    DamageSource: plasma
+    Damage: 15
+    AttackSpeed: 4
+    Range: 800
+    EnergyPerShot: 5
   Health: 155
   Armor: 5
-  Mass: 510
+  Mass: 515
   Speed: 325
   RotationSpeed: 23
   Acceleration: 0.95
   ShieldCapacity: 90
-  RechargeTime: 2700
+  ShieldRegenerationPerSecond: 6
+  EnergyPerShieldPoint: 1
   DownTime: 2500
   Mechanical: true
-  EnergyProduction: 45
-  EnergyConsumption: 10
+  EnergyRegenerationPerSecond: 34
   EnergyStorage: 35
   Abilities: []
   Weapon:
@@ -222,20 +228,26 @@ Enemies:
   retreat_range: 800
   Description: "An armored frigate with a heavy cannon and an automatic plasma turret."
   PresentationId: alien_frigate
-  TurretIds:
-  - plasma_turret_mk1
+  Turrets:
+  - TurretPresentationId: gun_tower
+    PresentationId: plasma_standard
+    DamageSource: plasma
+    Damage: 15
+    AttackSpeed: 4
+    Range: 800
+    EnergyPerShot: 5
   Health: 200
   Armor: 7
-  Mass: 510
+  Mass: 515
   Speed: 340
   RotationSpeed: 24
   Acceleration: 1
   ShieldCapacity: 120
-  RechargeTime: 3600
+  ShieldRegenerationPerSecond: 8
+  EnergyPerShieldPoint: 1
   DownTime: 2500
   Mechanical: true
-  EnergyProduction: 45
-  EnergyConsumption: 10
+  EnergyRegenerationPerSecond: 38
   EnergyStorage: 35
   Abilities: []
   Weapon:
@@ -262,20 +274,26 @@ Enemies:
   retreat_range: 800
   Description: "A veteran frigate with stronger shields and a heavier cannon round."
   PresentationId: alien_frigate
-  TurretIds:
-  - plasma_turret_mk1
+  Turrets:
+  - TurretPresentationId: gun_tower
+    PresentationId: plasma_standard
+    DamageSource: plasma
+    Damage: 15
+    AttackSpeed: 4
+    Range: 800
+    EnergyPerShot: 5
   Health: 255
   Armor: 10
-  Mass: 510
+  Mass: 515
   Speed: 355
   RotationSpeed: 25
   Acceleration: 1.05
   ShieldCapacity: 150
-  RechargeTime: 4500
+  ShieldRegenerationPerSecond: 11
+  EnergyPerShieldPoint: 1
   DownTime: 2500
   Mechanical: true
-  EnergyProduction: 45
-  EnergyConsumption: 10
+  EnergyRegenerationPerSecond: 44
   EnergyStorage: 35
   Abilities: []
   Weapon:
@@ -302,20 +320,26 @@ Enemies:
   retreat_range: 800
   Description: "An elite frigate with reinforced armor and a plasma turret for close defense."
   PresentationId: alien_frigate
-  TurretIds:
-  - plasma_turret_mk1
+  Turrets:
+  - TurretPresentationId: gun_tower
+    PresentationId: plasma_standard
+    DamageSource: plasma
+    Damage: 15
+    AttackSpeed: 4
+    Range: 800
+    EnergyPerShot: 5
   Health: 320
   Armor: 13
-  Mass: 510
+  Mass: 515
   Speed: 370
   RotationSpeed: 26
   Acceleration: 1.1
   ShieldCapacity: 190
-  RechargeTime: 5700
+  ShieldRegenerationPerSecond: 15
+  EnergyPerShieldPoint: 1
   DownTime: 2500
   Mechanical: true
-  EnergyProduction: 45
-  EnergyConsumption: 10
+  EnergyRegenerationPerSecond: 52
   EnergyStorage: 35
   Abilities: []
   Weapon:
@@ -342,20 +366,26 @@ Enemies:
   retreat_range: 800
   Description: "A command frigate with heavy shielding and a powerful main cannon."
   PresentationId: alien_frigate
-  TurretIds:
-  - plasma_turret_mk1
+  Turrets:
+  - TurretPresentationId: gun_tower
+    PresentationId: plasma_standard
+    DamageSource: plasma
+    Damage: 15
+    AttackSpeed: 4
+    Range: 800
+    EnergyPerShot: 5
   Health: 400
   Armor: 16
-  Mass: 510
+  Mass: 515
   Speed: 385
   RotationSpeed: 27
   Acceleration: 1.15
   ShieldCapacity: 240
-  RechargeTime: 7200
+  ShieldRegenerationPerSecond: 20
+  EnergyPerShieldPoint: 1
   DownTime: 2500
   Mechanical: true
-  EnergyProduction: 45
-  EnergyConsumption: 10
+  EnergyRegenerationPerSecond: 62
   EnergyStorage: 35
   Abilities: []
   Weapon:
@@ -382,21 +412,33 @@ Enemies:
   retreat_range: 800
   Description: "A slow destroyer with guided rockets and twin automatic laser turrets."
   PresentationId: alien_destroyer
-  TurretIds:
-  - laser_turret_mk1
-  - laser_turret_mk1
+  Turrets:
+  - TurretPresentationId: gun_tower
+    PresentationId: laser_standard
+    DamageSource: laser
+    Damage: 6
+    AttackSpeed: 5
+    Range: 1200
+    EnergyPerShot: 2
+  - TurretPresentationId: gun_tower
+    PresentationId: laser_standard
+    DamageSource: laser
+    Damage: 6
+    AttackSpeed: 5
+    Range: 1200
+    EnergyPerShot: 2
   Health: 225
   Armor: 8
-  Mass: 650
+  Mass: 656
   Speed: 220
   RotationSpeed: 14
   Acceleration: 0.65
   ShieldCapacity: 135
-  RechargeTime: 4050
+  ShieldRegenerationPerSecond: 8
+  EnergyPerShieldPoint: 1
   DownTime: 3000
   Mechanical: true
-  EnergyProduction: 60
-  EnergyConsumption: 15
+  EnergyRegenerationPerSecond: 38
   EnergyStorage: 50
   Abilities: []
   Weapon:
@@ -425,21 +467,33 @@ Enemies:
   retreat_range: 800
   Description: "An armored destroyer with upgraded rocket warheads and twin laser turrets."
   PresentationId: alien_destroyer
-  TurretIds:
-  - laser_turret_mk1
-  - laser_turret_mk1
+  Turrets:
+  - TurretPresentationId: gun_tower
+    PresentationId: laser_standard
+    DamageSource: laser
+    Damage: 6
+    AttackSpeed: 5
+    Range: 1200
+    EnergyPerShot: 2
+  - TurretPresentationId: gun_tower
+    PresentationId: laser_standard
+    DamageSource: laser
+    Damage: 6
+    AttackSpeed: 5
+    Range: 1200
+    EnergyPerShot: 2
   Health: 285
   Armor: 10
-  Mass: 650
+  Mass: 656
   Speed: 230
   RotationSpeed: 15
   Acceleration: 0.7
   ShieldCapacity: 165
-  RechargeTime: 4950
+  ShieldRegenerationPerSecond: 11
+  EnergyPerShieldPoint: 1
   DownTime: 3000
   Mechanical: true
-  EnergyProduction: 60
-  EnergyConsumption: 15
+  EnergyRegenerationPerSecond: 44
   EnergyStorage: 50
   Abilities: []
   Weapon:
@@ -468,21 +522,33 @@ Enemies:
   retreat_range: 800
   Description: "A slow, heavily shielded destroyer with a guided rocket launcher and twin automatic laser turrets."
   PresentationId: alien_destroyer
-  TurretIds:
-  - laser_turret_mk1
-  - laser_turret_mk1
+  Turrets:
+  - TurretPresentationId: gun_tower
+    PresentationId: laser_standard
+    DamageSource: laser
+    Damage: 6
+    AttackSpeed: 5
+    Range: 1200
+    EnergyPerShot: 2
+  - TurretPresentationId: gun_tower
+    PresentationId: laser_standard
+    DamageSource: laser
+    Damage: 6
+    AttackSpeed: 5
+    Range: 1200
+    EnergyPerShot: 2
   Health: 360
   Armor: 12
-  Mass: 650
+  Mass: 656
   Speed: 240
   RotationSpeed: 16
   Acceleration: 0.75
   ShieldCapacity: 200
-  RechargeTime: 6000
+  ShieldRegenerationPerSecond: 15
+  EnergyPerShieldPoint: 1
   DownTime: 3000
   Mechanical: true
-  EnergyProduction: 60
-  EnergyConsumption: 15
+  EnergyRegenerationPerSecond: 52
   EnergyStorage: 50
   Abilities: []
   Weapon:
@@ -511,21 +577,33 @@ Enemies:
   retreat_range: 800
   Description: "An elite destroyer with reinforced armor and high-yield guided rockets."
   PresentationId: alien_destroyer
-  TurretIds:
-  - laser_turret_mk1
-  - laser_turret_mk1
+  Turrets:
+  - TurretPresentationId: gun_tower
+    PresentationId: laser_standard
+    DamageSource: laser
+    Damage: 6
+    AttackSpeed: 5
+    Range: 1200
+    EnergyPerShot: 2
+  - TurretPresentationId: gun_tower
+    PresentationId: laser_standard
+    DamageSource: laser
+    Damage: 6
+    AttackSpeed: 5
+    Range: 1200
+    EnergyPerShot: 2
   Health: 450
   Armor: 15
-  Mass: 650
+  Mass: 656
   Speed: 250
   RotationSpeed: 17
   Acceleration: 0.8
   ShieldCapacity: 250
-  RechargeTime: 7500
+  ShieldRegenerationPerSecond: 20
+  EnergyPerShieldPoint: 1
   DownTime: 3000
   Mechanical: true
-  EnergyProduction: 60
-  EnergyConsumption: 15
+  EnergyRegenerationPerSecond: 62
   EnergyStorage: 50
   Abilities: []
   Weapon:
@@ -554,21 +632,33 @@ Enemies:
   retreat_range: 800
   Description: "A command destroyer with thick armor, heavy shields and devastating guided rockets."
   PresentationId: alien_destroyer
-  TurretIds:
-  - laser_turret_mk1
-  - laser_turret_mk1
+  Turrets:
+  - TurretPresentationId: gun_tower
+    PresentationId: laser_standard
+    DamageSource: laser
+    Damage: 6
+    AttackSpeed: 5
+    Range: 1200
+    EnergyPerShot: 2
+  - TurretPresentationId: gun_tower
+    PresentationId: laser_standard
+    DamageSource: laser
+    Damage: 6
+    AttackSpeed: 5
+    Range: 1200
+    EnergyPerShot: 2
   Health: 560
   Armor: 19
-  Mass: 650
+  Mass: 656
   Speed: 260
   RotationSpeed: 18
   Acceleration: 0.85
   ShieldCapacity: 310
-  RechargeTime: 9300
+  ShieldRegenerationPerSecond: 26
+  EnergyPerShieldPoint: 1
   DownTime: 3000
   Mechanical: true
-  EnergyProduction: 60
-  EnergyConsumption: 15
+  EnergyRegenerationPerSecond: 74
   EnergyStorage: 50
   Abilities: []
   Weapon:

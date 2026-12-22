@@ -289,14 +289,17 @@ def _equipment_rules(documents, entities, items):
         if kind not in ('stations', 'ships', 'enemies'):
             continue
         owner = value_at(documents[entity.document], entity.pointer)
-        turrets = owner.get('TurretIds', [])
+        field = 'Turrets' if kind == 'enemies' else 'TurretIds'
+        turrets = owner.get(field, [])
         if not turrets:
             continue
         profiles = 'space_station_presentations' if kind == 'stations' else 'ship_presentations'
         profile = entities[profiles, owner['PresentationId']]
         points = value_at(documents[profile.document], profile.pointer).get('TurretPoints', [])
         if len(turrets) != len(points):
-            errors.append(f'{entity.document}: {key}: TurretIds must assign one turret per TurretPoint')
+            errors.append(f'{entity.document}: {key}: {field} must assign one turret per TurretPoint')
+        if kind == 'enemies':
+            continue
         for turret in turrets:
             if items[turret]['CategoryId'] != 'turret':
                 errors.append(f'{entity.document}: {key}: {turret} is not a turret')

@@ -63,7 +63,8 @@ public sealed class ShipStatsPanelTests
             Assert.That(shipStats.GetChild(6).GetNode<Label>("Content/Value").Text, Is.EqualTo("Heavy"));
             Assert.That(shipStats.GetChild<ShipStatEntry>(6).GetTooltip(), Does.Contain("Very Heavy starts at 580"));
             Assert.That(shipStats.GetChild(8).GetNode<Label>("Content/Value").Text, Is.EqualTo("35"));
-            var defense = CheckSection(1, "Defense", "armor", "shield", "shield_recharge_time", "shield_down_time");
+            var defense = CheckSection(1, "Defense", "armor", "shield", "shield_regeneration_per_second",
+                "energy_per_shield_point", "shield_down_time");
             var energy = CheckSection(2, "Energy", "energy_storage", "energy_production", "energy_consumption");
             var consumption = energy.GetChild<ShipStatEntry>(2).GetTooltip();
             Assert.That(consumption, Does.Contain("Idle").And.Contain("Afterburner").And.Contain("Both groups"));

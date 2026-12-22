@@ -27,8 +27,14 @@ public sealed class EnergySystem
 
     internal void RefreshPower(double production, double demand) => Depleted = IsDepleted(Current, production, demand);
 
-    internal void Advance(double capacity, double production, double demand, SimulationStep step) =>
-        Advance(capacity, production, demand, step.DeltaSeconds);
+    // Spend this step's production before clamping to storage so a full battery can fund recharge.
+    internal double Advance(double capacity, double production, double demand, SimulationStep step, double requested = 0)
+    {
+        var available = Math.Max(0, Current + (production - demand) * step.DeltaSeconds);
+        var paid = Math.Min(requested, available);
+        Current = Math.Min(capacity, available - paid);
+        return paid;
+    }
 
     internal void Advance(double capacity, double production, double demand, double elapsed)
     {

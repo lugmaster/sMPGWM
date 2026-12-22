@@ -1,4 +1,4 @@
-Version: "5.10"
+Version: "5.18"
 SchemaVersion: "5.0"
 Loadouts:
 - Id: starter
@@ -35,27 +35,24 @@ Loadouts:
   Description: "Development sandbox preset."
   Equipment:
   - Slot: engine
-    ItemId: impuls_thruster
+    ItemId: ion_thruster
   - Slot: hull
-    ItemId: titanium_hull
+    ItemId: steel_alloy_hull
   - Slot: shield_generator
-    ItemId: plasma_field_deflector
+    ItemId: shield_blocker
   - Slot: reactor
-    ItemId: fusion_reactor
+    ItemId: neutron_reactor
   - Slot: battery
     ItemId: lithium_graphite_battery
   - Slot: radar_scanner
     ItemId: basic_radar_scanner
   - Slot: tool_fixture
-    ItemId: advanced_tool_fixture
+    ItemId: basic_tool_fixture
   - Slot: hightech_slot_1
     ItemId: heavy_weapon_upgrade
   - Slot: weapon_1
-    ItemId: vulcan_mk2
-  - Slot: weapon_2
-    ItemId: hercules_mk1
+    ItemId: vulcan_mk1
   PrimaryWeapons:
   - weapon_1
-  SecondaryWeapons:
-  - weapon_2
+  SecondaryWeapons: []
   SelectedAbilities: []

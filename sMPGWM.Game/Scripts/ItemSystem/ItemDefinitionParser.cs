@@ -18,7 +18,7 @@ public static class ItemDefinitionParser
     private static readonly string[] ResourceFields = ["BaseValue"];
     private static readonly string[] EngineFields = ["Speed", "AfterBurnerSpeed", "RotationSpeed", "Acceleration", "AfterBurnerAcceleration", "EnergyConsumption"];
     private static readonly string[] HullFields = ["Armor"];
-    private static readonly string[] ShieldFields = ["ShieldCapacity", "RechargeTime", "DownTime", "EnergyConsumption"];
+    private static readonly string[] ShieldFields = ["ShieldCapacity", "ShieldRegenerationPerSecond", "EnergyPerShieldPoint", "DownTime", "EnergyConsumption"];
     private static readonly string[] ReactorFields = ["EnergyProduction"];
     private static readonly string[] BatteryFields = ["EnergyStorage", "EnergyConsumption"];
     private static readonly string[] RadarScannerFields = ["Range", "EnergyConsumption"];
@@ -134,7 +134,9 @@ public static class ItemDefinitionParser
                 },
             "shield_generator" => new ShieldGeneratorItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             {
-                Mass = mass, ShieldCapacity = Number(row, "ShieldCapacity"), RechargeTime = Number(row, "RechargeTime", positive: true),
+                Mass = mass, ShieldCapacity = Number(row, "ShieldCapacity"),
+                EnergyPerShieldPoint = Number(row, "EnergyPerShieldPoint"),
+                ShieldRegenerationPerSecond = Number(row, "ShieldRegenerationPerSecond", positive: true),
                 DownTime = BoundedNumber(row, "DownTime", long.MaxValue / 60d), EnergyConsumption = Number(row, "EnergyConsumption")
             },
             "reactor" => new ReactorItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)

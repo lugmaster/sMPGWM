@@ -13,6 +13,7 @@ internal sealed class GameplaySnapshotBuffer : ShipGameplaySyncState
         FactionId, Conditions.ToArray(), ResolvedShipStats, EnergyCurrent, EnergyDepleted, ShieldProtectionAvailable,
         ShieldDowntimeDeadline, AuthoritativeTick, ConfigurationRevision)
     {
+        ShieldRecoveryRestored = ShieldRecoveryRestored,
         LastHitRevision = LastHitRevision, LatestShieldContact = LatestShieldContact,
         AfterburnerActive = AfterburnerActive, InstalledShipConfiguration = InstalledShipConfiguration,
         WeaponReactivationTick = WeaponReactivationTick, AttackPermissions = AttackPermissions,

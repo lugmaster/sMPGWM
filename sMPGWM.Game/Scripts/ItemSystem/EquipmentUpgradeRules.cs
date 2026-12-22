@@ -63,7 +63,7 @@ public static class EquipmentUpgradeRules
         "speed" or "afterburner_speed" or "rotation_speed" or "acceleration" or "afterburner_acceleration" =>
             equipment is EngineItemDefinition,
         "armor" => equipment is HullItemDefinition,
-        "shield" or "shield_recharge_time" or "shield_down_time" => equipment is ShieldGeneratorItemDefinition,
+        "shield" or "shield_regeneration_per_second" or "energy_per_shield_point" or "shield_down_time" => equipment is ShieldGeneratorItemDefinition,
         "energy_production" => equipment is ReactorItemDefinition,
         "energy_storage" => equipment is BatteryItemDefinition,
         "radar_range" => equipment is RadarScannerItemDefinition,
@@ -230,7 +230,8 @@ public static class EquipmentUpgradeRules
                 {
                     Mass = mass, EnergyConsumption = Value("energy_consumption", shield.EnergyConsumption),
                     ShieldCapacity = Value("shield", shield.ShieldCapacity),
-                    RechargeTime = Value("shield_recharge_time", shield.RechargeTime),
+                    ShieldRegenerationPerSecond = Value("shield_regeneration_per_second", shield.ShieldRegenerationPerSecond),
+                    EnergyPerShieldPoint = Value("energy_per_shield_point", shield.EnergyPerShieldPoint),
                     DownTime = Value("shield_down_time", shield.DownTime)
                 };
             case ReactorItemDefinition reactor:

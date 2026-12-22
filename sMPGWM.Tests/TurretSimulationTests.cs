@@ -216,7 +216,7 @@ public sealed class TurretSimulationTests
         var source = data.Ships.GetById("alien_fighter");
         var definition = new ShipDefinition("turret_ship", "", presentation, new(), source.Mass, source.Health)
         {
-            Enemy = source.Enemy, Mechanical = true, Turrets = [data.SpaceStations.GetById("pirate_station_t2").Turrets[0]]
+            Enemy = source.Enemy, Mechanical = true, Turrets = [data.Ships.GetById("alien_destroyer").Turrets[0]]
         };
         var ship = ShipFactory.Create(definition, Guid.NewGuid().ToString("N"), new Vector2(10000, 10000),
             Mathf.Pi / 2, Vector2.Zero, world.ItemStore, true);

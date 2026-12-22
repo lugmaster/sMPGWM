@@ -21,23 +21,26 @@ public static class WeaponValueResolver
         _ => throw new InvalidOperationException("Enemy AmmoCapacity and ReloadDuration must match Weapon.SupplyMode.")
     };
 
-    internal static EffectiveWeaponValues Resolve(WeaponItemDefinition weapon) =>
-        Resolve(weapon, weapon.Damage, weapon.AttackSpeed,
-            (weapon.Supply as AmmunitionSupplyDefinition)?.ReloadDurationMs ?? 0,
-            0, weapon.ArmorPenetrationPercent);
+    public static EffectiveWeaponValues Resolve(WeaponItemDefinition weapon, StatsController? stats = null) =>
+        Resolve(new(weapon.Damage, weapon.ShieldDamageMultiplier, weapon.HullDamageMultiplier, weapon.ArmorPenetrationPercent),
+            weapon.AttackSpeed, weapon.AllowArmorPenetrationModifiers, stats, weapon.Supply as AmmunitionSupplyDefinition);
 
-    public static EffectiveWeaponValues Resolve(WeaponItemDefinition weapon, StatsController stats)
+    internal static EffectiveWeaponValues Resolve(TurretDefinition turret, StatsController? stats = null) =>
+        Resolve(turret.DamageRequest, turret.AttackSpeed, turret.AllowArmorPenetrationModifiers, stats, null);
+
+    private static EffectiveWeaponValues Resolve(DamageRequest request, double rate, bool allowPenetrationModifiers,
+        StatsController? stats, AmmunitionSupplyDefinition? ammo)
     {
-        var damage = stats.ResolveWeaponValue(ShipStat.WeaponDamage, weapon.Damage);
-        var rate = Math.Min(SimulationTiming.StepsPerSecond,
-            stats.ResolveWeaponValue(ShipStat.WeaponAttackSpeed, weapon.AttackSpeed));
-        var milliseconds = weapon.Supply is AmmunitionSupplyDefinition ammo
-            ? stats.ResolveWeaponValue(ShipStat.WeaponReloadDuration, ammo.ReloadDurationMs) : 0;
-        var shieldBonus = stats.ResolveWeaponValue(ShipStat.WeaponShieldDamage, 0);
-        var penetration = weapon.AllowArmorPenetrationModifiers
-            ? stats.ResolveWeaponValue(ShipStat.WeaponArmorPenetration, weapon.ArmorPenetrationPercent)
-            : weapon.ArmorPenetrationPercent;
-        return Resolve(weapon, damage, rate, milliseconds, shieldBonus, penetration);
+        var damage = stats?.ResolveWeaponValue(ShipStat.WeaponDamage, request.Damage) ?? request.Damage;
+        rate = stats?.ResolveWeaponValue(ShipStat.WeaponAttackSpeed, rate) ?? rate;
+        var milliseconds = ammo == null ? 0 :
+            stats?.ResolveWeaponValue(ShipStat.WeaponReloadDuration, ammo.ReloadDurationMs) ?? ammo.ReloadDurationMs;
+        var shieldBonus = stats?.ResolveWeaponValue(ShipStat.WeaponShieldDamage, 0) ?? 0;
+        var penetration = allowPenetrationModifiers && stats != null
+            ? stats.ResolveWeaponValue(ShipStat.WeaponArmorPenetration, request.ArmorPenetrationPercent)
+            : request.ArmorPenetrationPercent;
+        return Resolve(ammo?.AmmoCapacity ?? 0, damage, rate, milliseconds,
+            request.ShieldDamageMultiplier + shieldBonus / 100, request.HullDamageMultiplier, penetration);
     }
 
     internal static EffectiveWeaponValues Resolve(WeaponItemDefinition weapon, double damage, double rate,

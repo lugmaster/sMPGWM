@@ -20,7 +20,8 @@ properties:
       - Description
       - CategoryId
       - ShieldCapacity
-      - RechargeTime
+      - ShieldRegenerationPerSecond
+      - EnergyPerShieldPoint
       - DownTime
       - EnergyConsumption
       - Mass
@@ -80,9 +81,17 @@ properties:
           type: number
           minimum: 0
           maximum: 1.7976931348623157e+308
-        RechargeTime:
+        ShieldRegenerationPerSecond:
+          description: Shield points restored per second while powered and outside downtime.
           type: number
+          default: 5
           exclusiveMinimum: 0
+          maximum: 1.7976931348623157e+308
+        EnergyPerShieldPoint:
+          description: Additional energy spent per shield point regenerated.
+          type: number
+          default: 1
+          minimum: 0
           maximum: 1.7976931348623157e+308
         DownTime:
           type: number

@@ -1,4 +1,4 @@
-Version: "5.10"
+Version: "5.18"
 SchemaVersion: "5.0"
 ShardDefinitions:
 - Id: pale_cyan_shard
@@ -30,7 +30,7 @@ ShardDefinitions:
   - health_flat
   - shield_down_time_flat
   - shield_flat
-  - shield_recharge_time_flat
+  - shield_regeneration_per_second_flat
 - Id: pitch_violet_shard
   DisplayName: Pitch-Violet Shard
   Description: "A shard capable of enhancing energy systems."

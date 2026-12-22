@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.StatSystem;
+using sMPGWM.Scripts.WeaponSystem;
 
 namespace sMPGWM.Scripts.ShipSystem;
 
@@ -23,9 +24,10 @@ public sealed record ShipRuntimeState(
 {
     public double HealthCurrent { get; init; }
     internal ShipWeaponSyncState? EnemyWeapon { get; init; }
-    internal ItemSystem.ItemEntity[] Turrets { get; init; } = [];
+    internal MountedTurrets.State[] Turrets { get; init; } = [];
     public TargetCategories AttackPermissions { get; init; }
     public long WeaponReactivationTick { get; init; }
+    public double? ShieldRecoveryRestored { get; init; }
     public double ToolEnergyConsumption { get; init; }
     public HightechState Hightech { get; init; }
     public string CloakAbilityId { get; init; } = "";

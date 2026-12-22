@@ -5,9 +5,10 @@ namespace sMPGWM.Scripts.StatSystem;
 public readonly record struct ResolvedShipStats(
     float Speed, float AfterBurnerSpeed, float RotationSpeed, float Acceleration,
     float AfterBurnerAcceleration, double Mass, double Armor, double ShieldCapacity,
-    double RechargeTime, double DownTime, double EnergyProduction, double EnergyConsumption,
+    double ShieldRegenerationPerSecond, double DownTime, double EnergyProduction, double EnergyConsumption,
     double EnergyStorage)
 {
+    public double EnergyPerShieldPoint { get; init; }
     public double HealthCapacity { get; init; }
     public double ShieldFlatModifier { get; init; }
     public double EngineEnergyConsumption { get; init; }
@@ -23,8 +24,10 @@ public readonly record struct ResolvedShipStats(
         double.IsFinite(Mass) && Mass >= 0 && Mass <= float.MaxValue / 2 &&
         double.IsFinite(Armor) && Armor >= 0 && double.IsFinite(ShieldCapacity) && ShieldCapacity >= 0 &&
         double.IsFinite(ShieldFlatModifier) && double.IsFinite(ShieldCapacity + ShieldFlatModifier) &&
-        double.IsFinite(RechargeTime) && RechargeTime >= 0 &&
-        (RechargeTime == 0 || double.IsFinite(Math.Max(0, ShieldCapacity + ShieldFlatModifier) * (1000d * GamePlaySystem.SimulationTiming.DeltaSeconds / RechargeTime))) &&
+        double.IsFinite(ShieldRegenerationPerSecond) && ShieldRegenerationPerSecond >= 0 &&
+        double.IsFinite(EnergyPerShieldPoint) && EnergyPerShieldPoint >= 0 &&
+        double.IsFinite(2 * ShieldRegenerationPerSecond) &&
+        double.IsFinite(ShieldRegenerationPerSecond * EnergyPerShieldPoint) &&
         double.IsFinite(DownTime) && DownTime >= 0 && DownTime <= long.MaxValue / (double)GamePlaySystem.SimulationTiming.StepsPerSecond &&
         double.IsFinite(EnergyProduction) && EnergyProduction >= 0 &&
         double.IsFinite(EnergyConsumption) && EnergyConsumption >= 0 &&

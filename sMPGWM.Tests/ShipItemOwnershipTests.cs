@@ -147,7 +147,7 @@ public sealed class ShipItemOwnershipTests
             Assert.That(ship.ShipRuntime.ApplyBehaviour(new SupportedBehaviour(abilities.GameplayCatalogues.Behaviours.GetById("shieldCapacityBoost"), 1800) { Modifiers = [new(ShipStat.ShieldCapacity, StatModifierOperation.Increased, .5)] }, 1, 1, out _),
                 Is.True);
             var definition = (ShieldGeneratorItemDefinition)GameplayDefinitions.Current.Items.GetById("electromagnetic_deflector") with
-                { ShieldCapacity = double.MaxValue / 1.2, RechargeTime = 5000, DownTime = 3000 };
+                { ShieldCapacity = double.MaxValue / 1.2, ShieldRegenerationPerSecond = 5000, DownTime = 3000 };
             var candidate = new ItemEntity(ItemEntityId.Create(), definition, 1);
             var slots = new ItemEntity?[player.ControlledShip!.InventoryController.Capacity];
             slots[0] = candidate;

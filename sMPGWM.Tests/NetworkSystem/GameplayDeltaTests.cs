@@ -174,7 +174,7 @@ public sealed class GameplayDeltaTests
         using var receiver = new GameplayDeltaReceiver();
         using var host = new ShipRuntime(100);
         host.ApplyTestStats(new ResolvedShipStats(10, 20, 1, 1, 1, 10, 0, 100,
-            1000, 1000, 120, 0, 100) { HealthCapacity = 100 }, 1);
+            6, 1000, 60, 0, 100) { HealthCapacity = 100, EnergyPerShieldPoint = 1 }, 1);
         host.InitializeResources();
         Assert.That(host.TrySpendEnergy(5), Is.True);
         try
@@ -193,6 +193,23 @@ public sealed class GameplayDeltaTests
             Assert.That(receiver.Apply(new() { delta }, world, definitions, Resolve), Is.True);
             Assert.That(ship.ShipRuntime.Energy.Current, Is.EqualTo(host.Energy.Current));
             Assert.That(publisher.Encode(1, host.CaptureForSync()), Is.Null);
+
+            Assert.That(host.TrySpendEnergy(host.Energy.Current), Is.True);
+            Assert.That(receiver.Apply(new() { publisher.Encode(1, host.CaptureForSync())! }, world, definitions, Resolve), Is.True);
+            Assert.That(ship.ShipRuntime.ShieldProtectionAvailable, Is.False);
+            Assert.That(ship.ShipRuntime.WeaponsAvailable, Is.False);
+            host.AdvanceResources(2);
+            Assert.That(receiver.Apply(new() { publisher.Encode(1, host.CaptureForSync())! }, world, definitions, Resolve), Is.True);
+            Assert.That(ship.ShipRuntime.Energy.Current, Is.EqualTo(1));
+            Assert.That(ship.ShipRuntime.ShieldProtectionAvailable, Is.True);
+            Assert.That(ship.ShipRuntime.WeaponsAvailable, Is.True);
+
+            host.ResolveDamage(100);
+            for (var tick = 3; tick <= 72; tick++) host.AdvanceResources(tick);
+            host.ResolveDamage(1);
+            Assert.That(receiver.Apply(new() { publisher.Encode(1, host.CaptureForSync())! }, world, definitions, Resolve), Is.True);
+            Assert.That(ship.ShipRuntime.ShieldRecoveryRestored, Is.EqualTo(host.ShieldRecoveryRestored));
+            Assert.That(ship.ShipRuntime.ShieldRecoveryRestored, Is.GreaterThan(ship.ShipRuntime.Shield.Current));
 
             host.SetFaction(7);
             var config = publisher.Encode(1, host.CaptureForSync())!;

@@ -74,6 +74,9 @@ test('preview includes ship, loadout and item drafts without changing saved valu
   assert.equal(result.rows.find(row => row.name === 'Speed').base, 225);
   assert.equal(result.stats.Mass, 30);
   assert.equal(result.stats.ShieldCapacity, 0);
+  assert.equal(result.stats.ShieldRegenerationPerSecond, 0);
+  assert.equal(result.stats.EnergyPerShieldPoint, 0);
+  assert.equal(result.scenarios.some(s => s.label.startsWith('Shield')), false);
   assert.equal(result.rows.find(row => row.name === 'Shield capacity').total, null);
   assert.equal(result.movement.massClass.Id, 'very_light');
   assert.equal(preview().stats.Speed, 500);
@@ -291,18 +294,61 @@ test('tool demand is additional to installed passive demand', () => {
   assert.equal(result.scenarios[5].extra, 6);
 });
 
-test('rejects invalid resolved recharge, clamps movement and rounds reload to simulation steps', () => {
+test('only normal shield regeneration adds to passive and firing demand', () => {
+  const data = structuredClone(saved);
+  const generator = data.items.get('shield_blocker').value;
+  data.loadouts.get('starter').value.Equipment.find(entry => entry.Slot === 'weapon_1').ItemId = 'laser_mk2';
+  const passive = preview(data).stats.EnergyConsumption;
+  for (const cost of [1, 0.25, 0]) {
+    generator.EnergyPerShieldPoint = cost;
+    const {stats, scenarios, equipment} = preview(data);
+    const idle = scenarios[0];
+    assert.equal(stats.ShieldRegenerationPerSecond, 5);
+    assert.equal(idle.demand, passive);
+    assert.equal(equipment.find(e => e.slot === 'shield_generator').active, 5 * cost);
+    assert.equal(scenarios.find(s => s.label === 'Shield regeneration').demand, idle.demand + 5 * cost);
+    const recovery = scenarios.find(s => s.label === 'Shield recovery (2× rate, free)');
+    assert.equal(recovery.extra, 0);
+    assert.equal(recovery.balance, idle.balance);
+    assert.equal(recovery.duration, idle.duration);
+    const firing = scenarios.find(s => s.label === 'Firing');
+    assert.equal(scenarios.find(s => s.label === 'Firing + shield regeneration').demand, firing.demand + 5 * cost);
+    const firingRecovery = scenarios.find(s => s.label === 'Firing + free shield recovery');
+    assert.equal(firingRecovery.demand, firing.demand);
+    assert.equal(firingRecovery.duration, firing.duration);
+  }
+  generator.EnergyPerShieldPoint = 1;
+  for (const balance of [0, -1]) {
+    data.items.get('neutron_reactor').value.EnergyProduction = passive + balance;
+    const recovery = preview(data).scenarios.find(s => s.label === 'Shield recovery (2× rate, free)');
+    assert.equal(recovery.balance, balance);
+  }
+});
+
+test('shield budgets validate the doubled rate and the normal cost independently', () => {
+  const data = structuredClone(saved);
+  const generator = data.items.get('shield_blocker').value;
+  generator.EnergyPerShieldPoint = Number.MAX_VALUE / 8;
+  assert.doesNotThrow(() => preview(data));
+  generator.EnergyPerShieldPoint = Number.MAX_VALUE;
+  assert.throws(() => preview(data), /Shield energy demand/);
+  generator.EnergyPerShieldPoint = 0;
+  generator.ShieldRegenerationPerSecond = Number.MAX_VALUE;
+  assert.throws(() => preview(data), /Shield recovery rate/);
+});
+
+test('rejects invalid resolved regeneration, clamps movement and rounds reload to simulation steps', () => {
   const data = structuredClone(saved);
   const initial = data.ships.get('fighter').value.StatModifiers;
-  initial.RechargeTime = -10000;
-  assert.throws(() => preview(data), /recharge time/);
-  initial.RechargeTime = -9999;
+  initial.ShieldRegenerationPerSecond = -5;
+  assert.throws(() => preview(data), /regeneration rate/);
+  initial.ShieldRegenerationPerSecond = -4;
   initial.Speed = -500;
   data.items.get('vulcan_mk1').value.Supply.ReloadDuration = 1;
   const result = preview(data);
   assert.equal(result.stats.Speed, 0);
   assert.equal(result.movement.rows.find(row => row.name === 'Braking rate at top speed').effective, null);
-  assert.equal(result.stats.RechargeTime, 1);
+  assert.equal(result.stats.ShieldRegenerationPerSecond, 1);
   assert.equal(result.equipment.find(entry => entry.weapon).weapon.reloadMs, 1000 / 60);
 });
 

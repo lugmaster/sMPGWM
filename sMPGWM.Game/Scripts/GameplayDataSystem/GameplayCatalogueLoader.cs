@@ -63,7 +63,7 @@ public static class GameplayCatalogueLoader
         var ships = CatalogueParser.Load(new Catalogue<ShipDefinition>(ShipSource,
             row => ShipDefinitionParser.Parse(row, presentations, items: items)), read);
         var enemies = CatalogueParser.Load(new Catalogue<ShipDefinition>(EnemySource,
-            row => ShipDefinitionParser.Parse(row, presentations, weapons, items)), read);
+            row => ShipDefinitionParser.Parse(row, presentations, weapons)), read);
         var sources = new Dictionary<string, CatalogueSource>(ships.Length + enemies.Length, StringComparer.Ordinal);
         foreach (var ship in ships) sources.Add(ship.Id, ShipSource);
         foreach (var enemy in enemies)

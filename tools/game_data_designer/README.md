@@ -42,17 +42,29 @@ Choose **Stat Browser** on the toolbar and select a player ship and loadout. **I
 
 **Damage per target** shows sustained shield and hull DPS if every shot hits one target. Both include reloads and the damage source multipliers. Hull DPS is shown before armor mitigation. Fixed penetration stays at its configured value even with upgrades or temporary effects. Blast radius comes from the projectile.
 
-The browser shows mass and energy by slot, battery endurance, movement factors, weapon and tool values, and sortable resolved stats. Expand a stat to see each source. Ship `StatModifiers` are part of the base together with the original equipment values. Loadout presets have no upgrades or temporary effects. Missing systems show a dash. Shield times use milliseconds. Reload and pulse times round up to simulation steps.
+The browser shows mass and energy by slot, battery endurance, movement factors, weapon and tool values, and sortable resolved stats. Expand a stat to see each source. Ship `StatModifiers` are part of the base together with the original equipment values. Loadout presets have no upgrades or temporary effects. Missing systems show a dash. Shield downtime uses milliseconds. Reload and pulse times round up to simulation steps.
 
 Armor shows the rating followed by its damage reduction in parentheses. Expand Armor to compare the current reduction with the result of adding 10 points. For example, 15 armor reduces damage by 13.04%, and 25 armor reduces it by 20%.
 
 In `items/hull.yml`, choose `light_hull`, `medium_hull` or `heavy_hull` for `CategoryId`. All three fit the same `hull` slot and share its upgrade options. The ship's movement depends on total mass, so set each hull's `Mass` and `Armor` independently.
 
-Energy scenarios estimate all equipped weapons firing at their sustained rate or all tools active, independently of assigned fire groups. The game allows simultaneous weapon and tool use, so include both costs when checking peak demand. Battery times use the full capacity and average energy flow. They do not predict whether the battery can cover each individual shot.
+Energy scenarios estimate all equipped weapons firing at their sustained rate or all tools active, independently of assigned fire groups. The shield generator’s **Active** column shows its additional draw during normal regeneration. During double-speed recovery, firing uses the same energy as firing with full shields. Add any simultaneous tool costs when checking peak demand. Battery times use the full capacity and average energy flow. They do not predict whether the battery can cover each individual shot.
 
 The starter carries a Vulcan Mk1 and a blocking shield generator with Shield Block selected. It draws 171 energy per second from a 225-unit reactor. A matching tier 1 scanner, mining laser, repair laser and second weapon bring that draw to 185. Holding Shield Block drains 25 energy per second from the battery even when the ship is idle. A full tier 1 battery lasts four seconds under those conditions. A deflector of the same tier has the same mass and passive draw and grants Shield Recharge instead.
 
-At every tier, filling all slots except high-tech with matching gear leaves 40 energy per second before firing or using tools. Each reactor upgrade adds 150 energy per second. A scanner or battery upgrade adds 15 to the passive draw, and each engine, shield generator, tool or weapon upgrade adds 20. A fully equipped ship can power two of those upgrades. A third draws on the battery until the player upgrades the reactor or frees up power elsewhere.
+At every tier, filling all slots except high-tech with matching gear leaves 40 energy per second before firing, regenerating shields or using tools. Each reactor upgrade adds 150 energy per second. A scanner or battery upgrade adds 15 to the passive draw, and each engine, shield generator, tool or weapon upgrade adds 20. A fully equipped ship can power two of those upgrades. A third draws on the battery until the player upgrades the reactor or frees up power elsewhere.
+
+## Configure ship shields
+
+Open `items/shield_generator` for player shields. `EnergyConsumption` is the generator's fixed draw. Set `ShieldRegenerationPerSecond` to the normal rate in points per second. During normal regeneration, each point restored costs an additional `EnergyPerShieldPoint`. Set this cost to zero for free normal regeneration. A full shield draws only the fixed amount.
+
+After full depletion, regeneration stops for `DownTime` milliseconds. When downtime ends, the ship qualifies for recovery only if current energy production **exceeds** continuous demand before shield regeneration. Individual shots spend energy when fired, so their average draw in the browser does not count toward this check. A zero or negative balance keeps the shield at zero and forfeits recovery for that cycle. Once the balance turns positive, normal regeneration resumes at the configured cost.
+
+If the ship qualifies, recovery restores shields at twice the normal rate for **no additional energy**. The generator still draws its fixed amount. The surplus is required only to start recovery. The browser’s recovery scenarios show the cost while recovery is running. Recovery ends once the total points restored equal the current maximum shield capacity. Further hits do not subtract from this total. If the shield still needs points, normal regeneration resumes. For example, a tier 1 generator normally restores 5 points per second for 5 extra energy per second. During recovery it restores 10 points per second for zero extra energy.
+
+An empty battery disables weapons and shields. Any positive charge restores power. Shots still require their full energy cost and shield downtime still applies. While unpowered, the shield loses a percentage of maximum capacity each second. Set `unpowered_drain_percent_per_second` under `[shield]` in `config.cfg` to change the default of 100%.
+
+Only shield generators offer these upgrades. The cyan-white shard adds 1 or 2 points per second. Purple stardust increases regeneration by 3% or 5%. Yellow stardust cuts the energy cost per point by 3% or 5%.
 
 ## Configure mass classes
 
@@ -109,7 +121,7 @@ Open `space_station_definitions` and select `pirate_station_t2` for a working ex
 1. In `space_station_presentations` or `ship_presentations`, add `TurretPoints` as offsets from the sprite center. To convert a zero-based pixel index to its center, add 0.5 and subtract half the texture size on each axis. Pixel `[112, 110]` on a 256×256 station becomes `[-15.5, -17.5]`.
 2. In `turret_presentations`, set the sprite, the rotation `Pivot` measured from the top left texture edge and the `MuzzlePoints` relative to the pivot when facing right. Shots alternate between the listed muzzle points.
 3. In `items/turrets`, choose the sprite via `TurretPresentationId` and the firing effects via `PresentationId`. The current turrets are energy-powered hitscan weapons. They target hostile ships automatically.
-4. Assign one `TurretIds` entry per mount in the station, ship or enemy definition, in point order. You can repeat an item. Omit the list or leave it empty to keep all mounts unarmed.
+4. Assign one `TurretIds` entry per mount in the station or player ship definition, in point order. You can repeat an item. Enemies define their own [inline turrets](#configure-enemies). Omit the list or leave it empty to keep all mounts unarmed.
 
 The station starts with a full `EnergyStorage` reserve. Each second it receives `EnergyProduction` and spends its base `EnergyConsumption` plus the passive consumption of each turret. Each accepted shot also spends its `Supply.EnergyPerShot`.
 
@@ -151,7 +163,7 @@ Set `PurgeCastId` in `ShipSounds` to choose the sound group for Purge. Audible c
 
 Open `weapon_presentations` to edit the effects shared by weapons, enemies and tools. To change only one item, click **+** on an existing presentation to copy it, then give it a unique `Id` within its collection. You can also use **Create entry** and select a collection to start from scratch. Use Godot `res://` paths. The designer validates the path format and the game loads the referenced resources at startup.
 
-After creating a presentation, click **Refresh**. The `PresentationId` picker on a light, medium or heavy weapon or an enemy's `Weapon` lists weapon presentations. Mining and repairing lasers list tool presentations. Expand the relationship to edit the linked presentation.
+After creating a presentation, click **Refresh**. The `PresentationId` picker on a light, medium or heavy weapon, a turret or an enemy's `Weapon` lists weapon presentations. Mining and repairing lasers list tool presentations. Expand the relationship to edit the linked presentation.
 
 ### WeaponPresentations
 
@@ -267,7 +279,7 @@ For example, three runtime stacks and three weapon stacks together reduce speed 
 
 ## Configure enemies
 
-Open `enemies` to edit a ship or create a new enemy. Use a unique `Name` across enemies and player ships. Set health, armor, movement and shield values directly. Enter the ship's `Mass` before mounted turrets. The game adds turret mass before selecting the mass class for turning, acceleration and braking.
+Open `enemies` to edit a ship or create a new enemy. Use a unique `Name` across enemies and player ships. Enemies have no equipment. Set health, armor, movement and shield values directly. Enter total `Mass` including mounted turrets for the mass class that controls turning, acceleration and braking.
 
 Set `Tier` to an integer from 1 to 5. Tier 1 has no icon. Tiers 2 through 4 show increasing ranks, and tier 5 shows a laurel crown. The scanner shows the selected enemy's rank. A smaller icon stays at the lower left of its targeting brackets even when unselected.
 
@@ -281,7 +293,11 @@ Enable `BrakeRelativeToTarget` to delay braking when a target is flying away. On
 
 The `enemyStandby` condition keeps shields lowered and automatic turrets idle on patrol and during the reaction delay. Configure the reaction and aiming delays in the `[enemies]` section of `config.cfg`. Its `damage_alert_ms` setting gives the latest visible attacker a temporary exception to both distance limits after dealing hull or shield damage. Set it to zero to disable the exception. Weapon ranges still apply.
 
-Shield recharge and downtime use milliseconds. Set all three shield fields to zero for an unshielded ship. Set `Mechanical` on ships and enemies for mechanical-only abilities. An enemy starts with full `EnergyStorage`. Its passive energy change per second is `EnergyProduction` minus `EnergyConsumption`. Every admitted shot spends `Weapon.EnergyPerShot`.
+Use the [ship shield settings](#configure-ship-shields) directly on the enemy. Set `ShieldCapacity`, `ShieldRegenerationPerSecond`, `EnergyPerShieldPoint` and `DownTime` to zero for an unshielded ship. Set `Mechanical` on ships and enemies for mechanical-only abilities.
+
+Enemies start with full `EnergyStorage`, which abilities can drain. Set `EnergyRegenerationPerSecond` to the net energy gained each second before shots and normal shield regeneration. Include the primary weapon and every turret when budgeting for sustained fire. For example, a tier 1 fighter produces 40 energy per second and fires 15 shots per second at 2 energy each. Normal regeneration restores 4 shield points per second at 1 energy each, leaving 6 energy per second to spare. Free recovery restores 8 points per second and leaves 10 energy per second to spare. The designer also accepts lower rates for enemies that should run out of energy.
+
+To arm enemy mounts, add one entry to `Turrets` per `TurretPoints` location in order. Choose `TurretPresentationId` for the sprite, `PresentationId` for a hitscan effect with a tracer and `DamageSource` for the damage profile. Enter `Damage`, `AttackSpeed` in shots per second, `Range` in pixels and `EnergyPerShot` on each turret. Turrets fire automatically.
 
 Each enemy has one inline `Weapon`. Choose its presentation, damage source and firing rate in shots per second. Set `Range` for the distance at which the agent may fire. For `Projectile` delivery, select a `ProjectileId` such as `heavy_canon_standard` on the frigate or `standard_rocket` on the destroyer. Add `AffectedTargets` only for projectiles with a blast radius. Set `SupplyMode` separately.
 
@@ -337,7 +353,7 @@ To use a copied backup, place its complete version folder under `tools/game_data
 
 | Location | Purpose |
 | --- | --- |
-| Podman named volume `designer-data-v14` (prefixed by the Compose project) | SQLite database at `/data/designer.sqlite3` with format marker `14` |
+| Podman named volume `designer-data-v15` (prefixed by the Compose project) | SQLite database at `/data/designer.sqlite3` with format marker `15` |
 | `sMPGWM.Game/assets/game_data` → `/seed` | Read-only initial import source |
 | `tools/game_data_designer/exports` → `/exports` | Exported version folders available on Windows |
 
@@ -347,7 +363,7 @@ Validation covers the imported version 5 schemas, duplicate identifiers, and kno
 
 The designer checks crafting outputs and ingredients, starting cargo duplicates and capacity, equipment stacking, station loadout IDs, trading rates and provided ship polygons. Starting inventories can hold up to 4,096 stacks and must list each item ID once. Keep the `basic`, `advanced` and `superior` station loadouts. Set the trader buy rate at or below the sell rate.
 
-Authoring database format 14 uses a fresh volume seeded with per-projectile flight settings and damage sources that work across delivery types. Rebuild and start the designer with `.\tools\game_data_designer\start.ps1 up --build -d --wait`. Earlier volumes stay untouched. Edits and browser drafts remain tied to their original database. A fresh database reserves existing `game_data_v5.<minor>` folder numbers so the first export uses the next available revision after the highest existing one.
+Authoring database format 15 uses a fresh volume seeded with shield regeneration rates, energy costs and inline enemy turrets. Rebuild and start the designer with `.\tools\game_data_designer\start.ps1 up --build -d --wait`. Earlier volumes stay untouched. Edits and browser drafts remain tied to their original database. A fresh database reserves existing `game_data_v5.<minor>` folder numbers so the first export uses the next available revision after the highest existing one.
 
 ## REST operations
 

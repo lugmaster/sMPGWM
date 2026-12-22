@@ -79,8 +79,7 @@ public sealed partial class ShipRuntime
     {
         resource = restore.StatId switch { "shield" => Shield, "energy_storage" => Energy, _ => Health };
         if (Blocked(restore.BlockedByConditions)) return AbilityActivationResult.BlockedByCondition;
-        if (restore.StatId == "shield" && (!InstalledShipConfiguration.HasShieldGenerator || IsCloaked ||
-            !ShieldsAvailable || tick < ShieldDowntimeDeadline || resource.Current >= resource.Capacity))
+        if (restore.StatId == "shield" && (!CanRegenerateShield || tick < ShieldDowntimeDeadline || resource.Current >= resource.Capacity))
             return AbilityActivationResult.ShieldUnavailable;
         var current = restore.StatId == "energy_storage" ? resource.Current - reservedEnergy : resource.Current;
         return current >= resource.Capacity ? AbilityActivationResult.BlockedByCondition : null;

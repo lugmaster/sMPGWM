@@ -622,6 +622,7 @@ public static class StationUiRenderingTests
             var source = new ScanSource();
             scanner.Bind(sensors, source);
             var icon = scanner.GetNode<TextureRect>("ScannerImage/TargetIcon");
+            var energyBar = scanner.GetNode<ProgressBar>("EnemyEnergyBar");
             var summaries = new ScannerSummaryService();
             IconDefinition?[] ranks = [null, IconsTwo.Skoll.Rank1, IconsTwo.Skoll.Rank2, IconsTwo.Skoll.Rank3, IconsTwo.Lorc.LaurelCrown];
             var fighters = new ShipController[ranks.Length];
@@ -637,13 +638,24 @@ public static class StationUiRenderingTests
                 source.ScannerSummary = summaries.GetSummary(target);
                 await DrawFrame(tree);
                 Assert.That(scanner.IsVisibleInTree(), Is.True);
-                Assert.That(scanner.GetNode<Label>("Stats").Text, Does.Contain(" (off)"));
+                var energy = target.ShipRuntime.Energy;
+                var stats = scanner.GetNode<Label>("Stats");
+                Assert.That(stats.Text, Does.Contain(" (off)")
+                    .And.Contain($"Energy {energy.Current:F0}/{energy.Capacity:F0}"));
+                Assert.That(energyBar.IsVisibleInTree(), Is.True);
+                Assert.That(energyBar.Value, Is.EqualTo(energy.Current));
+                Assert.That(energyBar.MaxValue, Is.EqualTo(energy.Capacity));
+                Assert.That(energyBar.Position.Y, Is.GreaterThanOrEqualTo(stats.GetRect().End.Y));
                 Assert.That(icon.Texture, Is.SameAs(ranks[i]?.IconTexture));
                 Assert.That(icon.IsVisibleInTree(), Is.EqualTo(i != 0));
                 if (i == fighters.Length - 1)
                 {
                     Capture(viewport, "enemy-ranks");
                     AssertBracketRanks(viewport, fighters);
+                    Assert.That(target.ShipRuntime.TrySpendEnergy(energy.Current / 3), Is.True);
+                    scanner._Process(.1);
+                    Assert.That(energyBar.Value, Is.EqualTo(target.ShipRuntime.Energy.Current).Within(1e-6));
+                    Assert.That(energyBar.Value, Is.LessThan(energyBar.MaxValue));
                 }
             }
         }
@@ -803,6 +815,7 @@ public static class StationUiRenderingTests
         source.ScannerSummary = summary;
         await DrawFrame(tree);
         Assert.That(scanner.IsVisibleInTree(), Is.True);
+        Assert.That(scanner.GetNode<ProgressBar>("EnemyEnergyBar").Visible, Is.False);
         Capture(viewport, "scanner");
         source.ScannerSummary = null;
         await DrawFrame(tree);

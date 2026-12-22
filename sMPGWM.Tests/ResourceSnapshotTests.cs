@@ -14,7 +14,7 @@ public sealed class ResourceSnapshotTests
     {
         var definitions = GameplayTestData.Load();
         var host = ShipRuntimeFixture.WithShield(0, 0);
-        var stats = new ResolvedShipStats(200, 300, 4, 100, 200, 10, 20, 100, 1000, 1000, 5, 10, 100);
+        var stats = new ResolvedShipStats(200, 300, 4, 100, 200, 10, 20, 100, 10, 1000, 5, 10, 100) { EnergyPerShieldPoint = 2 };
         host.ApplyTestStats(stats, 1);
         host.InitializeResources();
         Assert.That(host.TrySpendEnergy(host.Energy.Capacity), Is.True);
@@ -37,14 +37,18 @@ public sealed class ResourceSnapshotTests
         Assert.That(host.ShieldDowntimeDeadline, Is.GreaterThan(host.AuthoritativeTick));
         Assert.That(GameplaySnapshotCodec.TryDecode(new() { GameplaySnapshotCodec.Encode(entity, host.CaptureForSync()) }, definitions, out decoded), Is.True);
         Assert.That(decoded[0].ShieldDowntimeDeadline, Is.EqualTo(host.ShieldDowntimeDeadline));
-        foreach (var mode in new[] { "energy", "protection", "presence", "numeric", "revision", "condition", "rate" })
+        Assert.That(decoded[0].ShieldRecoveryRestored, Is.Zero);
+        Assert.That(decoded[0].Stats.EnergyPerShieldPoint, Is.EqualTo(2));
+        foreach (var mode in new[] { "energy", "protection", "presence", "numeric", "revision", "condition", "rate", "recovery", "cost" })
         {
             var row = GameplaySnapshotCodec.Encode(Guid.NewGuid().ToString("N"), host.CaptureForSync());
             if (mode == "energy") row[8] = 101d;
             else if (mode == "protection") row[12] = row[12].AsInt32() | 2;
             else if (mode == "presence") row[7] = 0;
             else if (mode == "revision") row[9] = -1L;
-            else if (mode == "rate") { var rateValues = row[6].AsFloat64Array(); rateValues[8] = 1e-100; rateValues[7] = double.MaxValue; row[6] = rateValues; }
+            else if (mode == "rate") { var rateValues = row[6].AsFloat64Array(); rateValues[8] = 0; row[6] = rateValues; }
+            else if (mode == "cost") { var statsValues = row[6].AsFloat64Array(); statsValues[15] = -1; row[6] = statsValues; }
+            else if (mode == "recovery") row[22] = 101d;
             else if (mode == "condition") row[5] = new Godot.Collections.Array();
             else
             {

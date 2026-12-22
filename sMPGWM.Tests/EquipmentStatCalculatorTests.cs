@@ -93,18 +93,18 @@ public sealed class EquipmentStatCalculatorTests
     }
 
     [Test]
-    public void InvalidTimingAndOverflowAreRejected()
+    public void InvalidRegenerationAndOverflowAreRejected()
     {
         var shield = new ShieldGeneratorItemDefinition("shield", "shield", "shield_generator", "", false, 1, new IconDefinition { IconTexture = null! })
         {
-            CategoryId = "shield_generator", Mass = 0, ShieldCapacity = 100, RechargeTime = 1000,
+            CategoryId = "shield_generator", Mass = 0, ShieldCapacity = 100, ShieldRegenerationPerSecond = 100, EnergyPerShieldPoint = 1,
             DownTime = 0, EnergyConsumption = 0
         };
         var slots = new[] { new EquipmentSlotDefinition("shield", "shield", "shield_generator") };
         var equipment = new EquipmentSnapshot(1, new ItemEntity?[] { new(ItemEntityId.FromNetwork(1), shield, 1) });
-        Assert.Throws<ArgumentException>(() => EquipmentStatCalculator.Calculate(new ShipStatModifiersDefinition { RechargeTime = -1000 }, 1, equipment, slots));
+        Assert.Throws<ArgumentException>(() => EquipmentStatCalculator.Calculate(new ShipStatModifiersDefinition { ShieldRegenerationPerSecond = -1000 }, 1, equipment, slots));
         Assert.Throws<InvalidOperationException>(() => StatValueCalculator.Calculate(double.MaxValue, double.MaxValue, 0));
         Assert.Throws<InvalidOperationException>(() => StatValueCalculator.Calculate(100, 0, double.MaxValue));
-        Assert.That(new ResolvedShipStats(0, 0, 0, 0, 0, 1, 0, 100, double.Epsilon, 0, 0, 0, 0).IsValid, Is.False);
+        Assert.That(new ResolvedShipStats(0, 0, 0, 0, 0, 1, 0, 100, double.MaxValue, 0, 0, 0, 0).IsValid, Is.False);
     }
 }

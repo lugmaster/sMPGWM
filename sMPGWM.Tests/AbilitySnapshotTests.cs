@@ -114,8 +114,8 @@ public sealed class AbilitySnapshotTests
         Assert.That(GameplaySnapshotCodec.TryDecode(tenShips, data, out entries), Is.True);
         Assert.That(entries.Length, Is.EqualTo(10));
         var bytes = GD.VarToBytes(tenShips).Length;
-        // Include held-tool demand, stack progress, attribution and fade state.
-        Assert.That(bytes, Is.LessThan(4096 + 10 * 12 + 20 * 64));
+        // Per ship include held-tool demand, shield energy cost and cumulative recovery.
+        Assert.That(bytes, Is.LessThan(4096 + 10 * (12 + 8 + 12) + 20 * 64));
     }
 
     [Test]

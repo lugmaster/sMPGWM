@@ -153,6 +153,21 @@ class DesignerBackendTests(StoreTest):
         self.assertEqual('pirate_fighter', exported(definition)['Spawnings'][0]['ShipId'])
         self.assertEqual('twin_barrel', exported(turret)['TurretPresentationId'])
 
+    def test_enemy_turret_edits_and_presentation_renames_export_without_equipment(self):
+        snapshot = self.store.snapshot()
+        enemy = self.record(snapshot, 'enemies', 'alien_destroyer')
+        first, second = enemy['value']['Turrets']
+        first['EnergyPerShot'] = second['EnergyPerShot'] + 1
+        sprite = self.record(snapshot, 'turret_presentations', first['TurretPresentationId'])
+        shot = self.record(snapshot, 'weapon_presentations', first['PresentationId'])
+        sprite['value']['Id'] = 'custom_turret'
+        shot['value']['Id'] = 'custom_beam'
+        result = self.commit(snapshot, [enemy, sprite, shot])
+        path = self.exports / result['export']['directory'] / enemy['document']
+        saved = at_pointer(parse_yaml(path.read_bytes()), enemy['pointer'])
+        self.assertEqual([dict(turret, TurretPresentationId='custom_turret', PresentationId='custom_beam')
+                          for turret in (first, second)], saved['Turrets'])
+
     def test_shared_spawning_definition_rename_updates_every_station(self):
         station = self.record(self.store.snapshot(), 'stations', 'pirate_station_t1')
         station['value']['SpawningDefinitionId'] = 'pirate_t2'

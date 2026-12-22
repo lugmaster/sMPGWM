@@ -15,7 +15,7 @@ public sealed class ShipEquipmentLifecycleTests
 
     private static ItemEntity Generator() => new(ItemEntityId.FromNetwork(2),
         new ShieldGeneratorItemDefinition("shield", "Shield", "shield_generator", "", false, 1, null!)
-        { Mass = 0, CategoryId = "shield_generator", ShieldCapacity = 100, RechargeTime = 1000,
+        { Mass = 0, CategoryId = "shield_generator", ShieldCapacity = 100, ShieldRegenerationPerSecond = 100, EnergyPerShieldPoint = 0,
             DownTime = 1000, EnergyConsumption = 0 }, 1);
 
     private static void Install(ShipRuntime ship, ItemEntity?[] equipment)
@@ -97,6 +97,9 @@ public sealed class ShipEquipmentLifecycleTests
         ship.AdvanceResources(deadline - 1);
         Assert.That(ship.Shield.Current, Is.Zero);
         ship.AdvanceResources(deadline);
+        Assert.That(ship.Shield.Current, Is.Zero);
+        ship.ApplyTestStats(ship.BaseStats with { EnergyProduction = 1 }, 0);
+        ship.AdvanceResources(deadline + 1);
         Assert.That(ship.Shield.Current, Is.GreaterThan(0));
     }
 

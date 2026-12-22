@@ -127,8 +127,8 @@ public sealed class AbilityRuntime : IDisposable
                 !_world.CanCreateArea)) return AbilityActivationResult.Busy;
             if (plan.Effect is ShieldBlockEffect)
             {
-                if (!context.Caster.ShieldProtectionAvailable) return AbilityActivationResult.ShieldUnavailable;
                 if (context.Caster.Energy.Current <= 0) return AbilityActivationResult.InsufficientEnergy;
+                if (!context.Caster.ShieldProtectionAvailable) return AbilityActivationResult.ShieldUnavailable;
                 if (context.Caster.IsBlocking) return AbilityActivationResult.Busy;
             }
             if (plan.Effect is TeleportEffect && context.TeleportShip == null)

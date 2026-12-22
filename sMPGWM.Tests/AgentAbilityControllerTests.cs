@@ -54,8 +54,9 @@ public sealed class AgentAbilityControllerTests
         Assert.That(ship.ShipRuntime.Energy.Current, Is.EqualTo(4));
         ship.ShipRuntime.AdvanceResources(2);
         ship.ShipRuntime.AdvanceResources(3);
+        var charged = ship.ShipRuntime.Energy.Current;
         ship.Agent.Step(world, abilities, 3);
-        Assert.That(ship.ShipRuntime.Energy.Current, Is.Zero);
+        Assert.That(ship.ShipRuntime.Energy.Current, Is.EqualTo(charged - 5).Within(1e-10));
         Assert.That(ship.ShipRuntime.ActiveBehaviours, Has.Count.EqualTo(1));
         Assert.That(ship.ShipRuntime.AbilityCooldowns, Has.Count.EqualTo(1));
     }

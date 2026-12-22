@@ -97,6 +97,10 @@ def ability_errors(documents, entities):
                 sprite = 'Projectile' if weapon['DeliveryType'] == 'Projectile' else 'Tracer'
                 if sprite not in rows['weapon_presentations', weapon['PresentationId']]:
                     errors.append(f"{owner}: {weapon['PresentationId']} requires a {sprite} sprite")
+                if kind == 'enemies':
+                    for index, turret in enumerate(row.get('Turrets', [])):
+                        if 'Tracer' not in rows['weapon_presentations', turret['PresentationId']]:
+                            errors.append(f"{owner}: Turrets/{index}: {turret['PresentationId']} requires a Tracer sprite")
         elif kind == 'abilities':
             dependencies[node] = [('effects', row['EffectId'])]
             target = target_for(row)

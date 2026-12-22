@@ -8,6 +8,7 @@ public readonly record struct ShipResourceUpdate(long Revision, double Shield, d
     internal ShieldContact LatestShieldContact { get; init; }
     public TargetCategories AttackPermissions { get; init; }
     public long WeaponReactivationTick { get; init; }
+    public double? ShieldRecoveryRestored { get; init; }
     public double ToolEnergyConsumption { get; init; }
     public HightechState Hightech { get; init; }
 }

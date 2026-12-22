@@ -109,6 +109,7 @@ public sealed partial class ShipRuntime
 
     public long WeaponModifierRevision => _stats.WeaponRevision;
     public EffectiveWeaponValues ResolveWeaponValues(WeaponItemDefinition definition) => WeaponValueResolver.Resolve(definition, _stats);
+    internal EffectiveWeaponValues ResolveWeaponValues(TurretDefinition definition) => WeaponValueResolver.Resolve(definition, _stats);
 
     private void CoordinateWeapons()
     {

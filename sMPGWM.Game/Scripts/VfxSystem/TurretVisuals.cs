@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using Godot;
-using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.WeaponSystem;
 using sMPGWM.Scripts.WorldSystem;
 
@@ -9,7 +8,7 @@ namespace sMPGWM.Scripts.VfxSystem;
 internal sealed class TurretVisuals
 {
     private readonly Sprite2D[] _sprites;
-    private readonly IReadOnlyList<WeaponItemDefinition> _weapons;
+    private readonly IReadOnlyList<TurretDefinition> _weapons;
 
     internal TurretVisuals(Node2D parent, MountedTurrets turrets)
     {
@@ -17,7 +16,7 @@ internal sealed class TurretVisuals
         _sprites = new Sprite2D[_weapons.Count];
         for (var i = 0; i < _sprites.Length; i++)
         {
-            var presentation = _weapons[i].TurretPresentation!;
+            var presentation = _weapons[i].TurretPresentation;
             _sprites[i] = new Sprite2D
             {
                 Name = "Turret" + i, Texture = VfxAssetProvider.Current.GetTurretTexture(presentation),

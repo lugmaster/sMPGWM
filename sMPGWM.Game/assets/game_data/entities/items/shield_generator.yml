@@ -1,4 +1,4 @@
-Version: "5.10"
+Version: "5.18"
 SchemaVersion: "5.0"
 Items:
 - Id: electromagnetic_deflector
@@ -7,7 +7,8 @@ Items:
   CategoryId: shield_generator
   Description: "Activate Shield Recharge to restore up to half of an active shield."
   ShieldCapacity: 100
-  RechargeTime: 10000
+  ShieldRegenerationPerSecond: 5
+  EnergyPerShieldPoint: 1
   DownTime: 3000
   EnergyConsumption: 125
   Mass: 25
@@ -23,7 +24,8 @@ Items:
   CategoryId: shield_generator
   Description: "Activate Shield Recharge to restore up to half of an active shield."
   ShieldCapacity: 120
-  RechargeTime: 9500
+  ShieldRegenerationPerSecond: 7
+  EnergyPerShieldPoint: 1
   DownTime: 3000
   EnergyConsumption: 145
   Mass: 25
@@ -39,7 +41,8 @@ Items:
   CategoryId: shield_generator
   Description: "Activate Shield Recharge to restore up to half of an active shield."
   ShieldCapacity: 140
-  RechargeTime: 9000
+  ShieldRegenerationPerSecond: 9
+  EnergyPerShieldPoint: 1
   DownTime: 2750
   EnergyConsumption: 165
   Mass: 25
@@ -55,7 +58,8 @@ Items:
   CategoryId: shield_generator
   Description: "Activate Shield Recharge to restore up to half of an active shield."
   ShieldCapacity: 160
-  RechargeTime: 8500
+  ShieldRegenerationPerSecond: 12
+  EnergyPerShieldPoint: 1
   DownTime: 2500
   EnergyConsumption: 185
   Mass: 25
@@ -71,7 +75,8 @@ Items:
   CategoryId: shield_generator
   Description: "Activate Shield Recharge to restore up to half of an active shield."
   ShieldCapacity: 180
-  RechargeTime: 8000
+  ShieldRegenerationPerSecond: 16
+  EnergyPerShieldPoint: 1
   DownTime: 2250
   EnergyConsumption: 205
   Mass: 21
@@ -88,7 +93,8 @@ Items:
   CategoryId: shield_generator
   Description: "Hold Shield Block to reduce incoming damage. Blocking drains the battery even while idle."
   ShieldCapacity: 100
-  RechargeTime: 10000
+  ShieldRegenerationPerSecond: 5
+  EnergyPerShieldPoint: 1
   DownTime: 3000
   EnergyConsumption: 125
   Mass: 25
@@ -103,7 +109,8 @@ Items:
   CategoryId: shield_generator
   Description: "Hold Shield Block to reduce incoming damage. Blocking drains the battery even while idle."
   ShieldCapacity: 120
-  RechargeTime: 9500
+  ShieldRegenerationPerSecond: 7
+  EnergyPerShieldPoint: 1
   DownTime: 3000
   EnergyConsumption: 145
   Mass: 25
@@ -118,7 +125,8 @@ Items:
   CategoryId: shield_generator
   Description: "Hold Shield Block to reduce incoming damage. Blocking drains the battery even while idle."
   ShieldCapacity: 140
-  RechargeTime: 9000
+  ShieldRegenerationPerSecond: 9
+  EnergyPerShieldPoint: 1
   DownTime: 2750
   EnergyConsumption: 165
   Mass: 25
@@ -133,7 +141,8 @@ Items:
   CategoryId: shield_generator
   Description: "Hold Shield Block to reduce incoming damage. Blocking drains the battery even while idle."
   ShieldCapacity: 160
-  RechargeTime: 8500
+  ShieldRegenerationPerSecond: 12
+  EnergyPerShieldPoint: 1
   DownTime: 2500
   EnergyConsumption: 185
   Mass: 25
@@ -148,7 +157,8 @@ Items:
   CategoryId: shield_generator
   Description: "Hold Shield Block to reduce incoming damage. Blocking drains the battery even while idle."
   ShieldCapacity: 180
-  RechargeTime: 8000
+  ShieldRegenerationPerSecond: 16
+  EnergyPerShieldPoint: 1
   DownTime: 2250
   EnergyConsumption: 205
   Mass: 21

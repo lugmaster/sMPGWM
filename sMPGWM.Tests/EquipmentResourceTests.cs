@@ -10,7 +10,7 @@ public sealed class EquipmentResourceTests
     public void EnergySupplyAndBatteryIdentityFollowTheEquipment()
     {
         var state = ShipRuntimeFixture.WithShield(0, 0);
-        var stats = new ResolvedShipStats(200, 300, 2, 100, 150, 10, 20, 100, 1000, 100, 120, 60, 100);
+        var stats = new ResolvedShipStats(200, 300, 2, 100, 150, 10, 20, 100, 100, 100, 120, 60, 100);
         state.ApplyTestStats(stats, 1);
         state.InitializeResources();
         Assert.That(state.Shield.Current, Is.EqualTo(100));
@@ -28,8 +28,10 @@ public sealed class EquipmentResourceTests
         Assert.That(state.ShieldProtectionAvailable, Is.False);
         Assert.That(state.Shield.Current, Is.LessThan(100).And.GreaterThan(0));
         state.ApplyTestStats(stats, 1);
+        Assert.That(state.WeaponsAvailable, Is.False);
         state.AdvanceResources(121);
         Assert.That(state.PoweredSystemsAvailable, Is.True);
+        Assert.That(state.WeaponsAvailable, Is.True);
         state.ApplyTestStats(stats, 2);
         Assert.That(state.Energy.Current, Is.Zero);
         state.InitializeResources();
@@ -40,7 +42,7 @@ public sealed class EquipmentResourceTests
     public void EqualityWithoutBatteryPowersSystemsAndDeficitNeverOscillates()
     {
         var state = ShipRuntimeFixture.WithShield(0, 0);
-        var stats = new ResolvedShipStats(200, 300, 2, 100, 150, 10, 0, 100, 1000, 100, 60, 60, 0);
+        var stats = new ResolvedShipStats(200, 300, 2, 100, 150, 10, 0, 100, 100, 100, 60, 60, 0);
         state.ApplyTestStats(stats, 0);
         state.InitializeResources();
         state.AdvanceResources(1);
@@ -60,7 +62,7 @@ public sealed class EquipmentResourceTests
     public void ShieldDowntimeSurvivesReplacementAndStartsOnlyOnTransition()
     {
         var state = ShipRuntimeFixture.WithShield(0, 0);
-        var stats = new ResolvedShipStats(0, 0, 0, 0, 0, 1, 0, 60, 1000, 100, 0, 60, 0);
+        var stats = new ResolvedShipStats(0, 0, 0, 0, 0, 1, 0, 60, 60, 100, 0, 60, 0);
         state.ApplyTestStats(stats, 0);
         state.InitializeResources();
         for (var tick = 1; tick <= 60; tick++) state.AdvanceResources(tick);
@@ -68,7 +70,7 @@ public sealed class EquipmentResourceTests
         Assert.That(state.ShieldDowntimeDeadline, Is.EqualTo(66));
         state.AdvanceResources(61);
         Assert.That(state.ShieldDowntimeDeadline, Is.EqualTo(66));
-        stats = stats with { EnergyProduction = 60, ShieldCapacity = 120, DownTime = 0 };
+        stats = stats with { EnergyProduction = 61, ShieldCapacity = 120, DownTime = 0 };
         state.ApplyTestStats(stats, 0);
         for (var tick = 62; tick <= 65; tick++) state.AdvanceResources(tick);
         Assert.That(state.Shield.Current, Is.Zero);
@@ -76,7 +78,7 @@ public sealed class EquipmentResourceTests
         Assert.That(state.Shield.Current, Is.EqualTo(2));
         Assert.That(state.ShieldProtectionAvailable, Is.True);
         Assert.That(state.AdvanceResources(66), Is.False);
-        state.ApplyTestStats(stats with { ShieldCapacity = 0, RechargeTime = 0, }, 0);
+        state.ApplyTestStats(stats with { ShieldCapacity = 0, ShieldRegenerationPerSecond = 0, }, 0);
         Assert.That(state.Shield.Current, Is.Zero);
         state.ApplyTestStats(stats, 0);
         Assert.That(state.Shield.Current, Is.Zero);
@@ -107,7 +109,7 @@ public sealed class EquipmentResourceTests
     {
         const int count = 10;
         var states = new ShipRuntime[count];
-        var stats = new ResolvedShipStats(200, 300, 2, 100, 150, 10, 0, 100, 1000, 500, 120, 60, 100);
+        var stats = new ResolvedShipStats(200, 300, 2, 100, 150, 10, 0, 100, 100, 500, 120, 60, 100);
         for (var i = 0; i < count; i++)
         {
             states[i] = new();
