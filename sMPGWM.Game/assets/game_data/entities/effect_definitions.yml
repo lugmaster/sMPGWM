@@ -128,9 +128,9 @@ EffectDefinitions:
   EnergyPerSec: 40
 - Id: shieldBlock
   DisplayName: Shield Block
-  Description: "Briefly reinforce an operational shield to absorb incoming damage."
+  Description: "Reinforce an active shield while held. Ends when the shield breaks or the battery runs out."
   Kind: ShieldBlock
-  DurationMs: 300
+  EnergyPerSec: 25
   Reduction: 0.7
 - Id: shortRangeTeleport
   DisplayName: Short-Range Teleport

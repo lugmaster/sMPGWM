@@ -25,7 +25,7 @@ public sealed class ShipTransferServiceTests
             var originalEquipment = original.EquipmentController.EquipmentSnapshot;
             var originalAbilities = original.AbilitySet;
             var nextAbilities = next.Definition.Enemy!.Abilities;
-            Assert.That(originalAbilities.Contains("shieldRecharge"), Is.True);
+            Assert.That(originalAbilities.Contains("shieldBlock"), Is.True);
             Assert.That(nextAbilities[0].AbilityId, Is.EqualTo("shieldCapacityBoost"));
 
             var service = new ShipTransferService();
@@ -41,7 +41,7 @@ public sealed class ShipTransferServiceTests
             Assert.That(next.ShipRuntime.IsEnemy, Is.True);
             Assert.That(original.AbilitySet, Is.SameAs(originalAbilities));
             Assert.That(next.Definition.Enemy.Abilities, Is.SameAs(nextAbilities));
-            Assert.That(originalAbilities.Contains("shieldRecharge"), Is.True);
+            Assert.That(originalAbilities.Contains("shieldBlock"), Is.True);
             Assert.That(nextAbilities[0].AbilityId, Is.EqualTo("shieldCapacityBoost"));
         }
         finally { world.Free(); }

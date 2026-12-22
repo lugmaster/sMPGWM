@@ -109,7 +109,8 @@ test('fighter_m builds keep their mass class through tier 4 and drop one class a
       return matches[0].Id;
     }
     const core = {
-      engine: item('engine'), shield_generator: item('shield_generator'), reactor: item('reactor'),
+      engine: item('engine'), shield_generator: item('shield_generator', i => i.Abilities[0].AbilityId === 'shieldBlock'),
+      reactor: item('reactor'),
       battery: item('battery'), radar_scanner: item('radar_scanner'), tool_fixture: item('tool_fixture'),
       tool_1: item('mining_lasers'), tool_2: item('repairing_lasers'), weapon_1: 'plasma_mk' + tier,
     };
@@ -154,17 +155,17 @@ test('mass class drafts scale turning, both accelerations and the full brake rat
 test('energy budget distinguishes firing demand, boost and battery exhaustion', () => {
   const data = structuredClone(saved);
   data.loadouts.get('development').value.Equipment.find(entry => entry.Slot === 'weapon_1').ItemId = 'laser_mk2';
-  data.items.get('fusion_reactor').value.EnergyProduction = 229;
+  data.items.get('fusion_reactor').value.EnergyProduction = 249;
   const result = preview(data, 'development');
   const [idle, boost, firing, combined] = result.scenarios;
   assert.equal(idle.balance, 0);
   assert.equal(idle.duration, null);
-  assert.equal(boost.extra, 4);
+  assert.equal(boost.extra, 9);
   const laserDemand = 6 * 2;
   assert.equal(firing.extra, laserDemand);
-  assert.equal(combined.balance, -(laserDemand + 4));
-  assert.equal(combined.duration, 100 / (laserDemand + 4));
-  assert.equal(preview().scenarios[0].duration, 100 / 74);
+  assert.equal(combined.balance, -(laserDemand + 9));
+  assert.equal(combined.duration, 100 / (laserDemand + 9));
+  assert.equal(preview().scenarios[0].duration, 100 / 54);
   assert.equal(preview().equipment.find(entry => entry.weapon).weapon.dps, 2.8 * (60 * 60 / (236 + 90)));
 });
 
@@ -220,7 +221,7 @@ test('only hitscan weapons have a range and projectile weapons use flight time',
   assert.equal(plasma.weapon.maxLifetimeMs, undefined);
   equipment.push({Slot: 'hightech_slot_1', ItemId: 'heavy_weapon_upgrade'});
   primary.ItemId = 'rocket_launcher_mk1';
-  equipment.find(entry => entry.Slot === 'weapon_2').ItemId = 'hercules_mk1';
+  equipment.push({Slot: 'weapon_2', ItemId: 'hercules_mk1'});
   const result = preview(data);
   for (const [slot, lifetime] of [['weapon_1', 3000], ['weapon_2', 5000]]) {
     const {item, weapon} = result.equipment.find(entry => entry.slot === slot);
@@ -243,7 +244,7 @@ test('tool demand is additional to installed passive demand', () => {
   const data = structuredClone(saved);
   data.loadouts.get('starter').value.Equipment.push({Slot: 'tool_1', ItemId: 'mining_laser_mk1'});
   const result = preview(data);
-  assert.equal(result.stats.EnergyConsumption, preview().stats.EnergyConsumption + 5);
+  assert.equal(result.stats.EnergyConsumption, preview().stats.EnergyConsumption + 2);
   assert.equal(result.scenarios[4].extra, 2);
   assert.equal(result.scenarios[5].extra, 6);
 });
@@ -251,9 +252,9 @@ test('tool demand is additional to installed passive demand', () => {
 test('rejects invalid resolved recharge, clamps movement and rounds reload to simulation steps', () => {
   const data = structuredClone(saved);
   const initial = data.ships.get('fighter').value.StatModifiers;
-  initial.RechargeTime = -5000;
+  initial.RechargeTime = -10000;
   assert.throws(() => preview(data), /recharge time/);
-  initial.RechargeTime = -4999;
+  initial.RechargeTime = -9999;
   initial.Speed = -500;
   data.items.get('vulcan_mk1').value.Supply.ReloadDuration = 1;
   const result = preview(data);
@@ -265,8 +266,8 @@ test('rejects invalid resolved recharge, clamps movement and rounds reload to si
 
 test('errors identify incompatible slots, unknown references and exceeded capacity', () => {
   const data = structuredClone(saved);
-  const slot = data.loadouts.get('starter').value.Equipment.find(entry => entry.Slot === 'weapon_2');
-  slot.ItemId = 'invalid';
+  const slot = {Slot: 'weapon_2', ItemId: 'invalid'};
+  data.loadouts.get('starter').value.Equipment.push(slot);
   assert.throws(() => preview(data), /Missing item for weapon_2/);
   slot.ItemId = 'ion_thruster';
   assert.throws(() => preview(data), /does not fit/);
@@ -283,7 +284,7 @@ test('high-tech modules apply flat bonuses before percentages and require distin
   assert.equal(result.stats.EnergyProduction, (225 + 10) * 1.1);
   assert.equal(result.stats.EnergyStorage, (100 + 20) * 1.1);
   assert.equal(result.stats.Armor, (10 + 5) * 1.2);
-  assert.equal(result.stats.EnergyConsumption, 156);
+  assert.equal(result.stats.EnergyConsumption, 176);
   equipment.at(-1).ItemId = 'energy_balancer';
   assert.throws(() => preview(data), /Duplicate high-tech module/);
   equipment.at(-2).ItemId = 'armor_reinforcement';

@@ -114,8 +114,6 @@ public sealed class AbilityRuntime : IDisposable
         {
             if (plan.Effect is CloakEffect or ShieldBlockEffect or TeleportEffect && tick < context.Caster.AuthoritativeTick)
                 return AbilityActivationResult.InvalidGameplayValues;
-            if (plan.Effect is ShieldBlockEffect timedBlock)
-                _ = checked(tick + SimulationTiming.MillisecondsToTicks(timedBlock.DurationMs));
             var cooldown = entry.CooldownTicks;
             var deadline = checked(tick + cooldown);
             if (!AbilityEligibility.CanPay(context.Caster, plan.Effect, entry.EnergyCost, out var cost))
@@ -124,8 +122,12 @@ public sealed class AbilityRuntime : IDisposable
                 context.Recipient == null || !_world.Projectiles.CanLaunch())) return AbilityActivationResult.Busy;
             if (plan.Effect is CreateAreaEffect && (_world == null || context.Origin == null ||
                 !_world.CanCreateArea)) return AbilityActivationResult.Busy;
-            if (plan.Effect is ShieldBlockEffect && !context.Caster.ShieldProtectionAvailable)
-                return AbilityActivationResult.ShieldUnavailable;
+            if (plan.Effect is ShieldBlockEffect)
+            {
+                if (!context.Caster.ShieldProtectionAvailable) return AbilityActivationResult.ShieldUnavailable;
+                if (context.Caster.Energy.Current <= 0) return AbilityActivationResult.InsufficientEnergy;
+                if (context.Caster.IsBlocking) return AbilityActivationResult.Busy;
+            }
             if (plan.Effect is TeleportEffect && context.TeleportShip == null)
                 return AbilityActivationResult.DestinationBlocked;
             if (cooldown > 0)

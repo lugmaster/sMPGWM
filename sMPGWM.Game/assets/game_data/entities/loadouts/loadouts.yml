@@ -12,7 +12,7 @@ Loadouts:
   - Slot: hull
     ItemId: steel_hull
   - Slot: shield_generator
-    ItemId: electromagnetic_deflector
+    ItemId: shield_blocker
   - Slot: reactor
     ItemId: neutron_reactor
   - Slot: battery
@@ -21,13 +21,13 @@ Loadouts:
     ItemId: basic_tool_fixture
   - Slot: weapon_1
     ItemId: vulcan_mk1
-  - Slot: weapon_2
-    ItemId: laser_mk1
   PrimaryWeapons:
   - weapon_1
-  SecondaryWeapons:
-  - weapon_2
-  SelectedAbilities: []
+  SecondaryWeapons: []
+  SelectedAbilities:
+  - AbilityId: shieldBlock
+    Kind: Equipment
+    Key: shield_generator
 - Id: development
   StartingCurrency: 10000
   StartingInventoryId: development

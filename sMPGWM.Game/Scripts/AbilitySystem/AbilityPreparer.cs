@@ -11,13 +11,13 @@ internal static class AbilityPreparer
     {
         plan = null;
         var path = $"Ability '{ability.Id}'";
-        if (ability.Activation != ActivationKind.Instant)
-            return path + ": only instant activation is implemented.";
         var stacking = ability.StackingPolicy;
         if (stacking.MaxStacks is < 1 or > ShipRuntime.MaxBehaviours)
             return path + ": invalid StackingPolicy.";
         var targeting = definitions.Targeting.GetById(ability.TargetingId);
         var effect = definitions.Effects.GetById(ability.EffectId);
+        if (ability.Activation != (effect is ShieldBlockEffect ? ActivationKind.Hold : ActivationKind.Instant))
+            return path + ": incompatible activation for this effect.";
         if ((targeting.LifeState == TargetLifeState.RevivableWreck) != (effect is ReviveEffect) ||
             effect is ReviveEffect && ability.Targets == TargetCategories.Self ||
             (targeting.Kind == TargetKind.Point) != (effect is CreateAreaEffect or DeployOrbEffect) ||

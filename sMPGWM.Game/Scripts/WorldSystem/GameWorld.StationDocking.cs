@@ -113,6 +113,7 @@ public partial class GameWorld
         if (ship.GlobalPosition.DistanceSquaredTo(point) > StationDockingRules.LandingRadius * StationDockingRules.LandingRadius)
             return StationDockingResult.OutsideHub;
         ship.ShipRuntime.Decloak(tick);
+        ship.ShipRuntime.StopShieldBlock();
         ship.InstallDockingState(state with { Revision = checked(state.Revision + 1), Phase = StationDockingPhase.Landing,
             LandingStartTick = tick, LandingStartPosition = ship.GlobalPosition }, station);
         return StationDockingResult.Landed;

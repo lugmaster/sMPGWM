@@ -41,11 +41,13 @@ public partial class AbilityTargetingController : Node
     public override void _Ready()
     {
         _player.PlayerInputPolicy.CanControlPlayerChanged += AvailabilityChanged;
+        _player.InputController.HotbarReleased += _network.ReleaseHeldAbility;
         _network.AbilityFeedback += AbilityFeedback;
     }
 
     public void BindEquipment(EquipmentController? equipment)
     {
+        _player.InputController.ReleaseHotbarHold();
         _pendingOrb = null;
         Cancel();
         ClearHover();
@@ -97,6 +99,7 @@ public partial class AbilityTargetingController : Node
             CanDetonate(ship, source, data.AbilityDefinitions.GetIndexById(abilityId));
         if (detonate || plan.Effect is not TeleportEffect && (consumable?.Targets ?? plan.Definition.Targets) == TargetCategories.Self)
         {
+            if (plan.Definition.Activation == ActivationKind.Hold && !_player.InputController.BeginHotbarHold()) return;
             _pendingOrb = null;
             _network.ActivateAbility(abilityId, ship.EntityId, source);
             return;
@@ -259,6 +262,8 @@ public partial class AbilityTargetingController : Node
     public override void _ExitTree()
     {
         Cancel();
+        _player.InputController.ReleaseHotbarHold();
+        _player.InputController.HotbarReleased -= _network.ReleaseHeldAbility;
         _network.AbilityFeedback -= AbilityFeedback;
         _player.PlayerInputPolicy.CanControlPlayerChanged -= AvailabilityChanged;
         BindEquipment(null);

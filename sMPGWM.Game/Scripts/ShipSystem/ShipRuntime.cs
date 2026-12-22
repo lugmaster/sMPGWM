@@ -41,7 +41,7 @@ public sealed partial class ShipRuntime : IDisposable
     public bool EnergyDepleted => _energySystem.Depleted;
     public bool AfterburnerActive { get; private set; }
     internal bool AllowsAfterburner => !IsEnemy && !IsCloaked;
-    public double EnergyConsumption => ResolvedShipStats.GetEnergyConsumption(AfterburnerActive) + ToolEnergyConsumption + _hightech.CloakEnergyConsumption;
+    public double EnergyConsumption => _hightech.Demand(ResolvedShipStats, AfterburnerActive, ToolEnergyConsumption);
     internal bool IsDisrupted => _conditions.Contains("disrupted");
     public bool PoweredSystemsAvailable => IsAlive && !EnergyDepleted && !IsDisrupted;
     public bool WeaponsAvailable => WeaponSystemsEnabled && !DockingControlsLocked && PoweredSystemsAvailable && !ShipEffectState.Disables(DisabledCapability.Weapons);
@@ -103,7 +103,8 @@ public sealed partial class ShipRuntime : IDisposable
                 AttackPermissions = AttackPermissions,
                 WeaponReactivationTick = WeaponReactivationTick,
                 ToolEnergyConsumption = ToolEnergyConsumption,
-                Hightech = Hightech,
+                // A saved game has no held input. The live network state still includes the block.
+                Hightech = Hightech with { BlockEnergyPerSec = 0, BlockReduction = 0 },
                 CloakAbilityId = _cloakAbilityId,
                 CloakOwner = _cloakOwner,
                 CloakCooldownTicks = _cloakCooldownTicks,
@@ -174,7 +175,7 @@ public sealed partial class ShipRuntime : IDisposable
             !EnergySystem.EnergySystem.IsValid(state.EnergyCurrent, stats.EnergyStorage))
             throw new ArgumentException("Invalid restored resource values.");
         var depleted = EnergySystem.EnergySystem.IsDepleted(state.EnergyCurrent, stats.EnergyProduction,
-            stats.GetEnergyConsumption(state.AfterburnerActive) + state.ToolEnergyConsumption + state.Hightech.CloakEnergyConsumption);
+            state.Hightech.Demand(stats, state.AfterburnerActive, state.ToolEnergyConsumption));
         var conditions = new string[state.Conditions.Count];
         var conditionIds = new HashSet<string>(StringComparer.Ordinal);
         for (var i = 0; i < conditions.Length; i++)
@@ -256,7 +257,7 @@ public sealed partial class ShipRuntime : IDisposable
         _initialized = true;
         _shieldSystem.Install(ResolvedShipStats.ShieldCapacity, ShieldDowntimeDeadline);
         if (IsAlive) _healthSystem.Install(ResolvedShipStats.HealthCapacity);
-        _energySystem.Install(IsEnemy ? ResolvedShipStats.EnergyStorage : 0, _energySystem.BatteryIdentity, false);
+        _energySystem.Install(ResolvedShipStats.EnergyStorage, _energySystem.BatteryIdentity, false);
         var beforeMovement = MovementAvailable;
         RefreshPower();
         if (beforeMovement != MovementAvailable) ConfigurationRevision = checked(ConfigurationRevision + 1);
@@ -301,12 +302,11 @@ public sealed partial class ShipRuntime : IDisposable
         var beforeDepleted = EnergyDepleted;
         var beforeMovement = MovementAvailable;
         var previousDeadline = ShieldDowntimeDeadline;
-        var blockExpired = ExpireShieldBlock(tick);
         _energySystem.Advance(ResolvedShipStats.EnergyStorage, ResolvedShipStats.EnergyProduction, StationDocked ? 0 : EnergyConsumption, step);
         RefreshPower();
         if (!IsCloaked) _shieldSystem.Advance(ResolvedShipStats, InstalledShipConfiguration.HasShieldGenerator, ShieldsAvailable, step);
         if (beforeMovement != MovementAvailable) ConfigurationRevision = checked(ConfigurationRevision + 1);
-        var changed = cooldownChanged || blockExpired || beforeEnergy != _energySystem.Current || beforeShield != _shieldSystem.Current ||
+        var changed = cooldownChanged || beforeEnergy != _energySystem.Current || beforeShield != _shieldSystem.Current ||
             beforeDepleted != EnergyDepleted || previousDeadline != ShieldDowntimeDeadline || tick == ShieldDowntimeDeadline;
         if (!changed) return false;
         Revision = checked(Revision + 1);
@@ -335,6 +335,9 @@ public sealed partial class ShipRuntime : IDisposable
     private void RefreshPower()
     {
         if (IsCloaked && _energySystem.Current == 0) EndCloak(AuthoritativeTick);
+        if (IsBlocking && (_energySystem.Current == 0 || !ShieldProtectionAvailable ||
+            _blockAbility != null && AbilityEligibility.CasterRejection(_blockAbility, this) != null))
+            ClearShieldBlock();
         _energySystem.RefreshPower(ResolvedShipStats.EnergyProduction, EnergyConsumption);
         var index = _conditions.IndexOf("energyDepleted");
         if (EnergyDepleted && index < 0)
@@ -350,8 +353,11 @@ public sealed partial class ShipRuntime : IDisposable
         else if (!EnergyDepleted && index >= 0) _conditions.RemoveAt(index);
     }
 
-    private void ChangeShield(double current) =>
+    private void ChangeShield(double current)
+    {
         _shieldSystem.Change(current, ResolvedShipStats, InstalledShipConfiguration.HasShieldGenerator, AuthoritativeTick);
+        if (current == 0 && IsBlocking) ClearShieldBlock();
+    }
 
     public ShipRelation RelationTo(ShipRuntime other) => ReferenceEquals(this, other)
         ? ShipRelation.Allied : RelationBetween(FactionId, other.FactionId);
@@ -499,7 +505,7 @@ public sealed partial class ShipRuntime : IDisposable
         ToolEnergyConsumption = 0;
         _healthSystem.Install(ResolvedShipStats.HealthCapacity);
         _shieldSystem.Install(ResolvedShipStats.ShieldCapacity, 0);
-        _energySystem.Install(IsEnemy ? ResolvedShipStats.EnergyStorage : 0, _energySystem.BatteryIdentity, false);
+        _energySystem.Install(ResolvedShipStats.EnergyStorage, _energySystem.BatteryIdentity, false);
         RefreshPower();
         Revision = checked(Revision + 1);
         ConfigurationRevision = checked(ConfigurationRevision + 1);
@@ -509,6 +515,7 @@ public sealed partial class ShipRuntime : IDisposable
     private void EnterDeath(long configurationRevision, long tick)
     {
         if (IsCloaked) EndCloak(tick);
+        ClearShieldBlock();
         InstallHightech(default);
         _conditions.Add("dead");
         AfterburnerActive = false;
@@ -588,8 +595,7 @@ public sealed partial class ShipRuntime : IDisposable
         AuthoritativeTick = tick;
         var previous = ResolvedShipStats;
         var movementAvailable = MovementAvailable;
-        var blockExpired = ExpireShieldBlock(tick);
-        if (!ShipEffectState.Expire(tick) && !blockExpired) return false;
+        if (!ShipEffectState.Expire(tick)) return false;
         ShipEffectState.SynchronizeConditions(_conditions);
         ApplyStatConsequences(previous, movementAvailable);
         Revision = checked(Revision + 1);
@@ -693,8 +699,9 @@ public sealed partial class ShipRuntime : IDisposable
             afterburnerActive && !configuration.HasEngine ||
             !double.IsFinite(toolEnergyConsumption) || toolEnergyConsumption < 0 ||
             !hightech.IsValid(authoritativeTick, dead, energyCurrent, current, shieldDowntimeDeadline, toolEnergyConsumption, afterburnerActive) ||
+            hightech.IsBlocking && !shieldProtectionAvailable ||
             energyDepleted != EnergySystem.EnergySystem.IsDepleted(energyCurrent, stats.EnergyProduction,
-                stats.GetEnergyConsumption(afterburnerActive) + toolEnergyConsumption + hightech.CloakEnergyConsumption) ||
+                hightech.Demand(stats, afterburnerActive, toolEnergyConsumption)) ||
             shieldProtectionAvailable != ShieldSystem.ShieldSystem.ProtectionAvailable(configuration.HasShieldGenerator, !dead && !energyDepleted && !shieldsDisabled, current, authoritativeTick, shieldDowntimeDeadline))
             throw new ArgumentException("Invalid confirmed gameplay state.");
         var hasDepleted = false;
@@ -717,7 +724,7 @@ public sealed partial class ShipRuntime : IDisposable
         _stats.Clear();
         _stats.Confirm(default, default);
         _shieldSystem.Install(0, 0);
-        _energySystem.Install(IsEnemy ? ResolvedShipStats.EnergyStorage : 0, _energySystem.BatteryIdentity, false);
+        _energySystem.Install(ResolvedShipStats.EnergyStorage, _energySystem.BatteryIdentity, false);
         _healthSystem.Install(0);
         ShipEffectState.Clear();
         _conditions.Clear();

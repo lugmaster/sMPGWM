@@ -16,10 +16,120 @@ using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.UiSystem;
 using sMPGWM.Scripts.UiSystem.HudSystem;
 using sMPGWM.Scripts.UiSystem.OverlayMenuSystem;
+using sMPGWM.Scripts.WorldSystem;
 namespace sMPGWM.Tests;
 [Category("Godot")]
 public sealed class LocalBindingIntegrationTests
 {
+    [Test]
+    public void StarterShieldFollowsHotbarPressReleaseAndCancellation()
+    {
+        WithHost((session, _, canvas) =>
+        {
+            var player = session.PlayerController;
+            var input = player.InputController;
+            var owner = player.PlayerSession!;
+            var ship = owner.ControlledShip!;
+            var runtime = ship.ShipRuntime;
+            var network = session.NetworkManager;
+            var sync = network.SynchronizationCoordinator!;
+            var entity = network.GetNetworkEntityIndex(ship.EntityId);
+            var icon = canvas.GetNode<PlayerHud>("%PlayerHud").HotbarControl.Icons[0];
+            Assert.That(icon.ActionMode, Is.EqualTo(BaseButton.ActionModeEnum.Press));
+            Assert.That(icon.Display.Tooltip, Does.Contain("Hold").And.Contain("25 energy/s").And.Not.Contain("0 s"));
+            Assert.That(session.ItemHotbarController.Entries[0], Is.EqualTo(
+                new EquipmentAbilityHotbarBinding("shield_generator", "shieldBlock")));
+            using var press = new InputEventKey { Keycode = Key.Q, PhysicalKeycode = Key.Q, Pressed = true };
+            using var release = new InputEventKey { Keycode = Key.Q, PhysicalKeycode = Key.Q, Pressed = false };
+            using var mouseDown = new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true };
+            using var mouseUp = new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false };
+            using var space = new InputEventKey { Keycode = Key.Space, PhysicalKeycode = Key.Space, Pressed = true };
+            using var enter = new InputEventKey { Keycode = Key.Enter, PhysicalKeycode = Key.Enter, Pressed = true };
+            void Step(int count = 1)
+            {
+                for (var i = 0; i < count; i++) sync._PhysicsProcess(1d / 60);
+            }
+
+            input._UnhandledInput(press);
+            input._UnhandledInput(press);
+            Assert.That(network.GameplaySimulation.AbilityCommandProcessor.Count, Is.EqualTo(1));
+            try
+            {
+                input._Notification((int)Node.NotificationWMWindowFocusOut);
+                Step();
+                Assert.That(runtime.IsBlocking, Is.False, "Focus loss before host confirmation must cancel the queued press.");
+            }
+            finally
+            {
+                typeof(InputController).GetProperty(nameof(InputController.IsWindowFocused))!.SetValue(null, true);
+            }
+            Step(5);
+            input._UnhandledInput(press);
+            Step();
+            Assert.That(runtime.IsBlocking, Is.True);
+            var energy = runtime.Energy.Current;
+            network.QueueAbilityRelease(1, sync.SessionWireIdentity, 2, entity, owner.ControlGeneration + 1);
+            network.QueueAbilityRelease(1, sync.SessionWireIdentity, 1, entity, owner.ControlGeneration);
+            input._Input(mouseUp);
+            Step();
+            Assert.That(runtime.IsBlocking, Is.True, "Unrelated input and stale release commands must be ignored.");
+            Assert.That(runtime.Energy.Current, Is.LessThan(energy));
+            input._Input(release);
+            network.QueueAbilityRelease(1, sync.SessionWireIdentity, 2, entity, owner.ControlGeneration);
+            Step();
+            Assert.That(runtime.IsBlocking, Is.False, "Release must not be rate limited.");
+            Step(4);
+            input._Input(mouseDown);
+            icon.EmitSignal(Button.SignalName.Pressed);
+            input._Input(space);
+            space.Pressed = false;
+            input._Input(space);
+            Step();
+            Assert.That(runtime.IsBlocking, Is.True, "Releasing afterburner must not release a HUD mouse hold.");
+            input._Input(mouseUp);
+            Step(6);
+            Assert.That(runtime.IsBlocking, Is.False);
+            input._Input(enter);
+            icon.EmitSignal(Button.SignalName.Pressed);
+            input._Input(mouseDown);
+            input._Input(mouseUp);
+            Step();
+            Assert.That(runtime.IsBlocking, Is.True, "Releasing the mouse must not release a focused HUD key hold.");
+            enter.Pressed = false;
+            input._Input(enter);
+            Step(6);
+            Assert.That(runtime.IsBlocking, Is.False);
+            input._UnhandledInput(press);
+            Step();
+            Assert.That(runtime.IsBlocking, Is.True);
+            player.PlayerInputPolicy.SetHasBlockingWindow(true);
+            Step(6);
+            Assert.That(runtime.IsBlocking, Is.False);
+            player.PlayerInputPolicy.SetHasBlockingWindow(false);
+            input._UnhandledInput(press);
+            Step();
+            Assert.That(runtime.IsBlocking, Is.True);
+            Assert.That(runtime.TrySpendEnergy(runtime.Energy.Current), Is.True);
+            Step(12);
+            Assert.That(runtime.Energy.Current, Is.GreaterThan(0));
+            Assert.That(runtime.IsBlocking, Is.False, "Recharging while held must not reactivate block.");
+            input._Input(release);
+            input._UnhandledInput(press);
+            Step();
+            Assert.That(runtime.IsBlocking, Is.True);
+            try
+            {
+                input._Notification((int)Node.NotificationWMWindowFocusOut);
+                Step();
+                Assert.That(runtime.IsBlocking, Is.False);
+            }
+            finally
+            {
+                typeof(InputController).GetProperty(nameof(InputController.IsWindowFocused))!.SetValue(null, true);
+            }
+        });
+    }
+
     [Test]
     public void ShipBeforeItemBaselineDoesNotBindPresentationOrAllowItemActions()
     {
@@ -242,6 +352,7 @@ public sealed class LocalBindingIntegrationTests
             Assert.That(icon.Icon, Is.SameAs(cloak.Icon!.IconTexture));
             Assert.That(cloak.ActiveIcon!.IconTexture, Is.Not.SameAs(icon.Icon));
             Assert.That(hotbar.Resolve(0).Available, Is.True);
+            Assert.That(runtime.TrySpendEnergy(runtime.Energy.Current), Is.True);
             Assert.That(ship.RequestAbility(session.NetworkManager.AbilityRuntime, "cloak", source, ship, 1),
                 Is.EqualTo(AbilityActivationResult.InsufficientEnergy));
             Assert.That(icon.Icon, Is.SameAs(cloak.Icon.IconTexture));
@@ -351,7 +462,10 @@ public sealed class LocalBindingIntegrationTests
             coordinator.SessionInitialization.PrepareDefinitions(GameConfigSystem.GameConfig.EnsureCompatibilityData);
             coordinator.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
             coordinator.Start(scope => session = GameSessionFactory.Create(scope, parent, canvas, world,
-                new(NetworkRole.Host, NetworkType.Lan, 10, 1000, Port: port) { AsteroidLayout = new AsteroidFieldLayout(0, 1, [], []) }, coordinator));
+                new(NetworkRole.Host, NetworkType.Lan, 10, 1000, Port: port)
+                {
+                    AsteroidLayout = new AsteroidFieldLayout(0, 1, [], []), Population = DevelopmentWorldFixture.Create(false, false, 0)
+                }, coordinator));
             session!.NetworkManager.CreateNetwork();
             Assert.That(errors, Is.Empty);
             session.PlayerController.SetSessionActive(true);

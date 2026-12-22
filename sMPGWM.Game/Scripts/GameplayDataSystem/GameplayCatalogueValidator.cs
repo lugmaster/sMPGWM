@@ -24,11 +24,13 @@ public static class GameplayCatalogueValidator
                 foreach (var entry in item.Abilities)
                 {
                     var ability = Reference(data.AbilityDefinitions, entry.AbilityId, owner, "Abilities");
+                    if (ability.Activation == ActivationKind.Hold &&
+                        (item is not ShieldGeneratorItemDefinition || entry.CooldownMs != 0 || entry.Costs.Count != 0))
+                        throw new ArgumentException($"{owner}, Abilities: '{ability.Id}' requires a shield generator with no cooldown or upfront cost.");
                     if (item is not ConsumableItemDefinition consumable) continue;
                     var target = data.Targeting.GetById(ability.TargetingId);
                     var effect = data.Effects.GetById(ability.EffectId);
                     if (target.Kind == TargetKind.Point || effect is TeleportEffect or CloakEffect ||
-                        item.CategoryId == "drone" && effect is ShieldBlockEffect ||
                         effect is ReviveEffect && consumable.Targets == TargetCategories.Self ||
                         item.CategoryId == "kit" && (target.LifeState != TargetLifeState.Alive || effect is LaunchProjectileEffect ||
                             ability.AffectedTargets.HasValue || consumable.Targets != TargetCategories.Self))
@@ -69,7 +71,7 @@ public static class GameplayCatalogueValidator
                     if (!data.AbilityDefinitions.TryGetPlan(entry.AbilityId, out var plan) ||
                         plan.Targeting.Kind != TargetKind.Ship ||
                         (plan.Definition.Targets & (TargetCategories.Enemy | TargetCategories.Neutral)) != 0 ||
-                        plan.Effect is TeleportEffect or CloakEffect)
+                        plan.Effect is TeleportEffect or CloakEffect or ShieldBlockEffect)
                         throw new ArgumentException($"{owner}, Abilities: unknown or unsupported ability '{entry.AbilityId}'.");
                     _ = entry.CooldownTicks;
                 }

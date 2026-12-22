@@ -64,8 +64,8 @@ public partial class AbilityPanel : ScrollContainer
         var ability = abilities.GetById(entry.AbilityId);
         var binding = ItemCellBinding.Shortcut(slot.Key, module, revision, ability.DisplayName, ability.Id);
         var cell = AddCell(section, binding);
-        var tooltip = $"{ability.DisplayName}\n{slot.DisplayName}  ·  {module.ItemDefinition.DisplayName}\n{ability.Description}\n" +
-                      $"{entry.EnergyCost:0.##} energy    {entry.CooldownMs / 1000:0.##} s";
+        var tooltip = $"{ability.DisplayName}\n{slot.DisplayName}  ·  {module.ItemDefinition.DisplayName}\n{ability.Description}";
+        if (ability.Activation != ActivationKind.Hold) tooltip += "\n" + ItemDisplayFormatter.AbilityCost(ability, entry);
         cell.SetDisplay(ItemIconResolver.Ability(ability), new IconDisplayData(tooltip));
     }
 

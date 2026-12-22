@@ -259,6 +259,7 @@ public sealed class StationDockingTests
     public void DockedEnergyReceivesProductionWithoutEquipmentConsumption()
     {
         using var runtime = ShipRuntimeFixture.WithCombatSystems();
+        Assert.That(runtime.TrySpendEnergy(runtime.Energy.Capacity), Is.True);
         runtime.SetStationDocking(true, true, _station.Runtime);
         for (var tick = 0; tick < 60; tick++) runtime.AdvanceResources(tick);
         Assert.That(runtime.Energy.Current, Is.EqualTo(runtime.ResolvedShipStats.EnergyProduction).Within(.00001));

@@ -15,7 +15,7 @@ Items:
   Description: "Stores energy to power ship systems when demand exceeds reactor output."
   CategoryId: battery
   EnergyStorage: 105
-  EnergyConsumption: 15
+  EnergyConsumption: 40
   Mass: 8
 - Id: silicon_graphene_battery
   DisplayName: Silicon Graphene Battery
@@ -23,15 +23,15 @@ Items:
   Description: "Silicon anodes increase storage capacity for bursts of heavy power use."
   CategoryId: battery
   EnergyStorage: 120
-  EnergyConsumption: 12
+  EnergyConsumption: 55
   Mass: 8
 - Id: solid_state_battery
   DisplayName: Solid State Battery
   Tier: 4
-  Description: "Solid electrolytes increase storage capacity and reduce power draw."
+  Description: "Solid electrolytes increase storage capacity for high-output systems."
   CategoryId: battery
   EnergyStorage: 140
-  EnergyConsumption: 10
+  EnergyConsumption: 70
   Mass: 8
 - Id: quantum_cell_battery
   DisplayName: Quantum Cell Battery
@@ -39,5 +39,5 @@ Items:
   Description: "Lightweight cells store a large reserve of energy for peak demand."
   CategoryId: battery
   EnergyStorage: 160
-  EnergyConsumption: 8
+  EnergyConsumption: 85
   Mass: 8

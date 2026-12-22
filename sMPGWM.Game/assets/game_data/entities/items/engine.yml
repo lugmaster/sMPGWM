@@ -18,7 +18,7 @@ Items:
   Tier: 2
   CategoryId: engine
   Description: "A more advanced thruster."
-  EnergyConsumption: 16
+  EnergyConsumption: 36
   Speed: 500
   AfterBurnerSpeed: 575
   RotationSpeed: 37
@@ -30,7 +30,7 @@ Items:
   Tier: 3
   CategoryId: engine
   Description: "A plasma jet gives the ship faster acceleration and tighter turns."
-  EnergyConsumption: 16
+  EnergyConsumption: 56
   Speed: 550
   AfterBurnerSpeed: 625
   RotationSpeed: 44
@@ -42,7 +42,7 @@ Items:
   Tier: 4
   CategoryId: engine
   Description: "Magnetic nozzles steer the exhaust for rapid changes in heading."
-  EnergyConsumption: 16
+  EnergyConsumption: 76
   Speed: 600
   AfterBurnerSpeed: 675
   RotationSpeed: 51
@@ -54,7 +54,7 @@ Items:
   Tier: 5
   CategoryId: engine
   Description: "A lightweight drive that uses antimatter to produce high thrust."
-  EnergyConsumption: 16
+  EnergyConsumption: 96
   Speed: 650
   AfterBurnerSpeed: 725
   RotationSpeed: 58

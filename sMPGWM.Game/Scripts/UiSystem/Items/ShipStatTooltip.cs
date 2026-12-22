@@ -213,12 +213,18 @@ internal static class ShipStatTooltip
         var accent = new Color(0.67f, 0.88f, 1);
         text.Append("   ").Append(current);
         if (runtime.StationDocked) text.Append(" (docked)");
-        else if (!runtime.AfterburnerActive && runtime.ToolEnergyConsumption == 0 && !runtime.IsCloaked && firingDemand == 0) text.Append(" (idle)");
+        else if (!runtime.AfterburnerActive && runtime.ToolEnergyConsumption == 0 && !runtime.IsCloaked && !runtime.IsBlocking && firingDemand == 0) text.Append(" (idle)");
         highlights?.Add(new(0, text.Length, accent));
         if (!runtime.StationDocked)
         {
             if (runtime.AfterburnerActive) text.Append("\n  Afterburner   ").Append(FormatStat(boost - idle, true)).Append("/s");
             if (runtime.IsCloaked) text.Append("\n  Cloak   ").Append(FormatStat(runtime.Hightech.CloakEnergyConsumption, true)).Append("/s");
+            if (runtime.IsBlocking)
+            {
+                var diverted = Math.Max(0, stats.EnergyProduction - stats.GetEnergyConsumption(runtime.AfterburnerActive) - runtime.ToolEnergyConsumption);
+                if (diverted > 0) text.Append("\n  Paused battery charging   ").Append(FormatStat(diverted, true)).Append("/s");
+                text.Append("\n  Shield Block   ").Append(FormatStat(runtime.Hightech.BlockEnergyPerSec, true)).Append("/s");
+            }
             if (runtime.ToolEnergyConsumption > 0) text.Append("\n  Active tools   ").Append(FormatStat(runtime.ToolEnergyConsumption, true)).Append("/s");
             if (firingDemand > 0) text.Append("\n  Firing (estimated)   ").Append(FormatStat(firingDemand, true)).Append("/s");
         }

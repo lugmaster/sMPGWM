@@ -16,6 +16,7 @@ public sealed class HightechCombatTests
         if (initialize)
         {
             ship.InitializeResources();
+            ship.TrySpendEnergy(100);
             ship.AdvanceResources(0);
         }
         return ship;
@@ -134,20 +135,16 @@ public sealed class HightechCombatTests
     }
 
     [Test]
-    public void BlockLastsEighteenStepsAndCoversHullOverflowAndSubsequentHits()
+    public void BlockCoversHullOverflowButStopsWhenTheShieldBreaks()
     {
         using var ship = Create(100);
-        ship.StartShieldBlock(1, 18, .7);
+        using var abilities = new AbilityRuntime(GameplayTestData.Load());
+        Assert.That(abilities.Cast("shieldBlock", new(ship, ship, 0), 1), Is.EqualTo(AbilityActivationResult.Accepted));
         var first = ship.ResolveDamage(100);
         Assert.That(first.ShieldDamage, Is.EqualTo(10));
         Assert.That(first.HealthDamage, Is.EqualTo(10).Within(1e-10));
-        using var restored = Create(100, false);
-        restored.RestoreState(ship.CaptureState(), GameplayTestData.Load());
-        restored.AdvanceResources(18);
-        Assert.That(restored.ResolveDamage(100).HealthDamage, Is.EqualTo(15).Within(1e-10));
-        restored.AdvanceResources(19);
-        Assert.That(restored.IsBlocking, Is.False);
-        Assert.That(restored.ResolveDamage(100).HealthDamage, Is.EqualTo(50).Within(1e-10));
+        Assert.That(ship.IsBlocking, Is.False);
+        Assert.That(ship.ResolveDamage(100).HealthDamage, Is.EqualTo(50).Within(1e-10));
     }
 
     [TestCase(0d)]

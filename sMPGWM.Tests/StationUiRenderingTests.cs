@@ -165,7 +165,7 @@ public static class StationUiRenderingTests
         var systems = index;
         AddItems("ion_thruster", "neutron_reactor", "lithium_graphite_battery", "basic_radar_scanner", "basic_tool_fixture");
         var hightech = index;
-        AddItems("cloaking_device", "shield_blocker", "psionic_amplifier");
+        AddItems("cloaking_device", "energy_balancer", "psionic_amplifier");
         var neutral = index;
         AddItems("aluminum_hull", "steel_alloy_hull", "steel_hull", "electromagnetic_deflector",
             "lithium_hull", "lithium_alloy_hull", "titanium_hull", "plasma_field_deflector");

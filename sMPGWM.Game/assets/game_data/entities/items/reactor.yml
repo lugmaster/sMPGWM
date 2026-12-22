@@ -14,25 +14,25 @@ Items:
   CategoryId: reactor
   Description: "A more advanced reactor that relies on fusing atoms."
   Mass: 60
-  EnergyProduction: 250
+  EnergyProduction: 375
 - Id: compact_fusion_reactor
   DisplayName: Compact Fusion Reactor
   Tier: 3
   CategoryId: reactor
   Description: "A compact fusion core supplies more power to ship systems."
   Mass: 60
-  EnergyProduction: 275
+  EnergyProduction: 525
 - Id: antimatter_reactor
   DisplayName: Antimatter Reactor
   Tier: 4
   CategoryId: reactor
   Description: "An antimatter core powers several demanding systems at once."
   Mass: 60
-  EnergyProduction: 300
+  EnergyProduction: 675
 - Id: quantum_reactor
   DisplayName: Quantum Reactor
   Tier: 5
   CategoryId: reactor
   Description: "A lightweight reactor built for sustained high power output."
   Mass: 51
-  EnergyProduction: 325
+  EnergyProduction: 825

@@ -25,6 +25,11 @@ internal static class ItemDisplayFormatter
     internal static string FormatStat(double value, bool signed = false) =>
         value.ToString(signed ? "+0.##;-0.##;0" : "0.##", CultureInfo.InvariantCulture);
 
+    internal static string AbilityCost(AbilityDefinition ability, in AbilitySourceEntry entry, bool active = false) =>
+        ability.Activation == ActivationKind.Hold && GameplayDefinitions.Current.Effects.GetById(ability.EffectId) is ShieldBlockEffect block
+            ? $"Hold to reduce damage by {FormatStat(block.Reduction * 100)}%    {FormatStat(block.EnergyPerSec)} energy/s"
+            : $"{(active ? 0 : entry.EnergyCost):0.##} energy    {entry.CooldownMs / 1000:0.##} s";
+
     internal static string FormatMassChange(double current, double proposed)
     {
         var classes = GameplayDefinitions.Current.MassClasses;
@@ -82,7 +87,8 @@ internal static class ItemDisplayFormatter
             AppendTargets(tooltip, ability.Targets, ability.AffectedTargets);
             if (data is PsionicRuntimeItemDefinition || entry.Costs.Count != 0)
                 AppendNumber(tooltip, "Activation energy", entry.EnergyCost);
-            AppendNumber(tooltip, "Cooldown", entry.CooldownMs / 1000, " s");
+            if (ability.Activation != ActivationKind.Hold)
+                AppendNumber(tooltip, "Cooldown", entry.CooldownMs / 1000, " s");
             switch (GameplayDefinitions.Current.Effects.GetById(ability.EffectId))
             {
                 case CloakEffect cloak:
@@ -90,7 +96,7 @@ internal static class ItemDisplayFormatter
                     break;
                 case ShieldBlockEffect block:
                     AppendNumber(tooltip, "Damage reduction", block.Reduction * 100, "%");
-                    AppendNumber(tooltip, "Duration", block.DurationMs, " ms");
+                    AppendNumber(tooltip, "Battery drain while held", block.EnergyPerSec, " /s");
                     break;
                 case TeleportEffect jump:
                     AppendNumber(tooltip, "Range", jump.Range);

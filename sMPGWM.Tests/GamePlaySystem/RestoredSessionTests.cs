@@ -243,6 +243,7 @@ public class RestoredSessionTests
                     new NetworkStartupData(NetworkRole.Host, NetworkType.Lan, 10, 1000, Port: port)
                     {
                         RestoredWorldState = saved,
+                        Population = DevelopmentWorldFixture.Create(developmentLoadout: true, includePirateStation: false, 0),
                         AsteroidLayout = new AsteroidFieldLayout(0, 1, [], [])
                     },
                     coordinator));

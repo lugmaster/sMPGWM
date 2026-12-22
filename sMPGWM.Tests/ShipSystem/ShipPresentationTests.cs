@@ -1,4 +1,5 @@
 using Godot;
+using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.AudioSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.LoadoutSystem;
@@ -570,7 +571,9 @@ public sealed class ShipPresentationTests
         var presentation = replica.ShipPresentation;
         var shield = presentation.Shield;
         var state = new ShipGameplaySyncState();
-        target.ShipRuntime.StartShieldBlock(1, 120, 1);
+        var data = GameplayDefinitions.Current;
+        var block = (ShieldBlockEffect)data.Effects.GetById("shieldBlock");
+        target.ShipRuntime.StartShieldBlock(1, block with { Reduction = 1 }, data.AbilityDefinitions.GetById("shieldBlock"), null);
         for (var tick = 1; tick <= 5; tick++)
         {
             target.ShipRuntime.AdvanceResources(tick);
@@ -588,7 +591,8 @@ public sealed class ShipPresentationTests
         Assert.That(replica.GetNode<AnimationPlayer>("ShipVisuals/HitFlash").IsPlaying(), Is.False);
         shield._Process(2);
         presentation.AdvanceShieldContacts(1.99);
-        Assert.That(shield.Visible, Is.False);
+        Assert.That(shield.Visible, Is.True);
+        Assert.That(shield.GetInstanceShaderParameter("hit_a").AsVector2(), Is.EqualTo(Vector2.Zero));
         presentation.AdvanceShieldContacts(2);
         Assert.That(shield.GetInstanceShaderParameter("hit_a").AsVector2(), Is.EqualTo(new Vector2(2, -2)));
         presentation.AdvanceShieldContacts(5);

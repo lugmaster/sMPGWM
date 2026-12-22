@@ -24,8 +24,9 @@ public sealed class ScannerSummaryTests
         Assert.That(summary.Weapons[0].Slot, Is.EqualTo(ScannerWeaponSummary.BuiltInSlot));
         Assert.That(summary.Weapons[0].DefinitionId, Is.EqualTo(target.Definition.Name));
         Assert.That(summary.Weapons[0].DamageSource, Is.EqualTo("laser"));
-        Assert.That(summary.Weapons[0].SustainedDps, Is.EqualTo(42).Within(1e-6));
-        var abilities = target.Definition.Enemy!.Abilities;
+        var enemy = target.Definition.Enemy!;
+        Assert.That(summary.Weapons[0].SustainedDps, Is.EqualTo(enemy.Weapon.Damage * enemy.Weapon.AttackSpeed).Within(1e-6));
+        var abilities = enemy.Abilities;
         Assert.That(summary.AbilityDefinitionIds.Length, Is.EqualTo(abilities.Count));
         for (var i = 0; i < abilities.Count; i++)
             Assert.That(summary.AbilityDefinitionIds[i], Is.EqualTo(abilities[i].AbilityId));

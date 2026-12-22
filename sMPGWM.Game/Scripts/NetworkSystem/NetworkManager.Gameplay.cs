@@ -20,6 +20,7 @@ public partial class NetworkManager
     private string _pendingCaster = "";
     private long _pendingGeneration;
     private long _nextRequest;
+    private (long Request, int Caster, long Generation) _localHold;
     public AbilityRuntime AbilityRuntime { get; init; } = null!;
     public event Action<AbilityActivationResult>? AbilityFeedback;
     internal event Action<ShipController, long>? PurgeReceived;
@@ -50,6 +51,9 @@ public partial class NetworkManager
         }
         _pendingCaster = ship.EntityId; _pendingGeneration = owner.ControlGeneration;
         var request = ++_nextRequest;
+        if (AbilityRuntime.GameplayCatalogues.AbilityDefinitions.TryGetPlan(ability, out var plan) &&
+            plan.Definition.Activation == ActivationKind.Hold)
+            _localHold = (request, caster, owner.ControlGeneration);
         AbilityFeedback?.Invoke(AbilityActivationResult.Pending);
         var point = destination.GetValueOrDefault();
         if (IsHost()) QueueAbility(1, SynchronizationCoordinator.SessionWireIdentity, request, caster, owner.ControlGeneration,
@@ -85,8 +89,8 @@ public partial class NetworkManager
             ResolveNetworkEntity(caster) is not { } casterEntity || !GameWorld.Players.TryGetValue(peer, out var owner) ||
             owner.ControlledShip?.EntityId != casterEntity || owner.ControlGeneration != generation) return;
         if (!_abilityResults.TryGetValue(peer, out var history)) _abilityResults.Add(peer, history = new());
-        var orb = target == caster && origin.Kind == AbilitySourceKind.Equipment &&
-            AbilityRuntime.GameplayCatalogues.AbilityDefinitions.TryGetPlan(ability, out var plan) && plan.Effect is DeployOrbEffect;
+        AbilityRuntime.GameplayCatalogues.AbilityDefinitions.TryGetPlan(ability, out var plan);
+        var orb = target == caster && origin.Kind == AbilitySourceKind.Equipment && plan?.Effect is DeployOrbEffect;
         if (!history.Admit(request, SynchronizationCoordinator.CompletedTick, out var result,
                 orb ? source : 0, orb ? ability : null, orb && hasPoint))
         { ReplyAbility(peer, request, result); return; }
@@ -101,6 +105,32 @@ public partial class NetworkManager
             return;
         }
         GameplaySimulation.AbilityCommandProcessor.Enqueue((peer, request, casterEntity, generation, targetEntity, ability, origin), hasPoint ? new Vector2(x, y) : null);
+        if (plan?.Definition.Activation == ActivationKind.Hold) history.HeldRequest = request;
+    }
+
+    internal void ReleaseHeldAbility()
+    {
+        var hold = _localHold;
+        _localHold = default;
+        if (hold.Request == 0 || _stopped || SynchronizationCoordinator == null) return;
+        var session = SynchronizationCoordinator.SessionWireIdentity;
+        if (IsHost()) QueueAbilityRelease(1, session, hold.Request, hold.Caster, hold.Generation);
+        else if (RpcId(1, MethodName.RequestAbilityRelease, session, hold.Request, hold.Caster, hold.Generation) != Error.Ok)
+            FailSession("Ability release send failed.");
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void RequestAbilityRelease(string session, long request, int caster, long generation) =>
+        QueueAbilityRelease(Multiplayer.GetRemoteSenderId(), session, request, caster, generation);
+
+    internal void QueueAbilityRelease(int peer, string session, long request, int caster, long generation)
+    {
+        if (_stopped || !IsHost() || SynchronizationCoordinator == null || session != SynchronizationCoordinator.SessionWireIdentity ||
+            request <= 0 || caster <= 0 || !_abilityResults.TryGetValue(peer, out var history) || history.HeldRequest != request ||
+            !GameWorld.Players.TryGetValue(peer, out var owner) || owner.ControlGeneration != generation ||
+            owner.ControlledShip is not { } ship || ResolveNetworkEntity(caster) != ship.EntityId) return;
+        history.HeldRequest = 0;
+        GameplaySimulation.AbilityCommandProcessor.Release(peer, request, ship.EntityId, generation);
     }
 
     public void PublishGameplay(long tick)
@@ -235,6 +265,7 @@ public partial class NetworkManager
     }
     private void ClearGameplay()
     {
+        _localHold = default;
         _pendingAbilitySelection = null;
         _simulation?.Dispose(); _abilityResults.Clear(); AbilityFeedback = null;
         PurgeReceived = null;

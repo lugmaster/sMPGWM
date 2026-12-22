@@ -10,6 +10,41 @@ namespace sMPGWM.Tests.UiSystem;
 public sealed class HotbarInputTests
 {
     [Test]
+    public void HoldEndsOnlyOnTheOriginalPhysicalKeyEvenAfterRebinding()
+    {
+        var focus = InputController.IsWindowFocused;
+        var input = new InputController();
+        using var alternate = new InputEventKey { PhysicalKeycode = Key.F9, ShiftPressed = true };
+        try
+        {
+            ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(input);
+            typeof(InputController).GetProperty(nameof(InputController.IsWindowFocused))!.SetValue(null, true);
+            input.SetGameplayInputEnabled(true);
+            var releases = 0;
+            input.HotbarRequested += _ => Assert.That(input.BeginHotbarHold(), Is.True);
+            input.HotbarReleased += () => releases++;
+            using var press = new InputEventKey { PhysicalKeycode = Key.F9, ShiftPressed = true, Pressed = true };
+            using var primaryUp = new InputEventKey { PhysicalKeycode = Key.Q };
+            using var alternateUp = new InputEventKey { PhysicalKeycode = Key.F9 };
+            InputMap.ActionAddEvent("Hotbar1", alternate);
+            try
+            {
+                input._UnhandledInput(press);
+                input._Input(primaryUp);
+                Assert.That(releases, Is.Zero);
+            }
+            finally { InputMap.ActionEraseEvent("Hotbar1", alternate); }
+            input._Input(alternateUp);
+            Assert.That(releases, Is.EqualTo(1));
+        }
+        finally
+        {
+            input.Free();
+            typeof(InputController).GetProperty(nameof(InputController.IsWindowFocused))!.SetValue(null, focus);
+        }
+    }
+
+    [Test]
     public void CommunicationsConsumesOptionKeysBeforeTheHotbar()
     {
         var focus = InputController.IsWindowFocused;

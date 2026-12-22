@@ -17,21 +17,6 @@ Items:
     Costs:
     - StatId: energy_storage
       Amount: 20
-- Id: shield_blocker
-  DisplayName: Shield Blocker
-  Tier: 1
-  CategoryId: hightech_slot
-  Archetype: ShieldBlocker
-  Icon: IconsTwo.Lorc.EnergyShield
-  Description: "Infuses an operational shield to reduce incoming damage by 70% for 300 ms."
-  Mass: 12
-  EnergyConsumption: 5
-  Abilities:
-  - AbilityId: shieldBlock
-    CooldownMs: 4000
-    Costs:
-    - StatId: energy_storage
-      Amount: 20
 - Id: armor_reinforcement
   DisplayName: Armor Reinforcement
   Tier: 1
@@ -51,7 +36,7 @@ Items:
   Icon: IconsTwo.Delapouite.ArmorUpgrade
   Description: "Heavy passive plating increases the armor rating of the installed hull."
   Mass: 36
-  EnergyConsumption: 0
+  EnergyConsumption: 3
   ArmorFlat: 7
   ArmorFraction: 0.2
 - Id: armor_reinforcement_mk3
@@ -62,7 +47,7 @@ Items:
   Icon: IconsTwo.Delapouite.ArmorUpgrade
   Description: "Heavy passive plating increases the armor rating of the installed hull."
   Mass: 36
-  EnergyConsumption: 0
+  EnergyConsumption: 6
   ArmorFlat: 9
   ArmorFraction: 0.2
 - Id: armor_reinforcement_mk4
@@ -73,7 +58,7 @@ Items:
   Icon: IconsTwo.Delapouite.ArmorUpgrade
   Description: "Heavy passive plating increases the armor rating of the installed hull."
   Mass: 36
-  EnergyConsumption: 0
+  EnergyConsumption: 9
   ArmorFlat: 11
   ArmorFraction: 0.2
 - Id: armor_reinforcement_mk5
@@ -84,7 +69,7 @@ Items:
   Icon: IconsTwo.Delapouite.ArmorUpgrade
   Description: "Heavy passive plating increases the armor rating of the installed hull."
   Mass: 36
-  EnergyConsumption: 0
+  EnergyConsumption: 12
   ArmorFlat: 13
   ArmorFraction: 0.2
 - Id: psionic_amplifier
@@ -130,7 +115,7 @@ Items:
   Icon: IconsTwo.Lorc.TeslaTurret
   Description: "Upgrades the second weapon mount to accept light, medium and heavy weapons."
   Mass: 4
-  EnergyConsumption: 7
+  EnergyConsumption: 11
   HeavyWeaponUpgrade: true
 - Id: heavy_weapon_upgrade_mk3
   DisplayName: Heavy Weapon Upgrade Mk3
@@ -140,7 +125,7 @@ Items:
   Icon: IconsTwo.Lorc.TeslaTurret
   Description: "Upgrades the second weapon mount to accept light, medium and heavy weapons."
   Mass: 4
-  EnergyConsumption: 6
+  EnergyConsumption: 14
   HeavyWeaponUpgrade: true
 - Id: heavy_weapon_upgrade_mk4
   DisplayName: Heavy Weapon Upgrade Mk4
@@ -150,7 +135,7 @@ Items:
   Icon: IconsTwo.Lorc.TeslaTurret
   Description: "Upgrades the second weapon mount to accept light, medium and heavy weapons."
   Mass: 4
-  EnergyConsumption: 5
+  EnergyConsumption: 17
   HeavyWeaponUpgrade: true
 - Id: heavy_weapon_upgrade_mk5
   DisplayName: Heavy Weapon Upgrade Mk5
@@ -160,7 +145,7 @@ Items:
   Icon: IconsTwo.Lorc.TeslaTurret
   Description: "Upgrades the second weapon mount to accept light, medium and heavy weapons."
   Mass: 4
-  EnergyConsumption: 4
+  EnergyConsumption: 20
   HeavyWeaponUpgrade: true
 - Id: short_range_teleporter
   DisplayName: Short Range Teleporter

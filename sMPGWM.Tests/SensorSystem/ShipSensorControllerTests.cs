@@ -227,6 +227,7 @@ public sealed class ShipSensorControllerTests
             radar._Process(.1);
             Assert.That(readout.Text, Is.EqualTo("Radar scanner offline: disrupted"));
             _observer.ShipRuntime.SetCondition(disrupted, false);
+            Assert.That(_observer.ShipRuntime.TrySpendEnergy(_observer.ShipRuntime.Energy.Current), Is.True);
             Remove(_observer.EquipmentController.FindSlot("reactor"));
             Assert.That(_observer.ShipRuntime.EnergyDepleted, Is.True);
             radar._Process(.1);
@@ -337,6 +338,7 @@ public sealed class ShipSensorControllerTests
         Assert.That(_sensors.SelectedTarget, Is.Null);
         _sensors.HandleSelection(false, true);
         Assert.That(_sensors.ScanTarget, Is.SameAs(target));
+        Assert.That(_observer.ShipRuntime.TrySpendEnergy(_observer.ShipRuntime.Energy.Current), Is.True);
         Remove(_observer.EquipmentController.FindSlot("reactor"));
         Assert.That(_sensors.SelectedTarget, Is.Null);
         Assert.That(_sensors.ScanTarget, Is.Null);

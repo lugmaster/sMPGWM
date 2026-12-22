@@ -52,7 +52,7 @@ internal sealed class ActiveEffectList
             }
 
             if (state.IsCloaked && _cloak != null) Add(_cloak, 0);
-            if (state.Hightech.BlockDeadline > tick && _block != null) Add(_block, state.Hightech.BlockDeadline);
+            if (state.IsBlocking && _block != null) Add(_block, 0);
             for (var i = 0; i < _count; i++) _slots[i].UpdateLabel(tick);
         }
         for (var i = _count; i < previous; i++) _slots[i].View.Hide();

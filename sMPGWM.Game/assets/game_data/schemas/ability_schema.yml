@@ -81,6 +81,7 @@ properties:
           type: string
           enum:
           - Instant
+          - Hold
         BlockedByConditions:
           type: array
           items:

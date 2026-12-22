@@ -32,7 +32,7 @@ Items:
   DamageSource: plasma
   Damage: 19
   AttackSpeed: 5
-  EnergyConsumption: 5
+  EnergyConsumption: 25
   Mass: 5
   Archetype: Plasma
   DeliveryType: HitScan
@@ -54,7 +54,7 @@ Items:
   DamageSource: plasma
   Damage: 23
   AttackSpeed: 6
-  EnergyConsumption: 5
+  EnergyConsumption: 45
   Mass: 5
   Archetype: Plasma
   DeliveryType: HitScan
@@ -76,7 +76,7 @@ Items:
   DamageSource: plasma
   Damage: 27
   AttackSpeed: 7
-  EnergyConsumption: 5
+  EnergyConsumption: 65
   Mass: 5
   Archetype: Plasma
   DeliveryType: HitScan
@@ -98,7 +98,7 @@ Items:
   DamageSource: plasma
   Damage: 31
   AttackSpeed: 8
-  EnergyConsumption: 5
+  EnergyConsumption: 85
   Mass: 5
   Archetype: Plasma
   DeliveryType: HitScan
@@ -158,7 +158,7 @@ Items:
   - Enemy
   PresentationId: rocket_standard
   AttackSpeed: 1
-  EnergyConsumption: 5
+  EnergyConsumption: 25
   Supply:
     Mode: Ammunition
     AmmoCapacity: 1
@@ -185,7 +185,7 @@ Items:
   - Enemy
   PresentationId: rocket_standard
   AttackSpeed: 1
-  EnergyConsumption: 5
+  EnergyConsumption: 45
   Supply:
     Mode: Ammunition
     AmmoCapacity: 1
@@ -212,7 +212,7 @@ Items:
   - Enemy
   PresentationId: rocket_standard
   AttackSpeed: 1
-  EnergyConsumption: 5
+  EnergyConsumption: 65
   Supply:
     Mode: Ammunition
     AmmoCapacity: 1
@@ -239,7 +239,7 @@ Items:
   - Enemy
   PresentationId: rocket_standard
   AttackSpeed: 1
-  EnergyConsumption: 5
+  EnergyConsumption: 85
   Supply:
     Mode: Ammunition
     AmmoCapacity: 1
@@ -293,7 +293,7 @@ Items:
   - Enemy
   PresentationId: rocket_standard
   AttackSpeed: 1
-  EnergyConsumption: 5
+  EnergyConsumption: 25
   Supply:
     Mode: Ammunition
     AmmoCapacity: 1
@@ -320,7 +320,7 @@ Items:
   - Enemy
   PresentationId: rocket_standard
   AttackSpeed: 1
-  EnergyConsumption: 5
+  EnergyConsumption: 45
   Supply:
     Mode: Ammunition
     AmmoCapacity: 1
@@ -347,7 +347,7 @@ Items:
   - Enemy
   PresentationId: rocket_standard
   AttackSpeed: 1
-  EnergyConsumption: 5
+  EnergyConsumption: 65
   Supply:
     Mode: Ammunition
     AmmoCapacity: 1
@@ -374,7 +374,7 @@ Items:
   - Enemy
   PresentationId: rocket_standard
   AttackSpeed: 1
-  EnergyConsumption: 5
+  EnergyConsumption: 85
   Supply:
     Mode: Ammunition
     AmmoCapacity: 1

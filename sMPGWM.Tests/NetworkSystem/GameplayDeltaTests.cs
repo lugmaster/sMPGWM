@@ -141,6 +141,7 @@ public sealed class GameplayDeltaTests
         host.ApplyTestStats(new ResolvedShipStats(10, 20, 1, 1, 1, 10, 0, 100,
             1000, 1000, 120, 0, 100) { HealthCapacity = 100 }, 1);
         host.InitializeResources();
+        Assert.That(host.TrySpendEnergy(5), Is.True);
         host.SetFaction(7);
         host.SetCondition(definitions.Conditions.GetById("dead"), true);
         using var publisher = new GameplayDeltaState();
@@ -175,6 +176,7 @@ public sealed class GameplayDeltaTests
         host.ApplyTestStats(new ResolvedShipStats(10, 20, 1, 1, 1, 10, 0, 100,
             1000, 1000, 120, 0, 100) { HealthCapacity = 100 }, 1);
         host.InitializeResources();
+        Assert.That(host.TrySpendEnergy(5), Is.True);
         try
         {
             world.ApproveSpawn(1, PlayerStartupData.Create());

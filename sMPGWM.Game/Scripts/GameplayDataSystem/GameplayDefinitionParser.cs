@@ -172,7 +172,7 @@ internal static class GameplayDefinitionParser
         {
             case "ApplyBehaviour": return new ApplyBehaviourEffect(id, name, description, Text(r, "BehaviourId"));
             case "Cloak": return new CloakEffect(id, name, description, Number(r, "EnergyPerSec"));
-            case "ShieldBlock": return new ShieldBlockEffect(id, name, description, Number(r, "DurationMs"), Number(r, "Reduction"));
+            case "ShieldBlock": return new ShieldBlockEffect(id, name, description, Number(r, "EnergyPerSec"), Number(r, "Reduction"));
             case "Teleport": return new TeleportEffect(id, name, description, Number(r, "Range"));
             case "Revive": return new ReviveEffect(id, name, description, Number(r, "Health"));
             case "RestoreResource":

@@ -117,7 +117,6 @@ public sealed class WeaponSimulationTests
             world.ApproveSpawn(2, PlayerStartupData.Create());
             var ship = world.Players[1].ControlledShip!;
             var target = world.Players[2].ControlledShip!;
-            Charge(target);
             target.ShipRuntime.SetFaction(2);
             target.ShipRuntime.SetShieldCurrent(100);
             ship.GlobalPosition = new(10000, 10000);
@@ -268,7 +267,6 @@ public sealed class WeaponSimulationTests
             world.ApproveSpawn(2, PlayerStartupData.Create());
             var ship = world.Players[1].ControlledShip!;
             var target = world.Players[2].ControlledShip!;
-            Charge(target);
             target.ShipRuntime.SetFaction(2);
             target.ShipRuntime.SetShieldCurrent(100);
             ship.GlobalPosition = new(10000, 10000);
@@ -336,7 +334,6 @@ public sealed class WeaponSimulationTests
             world.ApproveSpawn(2, PlayerStartupData.Create());
             var ship = world.Players[1].ControlledShip!;
             var target = world.Players[2].ControlledShip!;
-            Charge(target);
             target.ShipRuntime.SetFaction(2);
             ship.GlobalPosition = new(10000, 10000);
             var source = new StatContributionSource(StatContributionKind.Player, 1);
@@ -794,7 +791,7 @@ public sealed class WeaponSimulationTests
 
     [TestCase(3, false, false, 1)]
     [TestCase(3, false, false, 2)]
-    [TestCase(30, false, false, 1)]
+    [TestCase(101, false, false, 1)]
     [TestCase(3, true, false, 1)]
     [TestCase(3, false, true, 1)]
     [TestCase(0, false, true, 1)]
@@ -1104,7 +1101,6 @@ public sealed class WeaponSimulationTests
                 ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, equipment.FindSlot("weapon_2"), "hercules_mk3");
                 equipment.ApplyWeaponGroupDefinition(["weapon_2"], []);
                 ship.ShipRuntime.CommitConfiguration(0);
-                Charge(ship);
                 ship.ShipRuntime.SetStatModifiers(new(StatContributionKind.Player, peer),
                     [new(ShipStat.WeaponAttackSpeed, StatModifierOperation.Flat, 1)]);
                 ship.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, equipment.Revision));
@@ -1642,16 +1638,7 @@ public sealed class WeaponSimulationTests
         ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(world);
         world.ApproveSpawn(1, PlayerStartupData.Create());
         if (laser) FitLaser(world.Players[1].ControlledShip!);
-        Charge(world.Players[1].ControlledShip!);
         return world;
-    }
-
-    private static void Charge(ShipController ship)
-    {
-        var stats = ship.ShipRuntime.BaseStats;
-        ship.ShipRuntime.ApplyConfiguration(stats with { EnergyProduction = 1200 + stats.EnergyConsumption }, ship.ShipRuntime.InstalledShipConfiguration);
-        ship.ShipRuntime.AdvanceResources(0);
-        ship.ShipRuntime.ApplyConfiguration(stats, ship.ShipRuntime.InstalledShipConfiguration);
     }
 
     [Test]
@@ -1698,7 +1685,6 @@ public sealed class WeaponSimulationTests
             var first = world.Players[1].ControlledShip!;
             var second = world.Players[2].ControlledShip!;
             FitLaser(second);
-            Charge(second);
             second.ShipRuntime.SetFaction(2);
             first.GlobalPosition = new(10000, 10000);
             second.GlobalPosition = new(10000, 20000);

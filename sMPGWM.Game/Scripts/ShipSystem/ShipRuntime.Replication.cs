@@ -18,8 +18,9 @@ public sealed partial class ShipRuntime
             (!update.Afterburner || !dead && InstalledShipConfiguration.HasEngine) &&
             double.IsFinite(update.ToolEnergyConsumption) && update.ToolEnergyConsumption >= 0 && (!dead || update.ToolEnergyConsumption == 0) &&
             update.Hightech.IsValid(update.Tick, dead, update.Energy, update.Shield, update.ShieldDeadline, update.ToolEnergyConsumption, update.Afterburner) &&
+            (!update.Hightech.IsBlocking || update.Protected) &&
             update.Depleted == EnergySystem.EnergySystem.IsDepleted(update.Energy, ResolvedShipStats.EnergyProduction,
-                ResolvedShipStats.GetEnergyConsumption(update.Afterburner) + update.ToolEnergyConsumption + update.Hightech.CloakEnergyConsumption) &&
+                update.Hightech.Demand(ResolvedShipStats, update.Afterburner, update.ToolEnergyConsumption)) &&
             _conditions.Contains("energyDepleted") == update.Depleted &&
             update.Protected == ShieldSystem.ShieldSystem.ProtectionAvailable(InstalledShipConfiguration.HasShieldGenerator, ShieldsAvailable, update.Shield, update.Tick, update.ShieldDeadline);
     }

@@ -9,7 +9,7 @@ internal static class PresentationTransportScenario
 {
     internal static async Task Run(Node host, string output, string mode, int port)
     {
-        using var session = await Session.Start(host, mode != "server", port);
+        using var session = await Session.Start(host, mode != "server", port, developmentLoadout: false);
         var network = session.Network;
         var world = network.GameWorld;
         var sync = network.SynchronizationCoordinator!;
@@ -39,17 +39,25 @@ internal static class PresentationTransportScenario
                 return target.RecordShieldImpact(network.GetNetworkEntityIndex(target.EntityId), localPoint, previous);
             }
 
-            target.ShipRuntime.StartShieldBlock(sync.CompletedTick, 180, .5);
+            await session.Until(() => target.ShipRuntime.IsBlocking, "host accepted shield hold");
+            Assert.That(target.ShipRuntime.Hightech.BlockReduction, Is.EqualTo(.7));
             var profile = GameplayDefinitions.Current.WeaponPresentations.GetById("laser_standard").Index;
-            network.StageShot(new AcceptedShot(sync.Session, sync.CompletedTick, 123, network.GetNetworkEntityIndex(shooter.EntityId),
+            var liveShot = new AcceptedShot(sync.Session, sync.CompletedTick, 123, network.GetNetworkEntityIndex(shooter.EntityId),
                 0, 1, profile, 0, shooter.GlobalPosition, target.ToGlobal(point), Vector2.Right, true, true)
-                { ShieldImpact = Hit(point) });
+                { ShieldImpact = Hit(point) };
             network.StageConsumableUse(new(sync.CompletedTick, 17, player.EntityId, target.EntityId, drone,
                 player.GlobalTransform * player.ShipRuntime.ToolFixturePoint));
             network.StageConsumableUse(new(sync.CompletedTick, 18, player.EntityId, player.EntityId, kit,
                 player.GlobalTransform * player.ShipRuntime.ToolFixturePoint));
             network.StagePurge(target, sync.CompletedTick);
-            world.DestroyEntity(shooter.EntityId);
+            // Exercise deduplication across unreliable packets without applying the damage again.
+            for (var copy = 0; copy < 3; copy++)
+            {
+                var sent = network.ShotBytesPublished;
+                network.StageShot(liveShot);
+                if (copy == 0) world.DestroyEntity(shooter.EntityId);
+                await session.Until(() => network.ShotBytesPublished > sent, "host published shot");
+            }
             await session.Until(() => File.Exists(recovering), "client requests movement recovery");
 
             // Drop this staged shot before publication while leaving reliable gameplay updates intact.
@@ -58,7 +66,9 @@ internal static class PresentationTransportScenario
                 { ShieldImpact = Hit(lostPoint) });
             network.StagePurge(target, sync.CompletedTick);
             network.ClearShotPresentation(sync.Session, sync.CompletedTick);
-            await session.Until(() => File.Exists(done), "client presentation and expiry");
+            await session.Until(() => !target.ShipRuntime.IsBlocking, "host processed release");
+            Assert.That(target.ShipRuntime.Energy.Current, Is.Positive, "Release should end the block before exhaustion.");
+            await session.Until(() => File.Exists(done), "client presentation and release");
             return;
         }
 
@@ -80,7 +90,7 @@ internal static class PresentationTransportScenario
         var sawRipple = false;
         var sawHud = false;
         var sawTint = false;
-        var sawLiveShot = false;
+        var liveShots = 0;
         var sawLostShot = false;
         var launches = 0;
         var kits = 0;
@@ -100,10 +110,12 @@ internal static class PresentationTransportScenario
         };
         network.ShotReceived += (shot, _, _) =>
         {
-            sawLiveShot |= shot.Item == 123 && shot.ShieldImpact.LocalPoint == point;
+            if (shot.Item == 123 && shot.ShieldImpact.LocalPoint == point) liveShots++;
             sawLostShot |= shot.Item == 124 && shot.ShieldImpact.LocalPoint == lostPoint;
         };
         var deadline = Time.GetTicksMsec() + 8000;
+        Assert.That(ship.AbilitySelection.TryGetSource("shieldBlock", out var source), Is.True);
+        network.ActivateAbility("shieldBlock", ship.EntityId, source);
         File.WriteAllText(ready, "");
         await session.Until(() =>
         {
@@ -113,8 +125,8 @@ internal static class PresentationTransportScenario
             sawHud |= grid.IsVisibleInTree() && grid.GetChildCount() != 0 &&
                 grid.GetChild<Control>(0).TooltipText.StartsWith("Shield Block", StringComparison.Ordinal);
             if (Time.GetTicksMsec() > deadline)
-                throw new TimeoutException($"Client presentation failed. Shot={sawLiveShot}, drones={launches}, kits={kits}, purges={purges}, hit={sawHit}, ripple={sawRipple}, tint={sawTint}, HUD={sawHud}.");
-            return launches > 0 && kits > 0 && purges > 0 && sawLiveShot && sawHit && sawRipple && sawTint && sawHud && !world.Entities.ContainsKey(shooterId);
+                throw new TimeoutException($"Client presentation failed. Shots={liveShots}, drones={launches}, kits={kits}, purges={purges}, hit={sawHit}, ripple={sawRipple}, tint={sawTint}, HUD={sawHud}.");
+            return launches > 0 && kits > 0 && purges > 0 && liveShots > 0 && sawHit && sawRipple && sawTint && sawHud && !world.Entities.ContainsKey(shooterId);
         }, "confirmed flash, shield ripple, block tint and HUD icon");
 
         var previousHit = ship.ShipRuntime.LastHitRevision;
@@ -128,8 +140,12 @@ internal static class PresentationTransportScenario
             recoveredRipple |= shield.Visible && shield.GetInstanceShaderParameter("hit_b").AsVector2() == lostPoint;
             return clears >= 2 && recoveredRipple && ship.ShipRuntime.LastHitRevision > previousHit;
         }, "movement baseline and reliable ripple after a dropped shot");
+        await session.Until(() => ship.ShipRuntime.Energy.Current < 65, "held block drains battery");
+        Assert.That(shield.Visible && ship.ShipRuntime.IsBlocking, Is.True);
+        network.ReleaseHeldAbility();
         await session.Until(() => !grid.IsVisibleInTree() && !shield.Visible &&
-            ship.ShipPresentation.Visuals.Modulate == Colors.White, "shield block expiry");
+            ship.ShipPresentation.Visuals.Modulate == Colors.White, "shield block release");
+        Assert.That(liveShots, Is.EqualTo(1));
         if (sawLostShot || shield.GetInstanceShaderParameter("hit_c").AsVector2() != Vector2.Zero)
             throw new InvalidOperationException("The dropped shot arrived or a shield contact was presented twice.");
         if (launches != 1) throw new InvalidOperationException("A drone launch was presented twice.");

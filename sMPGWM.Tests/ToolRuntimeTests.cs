@@ -62,6 +62,7 @@ public sealed class ToolRuntimeTests
         using var runtime = new ShipRuntime();
         runtime.ApplyTestStats(new ResolvedShipStats(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 10), 1);
         runtime.InitializeResources();
+        Assert.That(runtime.TrySpendEnergy(runtime.Energy.Capacity), Is.True);
         runtime.SetTools(true, false, 2);
         var update = new ShipResourceUpdate(runtime.Revision + 1, 0, 0, runtime.ConfigurationRevision,
             1, 0, true, false, false, 0) { ToolEnergyConsumption = 2 };

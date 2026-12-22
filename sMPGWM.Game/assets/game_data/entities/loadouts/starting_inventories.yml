@@ -86,6 +86,16 @@ StartingInventories:
     Quantity: 1
   - ItemId: quantum_field_deflector
     Quantity: 1
+  - ItemId: shield_blocker
+    Quantity: 1
+  - ItemId: shield_blocker_mk2
+    Quantity: 1
+  - ItemId: shield_blocker_mk3
+    Quantity: 1
+  - ItemId: shield_blocker_mk4
+    Quantity: 1
+  - ItemId: shield_blocker_mk5
+    Quantity: 1
   - ItemId: neutron_reactor
     Quantity: 2
   - ItemId: fusion_reactor
@@ -117,8 +127,6 @@ StartingInventories:
   - ItemId: quantum_radar_scanner
     Quantity: 1
   - ItemId: cloaking_device
-    Quantity: 1
-  - ItemId: shield_blocker
     Quantity: 1
   - ItemId: armor_reinforcement
     Quantity: 1

@@ -64,7 +64,7 @@ internal sealed class TestSessionContext : IDisposable
         SpaceStationPreparation.Prepare(GameplayDefinitions.Current.SpaceStations.All);
         var universe = UniverseGenerator.GenerateDefault();
         var population = UniversePopulation.AtSpawn(DevelopmentWorldFixture.Create(
-            GameConfig.UseDevLoadout, GameConfig.UseDevSpawningFixture, 0), universe.SpawnPosition);
+            developmentLoadout: true, GameConfig.UseDevSpawningFixture, 0), universe.SpawnPosition);
         var stations = new List<SpaceStationSnapshot>();
         var seen = new HashSet<int>();
         foreach (var station in WorldStationPopulation.Generate(universe, population))

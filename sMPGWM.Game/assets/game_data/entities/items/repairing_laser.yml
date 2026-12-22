@@ -16,7 +16,7 @@ Items:
   PresentationId: shader
   Repaired: 6
   Range: 300
-  EnergyConsumption: 5
+  EnergyConsumption: 2
   EnergyPerSec: 2
   PulseInterval: 0.5
 - Id: repairing_laser_mk2
@@ -34,7 +34,7 @@ Items:
   PresentationId: shader
   Repaired: 8
   Range: 350
-  EnergyConsumption: 5
+  EnergyConsumption: 22
   EnergyPerSec: 2
   PulseInterval: 0.5
 - Id: repairing_laser_mk3
@@ -52,7 +52,7 @@ Items:
   PresentationId: shader
   Repaired: 10
   Range: 400
-  EnergyConsumption: 5
+  EnergyConsumption: 42
   EnergyPerSec: 2
   PulseInterval: 0.5
 - Id: repairing_laser_mk4
@@ -70,7 +70,7 @@ Items:
   PresentationId: shader
   Repaired: 12
   Range: 450
-  EnergyConsumption: 5
+  EnergyConsumption: 62
   EnergyPerSec: 2
   PulseInterval: 0.5
 - Id: repairing_laser_mk5
@@ -88,6 +88,6 @@ Items:
   PresentationId: shader
   Repaired: 14
   Range: 500
-  EnergyConsumption: 5
+  EnergyConsumption: 82
   EnergyPerSec: 2
   PulseInterval: 0.5

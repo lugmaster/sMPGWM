@@ -130,12 +130,9 @@ public sealed class ProjectileBlastTests
             Assert.That(abilities.Cast("purge", new(victim, victim, 0), 131), Is.EqualTo(AbilityActivationResult.Accepted));
             Assert.That(victim.ActiveBehaviours, Has.Count.EqualTo(2));
             foreach (var stack in victim.ActiveBehaviours)
-            {
                 Assert.That(stack.DefinitionId, Is.EqualTo("infection"));
-                Assert.That(stack.SourceId, Is.Not.EqualTo(EffectSource.Runtime));
-            }
-            Assert.That(victim.ActiveBehaviours[0].SourceId, Is.EqualTo(EffectSource.None));
-            Assert.That(victim.ActiveBehaviours[1].SourceId, Is.EqualTo(EffectSource.Weapon));
+            Assert.That(new[] { victim.ActiveBehaviours[0].SourceId, victim.ActiveBehaviours[1].SourceId },
+                Is.EquivalentTo(new[] { EffectSource.None, EffectSource.Weapon }));
         }
         finally { PhysicsServer2D.FreeRid(shape); }
     }

@@ -372,8 +372,12 @@ public sealed class AbilityLifecycleTests
         var self = new AbilityActivationContext(ship, ship, 0);
         Assert.That(runtime.Cast("overheating", self, 0), Is.EqualTo(AbilityActivationResult.Accepted));
         Assert.That(runtime.Cast("overheating", self, 1), Is.Not.EqualTo(AbilityActivationResult.Accepted));
-        if (deplete) ship.SetStatModifiers(new(StatContributionKind.Equipment, 42),
-            [new(ShipStat.EnergyProduction, StatModifierOperation.Increased, -1)]);
+        if (deplete)
+        {
+            Assert.That(ship.TrySpendEnergy(ship.Energy.Current), Is.True);
+            ship.SetStatModifiers(new(StatContributionKind.Equipment, 42),
+                [new(ShipStat.EnergyProduction, StatModifierOperation.Increased, -1)]);
+        }
         else ship.Expire(300);
         Assert.That(ship.ActiveBehaviours, Has.Count.EqualTo(1));
         Assert.That(ship.ActiveBehaviours[0].DefinitionId, Is.EqualTo("overheatingCooldown"));

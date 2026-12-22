@@ -5,11 +5,11 @@ Items:
   DisplayName: Electromagnetic Deflector
   Tier: 1
   CategoryId: shield_generator
-  Description: "The most basic shield generator out there."
+  Description: "Activate Shield Recharge to restore up to half of an active shield."
   ShieldCapacity: 100
-  RechargeTime: 5000
+  RechargeTime: 10000
   DownTime: 3000
-  EnergyConsumption: 100
+  EnergyConsumption: 125
   Mass: 25
   Abilities:
   - AbilityId: shieldRecharge
@@ -21,11 +21,11 @@ Items:
   DisplayName: Plasma Field Deflector
   Tier: 2
   CategoryId: shield_generator
-  Description: "Alternate component for equipment swaps and separate item stacks."
+  Description: "Activate Shield Recharge to restore up to half of an active shield."
   ShieldCapacity: 120
-  RechargeTime: 2000
+  RechargeTime: 9500
   DownTime: 3000
-  EnergyConsumption: 125
+  EnergyConsumption: 145
   Mass: 25
   Abilities:
   - AbilityId: shieldRecharge
@@ -37,11 +37,11 @@ Items:
   DisplayName: Magnetic Flux Deflector
   Tier: 3
   CategoryId: shield_generator
-  Description: "A stronger magnetic field absorbs more damage and recovers faster."
+  Description: "Activate Shield Recharge to restore up to half of an active shield."
   ShieldCapacity: 140
-  RechargeTime: 1900
+  RechargeTime: 9000
   DownTime: 2750
-  EnergyConsumption: 125
+  EnergyConsumption: 165
   Mass: 25
   Abilities:
   - AbilityId: shieldRecharge
@@ -53,11 +53,11 @@ Items:
   DisplayName: Phase Shift Deflector
   Tier: 4
   CategoryId: shield_generator
-  Description: "A phase shift shortens the delay before the shield comes back online."
+  Description: "Activate Shield Recharge to restore up to half of an active shield."
   ShieldCapacity: 160
-  RechargeTime: 1800
+  RechargeTime: 8500
   DownTime: 2500
-  EnergyConsumption: 130
+  EnergyConsumption: 185
   Mass: 25
   Abilities:
   - AbilityId: shieldRecharge
@@ -69,11 +69,11 @@ Items:
   DisplayName: Quantum Field Deflector
   Tier: 5
   CategoryId: shield_generator
-  Description: "A lightweight generator that restores a high-capacity shield quickly."
+  Description: "Activate Shield Recharge to restore up to half of an active shield."
   ShieldCapacity: 180
-  RechargeTime: 1700
+  RechargeTime: 8000
   DownTime: 2250
-  EnergyConsumption: 135
+  EnergyConsumption: 205
   Mass: 21
   Abilities:
   - AbilityId: shieldRecharge
@@ -81,3 +81,78 @@ Items:
     Costs:
     - StatId: energy_storage
       Amount: 20
+- Id: shield_blocker
+  DisplayName: Shield Blocker Mk1
+  Icon: IconsTwo.Lorc.EnergyShield
+  Tier: 1
+  CategoryId: shield_generator
+  Description: "Hold Shield Block to reduce incoming damage. Blocking drains the battery even while idle."
+  ShieldCapacity: 100
+  RechargeTime: 10000
+  DownTime: 3000
+  EnergyConsumption: 125
+  Mass: 25
+  Abilities:
+  - AbilityId: shieldBlock
+    CooldownMs: 0
+    Costs: []
+- Id: shield_blocker_mk2
+  DisplayName: Shield Blocker Mk2
+  Icon: IconsTwo.Lorc.EnergyShield
+  Tier: 2
+  CategoryId: shield_generator
+  Description: "Hold Shield Block to reduce incoming damage. Blocking drains the battery even while idle."
+  ShieldCapacity: 120
+  RechargeTime: 9500
+  DownTime: 3000
+  EnergyConsumption: 145
+  Mass: 25
+  Abilities:
+  - AbilityId: shieldBlock
+    CooldownMs: 0
+    Costs: []
+- Id: shield_blocker_mk3
+  DisplayName: Shield Blocker Mk3
+  Icon: IconsTwo.Lorc.EnergyShield
+  Tier: 3
+  CategoryId: shield_generator
+  Description: "Hold Shield Block to reduce incoming damage. Blocking drains the battery even while idle."
+  ShieldCapacity: 140
+  RechargeTime: 9000
+  DownTime: 2750
+  EnergyConsumption: 165
+  Mass: 25
+  Abilities:
+  - AbilityId: shieldBlock
+    CooldownMs: 0
+    Costs: []
+- Id: shield_blocker_mk4
+  DisplayName: Shield Blocker Mk4
+  Icon: IconsTwo.Lorc.EnergyShield
+  Tier: 4
+  CategoryId: shield_generator
+  Description: "Hold Shield Block to reduce incoming damage. Blocking drains the battery even while idle."
+  ShieldCapacity: 160
+  RechargeTime: 8500
+  DownTime: 2500
+  EnergyConsumption: 185
+  Mass: 25
+  Abilities:
+  - AbilityId: shieldBlock
+    CooldownMs: 0
+    Costs: []
+- Id: shield_blocker_mk5
+  DisplayName: Shield Blocker Mk5
+  Icon: IconsTwo.Lorc.EnergyShield
+  Tier: 5
+  CategoryId: shield_generator
+  Description: "Hold Shield Block to reduce incoming damage. Blocking drains the battery even while idle."
+  ShieldCapacity: 180
+  RechargeTime: 8000
+  DownTime: 2250
+  EnergyConsumption: 205
+  Mass: 21
+  Abilities:
+  - AbilityId: shieldBlock
+    CooldownMs: 0
+    Costs: []

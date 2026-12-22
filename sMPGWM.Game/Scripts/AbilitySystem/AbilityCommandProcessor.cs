@@ -10,10 +10,21 @@ public sealed class AbilityCommandProcessor
 {
     internal const int Capacity = 32;
     private readonly Queue<(int Peer, long Request, string Caster, long Generation, string Target, string Ability, AbilitySource Source, Vector2? Destination)> _queue = new(Capacity);
+    // A release must still be admitted when the activation queue is full.
+    private readonly Dictionary<int, (long Request, string Caster, long Generation)> _releases = new();
     public int Count => _queue.Count;
-    public void Clear() => _queue.Clear();
+    public void Clear()
+    {
+        _queue.Clear();
+        _releases.Clear();
+    }
+
+    internal void Release(int peer, long request, string caster, long generation) =>
+        _releases[peer] = (request, caster, generation);
+
     public void RemovePeer(int peer)
     {
+        _releases.Remove(peer);
         var count = _queue.Count;
         for (var i = 0; i < count; i++)
         {
@@ -32,6 +43,11 @@ public sealed class AbilityCommandProcessor
         Func<int, bool> isReady,
         Action<int, long, AbilityActivationResult> complete)
     {
+        foreach (var (peer, release) in _releases)
+            if (world.Players.TryGetValue(peer, out var owner) && owner.ControlGeneration == release.Generation &&
+                owner.ControlledShip is { } ship && ship.EntityId == release.Caster)
+                ship.ShipRuntime.StopShieldBlock();
+
         var count = _queue.Count;
         for (var i = 0; i < count; i++)
         {
@@ -44,8 +60,13 @@ public sealed class AbilityCommandProcessor
             {
                 world.Entities.TryGetValue(request.Target, out var target);
                 result = player.ControlledShip.RequestAbility(abilities, request.Ability, request.Source, target, tick, world, request.Destination);
+                // A short tap can reach the host before the press has been simulated.
+                if (_releases.TryGetValue(request.Peer, out var released) && released.Request == request.Request &&
+                    released.Generation == request.Generation && released.Caster == request.Caster)
+                    player.ControlledShip.ShipRuntime.StopShieldBlock();
             }
             complete(request.Peer, request.Request, result);
         }
+        _releases.Clear();
     }
 }

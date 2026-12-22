@@ -51,7 +51,7 @@ public sealed partial class ShipRuntime
             else
             {
                 if (effect is ShieldBlockEffect block)
-                    StartShieldBlock(tick, SimulationTiming.MillisecondsToTicks(block.DurationMs), block.Reduction);
+                    StartShieldBlock(tick, block, plan.Definition, equipment);
                 if (cooldown > 0 && effect is not DeployOrbEffect) StartAbilityCooldown(plan.Definition.Id, deadline, owner);
             }
             return AbilityActivationResult.Accepted;

@@ -11,10 +11,12 @@ public sealed partial class ShipRuntime
     private long _cloakCooldownTicks;
     private long _cloakOwner;
     private ItemSystem.ItemEntity? _cloakItem;
+    private ItemSystem.ItemEntity? _blockGenerator;
+    private AbilityDefinition? _blockAbility;
 
     public HightechState Hightech => _hightech with { MiningActive = MiningActive, RepairActive = RepairActive };
     public bool IsCloaked => _hightech.IsCloaked;
-    public bool IsBlocking => _hightech.BlockDeadline > AuthoritativeTick;
+    public bool IsBlocking => _hightech.IsBlocking;
     public bool IsVisibleTo(ShipRuntime? observer) => !IsCloaked || observer != null && IsAllyOf(observer);
 
     internal void StartCloak(string abilityId, long tick, double extraDemand, long cooldownTicks, long owner, ItemSystem.ItemEntity? item)
@@ -59,21 +61,32 @@ public sealed partial class ShipRuntime
         _cloakCooldownTicks = 0;
     }
 
-    internal void StartShieldBlock(long tick, long durationTicks, double reduction)
+    internal void StartShieldBlock(long tick, ShieldBlockEffect block, AbilityDefinition ability, ItemSystem.ItemEntity? generator)
     {
-        if (tick < AuthoritativeTick || durationTicks <= 0 || !(reduction is > 0 and <= 1))
+        if (tick < AuthoritativeTick || IsBlocking || !ShieldProtectionAvailable || _energySystem.Current <= 0 ||
+            !double.IsFinite(block.EnergyPerSec) || block.EnergyPerSec <= 0 || !(block.Reduction is > 0 and <= 1))
             throw new InvalidOperationException("Invalid shield block activation.");
-        _hightech = _hightech with { BlockDeadline = checked(tick + durationTicks), BlockReduction = reduction };
+        _blockAbility = ability;
+        _blockGenerator = generator;
+        _hightech = _hightech with { BlockEnergyPerSec = block.EnergyPerSec, BlockReduction = block.Reduction };
         AuthoritativeTick = tick;
         Revision = checked(Revision + 1);
         PublishChanges();
     }
 
-    private bool ExpireShieldBlock(long tick)
+    internal void StopShieldBlock()
     {
-        if (_hightech.BlockDeadline == 0 || tick < _hightech.BlockDeadline) return false;
-        _hightech = _hightech with { BlockDeadline = 0, BlockReduction = 0 };
-        return true;
+        if (_disposed || !IsBlocking) return;
+        ClearShieldBlock();
+        Revision = checked(Revision + 1);
+        PublishChanges();
+    }
+
+    private void ClearShieldBlock()
+    {
+        _blockAbility = null;
+        _blockGenerator = null;
+        _hightech = _hightech with { BlockEnergyPerSec = 0, BlockReduction = 0 };
     }
 
     private void InstallHightech(HightechState hightech)
@@ -90,7 +103,7 @@ public sealed partial class ShipRuntime
             state.CloakCooldownTicks < 0 || state.CloakCooldownTicks > long.MaxValue - state.AuthoritativeTick ||
             hightech.IsCloaked != (state.CloakOwner > 0) || !hightech.IsCloaked && state.CloakCooldownTicks != 0 ||
             !hightech.IsCloaked && state.CloakAbilityId != "" ||
-            IsEnemy && hightech != default)
+            hightech.IsBlocking || IsEnemy && hightech != default)
             throw new ArgumentException("Invalid restored high-tech state.");
         if (hightech.IsCloaked)
         {

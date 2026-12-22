@@ -311,9 +311,10 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
             return;
         }
         if (!SendWorldResourceBaseline(peer) || !SendItems(peer)) return;
+        using var selection = AbilitySelectionCodec.Encode(ship.AbilitySelection.Entries);
         if (!PublishRemoteEquipment(peer) || !SendProjectileBaseline(peer) ||
             RpcId(peer, nameof(JoinComplete), GameConfig.LobbyName, session, entity, generation,
-                SynchronizationCoordinator.CompletedTick, GameWorld.Projectiles.Count, GameWorld.AreaRevision) != Error.Ok)
+                SynchronizationCoordinator.CompletedTick, GameWorld.Projectiles.Count, GameWorld.AreaRevision, selection) != Error.Ok)
         {
             RejectJoin(peer, "Join completion send failed.");
             return;
@@ -331,7 +332,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
 
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void JoinComplete(string gameName, string session, int entity, long generation,
-        long cutoff, int projectileCount, long areaRevision)
+        long cutoff, int projectileCount, long areaRevision, Godot.Collections.Array selection)
     {
         if (!IsHostMessage() || _clientJoin.Phase != ClientJoinPhase.AwaitingCompletion ||
             SynchronizationCoordinator == null || session != SynchronizationCoordinator.SessionWireIdentity ||
@@ -345,6 +346,12 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         }
         if (!_hasItemBaseline || !_hasEntityMap || !_hasAsteroidBaseline || !_hasResourceBaseline ||
             !_hasDockingBaseline || !_clientJoin.Complete(Time.GetTicksMsec())) return;
+        if (!AbilitySelectionCodec.TryDecode(selection, out var entries))
+        {
+            FailSession("Invalid initial ability selection.");
+            return;
+        }
+        ship.AbilitySelection.Replace(entries);
         ReportInitialization("Network: initial world synchronization complete");
         _initialJoinComplete = true;
         _heartbeat!.ActivateClient();

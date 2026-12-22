@@ -65,7 +65,7 @@ Items:
   Damage: 8
   AttackSpeed: 6
   Range: 1200
-  EnergyConsumption: 4
+  EnergyConsumption: 25
   Supply:
     Mode: Energy
     EnergyPerShot: 2
@@ -88,7 +88,7 @@ Items:
   AttackSpeed: 20
   Range: 800
   SpreadDegrees: 6
-  EnergyConsumption: 4
+  EnergyConsumption: 25
   Supply:
     Mode: Ammunition
     AmmoCapacity: 80
@@ -111,7 +111,7 @@ Items:
   Damage: 10
   AttackSpeed: 7
   Range: 1200
-  EnergyConsumption: 4
+  EnergyConsumption: 45
   Supply:
     Mode: Energy
     EnergyPerShot: 2
@@ -134,7 +134,7 @@ Items:
   AttackSpeed: 22
   Range: 800
   SpreadDegrees: 6
-  EnergyConsumption: 4
+  EnergyConsumption: 45
   Supply:
     Mode: Ammunition
     AmmoCapacity: 90
@@ -157,7 +157,7 @@ Items:
   Damage: 12
   AttackSpeed: 8
   Range: 1300
-  EnergyConsumption: 3
+  EnergyConsumption: 65
   Supply:
     Mode: Energy
     EnergyPerShot: 2
@@ -180,7 +180,7 @@ Items:
   AttackSpeed: 24
   Range: 850
   SpreadDegrees: 5.5
-  EnergyConsumption: 3
+  EnergyConsumption: 65
   Supply:
     Mode: Ammunition
     AmmoCapacity: 100
@@ -203,7 +203,7 @@ Items:
   Damage: 14
   AttackSpeed: 9
   Range: 1400
-  EnergyConsumption: 3
+  EnergyConsumption: 85
   Supply:
     Mode: Energy
     EnergyPerShot: 2
@@ -226,7 +226,7 @@ Items:
   AttackSpeed: 26
   Range: 900
   SpreadDegrees: 5
-  EnergyConsumption: 3
+  EnergyConsumption: 85
   Supply:
     Mode: Ammunition
     AmmoCapacity: 110
@@ -249,7 +249,7 @@ Items:
   Damage: 16
   AttackSpeed: 4
   Range: 1200
-  EnergyConsumption: 5
+  EnergyConsumption: 45
   Supply:
     Mode: Energy
     EnergyPerShot: 3

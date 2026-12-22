@@ -205,7 +205,7 @@ internal static class TradingTransportScenario
                 _errors.Add, error => _errors.Add(error.ToString()), (_, _) => { });
         }
 
-        internal static async Task<Session> Start(Node host, bool client, int port)
+        internal static async Task<Session> Start(Node host, bool client, int port, bool developmentLoadout = true)
         {
             var session = new Session(host);
             try
@@ -216,7 +216,7 @@ internal static class TradingTransportScenario
                 var startup = new NetworkStartupData(client ? NetworkRole.Client : NetworkRole.Host, NetworkType.Lan,
                     10, 30000, Address: client ? "127.0.0.1" : "", Port: port)
                 {
-                    Population = DevelopmentWorldFixture.Create(true, false, 0),
+                    Population = DevelopmentWorldFixture.Create(developmentLoadout, false, 0),
                     AsteroidLayout = new AsteroidFieldLayout(0, 1, [], [])
                 };
                 session._coordinator.Start(scope => session._session = GameSessionFactory.Create(scope, session._parent,

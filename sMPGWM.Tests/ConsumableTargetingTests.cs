@@ -172,6 +172,10 @@ public sealed class ConsumableTargetingTests
     [Test]
     public void GeneratorRechargeDoesNotPresentOrBlockTheShieldKit()
     {
+        var equipment = _caster.EquipmentController;
+        var slot = equipment.FindSlot("shield_generator");
+        ItemFixture.MoveAway(equipment.ItemStore, equipment.ItemContainer, slot);
+        ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, slot, "electromagnetic_deflector");
         Equip("shield_kit");
         var generator = new AbilitySelectionEntry("shieldRecharge", AbilitySourceKind.Equipment, "shield_generator");
         _caster.AbilitySelection.Replace([generator, new(Entry.AbilityId, _source.Kind, _source.Key)]);

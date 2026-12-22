@@ -194,6 +194,7 @@ public partial class HotbarControl : PanelContainer
             var icon = icons[position];
             icon.Binding = ItemCellBinding.Hotbar(position, _controller.Revision);
             var binding = _controller.Entries[position];
+            var mode = BaseButton.ActionModeEnum.Release;
             var availability = _controller.Resolve(position);
             var hasSource = _controller.TrySource(binding, out var entry, out var source);
             var cooldown = icon.GetNode<AbilityCooldownLabel>("Cooldown");
@@ -214,18 +215,20 @@ public partial class HotbarControl : PanelContainer
             else if (binding is EquipmentAbilityHotbarBinding ability)
             {
                 var definition = GameplayDefinitions.Current.AbilityDefinitions.GetById(ability.AbilityId);
+                if (definition.Activation == AbilitySystem.ActivationKind.Hold) mode = BaseButton.ActionModeEnum.Press;
                 var active = hasSource && _controller.IsAbilityActive(definition, source);
                 var texture = ItemIconResolver.Ability(definition, active);
                 var label = availability.Label;
                 if (active && GameplayDefinitions.Current.Effects.GetById(definition.EffectId) is AbilitySystem.DeployOrbEffect)
                     label += "\nActivate again to detonate.";
                 if (hasSource)
-                    label += $"\n{(active ? 0 : entry.EnergyCost):0.##} energy    {entry.CooldownMs / 1000:0.##} s";
+                    label += "\n" + ItemDisplayFormatter.AbilityCost(definition, entry, active);
                 icon.SetDisplay(texture, new IconDisplayData(label));
                 icon.DisplayModulate = icon.Modulate = undimmed ? Colors.White : new Color(1, 1, 1, .35f);
             }
             else _visuals!.ApplyDefinition(icon, availability.DefinitionId, availability.Quantity, availability.Label,
                 undimmed, binding is WeaponHotbarBinding, binding is ToolHotbarBinding tool && _controller.IsToolActive(tool.SlotKey));
+            icon.ActionMode = mode;
         }
     }
 

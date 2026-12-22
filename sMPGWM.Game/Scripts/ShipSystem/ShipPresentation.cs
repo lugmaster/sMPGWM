@@ -99,6 +99,7 @@ public sealed class ShipPresentation(ShipController ship)
                 Shield.SetOnline(ShieldState == ShieldSoundState.Up);
             ShieldChanged?.Invoke(ship, previous, presentChanges);
         }
+        Shield.SetBlocking(runtime.IsBlocking);
         if (!runtime.IsAlive || runtime.IsCloaked) _shield?.Clear();
     }
 

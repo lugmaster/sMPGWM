@@ -12,7 +12,7 @@ Enemies:
   RotationSpeed: 32
   Acceleration: 1.3
   ShieldCapacity: 50
-  RechargeTime: 1500
+  RechargeTime: 3000
   DownTime: 2000
   Mechanical: true
   EnergyProduction: 40
@@ -26,7 +26,7 @@ Enemies:
     SupplyMode: Energy
     PresentationId: laser_standard
     DamageSource: laser
-    Damage: 2.8
+    Damage: 1.42
     AttackSpeed: 15
     EnergyPerShot: 2
     Range: 800

@@ -113,7 +113,11 @@ public sealed class PlayerRespawnPresentationTests
             coordinator.SessionInitialization.PrepareDefinitions(GameConfig.EnsureCompatibilityData);
             coordinator.SessionInitialization.PrepareAsteroidAssets((_, _) => Task.CompletedTask).GetAwaiter().GetResult();
             coordinator.Start(scope => session = GameSessionFactory.Create(scope, parent, canvas, world,
-                new NetworkStartupData(NetworkRole.Host, NetworkType.Lan, 10, 1000, Port: port) { AsteroidLayout = new AsteroidFieldLayout(0, 1, [], []) }, coordinator));
+                new NetworkStartupData(NetworkRole.Host, NetworkType.Lan, 10, 1000, Port: port)
+                {
+                    Population = DevelopmentWorldFixture.Create(developmentLoadout: true, includePirateStation: false, 0),
+                    AsteroidLayout = new AsteroidFieldLayout(0, 1, [], [])
+                }, coordinator));
             session!.NetworkManager.CreateNetwork();
             Assert.That(failures, Is.Empty);
             session.PlayerController.SetSessionActive(true);

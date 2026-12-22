@@ -7,20 +7,30 @@ internal partial class ShieldFeedback : Sprite2D
     private const float ActivationSeconds = 1.2f;
     private const float RippleSeconds = .55f;
     private static readonly StringName Activation = new("activation");
+    private static readonly StringName Blocking = new("blocking");
     private static readonly StringName Ripples = new("ripples");
     private static readonly StringName[] Origins = [new("hit_a"), new("hit_b"), new("hit_c"), new("hit_d")];
     internal static int RippleCapacity => Origins.Length;
+    private bool _blocking;
     private float _activation = 1;
     private Vector4 _ripples = Vector4.One;
     private int _next;
 
-    public override void _Ready() => SetProcess(Visible);
+    public override void _Ready() => UpdateVisibility();
 
     internal void SetOnline(bool online)
     {
         _activation = online ? 0 : 1;
         SetInstanceShaderParameter(Activation, _activation);
         UpdateVisibility();
+    }
+
+    internal void SetBlocking(bool blocking)
+    {
+        if (_blocking == blocking) return;
+        _blocking = blocking;
+        SetInstanceShaderParameter(Blocking, blocking);
+        SetOnline(blocking);
     }
 
     internal void Impact(Vector2 point)
@@ -34,6 +44,7 @@ internal partial class ShieldFeedback : Sprite2D
 
     internal void Clear()
     {
+        SetBlocking(false);
         if (_activation == 1 && _ripples == Vector4.One) return;
         _activation = 1;
         _ripples = Vector4.One;
@@ -60,7 +71,8 @@ internal partial class ShieldFeedback : Sprite2D
 
     private void UpdateVisibility()
     {
-        Visible = _activation < 1 || _ripples != Vector4.One;
-        SetProcess(Visible);
+        var animating = _activation < 1 || _ripples != Vector4.One;
+        Visible = _blocking || animating;
+        SetProcess(animating);
     }
 }

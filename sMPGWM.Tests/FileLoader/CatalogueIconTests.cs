@@ -17,7 +17,8 @@ public sealed class CatalogueIconTests
             var group = item switch
             {
                 WeaponItemDefinition weapon when weapon.CategoryId != "turret" => weapon.Archetype,
-                HullItemDefinition or ShieldGeneratorItemDefinition => item.CategoryId,
+                HullItemDefinition => item.CategoryId,
+                ShieldGeneratorItemDefinition => item.Abilities[0].AbilityId,
                 _ => null
             };
             if (group == null) continue;
@@ -25,7 +26,7 @@ public sealed class CatalogueIconTests
             if (!icons.TryAdd(group, icon)) Assert.That(icon, Is.SameAs(icons[group]), item.Id);
         }
         Assert.That(icons.Keys, Is.EquivalentTo(new[] { "Laser", "SMG", "Plasma", "RocketLauncher", "Canon",
-            "light_hull", "medium_hull", "heavy_hull", "shield_generator" }));
+            "light_hull", "medium_hull", "heavy_hull", "shieldBlock", "shieldRecharge" }));
         Assert.That(icons.Values, Is.Unique);
     }
 

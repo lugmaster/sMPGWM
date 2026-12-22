@@ -40,7 +40,11 @@ public partial class ShipController : CharacterBody2D
                 if (_owner is PlayerSession)
                 {
                     SelectedTools = ToolSystem.ToolSelection.None;
-                    if (_authoritativeEquipment) _runtime?.ShutDownTools();
+                    if (_authoritativeEquipment)
+                    {
+                        _runtime?.StopShieldBlock();
+                        _runtime?.ShutDownTools();
+                    }
                     ReleaseStationDocking();
                     _owner = null;
                 }

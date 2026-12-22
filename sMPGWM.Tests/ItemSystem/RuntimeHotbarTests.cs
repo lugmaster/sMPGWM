@@ -150,7 +150,7 @@ public sealed class RuntimeHotbarTests
     [TestCase("electromagnetic_deflector", "shield_generator", "shieldRecharge")]
     [TestCase("plasma_field_deflector", "shield_generator", "shieldRecharge")]
     [TestCase("cloaking_device", "hightech_slot_2", "cloak")]
-    [TestCase("shield_blocker", "hightech_slot_2", "shieldBlock")]
+    [TestCase("shield_blocker", "shield_generator", "shieldBlock")]
     [TestCase("short_range_teleporter", "hightech_slot_2", "shortRangeTeleport")]
     public void DevelopmentEquipmentHotbarResolvesPhysicalSource(string id, string slot, string skill)
     {

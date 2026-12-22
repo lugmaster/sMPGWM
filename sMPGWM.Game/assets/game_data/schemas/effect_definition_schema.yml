@@ -52,13 +52,13 @@ properties:
           EnergyPerSec: {type: number, exclusiveMinimum: 0}
       - type: object
         additionalProperties: false
-        required: [Id, DisplayName, Description, Kind, DurationMs, Reduction]
+        required: [Id, DisplayName, Description, Kind, EnergyPerSec, Reduction]
         properties:
           Id: {type: string, pattern: '^[a-z][A-Za-z0-9_]*(?![\s\S])'}
           DisplayName: {type: string, pattern: '\S'}
           Description: {type: string, pattern: '\S'}
           Kind: {const: ShieldBlock}
-          DurationMs: {type: number, exclusiveMinimum: 0, maximum: 3600000}
+          EnergyPerSec: {type: number, exclusiveMinimum: 0}
           Reduction: {type: number, exclusiveMinimum: 0, maximum: 1}
       - type: object
         additionalProperties: false

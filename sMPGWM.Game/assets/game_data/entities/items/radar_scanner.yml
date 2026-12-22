@@ -8,7 +8,7 @@ Items:
     \ within range."
   CategoryId: radar_scanner
   Range: 1500
-  EnergyConsumption: 50
+  EnergyConsumption: 5
   Mass: 8
 - Id: advanced_radar_scanner
   DisplayName: Advanced Radar Scanner
@@ -17,7 +17,7 @@ Items:
     \ within range."
   CategoryId: radar_scanner
   Range: 2500
-  EnergyConsumption: 50
+  EnergyConsumption: 20
   Mass: 8
 - Id: phased_array_radar_scanner
   DisplayName: Phased Array Radar Scanner
@@ -25,7 +25,7 @@ Items:
   Description: "A phased array tracks distant ships and reveals the selected ship's systems."
   CategoryId: radar_scanner
   Range: 3000
-  EnergyConsumption: 48
+  EnergyConsumption: 35
   Mass: 8
 - Id: interferometric_radar_scanner
   DisplayName: Interferometric Radar Scanner
@@ -33,7 +33,7 @@ Items:
   Description: "Linked receivers extend detection range and reveal the selected ship's systems."
   CategoryId: radar_scanner
   Range: 3500
-  EnergyConsumption: 46
+  EnergyConsumption: 50
   Mass: 8
 - Id: quantum_radar_scanner
   DisplayName: Quantum Radar Scanner
@@ -41,5 +41,5 @@ Items:
   Description: "A lightweight scanner that detects distant ships and reveals the selected ship's systems."
   CategoryId: radar_scanner
   Range: 4000
-  EnergyConsumption: 44
+  EnergyConsumption: 65
   Mass: 7

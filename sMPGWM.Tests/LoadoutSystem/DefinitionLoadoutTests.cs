@@ -38,8 +38,8 @@ public sealed class DefinitionLoadoutTests
             var mining = snapshot.Slots[miningSlot]!;
             Assert.That(snapshot.MaxToolSlots, Is.EqualTo(5));
             Assert.That(snapshot.UsedToolSlots, Is.EqualTo(2));
-            Assert.That(snapshot.UsedWeaponSlots, Is.EqualTo(2));
-            Assert.That(snapshot.WeaponGroupConfiguration.Bindings, Has.Count.EqualTo(2));
+            Assert.That(snapshot.UsedWeaponSlots, Is.EqualTo(1));
+            Assert.That(snapshot.WeaponGroupConfiguration.Bindings, Has.Count.EqualTo(1));
             Assert.That(snapshot.Slots[repairingSlot]!.DefinitionId, Is.EqualTo("repairing_laser_mk1"));
             Assert.That(mining.ToolRuntimeState!.TryPulse(10, 0.5), Is.True);
             var captured = world.CaptureState(10, 0);

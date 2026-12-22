@@ -14,7 +14,8 @@ public sealed class EquipmentResourceTests
         state.ApplyTestStats(stats, 1);
         state.InitializeResources();
         Assert.That(state.Shield.Current, Is.EqualTo(100));
-        Assert.That(state.Energy.Current, Is.Zero);
+        Assert.That(state.Energy.Current, Is.EqualTo(100));
+        Assert.That(state.TrySpendEnergy(100), Is.True);
         for (var tick = 1; tick <= 60; tick++) state.AdvanceResources(tick);
         Assert.That(state.Energy.Current, Is.EqualTo(60));
         state.ApplyTestStats(stats with { EnergyStorage = 200 }, 1);

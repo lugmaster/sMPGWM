@@ -44,9 +44,9 @@ Psionic Drain has a basic area marker. Infection and Delayed Explosion still nee
 
 | Ability / source | On use | Lasting visual | Sound |
 |---|---|---|---|
-| Shield Recharge / both deflectors | Shield refill ripple | — | Capacitor surge |
+| Shield Recharge / deflectors | Shield refill ripple | — | Capacitor surge |
 | Cloak / Cloaking Device | Phase out and back in | Transparency and hostile concealment already work. Optional shimmer for friendly observers only | Cloak and decloak |
-| Shield Block / Shield Blocker | Shield snap | Cyan ship tint already works. A 0.3 s shell could cover activation and duration together | Sharp deflection |
+| Shield Block / Shield Blocker | Shield snap | The shield flashes on activation and stays visible with hit ripples while held. | Sharp deflection |
 | Short-Range Teleport / Short Range Teleporter | Departure and arrival bursts. The existing destination outline is a preview | — | Spatial snap |
 | Death Fail Safe / no bundled provider | Arm, then flash if a lethal hit consumes it | Protective mark for up to 20 s | Arm and rescue chimes |
 

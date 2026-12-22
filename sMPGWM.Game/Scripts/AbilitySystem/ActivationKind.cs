@@ -1,3 +1,3 @@
 namespace sMPGWM.Scripts.AbilitySystem;
 
-public enum ActivationKind { Instant }
+public enum ActivationKind { Instant, Hold }

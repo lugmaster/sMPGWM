@@ -63,6 +63,7 @@ public sealed class ItemHotbarController : IDisposable
         GameplayDefinitions.Current.Effects.GetById(definition.EffectId) switch
         {
             CloakEffect => _toggles.IsCloaked,
+            ShieldBlockEffect => _toggles.IsBlocking,
             DeployOrbEffect => OrbDeployed?.Invoke(definition.Id, source) == true,
             _ => false
         };
@@ -82,7 +83,8 @@ public sealed class ItemHotbarController : IDisposable
             if (available) mask |= 1 << i;
         }
         if (mask == _abilityAvailabilityMask && _toggles.MiningActive == state.MiningActive &&
-            _toggles.RepairActive == state.RepairActive && _toggles.IsCloaked == state.IsCloaked) return;
+            _toggles.RepairActive == state.RepairActive && _toggles.IsCloaked == state.IsCloaked &&
+            _toggles.IsBlocking == state.IsBlocking) return;
         _abilityAvailabilityMask = mask;
         _toggles = state;
         InvalidateAvailability();

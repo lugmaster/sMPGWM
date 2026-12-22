@@ -23,6 +23,10 @@ Set `SMPGWM_ORB_CAPTURE` to an absolute PNG path to capture the Disruptive Explo
 
 Set `SMPGWM_TARGET_CAPTURE` to an absolute PNG path such as `Join-Path $PWD 'artifacts/target.png'` to save the Disruptive Explosion aiming preview. The `target` check compares the grey range border, green area and white outlines on eligible ships against the same scene before aiming and after cancellation.
 
+## Starter combat balance
+
+Run `dotnet test sMPGWM.Tests --filter FullyQualifiedName~StarterCombatBalanceTests --logger "console;verbosity=normal"` to see the shot count, remaining hull and surviving enemies. These scenarios use the bundled loadout, weapon admission, reloads, energy use, shield regeneration and damage resolution at 60 physics steps per second. The player focuses one fighter at a time and blocks again when the battery is full. All incoming shots hit after a quarter-second reaction delay. The tests use fixed range and scripted misses, so movement, target selection and human aiming still need playtesting.
+
 ## Optional integrations
 
 Run the local ENet station and combat presentation scenarios or the designer export check separately. The latter requires Python and `tools/gameplay-validation-requirements.txt`. These commands clear the default category filter so NUnit can select explicit cases.
@@ -32,7 +36,7 @@ dotnet test sMPGWM.Tests -p:RunSettingsFilePath= --filter 'FullyQualifiedName~St
 dotnet test sMPGWM.Tests -p:RunSettingsFilePath= --filter 'FullyQualifiedName~DesignerAbilityExportTests'
 ```
 
-The presentation transport scenario checks a live shot, a drone launch, a kit use and a Purge cast. It drops a second shot and Purge during movement recovery and verifies the client sees each shield contact, consumable use and accepted Purge cue once. It also checks that the HUD effect expires.
+The presentation transport scenario checks a live shot, a drone launch, a kit use and a Purge cast. It drops a second shot and Purge during movement recovery and verifies the client sees each shield contact, consumable use and accepted Purge cue once. The remote player activates Shield Block from the starter selection. The test checks that the shield remains visible while the battery drains and that releasing the button removes the effect on both peers.
 
 The orb transport scenario equips the remote player with Disruptive Explosion. It checks that the client can place and detonate an orb and that both peers agree on disruption and the cooldown deadline.
 

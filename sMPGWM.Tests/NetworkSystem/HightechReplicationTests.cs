@@ -1,3 +1,4 @@
+using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ShipSystem;
@@ -37,7 +38,8 @@ public sealed class HightechReplicationTests
             }
 
             for (var i = 0; i < 100; i++) host.AdvanceResources(i);
-            host.StartShieldBlock(100, 18, .7);
+            using var abilities = new AbilityRuntime(definitions);
+            Assert.That(abilities.Cast("shieldBlock", new(host, host, 0), 100), Is.EqualTo(AbilityActivationResult.Accepted));
             Publish();
             host.StartCloak("cloak", 101, 40, 360, 1, null);
             Publish();

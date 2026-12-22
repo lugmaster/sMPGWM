@@ -18,7 +18,7 @@ Items:
   ProjectileId: heavy_canon_standard
   Damage: 350
   AttackSpeed: 1
-  EnergyConsumption: 1
+  EnergyConsumption: 5
   PresentationId: heavy_canon_standard
   Supply:
     Mode: Ammunition
@@ -41,7 +41,7 @@ Items:
   ProjectileId: heavy_canon_standard
   Damage: 400
   AttackSpeed: 1
-  EnergyConsumption: 1
+  EnergyConsumption: 25
   PresentationId: heavy_canon_standard
   Supply:
     Mode: Ammunition
@@ -64,7 +64,7 @@ Items:
   ProjectileId: heavy_canon_standard
   Damage: 450
   AttackSpeed: 1
-  EnergyConsumption: 1
+  EnergyConsumption: 45
   PresentationId: heavy_canon_standard
   Supply:
     Mode: Ammunition
@@ -87,7 +87,7 @@ Items:
   ProjectileId: heavy_canon_standard
   Damage: 500
   AttackSpeed: 1
-  EnergyConsumption: 1
+  EnergyConsumption: 65
   PresentationId: heavy_canon_standard
   Supply:
     Mode: Ammunition
@@ -110,7 +110,7 @@ Items:
   ProjectileId: heavy_canon_standard
   Damage: 550
   AttackSpeed: 1
-  EnergyConsumption: 1
+  EnergyConsumption: 85
   PresentationId: heavy_canon_standard
   Supply:
     Mode: Ammunition

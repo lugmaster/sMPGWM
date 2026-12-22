@@ -8,6 +8,7 @@ public sealed class ActivationHistory
     private long _lastAcceptedTick = -6;
     private long _orbOwner;
     private string? _orbAbility;
+    internal long HeldRequest { get; set; }
 
     public bool Admit(long request, long tick, out AbilityActivationResult result,
         long orbOwner = 0, string? orbAbility = null, bool launch = false)

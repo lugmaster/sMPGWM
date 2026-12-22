@@ -63,22 +63,24 @@ public sealed class WeaponDamageTests
         Assert.That(ship.ResolveDamage(new DamageRequest(15, 1.25, .75, 100)).HealthDamage, Is.EqualTo(11.25));
     }
 
-    [Test]
-    public void FourPlasmaHitsBreakTheRechargingFighterShieldWithoutLeavingRoundingResidue()
+    [TestCase(15, 7.5)]
+    [TestCase(30, 0)]
+    public void FourPlasmaHitsBreakTheRechargingFighterShieldWithoutLeavingRoundingResidue(int spacing, double hullDamage)
     {
         var data = GameplayTestData.Load();
         using var ship = new ShipRuntime(data.Ships.GetById("alien_fighter"));
         ship.InitializeResources();
         var weapon = (WeaponItemDefinition)data.Items.GetById("plasma_mk1");
         var shot = WeaponValueResolver.Resolve(weapon, new StatsController()).DamageRequest;
-        for (var tick = 0; tick <= 45; tick++)
+        var lastHit = 3 * spacing;
+        for (var tick = 0; tick <= lastHit; tick++)
         {
             ship.AdvanceResources(tick);
-            if (tick % 15 == 0) ship.ResolveDamage(shot);
+            if (tick % spacing == 0) ship.ResolveDamage(shot);
         }
         Assert.That(ship.Shield.Current, Is.Zero);
-        Assert.That(ship.ShieldDowntimeDeadline, Is.EqualTo(165));
-        Assert.That(ship.Health.Current, Is.EqualTo(75));
+        Assert.That(ship.ShieldDowntimeDeadline, Is.EqualTo(lastHit + 120));
+        Assert.That(ship.Health.Current, Is.EqualTo(75 - hullDamage * 100 / 103).Within(1e-10));
         Assert.That(ship.ResolveDamage(shot).HealthDamage, Is.EqualTo(11.25 * 100 / 103).Within(1e-10));
     }
 
@@ -139,6 +141,7 @@ public sealed class WeaponDamageTests
     {
         using var ship = Create(5);
         var powered = ship.BaseStats;
+        Assert.That(ship.TrySpendEnergy(ship.Energy.Current), Is.True);
         ship.ApplyConfiguration(powered with { EnergyProduction = 0, EnergyConsumption = 1 }, ship.InstalledShipConfiguration with { HasReactor = false });
         ship.CommitConfiguration(0);
         Assert.That(ship.ResolveDamage(new DamageRequest(20, 1.25, .75, 0)).ShieldContact, Is.False);
@@ -158,6 +161,8 @@ public sealed class WeaponDamageTests
     public void DeathOccursOnceAndStopsResourceAndActionAdmission()
     {
         using var ship = Create(5);
+        Assert.That(ship.TrySpendEnergy(5), Is.True);
+        var remaining = ship.Energy.Current;
         ship.SetAfterburner(true);
         var revision = ship.Revision;
         Assert.That(ship.ApplyDamage(1000), Is.True);
@@ -171,7 +176,7 @@ public sealed class WeaponDamageTests
         Assert.That(ship.Revision, Is.EqualTo(revision));
         Assert.That(ship.AdvanceResources(100), Is.False);
         Assert.That(ship.Shield.Current, Is.Zero);
-        Assert.That(ship.Energy.Current, Is.Zero);
+        Assert.That(ship.Energy.Current, Is.EqualTo(remaining));
         ship.SetAfterburner(true);
         Assert.That(ship.AfterburnerActive, Is.False);
         Assert.Throws<InvalidOperationException>(() => ship.SetHealthCurrent(1));

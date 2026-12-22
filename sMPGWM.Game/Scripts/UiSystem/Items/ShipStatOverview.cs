@@ -20,7 +20,7 @@ internal sealed class ShipStatOverview
     private ResolvedShipStats _stats;
     private InstalledShipConfiguration _configuration;
     private long _sourceRevision;
-    private double _toolDemand;
+    private double _energyDemand;
     private double _firingDemand;
     private bool _boosting;
     private bool _docked;
@@ -45,7 +45,7 @@ internal sealed class ShipStatOverview
         var sameEquipment = ReferenceEquals(_equipment, equipment);
         if (sameEquipment && ReferenceEquals(_ship, definition) && ReferenceEquals(_runtime, runtime) &&
             _stats == runtime.ResolvedShipStats && _configuration == runtime.InstalledShipConfiguration &&
-            _sourceRevision == runtime.StatSourceRevision && _toolDemand == (runtime.ToolEnergyConsumption + runtime.Hightech.CloakEnergyConsumption) &&
+            _sourceRevision == runtime.StatSourceRevision && _energyDemand == runtime.EnergyConsumption &&
             _firingDemand == firingDemand && _boosting == runtime.AfterburnerActive && _docked == runtime.StationDocked &&
             _weaponsEnabled == runtime.WeaponSystemsEnabled) return false;
 
@@ -57,7 +57,7 @@ internal sealed class ShipStatOverview
         _stats = runtime.ResolvedShipStats;
         _configuration = runtime.InstalledShipConfiguration;
         _sourceRevision = runtime.StatSourceRevision;
-        _toolDemand = (runtime.ToolEnergyConsumption + runtime.Hightech.CloakEnergyConsumption);
+        _energyDemand = runtime.EnergyConsumption;
         _firingDemand = firingDemand;
         _boosting = runtime.AfterburnerActive;
         _docked = runtime.StationDocked;

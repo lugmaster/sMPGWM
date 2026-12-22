@@ -61,6 +61,7 @@ public sealed class RuntimeStatModifierTests
         using var ship = new ShipRuntime();
         ship.ApplyTestStats(Equipment, 1);
         ship.InitializeResources();
+        Assert.That(ship.TrySpendEnergy(ship.Energy.Capacity), Is.True);
         var source = new StatContributionSource(StatContributionKind.Player, 2);
         var configurationRevision = ship.ConfigurationRevision;
 

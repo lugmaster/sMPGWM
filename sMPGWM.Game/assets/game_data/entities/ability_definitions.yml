@@ -252,12 +252,12 @@ AbilityDefinitions:
   ActiveIcon: IconsOne.Media.EyeballVisionShown
 - Id: shieldBlock
   DisplayName: Shield Block
-  Description: "Briefly reinforce an operational shield to absorb incoming damage."
+  Description: "Hold to reduce incoming damage by 70%. Drains 25 energy per second and pauses battery charging. Release to recharge."
   TargetingId: self
   Targets:
   - Self
   EffectId: shieldBlock
-  Activation: Instant
+  Activation: Hold
   BlockedByConditions:
   - dead
   - disabled

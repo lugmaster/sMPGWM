@@ -231,11 +231,11 @@ public sealed class ActiveEffectListTests
     public void BlockAndCloakDisplayOnlyWhileActive()
     {
         var state = _ship.ShipRuntime;
-        state.StartShieldBlock(0, 18, .7);
+        Assert.That(_abilities.Cast("shieldBlock", new(state, state, 0), 0), Is.EqualTo(AbilityActivationResult.Accepted));
         _panel._Process(0);
         Assert.That(Icon(0).TooltipText, Does.StartWith("Shield Block"));
-        Assert.That(Caption(0), Is.EqualTo($"{.3:0.#}s"));
-        state.Expire(18);
+        Assert.That(Caption(0), Is.EqualTo("Active"));
+        state.StopShieldBlock();
         _panel._Process(0);
         Assert.That(_grid.IsVisibleInTree(), Is.False);
         var equipment = _ship.EquipmentController;

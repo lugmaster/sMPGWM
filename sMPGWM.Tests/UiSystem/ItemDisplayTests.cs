@@ -70,7 +70,7 @@ public class ItemDisplayTests
         var scanner = ItemDisplayFormatter.Create(new ItemEntity(ItemEntityId.FromNetwork(1),
             items.GetById("basic_radar_scanner"), 1));
         Assert.That(scanner.Quantity, Is.Null);
-        Assert.That(scanner.Tooltip.Split('\n'), Does.Contain("Mass: 8").And.Contain("EnergyConsumption: 50 /s")
+        Assert.That(scanner.Tooltip.Split('\n'), Does.Contain("Mass: 8").And.Contain("EnergyConsumption: 5 /s")
             .And.Contain("Range: 1500"));
         Assert.That(scanner.Tooltip, Does.Not.Contain("Radius:"));
 

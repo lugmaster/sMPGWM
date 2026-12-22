@@ -1,6 +1,7 @@
 shader_type canvas_item;
 render_mode unshaded, blend_add;
 
+instance uniform bool blocking = false;
 instance uniform float activation = 1.0;
 instance uniform vec4 ripples = vec4(1.0);
 instance uniform vec2 hit_a;
@@ -66,6 +67,8 @@ void fragment() {
     float spark = exp2(-abs(sweep) * (sweep < 0.0 ? 65.0 : 14.0))
                 * (1.0 - smoothstep(0.56, 0.67, activation)) * pulse;
     float online = pulse * (0.12 + 0.4 * turn + 0.48 * reveal);
+
+    if (blocking) online = max(online, 0.62 * turn);
 
     float reach = max(size.x, size.y) * 0.78;
     vec3 hits = ripple(p - hit_a, ripples.x, reach, aa)

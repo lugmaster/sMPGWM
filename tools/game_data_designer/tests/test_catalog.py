@@ -42,7 +42,7 @@ class CatalogTests(unittest.TestCase):
         starter, dev = documents['loadouts/loadouts.yml']['Loadouts']
         dev['Equipment'].append({'Slot': 'hightech_slot_2', 'ItemId': 'heavy_weapon_upgrade'})
         starter['Equipment'].append({'Slot': 'hightech_slot_1', 'ItemId': 'pale_cyan_shard'})
-        next(entry for entry in starter['Equipment'] if entry['Slot'] == 'weapon_2')['ItemId'] = 'hercules_mk1'
+        starter['Equipment'].append({'Slot': 'weapon_2', 'ItemId': 'hercules_mk1'})
         starter['Equipment'].append({'Slot': 'tool_1', 'ItemId': 'mining_laser_mk1'})
         starter['SelectedAbilities'] = [{'Kind': 'Consumable', 'Key': 'repair_drone', 'AbilityId': 'raiseHealth'}]
         documents['items/tool_fixture.yml']['Items'][0]['ToolSlots'] = 1
@@ -136,7 +136,7 @@ class CatalogTests(unittest.TestCase):
         item = next(row for row in items if row['Id'] == 'repair_drone')
         for category, allowed, invalid in (
                 ('drone', ('shieldRecharge', 'launchRocket', 'salvageDrones'), ('shieldBlock',)),
-                ('kit', ('shieldBlock', 'disrupted', 'raiseHealth'), ('salvageDrones', 'launchRocket', 'delayedExplosion'))):
+                ('kit', ('disrupted', 'raiseHealth'), ('shieldBlock', 'salvageDrones', 'launchRocket', 'delayedExplosion'))):
             item['CategoryId'] = category
             if category == 'kit':
                 del item['Targets']

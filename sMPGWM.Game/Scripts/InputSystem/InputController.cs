@@ -12,7 +12,10 @@ public partial class InputController : AbstractSingleton<InputController>
     public event Action<Vector2>? TargetSelectionRequested;
     public event Action<double>? CameraZoomRequested;
     public event Action<int>? HotbarRequested;
+    internal event Action? HotbarReleased;
     private static readonly StringName[] HotbarActions = BuildHotbarActions();
+    private (Key Key, MouseButton Mouse)? _pressedButton;
+    private (Key Key, MouseButton Mouse)? _heldHotbarButton;
     private static readonly StringName Forwards = "Forwards";
     private static readonly StringName Backwards = "Backwards";
     private static readonly StringName StrafeLeft = "StrafeLeft";
@@ -70,9 +73,39 @@ public partial class InputController : AbstractSingleton<InputController>
 
     public void SetPointerInputFilter(Func<bool> isPointerOverUi) => _isPointerOverUi = isPointerOverUi;
 
+    private static (Key Key, MouseButton Mouse)? PhysicalButton(InputEvent input) => input switch
+    {
+        InputEventKey key => (key.PhysicalKeycode != Key.None ? key.PhysicalKeycode : key.Keycode, MouseButton.None),
+        InputEventMouseButton mouse => (Key.None, mouse.ButtonIndex),
+        _ => null
+    };
+
+    internal bool BeginHotbarHold()
+    {
+        if (_heldHotbarButton.HasValue || !IsGameplayInputAvailable || _pressedButton is not { } button ||
+            button.Mouse is >= MouseButton.WheelUp and <= MouseButton.WheelRight) return false;
+        _heldHotbarButton = button;
+        return true;
+    }
+
+    internal void ReleaseHotbarHold()
+    {
+        if (!_heldHotbarButton.HasValue) return;
+        _heldHotbarButton = null;
+        HotbarReleased?.Invoke();
+    }
+
     public override void _Input(InputEvent input)
     {
-        if (!IsGameplayInputAvailable || input is not InputEventKey) return;
+        if (!IsGameplayInputAvailable || PhysicalButton(input) is not { } button) return;
+        // Capture the physical input before a focused HUD button can consume it.
+        if (input.IsPressed()) _pressedButton = button;
+        else
+        {
+            if (_pressedButton == button) _pressedButton = null;
+            if (_heldHotbarButton == button) ReleaseHotbarHold();
+        }
+        if (input is not InputEventKey) return;
         // Physics samples these actions separately. Keep Tab and Space from also operating focused HUD buttons.
         if ((input.IsAction("ui_focus_next") || input.IsAction("ui_focus_prev") || input.IsAction("ui_accept")) &&
             (input.IsAction(TargetEnemySwitch) || input.IsAction(TargetNearestEnemySwitch) || input.IsAction("AfterBurner")))
@@ -94,6 +127,7 @@ public partial class InputController : AbstractSingleton<InputController>
             for (var index = 0; index < HotbarActions.Length; index++)
             {
                 if (!input.IsActionPressed(HotbarActions[index], false, true)) continue;
+                _pressedButton = PhysicalButton(input);
                 HotbarRequested?.Invoke(index);
                 GetViewport().SetInputAsHandled();
                 return;
@@ -150,7 +184,7 @@ public partial class InputController : AbstractSingleton<InputController>
         }
 
         _wasInputAvailable = true;
-        var pointerBlocked = _isPointerOverUi();
+        var pointerBlocked = _heldHotbarButton?.Mouse == MouseButton.Left || _isPointerOverUi();
         for (var index = 0; index < _inputModes.Count; index++)
         {
             if (pointerBlocked && (_inputModes[index] == _actionInput ||
@@ -201,6 +235,8 @@ public partial class InputController : AbstractSingleton<InputController>
 
     private void ResetInputState()
     {
+        _pressedButton = null;
+        ReleaseHotbarHold();
         for (var i = 0; i < _inputModes.Count; i++)
         {
             // Automatic braking is a persistent setting, not a held input.
@@ -223,12 +259,10 @@ public partial class InputController : AbstractSingleton<InputController>
 
     public override void _Notification(int what)
     {
-        const int notificationWmFocusIn = 1004;
-        const int notificationWmFocusOut = 1005;
-
-        if (what is notificationWmFocusIn or notificationWmFocusOut)
+        var lostFocus = what == NotificationWMWindowFocusOut || what == NotificationApplicationFocusOut;
+        if (lostFocus || what == NotificationWMWindowFocusIn || what == NotificationApplicationFocusIn)
         {
-            IsWindowFocused = DisplayServer.WindowIsFocused();
+            IsWindowFocused = !lostFocus && DisplayServer.WindowIsFocused();
             if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Window focus changed: focused={IsWindowFocused}.");
             if (!IsWindowFocused)
             {

@@ -46,13 +46,17 @@ Armor shows the rating followed by its damage reduction in parentheses. Expand A
 
 In `items/hull.yml`, choose `light_hull`, `medium_hull` or `heavy_hull` for `CategoryId`. All three fit the same `hull` slot and share its upgrade options. The ship's movement depends on total mass, so set each hull's `Mass` and `Armor` independently.
 
-Energy scenarios estimate all equipped weapons firing at their sustained rate or all tools active, independently of assigned fire groups. The game activates one fixture at a time. Battery times use the full capacity and average energy flow. They do not predict whether the battery can cover each individual shot.
+Energy scenarios estimate all equipped weapons firing at their sustained rate or all tools active, independently of assigned fire groups. The game allows simultaneous weapon and tool use, so include both costs when checking peak demand. Battery times use the full capacity and average energy flow. They do not predict whether the battery can cover each individual shot.
+
+The starter carries a Vulcan Mk1 and a blocking shield generator with Shield Block selected. It draws 171 energy per second from a 225-unit reactor. A matching tier 1 scanner, mining laser, repair laser and second weapon bring that draw to 185. Holding Shield Block drains 25 energy per second from the battery even when the ship is idle. A full tier 1 battery lasts four seconds under those conditions. A deflector of the same tier has the same mass and passive draw and grants Shield Recharge instead.
+
+At every tier, filling all slots except high-tech with matching gear leaves 40 energy per second before firing or using tools. Each reactor upgrade adds 150 energy per second. A scanner or battery upgrade adds 15 to the passive draw, and each engine, shield generator, tool or weapon upgrade adds 20. A fully equipped ship can power two of those upgrades. A third draws on the battery until the player upgrades the reactor or frees up power elsewhere.
 
 ## Configure mass classes
 
 Open `mass_classes` to edit the ordered list. Give each entry a unique `Id`. Start the first `MinMass` at zero and increase it for every subsequent entry. The game adds the ship’s mass and all equipped items, then selects the last class whose `MinMass` is at or below that total. Cargo adds no mass.
 
-The bundled thresholds are `very_light` at 0, `light` at 460, `medium` at 500, `heavy` at 540 and `very_heavy` at 580. In the Stat Browser, `fighter_m` has 232 base mass. Both bundled presets fall in `heavy`, with 548 total mass for `starter` and 560 for `development`.
+The bundled thresholds are `very_light` at 0, `light` at 460, `medium` at 500, `heavy` at 540 and `very_heavy` at 580. In the Stat Browser, `fighter_m` has 232 base mass. Both bundled presets fall in `heavy`, with 545 total mass for `starter` and 560 for `development`.
 
 To check the balance of `fighter_m`, equip the same tier of engine, shield generator, reactor, battery, radar scanner, tool fixture, mining laser and repairing laser. Fill both weapon mounts and match the hull, weapons and any modules to that tier. The ranges below cover every allowed weapon pair. Light weapons weigh 3, medium weapons weigh 5 and heavy weapons weigh 7 at every tier.
 
@@ -207,7 +211,7 @@ Set `EffectColor` on every consumable using red, green and blue values from 0 to
 
 A drone's categories override the shared ability's categories. Range, visibility, life state and `MechanicalOnly` still apply. For example, a salvage drone can revive an enemy wreck when its `Targets` includes `Enemy`. A kit using `raiseHealth` repairs only the user. Other sources keep the ability's own categories.
 
-Consumables require a ship target. They cannot place areas, teleport or cloak. A drone cannot grant the caster-only `ShieldBlock` effect. A kit cannot target a wreck, aim a projectile or trigger an area effect.
+Consumables require a ship target. They cannot place areas, teleport or cloak. Only a shield generator can grant `ShieldBlock`. Use `Activation: Hold`, zero cooldown and an empty cost list. Its effect drains `EnergyPerSec` while held and pauses battery charging. A kit cannot target a wreck, aim a projectile or trigger an area effect.
 
 For a reusable skill, create an item in `items/psionic_runtime.yml` with category `psionic_runtime`, one skill, a positive cooldown and a positive energy cost. This category has its own `runtimes` inventory tab and cannot stack. Set `RuntimeSlots.Count` on equipment to 1–3 and `RuntimeSlots.CategoryId` to `psionic_runtime`. The bundled `psionic_amplifier` has three positions. A loadout equipment entry can use `RuntimeIds: [null, psionic_runtime_infection, null]` to preinstall Infection in the second position. Use **Empty slot** to keep an unused position. Duplicate skills are invalid even when runtime IDs differ. Select the skill using the equipment slot key in `SelectedAbilities`.
 

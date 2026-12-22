@@ -83,11 +83,11 @@ Player loadouts select their starting cargo through two YAML catalogues.
 
 Set `config.reload_config_on_start` to `false` before modifying user overrides; when enabled, startup replaces them with packaged defaults. Missing files are copied from the packaged defaults. The adjacent schema files document the supported fields. Both catalogues participate in normal gameplay compatibility checks, so multiplayer peers need matching content.
 
-Player spawners select a loadout ID. The supplied `starter` loadout uses the `empty` inventory. The `development` loadout uses the `development` inventory. To give starter ships development cargo, set `StartingInventoryId` to `development` on the starter loadout.
+Player spawners select a loadout ID. The default `starter` loadout equips one Vulcan Mk1 and a blocking shield generator with Shield Block in the first hotbar slot. Its inventory starts empty. The `development` loadout uses the `development` inventory. To give starter ships development cargo, set `StartingInventoryId` to `development` on the starter loadout.
 
 An equipment entry uses `Slot` and `ItemId`, weapon groups list slot keys, and a selected ability specifies `AbilityId`, `Kind`, and `Key`. Starting inventory entries use `ItemId` and `Quantity`. Several loadouts can reference the same inventory definition. Missing or unknown inventory references fail during definition loading.
 
-The development fixture equips `basic_radar_scanner` in the `radar_scanner` slot. Its starting cargo includes the basic and advanced combined units from `items/radar_scanner.yml`. Each unit supplies one shared `Range` for radar detection and selected-target scanning: 1500 for basic and 2500 for advanced. Both tiers have mass 20 and continuous energy consumption 50. Legacy radar/scanner item IDs and separate slots must be replaced in custom loadouts and inventories.
+The development fixture equips `basic_radar_scanner` in the `radar_scanner` slot. Its cargo includes the basic and advanced units from `items/radar_scanner.yml`. Each has mass 8 and shares one `Range` value for detection and selected-target scanning. The basic scanner draws 5 energy per second for 1500 range. The advanced scanner draws 20 for 2500 range.
 
 Example fields within the existing starter loadout entry:
 
@@ -264,7 +264,7 @@ Each enemy has one built-in weapon that alternates between the fixture points in
 | `Ammunition` | Positive integer `AmmoCapacity` and positive `ReloadDuration` in milliseconds | The weapon automatically reloads after the last round. |
 | `Energy` | Omit both magazine fields or set them to zero | The weapon can fire without reloading while it has enough charge. |
 
-The bundled fighters fire 15 laser pulses per second at 2 energy each. Damage per pulse increases from 2.8 at tier 1 to 5.6 at tier 5. Shield recharge and downtime use milliseconds. Recharge time scales with shield capacity to keep regeneration at about 33 points per second across all five tiers.
+Hostile fighters fire 15 laser pulses per second at 2 energy each. Damage per pulse rises from 1.42 at tier 1 to 5.6 at tier 5. A tier 1 fighter has 50 shield points and takes 3000 ms to recharge fully. Fighters at tiers 2 through 5 regenerate about 33 shield points per second. Shield recharge and downtime use milliseconds.
 
 Fighters wait 250 ms before firing at a new target. They aim at the position they saw 15 physics steps ago, giving players time to strafe out of the line of fire. Losing or switching targets resets this delay. Fighters immediately stop tracking cloaked ships and ignore their radar blips.
 
@@ -325,7 +325,9 @@ The host simulates each ship's and station's energy reserve. Player ship equipme
 
 **Synced: Yes.** The host updates energy during the 60 Hz gameplay simulation. Changes to stored energy, production, consumption, capacity, afterburner state, and depletion are sent through reliable gameplay snapshots on the 30 Hz network cadence. Clients use the confirmed state for their energy display and powered-system availability. Joining players receive the current state during initial synchronization.
 
-Player ships start with empty energy storage. Enemy ships and stations start fully charged. Restored ships and stations recover their saved reserves. Clients receive the host's initial resource state before gameplay becomes ready.
+Player ships start and respawn with a full battery. Enemy ships and stations also start fully charged. Restored ships and stations recover their saved reserves. Clients receive the host's initial resource state before gameplay becomes ready.
+
+A tier 1 reactor produces 225 energy per second. The starter consumes 171 while idle. Adding a scanner, a second weapon and both tools brings that to 185. At every tier a full set of matching equipment without high-tech modules leaves 40 energy per second. Each powered upgrade to the next tier adds 15 or 20 to the draw. Two upgrades fit that budget and a third starts draining the battery. Each reactor upgrade supplies another 150 energy per second.
 
 **Responsibilities during GamePlay Phase:** Update energy as production, equipment demand, and afterburner use change. Recalculate depletion and make the resulting power availability available to movement and shields. Equipment changes update the energy balance and storage limit; replacing or removing the battery clears the ship's stored charge. Keep the HUD and other players informed through the shared gameplay state.
 
@@ -371,7 +373,11 @@ Hits still damage the hull. For the first 1,500 ms after activation, the ship st
 
 Firing, switching weapon power, using an ability or tool, or changing installed equipment reveals the ship immediately, even during the grace period. Toggling the device again, landing or exhausting the battery also ends cloak. Shield recharge resumes from zero.
 
-The Shield Blocker requires an operational shield and cuts incoming damage by 70% for 300 ms, including damage that reaches the hull. The Short Range Teleporter previews the destination and range. Click an empty location to jump, or cancel with right-click or Escape. A blocked or out-of-range destination costs no energy or cooldown.
+Each tier offers two shield generators with equal mass, capacity and passive draw. A Shield Blocker grants **Shield Block**. Hold its shortcut to reduce incoming damage by 70%, including damage that reaches the hull. Blocking diverts surplus reactor power and drains the battery by 25 energy per second even without incoming fire. A full tier 1 battery lasts four seconds under normal load. Releasing the shortcut, losing the shield or exhausting the battery ends the block. A deflector grants **Shield Recharge**, which restores up to half of an active shield for 20 energy and has a five-second cooldown.
+
+Both types regenerate passively, even under fire. A full refill takes 10, 9.5, 9, 8.5 or 8 seconds at tiers 1 through 5, plus downtime if the shield broke. Hold **Q** on the default starter hotbar to block. The shield flashes on activation and stays visible while you move and fire.
+
+The Short Range Teleporter previews the destination and range. Click an empty location to jump, or cancel with right-click or Escape. A blocked or out-of-range destination costs no energy or cooldown.
 
 The Tools tab shares five basic or nine advanced fixture positions between lasers and consumable types. Each mounted laser occupies one position. Drag a consumable stack to an empty consumable cell to select its type. Stacks stay in cargo. Drag the equipped icon to the hotbar, then activate it to use one unit on success. A depleted type keeps its slot and shortcut until resupplied. Right-click the equipped icon to free its slot.
 

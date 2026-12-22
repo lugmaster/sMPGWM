@@ -161,7 +161,7 @@ public sealed class EquipmentUpgradeRulesTests
         var upgraded = (WeaponItemDefinition)result;
         Assert.That(upgraded.Damage, Is.EqualTo(16.65));
         Assert.That(upgraded.AttackSpeed, Is.EqualTo(6.5));
-        Assert.That(upgraded.EnergyConsumption, Is.EqualTo(3.88));
+        Assert.That(upgraded.EnergyConsumption, Is.EqualTo(24.25));
         Assert.That(((EnergySupplyDefinition)upgraded.Supply).EnergyPerShot, Is.EqualTo(1.84));
         Assert.That(WeaponDefinitionCompiler.Prepare(upgraded)!.Definition, Is.SameAs(upgraded));
         Assert.That(weapon.Damage, Is.EqualTo(8));

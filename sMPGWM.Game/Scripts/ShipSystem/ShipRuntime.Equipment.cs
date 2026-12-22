@@ -56,6 +56,11 @@ public sealed partial class ShipRuntime
             _stats.SetWeaponEquipment(authoritative ? slots : null);
             _coordinatedEquipment = authoritative ? equipment : null;
             _equipmentDefinition = authoritative ? definition : null;
+            if (authoritative && _blockGenerator != null && Array.IndexOf(slots, _blockGenerator) < 0)
+            {
+                ClearShieldBlock();
+                Revision++;
+            }
             if (authoritative && IsCloaked)
             {
                 _cloakItem = FindProvider(slots, _cloakAbilityId, _cloakOwner, out _) ?? _cloakItem;

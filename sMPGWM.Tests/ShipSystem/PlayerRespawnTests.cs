@@ -125,7 +125,7 @@ public sealed class PlayerRespawnTests
             Assert.That(ship.GlobalRotation, Is.Zero);
             Assert.That(ship.ShipRuntime.Health.Current, Is.EqualTo(ship.ShipRuntime.Health.Capacity));
             Assert.That(ship.ShipRuntime.Shield.Current, Is.EqualTo(ship.ShipRuntime.Shield.Capacity));
-            Assert.That(ship.ShipRuntime.Energy.Current, Is.Zero);
+            Assert.That(ship.ShipRuntime.Energy.Current, Is.EqualTo(ship.ShipRuntime.Energy.Capacity));
             Assert.That(ship.ShipRuntime.ActiveBehaviours, Is.Empty);
             Assert.That(ship.ShipRuntime.Conditions, Does.Not.Contain("dead"));
             Assert.That(ship.ShipRuntime.AfterburnerActive, Is.False);
@@ -212,7 +212,7 @@ public sealed class PlayerRespawnTests
             Assert.That(replica.ShipRuntime.IsAlive, Is.True);
             Assert.That(replica.ShipRuntime.Health, Is.EqualTo(ship.ShipRuntime.Health));
             Assert.That(replica.ShipRuntime.Shield, Is.EqualTo(ship.ShipRuntime.Shield));
-            Assert.That(replica.ShipRuntime.Energy.Current, Is.Zero);
+            Assert.That(replica.ShipRuntime.Energy.Current, Is.EqualTo(replica.ShipRuntime.Energy.Capacity));
             var replicaWeapon = replica.EquipmentController.EquipmentSnapshot.Slots[replica.EquipmentController.FindSlot("weapon_1")]!.WeaponRuntimeState!;
             Assert.That(replicaWeapon.Rounds, Is.EqualTo(replicaWeapon.Capacity));
             Assert.That(replicaWeapon.CanAccept(2, 15), Is.True);

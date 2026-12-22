@@ -13,6 +13,7 @@ public sealed class AfterburnerResourceTests
         var state = new ShipRuntime();
         state.ApplyTestStats(stats, 1);
         state.InitializeResources();
+        Assert.That(state.TrySpendEnergy(state.Energy.Capacity), Is.True);
         for (var tick = 1; tick <= 60; tick++) state.AdvanceResources(tick);
         Assert.That(state.Energy.Current, Is.EqualTo(1).Within(1e-10));
         state.SetAfterburner(true);
@@ -82,6 +83,7 @@ public sealed class AfterburnerResourceTests
         var state = new ShipRuntime();
         state.ApplyTestStats(stats, 1);
         state.InitializeResources();
+        Assert.That(state.TrySpendEnergy(state.Energy.Capacity), Is.True);
         for (var tick = 1; tick <= 60; tick++) state.AdvanceResources(tick);
         var revision = state.Revision;
         var configurationRevision = state.ConfigurationRevision;

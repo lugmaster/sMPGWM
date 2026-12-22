@@ -17,6 +17,7 @@ public sealed class ResourceSnapshotTests
         var stats = new ResolvedShipStats(200, 300, 4, 100, 200, 10, 20, 100, 1000, 1000, 5, 10, 100);
         host.ApplyTestStats(stats, 1);
         host.InitializeResources();
+        Assert.That(host.TrySpendEnergy(host.Energy.Capacity), Is.True);
         host.AdvanceResources(1);
         Assert.That(host.Shield.Current, Is.GreaterThan(0));
         Assert.That(host.ShieldProtectionAvailable, Is.False);

@@ -146,7 +146,7 @@ internal static class GameplaySnapshotCodec
         return true;
     }
 
-    // Empty on idle ships. Active rows contain cloak start, draw, block deadline, reduction and tool flags.
+    // Empty on idle ships. Active rows contain cloak start, cloak draw, block drain, reduction and tool flags.
     internal static void WriteHightech(Godot.Collections.Array row, HightechState value)
     {
         if (value == default)
@@ -157,7 +157,7 @@ internal static class GameplaySnapshotCodec
         if (row.Count == 0) row.Resize(5);
         row[0] = value.CloakStartTick;
         row[1] = value.CloakEnergyConsumption;
-        row[2] = value.BlockDeadline;
+        row[2] = value.BlockEnergyPerSec;
         row[3] = value.BlockReduction;
         row[4] = (value.MiningActive ? 1 : 0) | (value.RepairActive ? 2 : 0);
     }
@@ -169,11 +169,11 @@ internal static class GameplaySnapshotCodec
         using var row = value.AsGodotArray();
         if (row.Count == 0) return true;
         if (row.Count != 5 || row[0].VariantType != Variant.Type.Int || row[1].VariantType != Variant.Type.Float ||
-            row[2].VariantType != Variant.Type.Int || row[3].VariantType != Variant.Type.Float ||
+            row[2].VariantType != Variant.Type.Float || row[3].VariantType != Variant.Type.Float ||
             row[4].VariantType != Variant.Type.Int) return false;
         var flags = row[4].AsInt64();
         if (flags is < 0 or > 3) return false;
-        state = new(row[0].AsInt64(), row[1].AsDouble(), row[2].AsInt64(), row[3].AsDouble())
+        state = new(row[0].AsInt64(), row[1].AsDouble(), row[2].AsDouble(), row[3].AsDouble())
             { MiningActive = (flags & 1) != 0, RepairActive = (flags & 2) != 0 };
         return true;
     }

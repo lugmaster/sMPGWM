@@ -232,7 +232,7 @@ public sealed class WeaponSustainedDpsTests
         Assert.That(runtime.Energy.Current, Is.EqualTo(20));
         Assert.That(binding.Values.MagazineCapacity, Is.Zero);
         Assert.That(binding.Values.ReloadDurationTicks, Is.Zero);
-        Assert.That(binding.Values.SustainedDps, Is.EqualTo(42).Within(1e-10));
+        Assert.That(binding.Values.SustainedDps, Is.EqualTo(21.3).Within(1e-10));
         var shots = 0;
         for (var tick = 0; tick < 600; tick++)
         {

@@ -15,7 +15,7 @@ Items:
   Impact: 6
   EfficiencyPercent: 65
   Range: 300
-  EnergyConsumption: 5
+  EnergyConsumption: 2
   EnergyPerSec: 2
   PulseInterval: 0.5
 - Id: mining_laser_mk2
@@ -32,7 +32,7 @@ Items:
   Impact: 8
   EfficiencyPercent: 70
   Range: 350
-  EnergyConsumption: 5
+  EnergyConsumption: 22
   EnergyPerSec: 2
   PulseInterval: 0.5
 - Id: mining_laser_mk3
@@ -49,7 +49,7 @@ Items:
   Impact: 10
   EfficiencyPercent: 75
   Range: 400
-  EnergyConsumption: 5
+  EnergyConsumption: 42
   EnergyPerSec: 2
   PulseInterval: 0.5
 - Id: mining_laser_mk4
@@ -66,7 +66,7 @@ Items:
   Impact: 12
   EfficiencyPercent: 80
   Range: 450
-  EnergyConsumption: 5
+  EnergyConsumption: 62
   EnergyPerSec: 2
   PulseInterval: 0.5
 - Id: mining_laser_mk5
@@ -83,6 +83,6 @@ Items:
   Impact: 14
   EfficiencyPercent: 85
   Range: 500
-  EnergyConsumption: 5
+  EnergyConsumption: 82
   EnergyPerSec: 2
   PulseInterval: 0.5

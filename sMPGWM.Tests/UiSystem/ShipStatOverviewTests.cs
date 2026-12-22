@@ -250,7 +250,7 @@ public sealed class ShipStatOverviewTests
         view.Refresh(ship, equipped, snapshot, default);
         Assert.That(view.Rows[radar].Value, Is.EqualTo("1500"));
         Assert.That(view.Tooltip(radar), Does.Contain("Basic Radar Scanner").And.Contain("Total   1500"));
-        Assert.That(view.Tooltip(Find(view, "energy_consumption")), Does.Contain("Basic Radar Scanner   50/s"));
+        Assert.That(view.Tooltip(Find(view, "energy_consumption")), Does.Contain("Basic Radar Scanner   5/s"));
     }
 
     [Test]
@@ -269,29 +269,29 @@ public sealed class ShipStatOverviewTests
         var input = new ShipInputState { FireMask = 3, WeaponRevision = 1 };
         view.Refresh(ship, runtime, snapshot, input);
         var index = Find(view, "energy_consumption");
-        Assert.That(view.Rows[index].Value, Is.EqualTo("8.88/s"));
+        Assert.That(view.Rows[index].Value, Is.EqualTo("48.65/s"));
         var tooltip = view.Tooltip(index);
-        Assert.That(tooltip, Does.Contain("Passive draw   8.88/s").And.Contain("base 9/s")
-            .And.Contain("Fusion Reactor   0/s").And.Contain("Medium weapon · Laser Mk3   4 → 3.88/s (+14/s either group)")
+        Assert.That(tooltip, Does.Contain("Passive draw   48.65/s").And.Contain("base 50/s")
+            .And.Contain("Fusion Reactor   0/s").And.Contain("Medium weapon · Laser Mk3   45 → 43.65/s (+14/s either group)")
             .And.Contain("Light weapon · Laser Mk1   5/s (+10/s secondary)")
             .And.Contain("Yellow Stardust").And.Contain("-3%"));
-        Assert.That(tooltip, Does.Contain("Primary   22.88/s").And.Contain("Secondary   32.88/s").And.Contain("Both groups   32.88/s"));
+        Assert.That(tooltip, Does.Contain("Primary   62.65/s").And.Contain("Secondary   72.65/s").And.Contain("Both groups   72.65/s"));
         Assert.That(laser.WeaponRuntimeState!.TryAccept(0, 7, true), Is.True);
         Assert.That(view.Refresh(ship, runtime, snapshot, input), Is.True);
-        Assert.That(view.Rows[index].Value, Is.EqualTo("22.88/s"));
+        Assert.That(view.Rows[index].Value, Is.EqualTo("62.65/s"));
         Assert.That(view.Tooltip(index), Does.Contain("Firing (estimated)   +14/s"));
         Assert.That(other.WeaponRuntimeState!.TryAccept(0, 5, true), Is.True);
         view.Refresh(ship, runtime, snapshot, input);
-        Assert.That(view.Rows[index].Value, Is.EqualTo("32.88/s"));
+        Assert.That(view.Rows[index].Value, Is.EqualTo("72.65/s"));
         view.Refresh(ship, runtime, snapshot, input with { FireMask = 1 });
-        Assert.That(view.Rows[index].Value, Is.EqualTo("22.88/s"));
+        Assert.That(view.Rows[index].Value, Is.EqualTo("62.65/s"));
         view.Refresh(ship, runtime, snapshot, input with { FireMask = 0 });
-        Assert.That(view.Rows[index].Value, Is.EqualTo("8.88/s"));
+        Assert.That(view.Rows[index].Value, Is.EqualTo("48.65/s"));
         view.Refresh(ship, runtime, snapshot, input with { WeaponRevision = 0 });
-        Assert.That(view.Rows[index].Value, Is.EqualTo("8.88/s"));
+        Assert.That(view.Rows[index].Value, Is.EqualTo("48.65/s"));
         runtime.Expire(20);
         view.Refresh(ship, runtime, snapshot, input);
-        Assert.That(view.Rows[index].Value, Is.EqualTo("8.88/s"));
+        Assert.That(view.Rows[index].Value, Is.EqualTo("48.65/s"));
         var effect = new SupportedBehaviour(Data.Behaviours.GetById("shieldCapacityBoost"), 30)
         {
             Modifiers = [new(ShipStat.EnergyConsumption, StatModifierOperation.Flat, 2),
@@ -299,8 +299,8 @@ public sealed class ShipStatOverviewTests
         };
         Assert.That(runtime.ApplyBehaviour(effect, 20, 1, out _), Is.True);
         Assert.That(view.Refresh(ship, runtime, snapshot, default), Is.True);
-        Assert.That(view.Rows[index].Value, Is.EqualTo("10.88/s"));
-        Assert.That(view.Tooltip(index), Does.Contain("Buffs / Debuffs").And.Contain("+2/s").And.Contain("Primary   31.88/s"));
+        Assert.That(view.Rows[index].Value, Is.EqualTo("50.65/s"));
+        Assert.That(view.Tooltip(index), Does.Contain("Buffs / Debuffs").And.Contain("+2/s").And.Contain("Primary   71.65/s"));
     }
 
     [Test]

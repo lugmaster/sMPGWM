@@ -93,6 +93,40 @@ public sealed class AbilitySelectionTests
     }
 
     [Test]
+    public void HeldBlockEndsWhenGeneratorIsSwappedAndDoesNotResumeFromASave()
+    {
+        using var context = new TestWorldContext(new StartLoadout());
+        using var restored = new TestWorldContext();
+        using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
+        var world = context.GameWorld;
+        world.ApproveSpawn(1, new("fighter_m"));
+        var ship = world.Players[1].ControlledShip!;
+        Assert.That(ship.AbilitySelection.TryGetSource("shieldBlock", out var source), Is.True);
+        Assert.That(ship.RequestAbility(abilities, "shieldBlock", source, ship, 1), Is.EqualTo(AbilityActivationResult.Accepted));
+        ship.ShipRuntime.AdvanceResources(1);
+        var shield = ship.ShipPresentation.Shield;
+        shield._Process(2);
+        Assert.That(shield.Visible, Is.True);
+        Assert.That(shield.IsProcessing(), Is.False);
+        restored.GameWorld.RestoreState(world.CaptureState(1, abilities.CaptureSequence()));
+        var saved = restored.GameWorld.Players[1].ControlledShip!.ShipRuntime;
+        Assert.That(saved.IsBlocking, Is.False);
+        Assert.That(saved.Energy, Is.EqualTo(ship.ShipRuntime.Energy));
+        Assert.That(ship.ShipRuntime.IsBlocking, Is.True);
+
+        var equipment = ship.EquipmentController;
+        var inventory = ship.InventoryController;
+        inventory.ItemStore.CreateItems(inventory.ItemContainer, "electromagnetic_deflector", 1);
+        var deflector = inventory.InventorySnapshot.Slots[0]!;
+        var generator = equipment.EquipmentSnapshot.Slots[equipment.FindSlot(source.Key)]!;
+        Assert.That(world.Players[1].Transfer(new(0, ItemCellAddress.Inventory(0), deflector.Id,
+            ItemCellAddress.Equipment(source.Key), generator.Id, inventory.Revision, equipment.Revision)), Is.EqualTo(TransferResult.Success));
+        Assert.That(ship.ShipRuntime.IsBlocking, Is.False);
+        Assert.That(shield.Visible, Is.False);
+        Assert.That(ship.AbilitySet.Contains("shieldRecharge"), Is.True);
+    }
+
+    [Test]
     public void SelectionAndCapabilitiesSurviveDeathRestorationAndRespawn()
     {
         using var context = new TestWorldContext(new StartLoadout());
@@ -103,12 +137,11 @@ public sealed class AbilitySelectionTests
         world.ApproveSpawn(1, new("fighter"));
         var owner = world.Players[1];
         var ship = owner.ControlledShip!;
-        ship.AbilitySelection.Replace([new("shieldRecharge", AbilitySourceKind.Equipment, "shield_generator")]);
         var entries = ship.AbilitySelection.Entries;
-        Assert.That(ship.AbilitySelection.TryGetSource("shieldRecharge", out var source), Is.True);
+        Assert.That(ship.AbilitySelection.TryGetSource("shieldBlock", out var source), Is.True);
         ship.ShipRuntime.SetHealthCurrent(0);
-        Assert.That(ship.AbilitySet.Contains("shieldRecharge"), Is.True);
-        Assert.That(ship.RequestAbility(runtime, "shieldRecharge", source, ship, 1), Is.EqualTo(AbilityActivationResult.CasterIsDead));
+        Assert.That(ship.AbilitySet.Contains("shieldBlock"), Is.True);
+        Assert.That(ship.RequestAbility(runtime, "shieldBlock", source, ship, 1), Is.EqualTo(AbilityActivationResult.CasterIsDead));
         restored.RestoreState(world.CaptureState(1, 0));
         var nextOwner = restored.Players[1];
         var next = nextOwner.ControlledShip!;
@@ -117,7 +150,8 @@ public sealed class AbilitySelectionTests
         Assert.That(restored.RequestRespawn(1, next.EntityId, nextOwner.ControlGeneration), Is.True);
         restored.StepPlayerRespawns(2, _ => true);
         Assert.That(next.AbilitySelection.Entries, Is.EqualTo(entries));
-        Assert.That(next.AbilitySelection.TryGetSource("shieldRecharge", out source), Is.True);
-        Assert.That(next.RequestAbility(runtime, "shieldRecharge", source, next, 3), Is.EqualTo(AbilityActivationResult.InsufficientEnergy));
+        Assert.That(next.AbilitySelection.TryGetSource("shieldBlock", out source), Is.True);
+        Assert.That(next.RequestAbility(runtime, "shieldBlock", source, next, 3), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(next.ShipRuntime.IsBlocking, Is.True);
     }
 }

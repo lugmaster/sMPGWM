@@ -63,10 +63,13 @@ def ability_errors(documents, entities):
                 ability = rows['abilities', skill]
                 target = target_for(ability)
                 action = rows['effects', ability['EffectId']]['Kind']
+                if action == 'ShieldBlock' and (kind != 'items' or row['CategoryId'] != 'shield_generator'
+                                                or entry['CooldownMs'] or entry['Costs']):
+                    errors.append(f"{owner}: {skill} is incompatible with {row.get('CategoryId', kind)} "
+                                  "unless it is a shield generator with no cooldown or upfront cost")
                 if kind == 'items' and row['CategoryId'] in ('drone', 'kit'):
                     category = row['CategoryId']
                     if (target['Kind'] != 'Ship' or action in ('Teleport', 'Cloak')
-                            or category == 'drone' and action == 'ShieldBlock'
                             or category == 'kit' and (target['LifeState'] != 'Alive' or action == 'LaunchProjectile'
                                                       or 'AffectedTargets' in ability)):
                         errors.append(f"{owner}: {skill} targeting {target['Id']} with effect {ability['EffectId']} "
@@ -96,6 +99,8 @@ def ability_errors(documents, entities):
             point = target['Kind'] == 'Point'
             targets = row['Targets']
             action = rows['effects', row['EffectId']]['Kind']
+            if row['Activation'] != ('Hold' if action == 'ShieldBlock' else 'Instant'):
+                errors.append(f"{owner}: incompatible activation for {action}")
             if (target['Kind'] == 'Area' or 'Radius' in target or point != (action in ('CreateArea', 'DeployOrb'))
                     or (point and not valid_radius(target.get('MaxRange', 0)))
                     or (target['LifeState'] == 'RevivableWreck') != (action == 'Revive')):
