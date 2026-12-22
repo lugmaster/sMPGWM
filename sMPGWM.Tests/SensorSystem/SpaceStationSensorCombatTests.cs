@@ -406,6 +406,7 @@ public sealed class SpaceStationSensorCombatTests
             Assert.That(sensors.IsProtectedAt(point), Is.False);
             weapons.Step(2, _ => true);
             Assert.That(accepted.HasValue, Is.True);
+            Assert.That(accepted!.Value.TargetContact, Is.True);
             Assert.That(accepted!.Value.ShieldContact, Is.True);
             Assert.That(station.Runtime.Shield, Is.LessThan(station.Definition.ShieldCapacity));
             Assert.That(station.Runtime.Health, Is.EqualTo(station.Definition.Health));

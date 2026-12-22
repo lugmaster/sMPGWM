@@ -21,7 +21,7 @@ public struct SoundPoolMetrics(int capacity)
     {
         Dropped++;
         if (bus == AudioSettings.WeaponsBus) WeaponsDropped++;
-        else if (bus == AudioSettings.ImpactsBus) ImpactsDropped++;
+        else if (bus == AudioSettings.ImpactsBus || bus == AudioSettings.TargetHitsBus) ImpactsDropped++;
         else if (bus == AudioSettings.ExplosionsBus) ExplosionsDropped++;
         else if (bus == AudioSettings.AbilitiesBus) AbilitiesDropped++;
     }

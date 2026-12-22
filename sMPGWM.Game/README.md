@@ -128,9 +128,13 @@ Stations start with a full `EnergyStorage` reserve. Each second, `pirate_station
 
 Open **Settings → Audio** from the start menu or in game. Master controls the full mix. Music and Sound effects each feed Master. All three sliders preview immediately, and 0% mutes the bus. Save writes the levels to `user://config/config.cfg`. Closing Settings discards the preview.
 
-The [Godot bus layout](default_bus_layout.tres) routes Engines, Weapons, Explosions, Impacts and Abilities through Sound. Each has its own ten-band EQ and a 2.5 dB trim to offset the EQ's overall gain. Engines and explosions emphasize 125–500 Hz. Rocket blasts use Explosions, while ordinary hull and shield hits use Impacts. Ability launches, shields, docking and tool pulses use Abilities. Music, UI and Ambient feed Master directly.
+The [Godot bus layout](default_bus_layout.tres) routes Engines, Weapons, Explosions, Impacts, TargetHits and Abilities through Sound. Each bus has its own ten-band EQ. Weapons, Impacts and TargetHits independently compress peaks above −19 dB at a 2:1 ratio after EQ. Music, UI and Ambient feed Master directly. A limiter on Master caps the combined peak at −1 dB.
 
-The `[audio]` section of [config.cfg](config/config.cfg) sets the default percentages and playback gains. All engines use `engine_gain_db` (+12 dB by default). Local and remote player ships also receive `player_engine_trim_db` (+0.42 dB, about 5% more linear volume). Remote ships and AI agents receive a 6 dB cut before distance attenuation. The `weapon_gain_db` adjustment (−8 dB by default) applies to shots and their impacts, including rockets.
+The `[audio]` section of [config.cfg](config/config.cfg) sets the default percentages and playback gains. All engines use `engine_gain_db` (+8 dB by default). Local and remote player ships also receive `player_engine_trim_db` (+0.42 dB, about 5% more linear volume). Remote and AI engines receive a 6 dB cut before distance attenuation.
+
+`weapon_gain_db` (−2 dB by default) applies to shots and impacts, including rockets. The local settings `weapon_fire_trim_db` and `weapon_impact_trim_db` add separate adjustments by weapon presentation ID. Unlisted presentations receive no extra adjustment. The Vulcan uses −10 dB for firing and −5 dB for impacts so sustained fire leaves room for hit feedback.
+
+The host marks direct contacts with live ships and stations in the existing shot and projectile flags. Only the shooter hears these impacts through TargetHits. The sound stays at the contact point with reduced stereo panning and at most 2.5 dB of distance loss at the moment of contact. The cue confirms contact even if damage is blocked. Scenery, wrecks and other players' impacts retain ordinary spatial audio through Impacts or Explosions. Splash damage adds no extra cue.
 
 [music.yml](assets/game_data/entities/music.yml) defines three shuffled, looping playlists. `Intro` plays in the menu and during loading. Gameplay starts with `Peaceful`. A confirmed shot or projectile launch near the local player starts `Combat` if a visible hostile ship or active hostile station is also within `combat_radius_px` (1,200 pixels). When the last hostile leaves, `combat_release_seconds` (4.5 seconds) elapse before the music returns to `Peaceful`. Audio settings and playlists are local to each player.
 
@@ -157,7 +161,7 @@ Omit `SoundId` for a silent animation or `ExplosionId` to disable both destructi
 
 Each sound group has a unique `Id` and a list of Godot resources in `SoundPaths`. The game loads each resource once at startup and plays it through positional audio players. Groups with several recordings skip the last clip on each play. Optional `PitchScales` work the same way for pitch. The SMG and heavy cannon each have one recording and use `[0.96, 1, 1.04]` to vary their shots.
 
-Each positional one-shot pool has 24 voices. Sounds at least 1,600 pixels from the listener are culled. When the pool fills, a nearer sound can replace a voice in a more distant 400-pixel band. The local player's weapon and impact sounds take priority over other ships for the first 15 ticks. After 15 ticks, sounds in the same band can reuse a voice. At distances of 400 pixels or more, simultaneous remote shots or impacts share a voice when they use the same sound group, position and audio bus. Pool metrics include local starts, combined cues, peaks, culling, preemptions and dropped cues by audio bus.
+Each positional one-shot pool has 24 voices. Sounds at least 1,600 pixels from the listener are culled except for the player's own direct target hits. When the pool fills, a nearer sound can replace a voice in a more distant 400-pixel band. The local player's weapon and impact sounds take priority over other ships for the first 15 ticks. After 15 ticks, sounds in the same band can reuse a voice. At distances of 400 pixels or more, simultaneous remote shots or impacts share a voice when they use the same sound group, gain, position and audio bus. Pool metrics include local starts, combined cues, peaks, culling, preemptions and dropped cues by audio bus.
 
 The `ShipSounds` section assigns `ShieldDownId`, `ShieldRechargeId`, `ShieldUpId` and `WeaponSystemToggleId`. Ship and station shields repeat the recharge sound during downtime. Shield recovery, destruction or removal stops it. Weapon systems play the toggle sound on both activation and deactivation.
 
@@ -463,7 +467,7 @@ Keep the ID file private. Players who share the same user directory share a LAN 
 
 #### World resource replication
 
-Network protocol 41 uses world resource schema 6. The reliable packet contains `[version, session, batch, baseline, index, chunks, loot, removed, stations, motion]`. A baseline carries full stacks. Subsequent batches send a full stack for each new or changed item, removed drop IDs for pickups, and a flat array of `[dropId, dropRevision, containerRevision, x, y, driftX, driftY]` groups for motion alone. Clients validate the complete batch and reuse existing items and containers when only the position and drift have changed.
+Network protocol 42 uses world resource schema 6. The reliable packet contains `[version, session, batch, baseline, index, chunks, loot, removed, stations, motion]`. A baseline carries full stacks. Subsequent batches send a full stack for each new or changed item, removed drop IDs for pickups, and a flat array of `[dropId, dropRevision, containerRevision, x, y, driftX, driftY]` groups for motion alone. Clients validate the complete batch and reuse existing items and containers when only the position and drift have changed.
 
 ### Sessions
 

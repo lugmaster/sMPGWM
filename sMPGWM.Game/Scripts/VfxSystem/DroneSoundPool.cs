@@ -18,7 +18,7 @@ internal sealed class DroneSoundPool
         _viewport = parent.GetViewport();
         _sound = sound;
         for (var i = 0; i < Capacity; i++)
-            _voices[i].Player = PositionalSoundPool.CreateVoice(parent, "DroneVoice" + i, AudioSettings.AbilitiesBus, 6);
+            _voices[i].Player = PositionalSoundPool.CreateVoice(parent, "DroneVoice" + i, AudioSettings.AbilitiesBus);
     }
 
     internal void BeginFrame()

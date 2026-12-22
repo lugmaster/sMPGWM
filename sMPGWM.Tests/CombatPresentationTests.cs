@@ -118,6 +118,56 @@ public sealed class CombatPresentationTests
 
     [TestCase(false)]
     [TestCase(true)]
+    public void OnlyLocalTargetContactsKeepTheirImpactSoundBeyondNormalRange(bool projectile)
+    {
+        var session = Guid.NewGuid();
+        var effects = Create(session);
+        try
+        {
+            var origin = PositionalSoundPool.ListenerPosition(effects.GetViewport());
+            var endpoint = origin + Vector2.Right * 3000;
+            var laser = GameplayDefinitions.Current.WeaponPresentations.GetById("laser_standard").Index;
+            var shot = Shot(session, laser) with { Origin = origin, Endpoint = endpoint, TargetContact = true };
+            var impact = Flight(session) with
+            {
+                Kind = ProjectileEventKind.Impact, Normal = Vector2.Left, Position = endpoint, TargetContact = true
+            };
+            if (projectile)
+            {
+                effects.EnqueueProjectile(impact, local: true);
+                effects.EnqueueProjectile(impact, local: true);
+                effects.EnqueueProjectile(impact with { Item = 2 });
+                effects.EnqueueProjectile(impact with { Item = 3, TargetContact = false }, local: true);
+            }
+            else
+            {
+                effects.Enqueue(shot, local: true);
+                effects.Enqueue(shot, local: true);
+                effects.Enqueue(shot with { Item = 2 });
+                effects.Enqueue(shot with { Item = 3, TargetContact = false, ShieldContact = false }, local: true);
+            }
+            effects.Advance(10);
+            var voice = effects.GetNode<AudioStreamPlayer2D>("ImpactVoice0");
+            Assert.That(effects.ImpactAudioMetrics.Culled, Is.EqualTo(2));
+            Assert.That(effects.ImpactAudioMetrics.LocalStarted, Is.EqualTo(1));
+            Assert.That(voice.Bus, Is.EqualTo(AudioSettings.TargetHitsBus));
+            Assert.That(voice.GlobalPosition, Is.EqualTo(endpoint));
+            Assert.That(voice.MaxDistance, Is.GreaterThanOrEqualTo(4 * origin.DistanceTo(endpoint)));
+            Assert.That(voice.PanningStrength, Is.InRange(.1f, 1f));
+
+            effects.Clear(0, session);
+            effects.Enqueue(Shot(session) with { Origin = origin, Endpoint = origin + Vector2.Right, TargetContact = true });
+            effects.Advance(10);
+            Assert.That(voice.Bus, Is.EqualTo(AudioSettings.ImpactsBus));
+            Assert.That(voice.MaxDistance, Is.EqualTo(PositionalSoundPool.MaxDistance));
+            Assert.That(voice.PanningStrength, Is.EqualTo(1f));
+            Assert.That(voice.VolumeDb, Is.EqualTo(-16 + AudioSettings.GetWeaponGainsDb("smg_standard").Impact).Within(.001f));
+        }
+        finally { effects.Free(); }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
     public void FullVoicePoolsAdmitLocalFireAndProtectItsDistantImpact(bool projectile)
     {
         var session = Guid.NewGuid();
@@ -390,7 +440,8 @@ public sealed class CombatPresentationTests
             var art = VfxAssetProvider.Current.GetWeaponProfile(profile);
             var shotVoice = effects.GetNode<AudioStreamPlayer2D>("ShotVoice0");
             Assert.That(shotVoice.Bus.ToString(), Is.EqualTo("Weapons"));
-            Assert.That(shotVoice.VolumeDb, Is.EqualTo(-16 + AudioSettings.WeaponGainDb).Within(.001f));
+            var gains = AudioSettings.GetWeaponGainsDb(id);
+            Assert.That(shotVoice.VolumeDb, Is.EqualTo(-16 + gains.Fire).Within(.001f));
             Assert.That(art.FireSound.Streams, Does.Contain(shotVoice.Stream));
             Assert.That(effects.GetNode<AudioStreamPlayer2D>("ShotVoice1").Stream, Is.Null);
             var impactVoice = effects.GetNode<AudioStreamPlayer2D>("ImpactVoice0");
@@ -398,7 +449,7 @@ public sealed class CombatPresentationTests
             {
                 var sound = shield ? art.ShieldImpactSound : art.MetalImpactSound;
                 Assert.That(impactVoice.Bus.ToString(), Is.EqualTo("Impacts"));
-                Assert.That(impactVoice.VolumeDb, Is.EqualTo(shotVoice.VolumeDb));
+                Assert.That(impactVoice.VolumeDb, Is.EqualTo(-16 + gains.Impact).Within(.001f));
                 Assert.That(sound.Streams, Does.Contain(impactVoice.Stream));
                 Assert.That(impactVoice.GlobalPosition, Is.EqualTo(shot.Endpoint));
                 Assert.That(effects.GetNode<AudioStreamPlayer2D>("ImpactVoice1").Stream, Is.Null);

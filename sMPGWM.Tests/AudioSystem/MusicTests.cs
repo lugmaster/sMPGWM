@@ -30,13 +30,15 @@ public sealed class MusicTests
         {
             var player = music.GetNode<AudioStreamPlayer>("Music");
             Assert.That(player.Bus.ToString(), Is.EqualTo("Music"));
+            Assert.That(player.VolumeLinear, Is.EqualTo(0.15f).Within(0.00001f));
             Assert.That(player.Playing, Is.True);
             var stream = (AudioStreamInteractive)player.Stream;
             const int any = (int)AudioStreamInteractive.ClipAny;
             Assert.That(stream.GetTransitionFadeMode(any, any), Is.EqualTo(AudioStreamInteractive.FadeMode.Cross));
-            AssertPlaylist(MusicCategory.Intro, 1);
-            AssertPlaylist(MusicCategory.Peaceful, 3);
-            AssertPlaylist(MusicCategory.Combat, 2);
+            // Integrated LUFS measured at 0.15 gain before each track's trim, in music.yml order.
+            AssertPlaylist(MusicCategory.Intro, -30.95f);
+            AssertPlaylist(MusicCategory.Peaceful, -33.82f, -29.76f, -30.68f);
+            AssertPlaylist(MusicCategory.Combat, -29.33f, -32.84f);
             var playback = (AudioStreamPlaybackInteractive)player.GetStreamPlayback();
             AssertPlaying(MusicCategory.Intro);
             music.SetSession(network);
@@ -57,13 +59,25 @@ public sealed class MusicTests
             void AssertPlaying(MusicCategory category) =>
                 Assert.That(() => playback.GetCurrentClipIndex(), Is.EqualTo((int)category).After(1500, 10));
 
-            void AssertPlaylist(MusicCategory category, int count)
+            void AssertPlaylist(MusicCategory category, params float[] untrimmedLufs)
             {
                 var playlist = (AudioStreamPlaylist)stream.GetClipStream((int)category);
-                Assert.That(playlist.StreamCount, Is.EqualTo(count));
+                Assert.That(playlist.StreamCount, Is.EqualTo(untrimmedLufs.Length));
                 Assert.That(playlist.Shuffle && playlist.Loop, Is.True);
-                for (var i = 0; i < count; i++)
-                    Assert.That(playlist.GetListStream(i).ResourcePath, Does.Contain("/" + category.ToString().ToLowerInvariant() + "/"));
+                for (var i = 0; i < playlist.StreamCount; i++)
+                {
+                    var track = playlist.GetListStream(i);
+                    var trimDb = 0f;
+                    if (track is AudioStreamSynchronized mix)
+                    {
+                        Assert.That(mix.StreamCount, Is.EqualTo(1));
+                        trimDb = mix.GetSyncStreamVolume(0);
+                        track = mix.GetSyncStream(0);
+                        Assert.That(mix.GetLength(), Is.EqualTo(track.GetLength()));
+                    }
+                    Assert.That(track.ResourcePath, Does.Contain("/" + category.ToString().ToLowerInvariant() + "/"));
+                    Assert.That(untrimmedLufs[i] + trimDb, Is.EqualTo(-30.95f).Within(0.05f), track.ResourcePath);
+                }
             }
         }
         finally { music.Free(); }

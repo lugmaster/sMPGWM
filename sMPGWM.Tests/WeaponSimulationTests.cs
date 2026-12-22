@@ -163,6 +163,7 @@ public sealed class WeaponSimulationTests
             Assert.That(shots.Count, Is.EqualTo(3));
             Assert.That(shots[2].Item, Is.EqualTo(plasma.Id.Value));
             Assert.That(shots[2].Hit, Is.False);
+            Assert.That(shots[2].TargetContact, Is.False);
             Assert.That(shots[2].Endpoint.DistanceTo(shots[2].Origin), Is.EqualTo(plasma.WeaponExecutionPlan!.Definition.Range).Within(.01));
             Assert.That(ship.ShipRuntime.Energy.Current, Is.EqualTo(energy - 10));
         }
@@ -318,6 +319,7 @@ public sealed class WeaponSimulationTests
             Assert.That(target.ShipRuntime.IsAlive, Is.False);
             Assert.That(flights.Count, Is.EqualTo(2));
             Assert.That(flights[1].Kind, Is.EqualTo(ProjectileEventKind.Impact));
+            Assert.That(flights[1].TargetContact, Is.True);
             Assert.That(flights[1].Position.DistanceTo(origin + heading * 90), Is.LessThan(.01));
             Assert.That(flights[1].ShieldContact, Is.True);
             var contact = target.ToLocal(flights[1].Position);
@@ -785,6 +787,7 @@ public sealed class WeaponSimulationTests
             for (var tick = 1; tick <= 180; tick++) weapons.Step(tick, _ => true);
             Assert.That(events[^1].Kind, Is.EqualTo(ProjectileEventKind.Impact));
             Assert.That(events[^1].Position.DistanceTo(target.GlobalPosition), Is.EqualTo(15).Within(.1));
+            Assert.That(events[^1].TargetContact, Is.EqualTo(directShip));
             Assert.That(events[^1].ShieldContact, Is.EqualTo(directShip));
             Assert.That(target.ShipRuntime.Shield.Current, Is.EqualTo(hazardous ? 28 : 4).Within(1e-8));
             Assert.That(nearby.ShipRuntime.Shield.Current, Is.EqualTo(hazardous ? 28 : 4).Within(1e-8));
@@ -1285,6 +1288,7 @@ public sealed class WeaponSimulationTests
             weapons.Step(0, _ => true);
             Assert.That(shots.Count, Is.EqualTo(1));
             Assert.That(shots[0].Hit, Is.True);
+            Assert.That(shots[0].TargetContact, Is.False);
             Assert.That(shots[0].ShieldContact, Is.False);
             Assert.That(shots[0].Endpoint.DistanceTo(origin + Vector2.Right * 90), Is.LessThan(.01));
             var nextOrigin = ship.GlobalTransform * ship.ShipRuntime.WeaponFixturePoints[1 % ship.ShipRuntime.WeaponFixturePoints.Count];
@@ -1349,6 +1353,7 @@ public sealed class WeaponSimulationTests
             weapons.Step(0, _ => true);
             Assert.That(shots.Count, Is.EqualTo(1));
             Assert.That(shots[0].Hit, Is.True);
+            Assert.That(shots[0].TargetContact, Is.True);
             Assert.That(shots[0].ShieldContact, Is.EqualTo(charged && powered));
             Assert.That(shots[0].ShieldImpact, Is.EqualTo(charged && powered
                 ? new ShieldImpact(2, target.ToLocal(shots[0].Endpoint)) { Revision = target.ShipRuntime.LastHitRevision } : default));
@@ -1408,6 +1413,7 @@ public sealed class WeaponSimulationTests
             PhysicsServer2D.BodySetState(ally.GetRid(), PhysicsServer2D.BodyState.Transform, new Transform2D(0, ally.GlobalPosition));
             weapons.Step(20, _ => true);
             Assert.That(shots[1].Hit, Is.True);
+            Assert.That(shots[1].TargetContact, Is.False);
         }
         finally { world.Clear(); world.Free(); PhysicsServer2D.FreeRid(shape); }
     }

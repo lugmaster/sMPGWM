@@ -7,6 +7,7 @@ public readonly record struct ProjectileEvent(Guid Session, long Tick, ulong Ite
     int Entity, long Generation, int Muzzle, int Profile, Vector2 Origin, Vector2 Velocity,
     double DurationTicks, Vector2 Position, Vector2 Normal, bool ShieldContact, ProjectileEventKind Kind)
 {
+    internal bool TargetContact { get; init; }
     internal ShieldImpact ShieldImpact { get; init; }
 
     // Ability instances and physical weapons use disjoint identities in the same event stream.

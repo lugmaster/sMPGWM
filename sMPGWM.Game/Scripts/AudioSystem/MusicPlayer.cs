@@ -20,7 +20,11 @@ internal sealed partial class MusicPlayer : AbstractSingleton<MusicPlayer>
         try
         {
             var stream = MusicLibrary.Load();
-            var player = new AudioStreamPlayer { Name = "Music", Bus = AudioSettings.MusicBus, Stream = stream };
+            var player = new AudioStreamPlayer
+            {
+                Name = "Music", Bus = AudioSettings.MusicBus, Stream = stream,
+                VolumeLinear = AudioSettings.MusicGainLinear
+            };
             AddChild(player);
             player.Play();
             _playback = (AudioStreamPlaybackInteractive)player.GetStreamPlayback();

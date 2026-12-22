@@ -67,7 +67,7 @@ public sealed class ShotReplicationTests
 
     private static AcceptedShot Shot(Guid session, long sequence = 1) => new(session, 10, 123, 2, 1, sequence,
         1, 0, Vector2.Zero, new Vector2(10, 20), Vector2.Up, true, true)
-        { ShieldImpact = new(7, new(-8.5f, 4)) { Revision = sequence + 100 } };
+        { TargetContact = true, ShieldImpact = new(7, new(-8.5f, 4)) { Revision = sequence + 100 } };
 
     [Test]
     public void ExactMaximumBatchPreservesIndependentShieldContactAndFitsBudget()
@@ -75,6 +75,8 @@ public sealed class ShotReplicationTests
         var session = Guid.NewGuid();
         var source = new AcceptedShot[ShotEventCodec.MaxEvents];
         for (var i = 0; i < source.Length; i++) source[i] = Shot(session, i + 1);
+        source[0] = source[0] with { ShieldContact = false, ShieldImpact = default };
+        source[1] = source[1] with { TargetContact = false, ShieldContact = false, ShieldImpact = default };
         var bytes = ShotEventCodec.Encode(source, ProfileCount);
         Assert.That(bytes.Length, Is.EqualTo(1135));
         Assert.That(bytes.Length, Is.LessThanOrEqualTo(ShotEventCodec.MaxBytes));
@@ -113,6 +115,7 @@ public sealed class ShotReplicationTests
         Assert.That(ShotEventCodec.IsValid(shot with { Origin = new Vector2(float.NaN, 0) }, ProfileCount), Is.False);
         Assert.That(ShotEventCodec.IsValid(shot with { Normal = Vector2.Zero }, ProfileCount), Is.False);
         Assert.That(ShotEventCodec.IsValid(shot with { Hit = false }, ProfileCount), Is.False);
+        Assert.That(ShotEventCodec.IsValid(shot with { Hit = false, ShieldContact = false, ShieldImpact = default }, ProfileCount), Is.False);
         Assert.That(ShotEventCodec.IsValid(shot with { ShieldContact = false }, ProfileCount), Is.False);
         Assert.That(ShotEventCodec.IsValid(shot with { ShieldImpact = new(-1, default) }, ProfileCount), Is.False);
         Assert.That(ShotEventCodec.IsValid(shot with { ShieldImpact = new(7, new(float.NaN, 1)) }, ProfileCount), Is.False);
@@ -122,7 +125,7 @@ public sealed class ShotReplicationTests
         Assert.That(ShotEventCodec.IsValid(shot with { Item = ulong.MaxValue }, ProfileCount), Is.False);
         Assert.That(ShotEventCodec.IsValid(shot with { Profile = -1 }, ProfileCount), Is.False);
         var bytes = ShotEventCodec.Encode(new[] { shot, shot with { Sequence = 2 } }, ProfileCount);
-        bytes[^1] = 4;
+        bytes[^1] |= 8;
         Assert.That(ShotEventCodec.TryDecode(bytes, new AcceptedShot[2], ProfileCount, out var count), Is.False);
         Assert.That(count, Is.Zero);
     }

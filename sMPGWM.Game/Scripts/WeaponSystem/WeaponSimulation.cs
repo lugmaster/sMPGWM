@@ -155,7 +155,7 @@ public sealed class WeaponSimulation : IDisposable
                 ProjectileChanged(new(session, tick, shot.Item, shot.Sequence, shot.Entity, shot.Generation,
                     shot.Muzzle, shot.Profile, shot.Origin, default, 0, shot.Endpoint, shot.Normal,
                     shot.ShieldContact, shot.Hit ? ProjectileEventKind.Impact : ProjectileEventKind.Expire)
-                    { ShieldImpact = shot.ShieldImpact });
+                    { TargetContact = shot.TargetContact, ShieldImpact = shot.ShieldImpact });
             }
             foreach (ref readonly var flight in _world.Projectiles.Active[..firstLaunch])
                 if (flight.CorrectionDue(tick))
@@ -175,11 +175,15 @@ public sealed class WeaponSimulation : IDisposable
             visit(flight.StartEvent(session, EntityIndex(flight.ShooterId), ProjectileEventKind.Baseline));
     }
 
+    private static bool IsTargetContact(in HitscanContact contact) =>
+        contact.Target?.ShipRuntime.IsAlive == true || contact.StationInstanceId > 0;
+
     private void CompleteFlight(ProjectileFlight flight, HitscanContact contact)
     {
         _hits[_hitCount++] = new(new(_session, _tick, flight.Item, EntityIndex!(flight.ShooterId),
             flight.Generation, flight.Sequence, flight.Profile, flight.Muzzle, flight.Origin, contact.Position,
-            contact.Normal, contact.Hit, false), contact.Target, contact.StationInstanceId, flight.Damage,
+            contact.Normal, contact.Hit, false) { TargetContact = IsTargetContact(contact) },
+            contact.Target, contact.StationInstanceId, flight.Damage,
             contact.Hit ? flight.Definition : null, flight.ShooterId, flight.FactionId, flight.ShooterInstanceId,
             flight.Targets & flight.AllowedTargets, flight.AffectedTargets & flight.AllowedTargets, flight.AttackerAccountId,
             flight.SourceId);
@@ -328,7 +332,8 @@ public sealed class WeaponSimulation : IDisposable
         if (_hitCount == _hits.Length) Array.Resize(ref _hits, checked(_hits.Length * 2));
         AcceptedCount++;
         _hits[_hitCount++] = new(new(_session, _tick, binding.Id, entity, generation, binding.State.Sequence,
-            binding.Profile, muzzle, origin, contact.Position, contact.Normal, contact.Hit, false),
+            binding.Profile, muzzle, origin, contact.Position, contact.Normal, contact.Hit, false)
+            { TargetContact = IsTargetContact(contact) },
             target, contact.StationInstanceId, binding.Values.DamageRequest, ShooterInstanceId: shooterInstanceId,
             AttackerAccountId: attackerAccountId);
     }

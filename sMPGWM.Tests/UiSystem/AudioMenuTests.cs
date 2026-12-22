@@ -45,15 +45,18 @@ public sealed class AudioMenuTests
     public void RestoreDefaultsPreviewsUntilSaved()
     {
         var saved = AudioSettings.Current;
+        Assert.That(AudioSettings.Defaults, Is.EqualTo(new AudioVolumes(100, 100, 100)));
         var settings = OpenSettings();
         try
         {
             var menu = settings.GetNode<AudioMenuController>("Audio");
             var save = menu.GetNode<Button>("ActionsContainer/ApplyButton");
+            menu.GetNode<HSlider>("Volumes/Music").Value = 50;
             var sound = 0;
             while (sound == saved.Sound || sound == AudioSettings.Defaults.Sound) sound++;
-            var draft = saved with { Sound = sound };
+            var draft = saved with { Music = 50, Sound = sound };
             menu.GetNode<HSlider>("Volumes/Sound").Value = sound;
+            AssertMix(draft);
             save.EmitSignal(BaseButton.SignalName.Pressed);
             Assert.That(AudioSettings.Current, Is.EqualTo(draft));
             Assert.That(save.Disabled, Is.True);

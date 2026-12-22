@@ -1,4 +1,5 @@
 using Godot;
+using sMPGWM.Scripts.AudioSystem;
 
 namespace sMPGWM.Scripts.VfxSystem;
 
@@ -7,33 +8,34 @@ internal sealed class PositionalSoundPool
     internal const int Capacity = 24;
     private const int MinimumPlaybackTicks = 15;
     internal const float MaxDistance = 1600;
+    private const float BaseVolumeDb = -16;
     private const float BandWidth = MaxDistance / 4;
     private readonly Viewport _viewport;
     private readonly StringName _bus;
     private readonly (AudioStreamPlayer2D Player, double StartTick, Vector2 Origin, bool Local,
-        PreparedSoundEffect? Sound, StringName? Bus)[] _voices =
-        new (AudioStreamPlayer2D, double, Vector2, bool, PreparedSoundEffect?, StringName?)[Capacity];
+        PreparedSoundEffect? Sound, StringName? Bus, float GainDb)[] _voices =
+        new (AudioStreamPlayer2D, double, Vector2, bool, PreparedSoundEffect?, StringName?, float)[Capacity];
     private SoundPoolMetrics _metrics = new(Capacity);
     private int _next;
     internal SoundPoolMetrics Metrics => _metrics;
     internal bool CombineDistant { get; init; }
 
-    internal PositionalSoundPool(Node parent, string namePrefix, StringName bus, float gainDb = 0)
+    internal PositionalSoundPool(Node parent, string namePrefix, StringName bus)
     {
         _bus = bus;
         _viewport = parent.GetViewport();
         for (var i = 0; i < _voices.Length; i++)
-            _voices[i].Player = CreateVoice(parent, namePrefix + i, bus, gainDb);
+            _voices[i].Player = CreateVoice(parent, namePrefix + i, bus);
     }
 
-    internal static AudioStreamPlayer2D CreateVoice(Node parent, string name, StringName bus, float gainDb = 0)
+    internal static AudioStreamPlayer2D CreateVoice(Node parent, string name, StringName bus)
     {
         var voice = new AudioStreamPlayer2D
         {
             Name = name,
             Bus = bus,
             MaxDistance = MaxDistance,
-            VolumeDb = -16 + gainDb,
+            VolumeDb = BaseVolumeDb,
             MaxPolyphony = 1
         };
         parent.AddChild(voice);
@@ -48,14 +50,15 @@ internal sealed class PositionalSoundPool
         viewport.CanvasTransform.AffineInverse() * viewport.GetVisibleRect().GetCenter();
 
     internal void Play(PreparedSoundEffect sound, Vector2 origin, double? tick = null, StringName? bus = null,
-        bool local = false)
+        bool local = false, float gainDb = 0)
     {
         var listener = ListenerPosition(_viewport);
         var distance = listener.DistanceTo(origin);
-        if (distance >= MaxDistance) { _metrics.Culled++; return; }
+        bus ??= _bus;
+        var targetHit = bus == AudioSettings.TargetHitsBus;
+        if (!targetHit && distance >= MaxDistance) { _metrics.Culled++; return; }
 
         // A fresh local cue outranks every distance band for the minimum playback window.
-        bus ??= _bus;
         var band = local ? -1 : (int)(distance / BandWidth);
         var combine = CombineDistant && band > 0 && tick.HasValue;
         var farthest = band;
@@ -67,7 +70,7 @@ internal sealed class PositionalSoundPool
             var index = (_next + i) % _voices.Length;
             ref readonly var voice = ref _voices[index];
             if (combine && voice.StartTick == tick && !voice.Local && voice.Origin == origin &&
-                voice.Sound == sound && voice.Bus == bus && voice.Player.Playing)
+                voice.Sound == sound && voice.Bus == bus && voice.GainDb == gainDb && voice.Player.Playing)
             {
                 _metrics.Combined++;
                 return;
@@ -98,9 +101,17 @@ internal sealed class PositionalSoundPool
         else if (selected < 0) { _metrics.RecordDrop(bus); return; }
         else if (!tick.HasValue || tick.Value - _voices[selected].StartTick < MinimumPlaybackTicks)
             _metrics.Preempted++;
-        var player = _voices[selected].Player;
+        ref var slot = ref _voices[selected];
+        var player = slot.Player;
+        if (slot.GainDb != gainDb) player.VolumeDb = BaseVolumeDb + gainDb;
+        // Keep the hit at the target, with no more than 2.5 dB of distance loss at contact.
+        if (targetHit || slot.Bus == AudioSettings.TargetHitsBus)
+        {
+            player.MaxDistance = targetHit ? Mathf.Max(MaxDistance, distance * 4) : MaxDistance;
+            player.PanningStrength = targetHit ? .5f : 1f;
+        }
         Start(player, sound, origin, bus);
-        _voices[selected] = (player, tick.GetValueOrDefault(), origin, local, sound, bus);
+        slot = (player, tick.GetValueOrDefault(), origin, local, sound, bus, gainDb);
         if (local) _metrics.LocalStarted++;
         _next = (selected + 1) % _voices.Length;
     }

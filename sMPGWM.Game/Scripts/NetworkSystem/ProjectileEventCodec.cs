@@ -20,6 +20,7 @@ public static class ProjectileEventCodec
         if (profileCount is < 1 or > ShotEventCodec.MaxProfiles || (uint)value.Profile >= profileCount ||
             value.Session == Guid.Empty || value.Tick is < 0 or > SnapshotEnvelope.MaxTick ||
             value.Entity < 0 || value.Generation is < 0 or > SnapshotEnvelope.MaxTick ||
+            value.TargetContact && value.Kind != ProjectileEventKind.Impact ||
             !value.ShieldImpact.IsValid(value.ShieldContact) ||
             !ProjectileEvent.ValidSource(value.Item, value.Sequence) || value.IsAbility && value.Muzzle != 0) return false;
         if (IsFlight(value.Kind))
@@ -66,7 +67,7 @@ public static class ProjectileEventCodec
                 writer.Vector(value.Position); writer.Vector(value.Normal);
                 writer.Int(value.ShieldImpact.Entity); writer.Vector(value.ShieldImpact.LocalPoint);
                 writer.Long(value.ShieldImpact.Revision);
-                writer.Byte((byte)(value.ShieldContact ? 1 : 0));
+                writer.Byte((byte)((value.ShieldContact ? 1 : 0) | (value.TargetContact ? 2 : 0)));
             }
         }
     }
@@ -100,10 +101,10 @@ public static class ProjectileEventCodec
             {
                 var position = reader.Vector(); var normal = reader.Vector();
                 var impact = new ShieldImpact(reader.Int(), reader.Vector()) { Revision = reader.Long() };
-                var shield = reader.Byte();
-                if (shield > 1) return false;
+                var flags = reader.Byte();
+                if (flags > 3) return false;
                 value = new(session, tick, item, sequence, entity, generation, 0, profile, default, default, 0,
-                    position, normal, shield != 0, kind) { ShieldImpact = impact };
+                    position, normal, (flags & 1) != 0, kind) { TargetContact = (flags & 2) != 0, ShieldImpact = impact };
             }
             if (!MatchesBatch(value, session, cutoff, flight, profileCount)) return false;
             destination[i] = value;

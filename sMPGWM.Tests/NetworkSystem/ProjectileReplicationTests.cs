@@ -16,7 +16,8 @@ public sealed class ProjectileReplicationTests
 
     private static ProjectileEvent End(Guid session, long sequence = 1) =>
         new(session, 121, 11, sequence, 23, 12, 0, 2, default, default, 0, new(275, 6), Vector2.Left,
-            true, ProjectileEventKind.Impact) { ShieldImpact = new(19, new(-26, 3.25f)) { Revision = sequence + 200 } };
+            true, ProjectileEventKind.Impact)
+            { TargetContact = true, ShieldImpact = new(19, new(-26, 3.25f)) { Revision = sequence + 200 } };
 
     [TestCase(true, 1147)]
     [TestCase(false, 1150)]
@@ -26,8 +27,13 @@ public sealed class ProjectileReplicationTests
         var source = new ProjectileEvent[launch ? ProjectileEventCodec.MaxFlights : ProjectileEventCodec.MaxTerminals];
         for (var i = 0; i < source.Length; i++)
             source[i] = launch ? Launch(session, i + 1) : End(session, i + 1);
-        if (!launch) source[0] = source[0] with
-            { Kind = ProjectileEventKind.Expire, Normal = default, ShieldContact = false, ShieldImpact = default, Entity = 0 };
+        if (!launch)
+        {
+            source[0] = source[0] with
+                { Kind = ProjectileEventKind.Expire, Normal = default, TargetContact = false, ShieldContact = false, ShieldImpact = default, Entity = 0 };
+            source[1] = source[1] with { ShieldContact = false, ShieldImpact = default };
+            source[2] = source[2] with { TargetContact = false, ShieldContact = false, ShieldImpact = default };
+        }
         var buffer = new byte[length];
         ProjectileEventCodec.EncodeInto(session, ProjectileEventCodec.Live, source, buffer, Profiles);
         var decoded = new ProjectileEvent[source.Length];
@@ -41,7 +47,7 @@ public sealed class ProjectileReplicationTests
         Assert.That(ProjectileEventCodec.TryDecode(buffer, decoded, Profiles - 1, out _, out _, out _), Is.False);
         Assert.That(ProjectileEventCodec.TryDecode(new byte[1201], decoded, Profiles, out _, out _, out _), Is.False);
         if (launch) buffer[^ProjectileEventCodec.FlightBytes] = 255;
-        else buffer[^1] = 2;
+        else buffer[^1] |= 4;
         Assert.That(ProjectileEventCodec.TryDecode(buffer, decoded, Profiles, out _, out _, out count), Is.False);
         Assert.That(count, Is.Zero);
     }
@@ -58,12 +64,13 @@ public sealed class ProjectileReplicationTests
             flight with { Origin = new(float.NaN, 0) }, flight with { Velocity = default },
             flight with { Velocity = new(1e20f, 0) }, flight with { Velocity = new(0, 1e-30f) },
             flight with { DurationTicks = double.NaN }, flight with { DurationTicks = double.PositiveInfinity },
-            flight with { DurationTicks = -1 }, flight with { ShieldContact = true },
+            flight with { DurationTicks = -1 }, flight with { ShieldContact = true }, flight with { TargetContact = true },
             flight with { ShieldImpact = hit.ShieldImpact }, hit with { ShieldContact = false },
             hit with { ShieldImpact = new(0, Vector2.One) }, hit with { ShieldImpact = new(1, new(0, float.NaN)) },
             hit with { ShieldImpact = hit.ShieldImpact with { Revision = -1 } },
             hit with { Normal = default }, hit with { Position = new(float.PositiveInfinity, 0) },
-            hit with { Kind = ProjectileEventKind.Expire, Normal = default }
+            hit with { Kind = ProjectileEventKind.Expire, Normal = default },
+            hit with { Kind = ProjectileEventKind.Expire, Normal = default, ShieldContact = false, ShieldImpact = default }
         }) Assert.That(ProjectileEventCodec.IsValid(value, Profiles), Is.False, value.ToString());
     }
 

@@ -45,7 +45,7 @@ public static class ShotEventCodec
             BinaryPrimitives.WriteInt32LittleEndian(bytes[offset..], shot.ShieldImpact.Entity); offset += 4;
             WriteVector(bytes, ref offset, shot.ShieldImpact.LocalPoint);
             WriteLong(bytes, ref offset, shot.ShieldImpact.Revision);
-            bytes[offset++] = (byte)((shot.Hit ? 1 : 0) | (shot.ShieldContact ? 2 : 0));
+            bytes[offset++] = (byte)((shot.Hit ? 1 : 0) | (shot.ShieldContact ? 2 : 0) | (shot.TargetContact ? 4 : 0));
         }
     }
 
@@ -76,8 +76,8 @@ public static class ShotEventCodec
             var flags = bytes[offset++];
             var shot = new AcceptedShot(session, tick, unchecked((ulong)item), entity, generation, sequence,
                 profile, muzzle, origin, endpoint, normal, (flags & 1) != 0, (flags & 2) != 0)
-                { ShieldImpact = new(target, point) { Revision = revision } };
-            if (flags > 3 || !IsValid(shot, profileCount)) return false;
+                { TargetContact = (flags & 4) != 0, ShieldImpact = new(target, point) { Revision = revision } };
+            if (flags > 7 || !IsValid(shot, profileCount)) return false;
             destination[i] = shot;
         }
         count = length;
@@ -93,7 +93,8 @@ public static class ShotEventCodec
             shot.Muzzle < VfxSystem.TurretPresentationDefinition.MaxMuzzles :
             shot.Entity > 0 && shot.Generation >= 0 && shot.Generation <= SnapshotEnvelope.MaxTick) &&
         shot.Sequence > 0 && shot.Sequence < long.MaxValue && shot.Muzzle >= 0 &&
-        shot.Origin.IsFinite() && shot.Endpoint.IsFinite() && shot.Normal.IsFinite() && (!shot.ShieldContact || shot.Hit) &&
+        shot.Origin.IsFinite() && shot.Endpoint.IsFinite() && shot.Normal.IsFinite() &&
+        (shot.Hit || !shot.ShieldContact && !shot.TargetContact) &&
         shot.ShieldImpact.IsValid(shot.ShieldContact) && (!shot.Hit || shot.Normal.LengthSquared() is >= .99f and <= 1.01f);
 
     private static void WriteLong(Span<byte> bytes, ref int offset, long value)

@@ -91,8 +91,8 @@ public partial class ShotPresentationController : Node2D
                     profile.Impact, namePrefix: $"Effect{first + 2}_");
         }
         _pools[^1] = new(this, ShieldCapacity, VfxEffectKind.Shield, ShieldDuration, namePrefix: $"Effect{_pools.Length - 1}_", zIndex: 11);
-        _shots = new(this, "ShotVoice", AudioSettings.WeaponsBus, AudioSettings.WeaponGainDb) { CombineDistant = true };
-        _impacts = new(this, "ImpactVoice", AudioSettings.ImpactsBus, AudioSettings.WeaponGainDb) { CombineDistant = true };
+        _shots = new(this, "ShotVoice", AudioSettings.WeaponsBus) { CombineDistant = true };
+        _impacts = new(this, "ImpactVoice", AudioSettings.ImpactsBus) { CombineDistant = true };
         _initialized = true;
     }
 
@@ -183,7 +183,7 @@ public partial class ShotPresentationController : Node2D
             tracerPool.Refresh(tracer, now * SimulationTiming.DeltaSeconds);
         }
         if (shot.Hit) PlayImpact(shot.Profile, shot.Tick, now, pending.Local, shot.Endpoint, shot.Normal,
-            shot.ShieldContact, shot.ShieldImpact);
+            shot.ShieldContact, shot.ShieldImpact, shot.TargetContact);
     }
 
     private void PlayProjectile(in ProjectileEvent flight, ShipController? shooter, bool local, double now)
@@ -194,7 +194,7 @@ public partial class ShotPresentationController : Node2D
             pool.EndProjectile(flight.Item, flight.Sequence);
             if (flight.Kind == ProjectileEventKind.Impact)
                 PlayImpact(flight.Profile, flight.Tick, now, local, flight.Position, flight.Normal,
-                    flight.ShieldContact, flight.ShieldImpact);
+                    flight.ShieldContact, flight.ShieldImpact, flight.TargetContact);
             return;
         }
         var angle = flight.Velocity.Angle();
@@ -238,18 +238,23 @@ public partial class ShotPresentationController : Node2D
             muzzle.Offset = shooter.ShipRuntime.WeaponFixturePoints[fixture];
             pool.Refresh(muzzle, now * SimulationTiming.DeltaSeconds);
         }
-        if (now - tick <= MaxSoundDelayTicks)
-            _shots.Play(_assets.GetWeaponProfile(profile).FireSound, origin, _localTick,
-                ability ? AudioSettings.AbilitiesBus : null, local);
+        if (now - tick > MaxSoundDelayTicks) return;
+        var weapon = _assets.GetWeaponProfile(profile);
+        _shots.Play(weapon.FireSound, origin, _localTick,
+            ability ? AudioSettings.AbilitiesBus : null, local, weapon.FireGainDb);
     }
 
     private void PlayImpact(int profile, double tick, double now, bool local, Vector2 position, Vector2 normal,
-        bool shield, ShieldImpact impact)
+        bool shield, ShieldImpact impact, bool targetContact)
     {
         var weapon = _assets.GetWeaponProfile(profile);
         if (now - tick <= MaxSoundDelayTicks)
+        {
+            var bus = local && targetContact ? AudioSettings.TargetHitsBus :
+                weapon.ImpactExplosion == null ? AudioSettings.ImpactsBus : AudioSettings.ExplosionsBus;
             _impacts.Play(shield ? weapon.ShieldImpactSound : weapon.MetalImpactSound, position, _localTick,
-                weapon.ImpactExplosion == null ? null : AudioSettings.ExplosionsBus, local);
+                bus, local, weapon.ImpactGainDb);
+        }
         // A late projectile confirmation still starts a fresh impact animation.
         var visualTick = weapon.Projectile == null ? tick : now;
         if (weapon.ImpactExplosion is { } explosion)

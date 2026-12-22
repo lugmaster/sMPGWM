@@ -12,6 +12,7 @@ public sealed class AudioSettingsTests
     [TestCase("Weapons", 5)]
     [TestCase("Explosions", 3)]
     [TestCase("Impacts", 6)]
+    [TestCase("TargetHits", 6)]
     [TestCase("Abilities", 4)]
     public void EffectBusSendsEqualizedAudioToSound(string name, int boostedBand)
     {
@@ -23,6 +24,25 @@ public sealed class AudioSettingsTests
         var eq = (AudioEffectEQ10)AudioServer.GetBusEffect(bus, 0);
         Assert.That(eq.GetBandGainDb(0), Is.Negative);
         Assert.That(eq.GetBandGainDb(boostedBand), Is.Positive);
+    }
+
+    [Test]
+    public void CombatBusesCompressSeparatelyAndMasterLimitsPeaks()
+    {
+        foreach (var name in new[] { "Weapons", "Impacts", "TargetHits" })
+        {
+            var bus = AudioServer.GetBusIndex(name);
+            Assert.That(AudioServer.IsBusEffectEnabled(bus, 1), Is.True, name);
+            var compressor = (AudioEffectCompressor)AudioServer.GetBusEffect(bus, 1);
+            Assert.That(compressor.Sidechain.ToString(), Is.Empty, name);
+            Assert.That(compressor.Threshold, Is.Negative, name);
+            Assert.That(compressor.Ratio, Is.GreaterThan(1f).And.LessThanOrEqualTo(3f), name);
+        }
+        Assert.That(AudioServer.GetBusEffectCount(AudioServer.GetBusIndex("Sound")), Is.Zero);
+        Assert.That(AudioServer.IsBusEffectEnabled(0, 0), Is.True);
+        var limiter = (AudioEffectHardLimiter)AudioServer.GetBusEffect(0, 0);
+        Assert.That(limiter.CeilingDb, Is.Negative);
+        Assert.That(limiter.PreGainDb, Is.Zero);
     }
 
     [Test]
@@ -45,6 +65,10 @@ public sealed class AudioSettingsTests
             config.SetValue("audio", "engine_gain_db", 3);
             config.SetValue("audio", "player_engine_trim_db", 1.5);
             config.SetValue("audio", "weapon_gain_db", -12);
+            using var fire = new Godot.Collections.Dictionary { ["smg_standard"] = -4.5 };
+            using var impact = new Godot.Collections.Dictionary { ["smg_standard"] = 1 };
+            config.SetValue("audio", "weapon_fire_trim_db", fire);
+            config.SetValue("audio", "weapon_impact_trim_db", impact);
             Assert.That(AudioSettings.Save(draft), Is.EqualTo(Error.Ok));
             Assert.That(config.Load().error, Is.EqualTo(Error.Ok));
             GameConfig.Load();
@@ -53,7 +77,8 @@ public sealed class AudioSettingsTests
             Assert.That(AudioSettings.Defaults, Is.EqualTo(defaults));
             Assert.That(AudioSettings.EngineGainDb, Is.EqualTo(3));
             Assert.That(AudioSettings.PlayerEngineTrimDb, Is.EqualTo(1.5f));
-            Assert.That(AudioSettings.WeaponGainDb, Is.EqualTo(-12));
+            Assert.That(AudioSettings.GetWeaponGainsDb("laser_standard"), Is.EqualTo((-12f, -12f)));
+            Assert.That(AudioSettings.GetWeaponGainsDb("smg_standard"), Is.EqualTo((-16.5f, -11f)));
             Assert.That(AudioServer.IsBusMute(0), Is.True);
             Assert.That(AudioServer.GetBusSend(AudioServer.GetBusIndex("Music")).ToString(), Is.EqualTo("Master"));
             Assert.That(AudioServer.GetBusSend(AudioServer.GetBusIndex("Sound")).ToString(), Is.EqualTo("Master"));

@@ -44,7 +44,7 @@ internal static class PresentationTransportScenario
             var profile = GameplayDefinitions.Current.WeaponPresentations.GetById("laser_standard").Index;
             var liveShot = new AcceptedShot(sync.Session, sync.CompletedTick, 123, network.GetNetworkEntityIndex(shooter.EntityId),
                 0, 1, profile, 0, shooter.GlobalPosition, target.ToGlobal(point), Vector2.Right, true, true)
-                { ShieldImpact = Hit(point) };
+                { TargetContact = true, ShieldImpact = Hit(point) };
             network.StageConsumableUse(new(sync.CompletedTick, 17, player.EntityId, target.EntityId, drone,
                 player.GlobalTransform * player.ShipRuntime.ToolFixturePoint));
             network.StageConsumableUse(new(sync.CompletedTick, 18, player.EntityId, player.EntityId, kit,
@@ -63,7 +63,7 @@ internal static class PresentationTransportScenario
             // Drop this staged shot before publication while leaving reliable gameplay updates intact.
             network.StageShot(new AcceptedShot(sync.Session, sync.CompletedTick, 124, network.GetNetworkEntityIndex(player.EntityId),
                 world.LocalParticipant!.ControlGeneration, 1, profile, 0, player.GlobalPosition, target.ToGlobal(lostPoint), Vector2.Left, true, true)
-                { ShieldImpact = Hit(lostPoint) });
+                { TargetContact = true, ShieldImpact = Hit(lostPoint) });
             network.StagePurge(target, sync.CompletedTick);
             network.ClearShotPresentation(sync.Session, sync.CompletedTick);
             await session.Until(() => !target.ShipRuntime.IsBlocking, "host processed release");
@@ -110,7 +110,7 @@ internal static class PresentationTransportScenario
         };
         network.ShotReceived += (shot, _, _) =>
         {
-            if (shot.Item == 123 && shot.ShieldImpact.LocalPoint == point) liveShots++;
+            if (shot.Item == 123 && shot.TargetContact && shot.ShieldImpact.LocalPoint == point) liveShots++;
             sawLostShot |= shot.Item == 124 && shot.ShieldImpact.LocalPoint == lostPoint;
         };
         var deadline = Time.GetTicksMsec() + 8000;

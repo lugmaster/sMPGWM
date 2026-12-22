@@ -28,7 +28,7 @@ internal static class MusicLibrary
                     : ResourceLoader.Load<AudioStreamOggVorbis>(path);
                 if (track == null || track.GetLength() <= 0 || track.Loop)
                     throw new InvalidOperationException($"{Source.UserPath}: {name}[{i}] requires a non-looping Ogg Vorbis track at {path}.");
-                playlist.SetListStream(i, track);
+                playlist.SetListStream(i, ApplyTrim(track, AudioSettings.GetMusicTrimDb(path)));
             }
             music.SetClipName((int)category, name);
             music.SetClipStream((int)category, playlist);
@@ -38,5 +38,15 @@ internal static class MusicLibrary
             AudioStreamInteractive.TransitionFromTime.Immediate, AudioStreamInteractive.TransitionToTime.Start,
             AudioStreamInteractive.FadeMode.Cross, 1.5f);
         return music;
+    }
+
+    private static AudioStream ApplyTrim(AudioStream track, float trimDb)
+    {
+        if (trimDb == 0) return track;
+        // A synchronized stream gives each playlist entry its own gain during crossfades.
+        var stream = new AudioStreamSynchronized { StreamCount = 1 };
+        stream.SetSyncStream(0, track);
+        stream.SetSyncStreamVolume(0, trimDb);
+        return stream;
     }
 }

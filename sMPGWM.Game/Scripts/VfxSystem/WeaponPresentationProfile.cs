@@ -1,8 +1,12 @@
+using sMPGWM.Scripts.AudioSystem;
+
 namespace sMPGWM.Scripts.VfxSystem;
 
 public sealed class WeaponPresentationProfile
 {
     internal WeaponPresentationDefinition Definition { get; }
+    internal float FireGainDb { get; }
+    internal float ImpactGainDb { get; }
     public string Id => Definition.Id;
     public PreparedWeaponSprite Muzzle { get; }
     public PreparedWeaponSprite? Tracer { get; }
@@ -22,6 +26,7 @@ public sealed class WeaponPresentationProfile
         PreparedSoundEffect fireSound, PreparedSoundEffect metalImpactSound, PreparedSoundEffect shieldImpactSound)
     {
         Definition = definition;
+        (FireGainDb, ImpactGainDb) = AudioSettings.GetWeaponGainsDb(definition.Id);
         Muzzle = muzzle;
         Tracer = tracer;
         Projectile = projectile;
