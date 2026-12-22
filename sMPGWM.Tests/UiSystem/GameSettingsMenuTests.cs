@@ -14,27 +14,35 @@ public sealed class GameSettingsMenuTests
     {
         var saved = RangeSettings.Current;
         var config = ConfigLoader.Instance;
-        using var mode = config.GetValue("ranges", "enemy_weapons");
+        using var weapons = config.GetValue("ranges", "enemy_weapons");
+        using var engagement = config.GetValue("ranges", "enemy_engagement");
         var checksum = ChecksumGenerator.Compute(config.CaptureValues());
         try
         {
             config.SetValue("ranges", "enemy_weapons", "selected_only");
+            config.SetValue("ranges", "enemy_engagement", "off");
             var draft = new RangeSettings(!saved.ShowPlayerWeaponRange, !saved.ShowPlayerRadarRange);
             Assert.That(draft.Save(), Is.EqualTo(Error.Ok));
             using var file = new ConfigFile();
             Assert.That(file.Load(FilePaths.UserConfigPath), Is.EqualTo(Error.Ok));
             Assert.That(file.GetValue("ranges", "enemy_weapons").AsString(), Is.EqualTo("selected_only"));
+            Assert.That(file.GetValue("ranges", "enemy_engagement").AsString(), Is.EqualTo("off"));
             config.SetValue("ranges", "player", file.GetValue("ranges", "player"));
             RangeSettings.Load(config);
             Assert.That(RangeSettings.Current, Is.EqualTo(draft));
-            Assert.That(RangeSettings.EnemyWeapons, Is.EqualTo(EnemyWeaponRangeMode.SelectedOnly));
+            Assert.That(RangeSettings.EnemyWeapons, Is.EqualTo(EnemyRangeMode.SelectedOnly));
+            Assert.That(RangeSettings.EnemyEngagement, Is.EqualTo(EnemyRangeMode.Off));
             Assert.That(ChecksumGenerator.Compute(config.CaptureValues()), Is.EqualTo(checksum));
+            config.SetValue("ranges", "enemy_engagement", "unknown");
+            Assert.Throws<InvalidOperationException>(() => RangeSettings.Load(config));
+            config.SetValue("ranges", "enemy_engagement", "all");
             config.SetValue("ranges", "enemy_weapons", "unknown");
             Assert.Throws<InvalidOperationException>(() => RangeSettings.Load(config));
         }
         finally
         {
-            config.SetValue("ranges", "enemy_weapons", mode);
+            config.SetValue("ranges", "enemy_weapons", weapons);
+            config.SetValue("ranges", "enemy_engagement", engagement);
             Assert.That(saved.Save(), Is.EqualTo(Error.Ok));
             RangeSettings.Load(config);
         }

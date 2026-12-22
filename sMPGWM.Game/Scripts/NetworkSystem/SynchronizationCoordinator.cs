@@ -347,7 +347,7 @@ public partial class SynchronizationCoordinator : Node
         {
             if (client) ship.ShipPresentation.AdvanceShieldContacts(presentationTick);
             ship.ShipPresentation.UpdateEngine(delta);
-            if (ship.ShipRuntime is { Turrets: not null, WeaponsAvailable: true })
+            if (ship.ShipRuntime is { Turrets: not null, WeaponsAvailable: true, IsOnStandby: false })
                 ship.ShipPresentation.Turrets?.Aim(GameWorld, ship.ShipRuntime.FactionId);
         }
     }

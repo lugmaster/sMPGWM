@@ -23,6 +23,8 @@ internal static class GameplayTestData
         var enemies = (JArray)document["Enemies"]!;
         var support = (JObject)enemies.SelectToken("[?(@.Name == 'alien_fighter')]")!.DeepClone();
         support["Name"] = SupportFighterId;
+        support["engage_range"] = 500;
+        support["retreat_range"] = 950;
         support["ShieldCapacity"] = 100;
         support["Abilities"] = new JArray(new JObject
         {

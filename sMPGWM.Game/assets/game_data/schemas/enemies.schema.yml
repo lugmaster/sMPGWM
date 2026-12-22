@@ -18,6 +18,8 @@ properties:
       required:
       - Name
       - Tier
+      - engage_range
+      - retreat_range
       - Description
       - PresentationId
       - Health
@@ -63,6 +65,20 @@ properties:
           minimum: 1
           maximum: 5
           default: 1
+        engage_range:
+          title: Engagement range (px)
+          description: Distance from the ship at which it acquires a visible player.
+          type: number
+          exclusiveMinimum: 0
+          maximum: 3.4028234663852886e+38
+          default: 700
+        retreat_range:
+          title: Retreat range (px)
+          description: Distance beyond which the ship stops tracking its target. Must exceed engage_range. Weapon range limits firing separately.
+          type: number
+          exclusiveMinimum: 0
+          maximum: 3.4028234663852886e+38
+          default: 800
         Description:
           type: string
           pattern: \S

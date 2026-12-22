@@ -70,6 +70,7 @@ public sealed class WeaponDamageTests
         var data = GameplayTestData.Load();
         using var ship = new ShipRuntime(data.Ships.GetById("alien_fighter"));
         ship.InitializeResources();
+        ship.SetEnemyCombat(true);
         var weapon = (WeaponItemDefinition)data.Items.GetById("plasma_mk1");
         var shot = WeaponValueResolver.Resolve(weapon, new StatsController()).DamageRequest;
         var lastHit = 3 * spacing;

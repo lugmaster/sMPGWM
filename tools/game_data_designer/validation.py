@@ -108,6 +108,8 @@ def validate_documents(documents: dict, schemas: dict) -> list[str]:
         if key in entities:
             errors.append(f'{entity.document}: duplicate {entity.kind} identifier {entity.key!r}')
         entities[key] = entity
+    if 'conditions.yml' in documents and ('conditions', 'enemyStandby') not in entities:
+        errors.append('conditions.yml: missing required condition enemyStandby')
     types = celestial_types(documents)
     for reference in describe_references(documents):
         if reference.target_kind == 'celestial_types':
@@ -448,6 +450,12 @@ def _enemy_rules(documents, items, limits):
         owner = f"enemies.yml: {enemy['Name']}"
         if enemy['Name'] in ship_names:
             errors.append(f"{owner}: duplicate ship name in ship_definitions.yml")
+        engage = c_float(enemy['engage_range']).value
+        retreat = c_float(enemy['retreat_range']).value
+        if engage <= 0:
+            errors.append(f'{owner}: engage_range must stay positive at single precision')
+        if retreat <= engage:
+            errors.append(f'{owner}: retreat_range must exceed engage_range at single precision')
         seen = set()
         stacks = 0
         for drop in enemy['Drops']:

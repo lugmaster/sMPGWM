@@ -15,6 +15,7 @@ public sealed partial class ShipRuntime : IDisposable
 {
     public const int MaxBehaviours = 64;
     public const int MaxConditions = 64;
+    internal const string EnemyStandby = "enemyStandby";
     public ShipEffectState ShipEffectState { get; }
     private readonly List<string> _conditions = new(MaxConditions);
     private readonly ShieldSystem.ShieldSystem _shieldSystem = new();
@@ -27,6 +28,7 @@ public sealed partial class ShipRuntime : IDisposable
     public bool AbilityAdmissionAvailable => !_disposed;
     internal EnemyDefinition? Enemy { get; }
     public bool IsEnemy => Enemy != null;
+    internal bool IsOnStandby => _conditions.Contains(EnemyStandby);
     public ResolvedShipStats BaseStats => _stats.BaseStats;
     private bool _initialized;
     internal bool IsInitialized => _initialized;
@@ -47,7 +49,8 @@ public sealed partial class ShipRuntime : IDisposable
     public bool WeaponsAvailable => WeaponSystemsEnabled && !DockingControlsLocked && PoweredSystemsAvailable && !ShipEffectState.Disables(DisabledCapability.Weapons);
     public bool MovementAvailable => InstalledShipConfiguration.HasEngine && PoweredSystemsAvailable && !ShipEffectState.Disables(DisabledCapability.Movement);
     internal bool ShieldsAvailable => PoweredSystemsAvailable && !ShipEffectState.Disables(DisabledCapability.Shields);
-    public bool ShieldProtectionAvailable => !IsCloaked && ShieldSystem.ShieldSystem.ProtectionAvailable(InstalledShipConfiguration.HasShieldGenerator, ShieldsAvailable,
+    public bool ShieldProtectionAvailable => !IsCloaked && ShieldSystem.ShieldSystem.ProtectionAvailable(
+        InstalledShipConfiguration.HasShieldGenerator, ShieldsAvailable && !IsOnStandby,
         _shieldSystem.Current, AuthoritativeTick, ShieldDowntimeDeadline);
     public long ShieldDowntimeDeadline => _shieldSystem.DowntimeDeadline;
     public long AuthoritativeTick { get; private set; }
@@ -80,6 +83,7 @@ public sealed partial class ShipRuntime : IDisposable
         ToolFixturePoint = data.Presentation.ToolFixturePoint;
         if (data.Enemy is not { } enemy) return;
         Enemy = enemy;
+        _conditions.Add(EnemyStandby);
         // These flags describe available systems for effects, movement and replication.
         _stats.SetBaseStats(enemy.Stats, new InstalledShipConfiguration(
             HasEngine: true, HasHull: true, HasShieldGenerator: enemy.Stats.ShieldCapacity > 0,
@@ -382,6 +386,17 @@ public sealed partial class ShipRuntime : IDisposable
         return true;
     }
 
+    internal void SetEnemyCombat(bool active)
+    {
+        var standby = !active;
+        if (!IsEnemy || IsOnStandby == standby || !IsAlive) return;
+        var revision = checked(Revision + 1);
+        if (standby) _conditions.Add(EnemyStandby);
+        else _conditions.Remove(EnemyStandby);
+        Revision = revision;
+        PublishChanges();
+    }
+
     public bool SetCondition(ConditionDefinition condition, bool active)
     {
         if (_disposed) return false;
@@ -389,6 +404,7 @@ public sealed partial class ShipRuntime : IDisposable
         if (string.IsNullOrWhiteSpace(condition.Id) || condition.Id.Length > 64)
             throw new ArgumentException("Invalid condition ID.", nameof(condition));
         if (condition.Id == "energyDepleted") throw new InvalidOperationException("Energy depletion is derived from the power supply.");
+        if (condition.Id == EnemyStandby) throw new InvalidOperationException("Standby is controlled by the enemy agent.");
         if (condition.Id == "dead" && ResolvedShipStats.HealthCapacity > 0)
         {
             if (!active && !IsAlive) throw new InvalidOperationException("Dead ships cannot be revived implicitly.");
@@ -396,7 +412,9 @@ public sealed partial class ShipRuntime : IDisposable
         }
         var index = _conditions.IndexOf(condition.Id);
         if (active == (index >= 0)) return false;
-        if (active && _conditions.Count >= MaxConditions - 2) throw new InvalidOperationException("Condition limit reached.");
+        // Keep room for death, energy depletion and returning to standby.
+        var reserved = IsEnemy && !IsOnStandby ? 3 : 2;
+        if (active && _conditions.Count >= MaxConditions - reserved) throw new InvalidOperationException("Condition limit reached.");
         if (condition.Id == "dead" && active) ValidateReloadCancellation();
         var revision = checked(Revision + 1);
         var previous = ResolvedShipStats;
@@ -481,6 +499,7 @@ public sealed partial class ShipRuntime : IDisposable
         if (IsAlive) throw new InvalidOperationException("Only dead ships can be recycled.");
         LastHitRevision = 0;
         _conditions.Clear();
+        if (IsEnemy) _conditions.Add(EnemyStandby);
         _abilityCooldowns.Clear();
         _enemyWeapon?.ReloadFully(resetCooldown: true);
         Turrets?.ResetCooldowns();
@@ -675,7 +694,7 @@ public sealed partial class ShipRuntime : IDisposable
             for (var j = 0; j < i; j++)
                 if (conditions[i] == conditions[j]) throw new ArgumentException("Duplicate confirmed condition.");
             if (conditions[i] == "dead") dead = true;
-            if (conditions[i] == "disrupted") shieldsDisabled = true;
+            if (conditions[i] is "disrupted" or EnemyStandby) shieldsDisabled = true;
         }
         for (var i = 0; i < behaviours.Count; i++)
         {

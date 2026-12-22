@@ -7,6 +7,7 @@ public sealed record HostileShipAgentState(Vector2 Origin, Vector2 Destination, 
 {
     public int SquadId { get; init; }
     internal Guid TargetInstance { get; init; }
+    internal long? DetectionTick { get; init; }
     internal Vector2? AimPosition { get; init; }
     internal (long Tick, Vector2 Position)[] Observations { get; init; } = [];
 }

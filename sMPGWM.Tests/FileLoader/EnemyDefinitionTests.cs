@@ -25,6 +25,8 @@ public sealed class EnemyDefinitionTests
             Assert.That(ship.Presentation.ColliderPoints, Has.Count.EqualTo(35));
             Assert.That(ship.Presentation.WeaponFixturePoints, Has.Count.EqualTo(2));
             Assert.That(enemy.Tier, Is.EqualTo(1));
+            Assert.That(enemy.EngagementRange, Is.EqualTo(700));
+            Assert.That(enemy.RetreatRange, Is.EqualTo(enemy.Weapon.Range));
             Assert.That(enemy.Stats.HealthCapacity, Is.EqualTo(source.Value<double>("Health")));
             Assert.That(enemy.Stats.Armor, Is.EqualTo(source.Value<double>("Armor")));
             Assert.That(ship.Mass, Is.EqualTo(source.Value<double>("Mass")));
@@ -133,6 +135,42 @@ public sealed class EnemyDefinitionTests
             Assert.That(heavy.HealthCapacity, Is.GreaterThan(light.HealthCapacity));
             Assert.That(heavy.ShieldCapacity, Is.GreaterThan(light.ShieldCapacity));
         }
+    }
+
+    [Test]
+    public void EnemyDetectionAndRetreatCanBeTunedIndependentlyOfWeaponRange()
+    {
+        var data = Edit(row =>
+        {
+            row["engage_range"] = 520.5;
+            row["retreat_range"] = 1000;
+        });
+        var enemy = data.Ships.GetById("alien_fighter").Enemy!;
+        Assert.That(enemy.EngagementRange, Is.EqualTo(520.5f));
+        Assert.That(enemy.RetreatRange, Is.EqualTo(1000));
+        Assert.That(enemy.Weapon.Range, Is.EqualTo(800));
+        Assert.That(data.Ships.GetById("alien_fighter_t2").Enemy!.RetreatRange, Is.EqualTo(800));
+    }
+
+    [Test]
+    public void EnemyDetectionAndRetreatRequirePositiveOrderedRanges()
+    {
+        Reject(row => row.Remove("engage_range"), "missing engagement range");
+        Reject(row => row.Remove("retreat_range"), "missing retreat range");
+        Reject(row => row["engage_range"] = 0, "zero engagement range");
+        Reject(row => row["retreat_range"] = -1, "negative retreat range");
+        Reject(row => row["retreat_range"] = 700, "coincident thresholds");
+        Reject(row => row["engage_range"] = 900, "inverted thresholds");
+    }
+
+    [Test]
+    public void EnemyStandbyConditionIsRequiredForReplication()
+    {
+        var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file == "conditions.yml") GameplayTestData.Find((JArray)document["Conditions"]!, "enemyStandby").Remove();
+        }));
+        Assert.That(error!.Message, Does.Contain("conditions.yml").And.Contain("enemyStandby"));
     }
 
     [Test]

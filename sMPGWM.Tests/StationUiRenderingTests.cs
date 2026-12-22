@@ -626,6 +626,7 @@ public static class StationUiRenderingTests
                 source.ScannerSummary = summaries.GetSummary(target);
                 await DrawFrame(tree);
                 Assert.That(scanner.IsVisibleInTree(), Is.True);
+                Assert.That(scanner.GetNode<Label>("Stats").Text, Does.Contain(" (off)"));
                 Assert.That(icon.Texture, Is.SameAs(ranks[i]?.IconTexture));
                 Assert.That(icon.IsVisibleInTree(), Is.EqualTo(i != 0));
                 if (i == fighters.Length - 1)
@@ -646,6 +647,7 @@ public static class StationUiRenderingTests
         var config = ConfigLoader.Instance;
         using var player = config.GetValue("ranges", "player");
         using var enemies = config.GetValue("ranges", "enemy_weapons");
+        using var engagement = config.GetValue("ranges", "enemy_engagement");
         try
         {
             var world = new GameWorld { AuthoritativeItems = true, Loadout = new DevelopmentLoadout() };
@@ -668,21 +670,24 @@ public static class StationUiRenderingTests
             viewport.AddChild(hud);
             hud.AddChild(new TargetBracketControl { ShipSensorController = sensors, Size = viewport.Size });
 
-            SetRanges(false, false, "off");
-            await CheckFlight(false, false, false, false);
-            SetRanges(true, true, "selected_only");
+            SetRanges(false, false, "off", "off");
+            await CheckFlight(false, false, false, false, false);
+            SetRanges(true, true, "off", "selected_only");
             sensors.SelectAt(hostile.DisplayedPosition);
             Assert.That(sensors.ScanTarget, Is.SameAs(hostile));
-            await CheckFlight(true, true, true, false);
+            await CheckFlight(true, true, false, false, true);
+            SetRanges(true, true, "selected_only", "off");
+            await CheckFlight(true, true, true, false, false);
+            SetRanges(true, true, "selected_only", "selected_only");
             sensors.SelectAt(station.Position);
             Assert.That(sensors.SelectedTarget?.Station, Is.SameAs(station));
-            await CheckFlight(true, true, false, true);
-            SetRanges(true, true, "all");
-            await CheckFlight(true, true, true, true);
+            await CheckFlight(true, true, false, true, false);
+            SetRanges(true, true, "all", "all");
+            await CheckFlight(true, true, true, true, true);
             Capture(viewport, "flight-ranges");
             hostile.ShipRuntime.SetFaction(ship.ShipRuntime.FactionId);
-            SetRanges(false, true, "all");
-            await CheckFlight(false, true, false, true);
+            SetRanges(false, true, "all", "all");
+            await CheckFlight(false, true, false, true, false);
 
             var bounds = world.Universe!.Bounds;
             ship.Teleport(bounds * .5f, 0, Vector2.Zero);
@@ -712,13 +717,15 @@ public static class StationUiRenderingTests
             }
             Assert.That(changed, Is.GreaterThan(15), "Missing radar boundary on the zoomed map.");
 
-            async Task CheckFlight(bool weapons, bool radar, bool enemyShip, bool enemyStation)
+            async Task CheckFlight(bool weapons, bool radar, bool enemyShip, bool enemyStation, bool enemyEngagement)
             {
                 await DrawFrame(tree);
                 using var image = viewport.GetTexture().GetImage();
                 Assert.That(HasArc(position, 800), Is.EqualTo(weapons), "Player weapon");
                 Assert.That(HasArc(position, (float)sensors.Range), Is.EqualTo(radar), "Player radar");
                 Assert.That(HasArc(hostile.DisplayedPosition, 800), Is.EqualTo(enemyShip), "Hostile ship");
+                Assert.That(HasArc(hostile.DisplayedPosition, hostile.Definition.Enemy!.EngagementRange),
+                    Is.EqualTo(enemyEngagement), "Hostile engagement");
                 Assert.That(HasArc(station.Position, 1200), Is.EqualTo(enemyStation), "Hostile station");
 
                 bool HasArc(Vector2 origin, float range)
@@ -732,11 +739,12 @@ public static class StationUiRenderingTests
                 }
             }
 
-            void SetRanges(bool weapons, bool radar, string mode)
+            void SetRanges(bool weapons, bool radar, string weaponMode, string engagementMode)
             {
                 using var settings = new Godot.Collections.Dictionary { ["weapons"] = weapons, ["radar"] = radar };
                 config.SetValue("ranges", "player", settings);
-                config.SetValue("ranges", "enemy_weapons", mode);
+                config.SetValue("ranges", "enemy_weapons", weaponMode);
+                config.SetValue("ranges", "enemy_engagement", engagementMode);
                 RangeSettings.Load(config);
             }
         }
@@ -744,6 +752,7 @@ public static class StationUiRenderingTests
         {
             config.SetValue("ranges", "player", player);
             config.SetValue("ranges", "enemy_weapons", enemies);
+            config.SetValue("ranges", "enemy_engagement", engagement);
             RangeSettings.Load(config);
             viewport.Free();
         }

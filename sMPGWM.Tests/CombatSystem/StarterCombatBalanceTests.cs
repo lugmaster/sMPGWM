@@ -109,6 +109,7 @@ public sealed class StarterCombatBalanceTests
             {
                 fighters[i] = new ShipRuntime(enemy);
                 fighters[i].InitializeResources();
+                fighters[i].SetEnemyCombat(true);
                 lasers[i] = fighters[i].BindEnemyWeapon(enemy.Enemy!.Weapon);
             }
 

@@ -163,6 +163,7 @@ public sealed class CloakDetectionTests
         enemy.Agent!.Step(world, abilities, 0);
         enemy.Agent.Step(world, abilities, 30);
         Assert.That(enemy.ShipInputState.FireMask, Is.EqualTo(1));
+        Assert.That(enemy.ShipRuntime.ShieldProtectionAvailable, Is.True);
 
         const long start = 31;
         target.ShipRuntime.StartCloak("cloak", start, 40, 360, 1, null);
@@ -173,6 +174,7 @@ public sealed class CloakDetectionTests
             Assert.That(target.CloakPing?.Position, Is.EqualTo(target.GlobalPosition));
             enemy.Agent.Step(world, abilities, tick);
             Assert.That(enemy.ShipInputState.FireMask, Is.Zero);
+            Assert.That(enemy.ShipRuntime.ShieldProtectionAvailable, Is.False);
             Assert.That(enemy.ShipInputState.AimAngle, Is.Zero);
             Assert.That(enemy.ShipInputState.Direction.Rotated(enemy.GlobalRotation).X, Is.EqualTo(1).Within(.0001));
         }
@@ -181,7 +183,9 @@ public sealed class CloakDetectionTests
         target.ShipRuntime.Decloak(reveal);
         enemy.Agent.Step(world, abilities, reveal);
         Assert.That(enemy.ShipInputState.FireMask, Is.Zero);
+        Assert.That(enemy.ShipRuntime.ResolveDamage(1).HealthDamage, Is.Positive);
         enemy.Agent.Step(world, abilities, reveal + 30);
         Assert.That(enemy.ShipInputState.FireMask, Is.EqualTo(1));
+        Assert.That(enemy.ShipRuntime.ResolveDamage(1).ShieldDamage, Is.Positive);
     }
 }

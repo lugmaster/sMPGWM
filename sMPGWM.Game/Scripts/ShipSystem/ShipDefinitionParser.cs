@@ -38,7 +38,7 @@ internal static class ShipDefinitionParser
             {
                 "Name" or "Description" or "PresentationId" or "Health" or "Mass" or "Mechanical" or "TurretIds" => true,
                 "StatModifiers" => !enemy,
-                "Tier" or "Speed" or "RotationSpeed" or "Acceleration" or "Armor" or "ShieldCapacity" or
+                "Tier" or "engage_range" or "retreat_range" or "Speed" or "RotationSpeed" or "Acceleration" or "Armor" or "ShieldCapacity" or
                     "RechargeTime" or "DownTime" or "Weapon" or "Drops" or "Abilities" or "EnergyConsumption" or "EnergyStorage" or "EnergyProduction" => enemy,
                 _ => false
             }, property.Name);
@@ -92,6 +92,10 @@ internal static class ShipDefinitionParser
     {
         if (row["Tier"] is not { Type: JTokenType.Integer } tier || (long)tier is < 1 or > 5)
             throw new ArgumentException("Enemy Tier must be an integer from 1 to 5.");
+        var engagementRange = (float)Number(row, "engage_range");
+        var retreatRange = (float)Number(row, "retreat_range");
+        if (engagementRange <= 0 || !float.IsFinite(retreatRange) || retreatRange <= engagementRange)
+            throw new ArgumentException("Enemy ranges must satisfy 0 < engage_range < retreat_range in pixels.");
         var speed = (float)Number(row, "Speed");
         var acceleration = (float)Number(row, "Acceleration");
         var stats = new ResolvedShipStats(speed, speed, (float)Number(row, "RotationSpeed"), acceleration, acceleration,
@@ -124,6 +128,10 @@ internal static class ShipDefinitionParser
         try { WeaponValueResolver.Resolve(attack); }
         catch (InvalidOperationException error) { throw new ArgumentException(error.Message, error); }
         return new((int)tier, stats, Abilities(abilities),
-            List(drops, drop => new EnemyDrop(Text(drop, "ItemId"), (int)drop["Quantity"]!)), attack);
+            List(drops, drop => new EnemyDrop(Text(drop, "ItemId"), (int)drop["Quantity"]!)), attack)
+        {
+            EngagementRange = engagementRange,
+            RetreatRange = retreatRange
+        };
     }
 }

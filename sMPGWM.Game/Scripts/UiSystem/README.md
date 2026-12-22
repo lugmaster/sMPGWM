@@ -45,7 +45,16 @@ The Game tab in both settings menus controls two local range indicators. Save ap
 - **Weapon range** draws a grey circle for each distinct range in the player's primary and secondary fire groups while weapons are online. Projectile range uses speed and flight time.
 - **Radar scanner range** draws a blue circle around the local ship in flight and on the navigation map while the scanner is powered. The boundary can lie outside the camera view. Zoom out in flight or zoom in on the ship on the map to see it.
 
-Hostile weapon ranges are only configurable through `[ranges] enemy_weapons` in `config.cfg`. Use `"off"` (default), `"selected_only"` for the targeted hostile ship or station, or `"all"` for all hostiles. Red circles show firing ranges, with each turret centered on its mount.
+In `config.cfg`, the `[ranges]` section controls two independent hostile range indicators in flight. Set each to `"off"`, `"selected_only"` for the selected hostile, or `"all"` for every visible hostile.
+
+- `enemy_engagement` draws an amber circle around each enemy ship at the distance where it can first engage a visible player.
+- `enemy_weapons` draws red firing ranges for hostile ships and stations, with each turret centered on its mount.
+
+In `enemies.yml`, each ship acquires a visible player within `engage_range` and returns to patrol beyond `retreat_range` if no other target is available. Both distances are in pixels, with `0 < engage_range < retreat_range`. Bundled enemies engage at 700 px and retreat beyond 800 px, matching their primary weapon range. Editing either distance leaves `Weapon.Range` unchanged.
+
+The scanner marks a lowered shield as `(off)` while showing its stored charge. Hits reach the hull until the ship raises its shield.
+
+The `[enemies]` section controls two delays in milliseconds. Both start at detection. After `reaction_time_ms` (150 by default), the ship turns toward the player, raises its shield if available and activates its turrets. The primary weapon tracks positions from `aim_delay_ms` ago (250 by default) and waits for both delays before firing. Changing targets during combat resets only the aim history. Losing the last target lowers the shield and resets both timers.
 
 ## Flight camera
 

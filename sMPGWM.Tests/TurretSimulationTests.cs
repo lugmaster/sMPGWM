@@ -220,6 +220,7 @@ public sealed class TurretSimulationTests
             Mathf.Pi / 2, Vector2.Zero, world.ItemStore, true);
         world.PublishEntity(ship);
         ship.ShipRuntime.SetFaction(2);
+        ship.ShipRuntime.SetEnemyCombat(true);
         var energy = ship.ShipRuntime.Energy.Current;
         var shots = new List<AcceptedShot>();
         using var abilities = new AbilityRuntime(data);

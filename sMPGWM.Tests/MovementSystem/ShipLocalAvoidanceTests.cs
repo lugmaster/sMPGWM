@@ -1,6 +1,7 @@
 using Godot;
 using sMPGWM.Scripts.MovementSystem;
 using sMPGWM.Scripts.AbilitySystem;
+using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.WorldSystem;
 
@@ -79,6 +80,8 @@ public sealed class ShipLocalAvoidanceTests
             world.ShipNeighbours.Rebuild(world);
             first.Agent!.Step(world, abilities, 1);
             second.Agent!.Step(world, abilities, 1);
+            first.Agent.Step(world, abilities, 1 + GameConfig.EnemyReactionTicks);
+            second.Agent.Step(world, abilities, 1 + GameConfig.EnemyReactionTicks);
             Assert.That(first.ShipInputState.Direction.Y, Is.LessThan(0));
             Assert.That(second.ShipInputState.Direction.Y, Is.GreaterThan(0));
             Assert.That(first.ShipInputState.Brake, Is.False);

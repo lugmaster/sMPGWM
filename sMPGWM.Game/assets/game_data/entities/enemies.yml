@@ -3,6 +3,8 @@ SchemaVersion: "5.0"
 Enemies:
 - Name: alien_fighter
   Tier: 1
+  engage_range: 700
+  retreat_range: 800
   Description: "An agile hostile fighter with a rapid-fire laser."
   PresentationId: alien_fighter
   Health: 75
@@ -36,6 +38,8 @@ Enemies:
     Quantity: 1
 - Name: alien_fighter_t2
   Tier: 2
+  engage_range: 700
+  retreat_range: 800
   Description: "A reinforced fighter with a higher-output laser."
   PresentationId: alien_fighter
   Health: 100
@@ -69,6 +73,8 @@ Enemies:
     Quantity: 2
 - Name: alien_fighter_t3
   Tier: 3
+  engage_range: 700
+  retreat_range: 800
   Description: "A veteran fighter with heavier shielding and a rapid-fire laser."
   PresentationId: alien_fighter
   Health: 130
@@ -102,6 +108,8 @@ Enemies:
     Quantity: 3
 - Name: alien_fighter_t4
   Tier: 4
+  engage_range: 700
+  retreat_range: 800
   Description: "An elite fighter with reinforced armor and a powerful laser."
   PresentationId: alien_fighter
   Health: 165
@@ -135,6 +143,8 @@ Enemies:
     Quantity: 4
 - Name: alien_fighter_t5
   Tier: 5
+  engage_range: 700
+  retreat_range: 800
   Description: "A command fighter with heavy shields and a high-energy laser."
   PresentationId: alien_fighter
   Health: 210
@@ -168,6 +178,8 @@ Enemies:
     Quantity: 5
 - Name: alien_frigate
   Tier: 1
+  engage_range: 700
+  retreat_range: 800
   Description: "A patrol frigate with a heavy cannon and an automatic plasma turret."
   PresentationId: alien_frigate
   TurretIds:
@@ -206,6 +218,8 @@ Enemies:
     Quantity: 3
 - Name: alien_frigate_t2
   Tier: 2
+  engage_range: 700
+  retreat_range: 800
   Description: "An armored frigate with a heavy cannon and an automatic plasma turret."
   PresentationId: alien_frigate
   TurretIds:
@@ -244,6 +258,8 @@ Enemies:
     Quantity: 4
 - Name: alien_frigate_t3
   Tier: 3
+  engage_range: 700
+  retreat_range: 800
   Description: "A veteran frigate with stronger shields and a heavier cannon round."
   PresentationId: alien_frigate
   TurretIds:
@@ -282,6 +298,8 @@ Enemies:
     Quantity: 5
 - Name: alien_frigate_t4
   Tier: 4
+  engage_range: 700
+  retreat_range: 800
   Description: "An elite frigate with reinforced armor and a plasma turret for close defense."
   PresentationId: alien_frigate
   TurretIds:
@@ -320,6 +338,8 @@ Enemies:
     Quantity: 6
 - Name: alien_frigate_t5
   Tier: 5
+  engage_range: 700
+  retreat_range: 800
   Description: "A command frigate with heavy shielding and a powerful main cannon."
   PresentationId: alien_frigate
   TurretIds:
@@ -358,6 +378,8 @@ Enemies:
     Quantity: 7
 - Name: alien_destroyer
   Tier: 1
+  engage_range: 700
+  retreat_range: 800
   Description: "A slow destroyer with guided rockets and twin automatic laser turrets."
   PresentationId: alien_destroyer
   TurretIds:
@@ -399,6 +421,8 @@ Enemies:
     Quantity: 4
 - Name: alien_destroyer_t2
   Tier: 2
+  engage_range: 700
+  retreat_range: 800
   Description: "An armored destroyer with upgraded rocket warheads and twin laser turrets."
   PresentationId: alien_destroyer
   TurretIds:
@@ -440,6 +464,8 @@ Enemies:
     Quantity: 5
 - Name: alien_destroyer_t3
   Tier: 3
+  engage_range: 700
+  retreat_range: 800
   Description: "A slow, heavily shielded destroyer with a guided rocket launcher and twin automatic laser turrets."
   PresentationId: alien_destroyer
   TurretIds:
@@ -481,6 +507,8 @@ Enemies:
     Quantity: 6
 - Name: alien_destroyer_t4
   Tier: 4
+  engage_range: 700
+  retreat_range: 800
   Description: "An elite destroyer with reinforced armor and high-yield guided rockets."
   PresentationId: alien_destroyer
   TurretIds:
@@ -522,6 +550,8 @@ Enemies:
     Quantity: 7
 - Name: alien_destroyer_t5
   Tier: 5
+  engage_range: 700
+  retreat_range: 800
   Description: "A command destroyer with thick armor, heavy shields and devastating guided rockets."
   PresentationId: alien_destroyer
   TurretIds:

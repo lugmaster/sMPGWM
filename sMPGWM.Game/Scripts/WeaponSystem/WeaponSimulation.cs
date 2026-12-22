@@ -72,7 +72,7 @@ public sealed class WeaponSimulation : IDisposable
             if (ship.ControllingPlayer is { } player && !ready(player.ControllingPeerId)) continue;
             if (ship.ControllingPlayer != null || _world.AuthoritativeItems && ship.Agent != null)
                 Fire(ship, tick, session);
-            if (_world.AuthoritativeItems && ship.ShipRuntime is { Turrets: { } turrets, WeaponsAvailable: true })
+            if (_world.AuthoritativeItems && ship.ShipRuntime is { Turrets: { } turrets, WeaponsAvailable: true, IsOnStandby: false })
                 FireTurrets(turrets, ship.GlobalTransform, ship.ShipRuntime.FactionId, ship, null);
         }
         if (_world.AuthoritativeItems)

@@ -178,6 +178,9 @@ public static class GameplayCatalogueLoader
         var stationPresentations = LoadStationPresentations(read, textureAvailable, explosions);
         var loadouts = LoadoutCatalogueLoader.LoadLoadouts(read);
         var inventories = LoadoutCatalogueLoader.LoadInventories(read);
+        var conditions = new DefinitionSet<ConditionDefinition>(CatalogueParser.Load(Conditions, read), Conditions.Source);
+        if (!conditions.TryGetById(ShipRuntime.EnemyStandby, out _))
+            throw new CatalogueLoadException(Conditions.Source, $"Enemy ships require the '{ShipRuntime.EnemyStandby}' condition.");
         var catalogues = new GameplayCatalogues(
             new AbilityDefinitions(CatalogueParser.Load(Abilities, read), Abilities.Source),
             new DefinitionSet<EffectDefinition>(CatalogueParser.Load(Effects, read), Effects.Source),
@@ -185,7 +188,7 @@ public static class GameplayCatalogueLoader
             new DefinitionSet<TargetingDefinition>(CatalogueParser.Load(Targeting, read), Targeting.Source),
             new DefinitionSet<BehaviourClassificationDefinition>(CatalogueParser.Load(Classifications, read), Classifications.Source),
             new DefinitionSet<StatDefinition>(CatalogueParser.Load(Stats, read), Stats.Source),
-            new DefinitionSet<ConditionDefinition>(CatalogueParser.Load(Conditions, read), Conditions.Source),
+            conditions,
             weapons.Projectiles, weapons.DamageSources, weapons.Presentations, categories, items, ships)
         {
             SoundEffects = sounds,

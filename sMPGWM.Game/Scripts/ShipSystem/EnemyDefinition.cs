@@ -7,6 +7,9 @@ namespace sMPGWM.Scripts.ShipSystem;
 public sealed record EnemyDefinition(int Tier, ResolvedShipStats Stats, IReadOnlyList<AbilitySourceEntry> Abilities,
     IReadOnlyList<EnemyDrop> Drops, EnemyWeaponDefinition Weapon)
 {
+    public required float EngagementRange { get; init; }
+    public required float RetreatRange { get; init; }
+
     internal bool TryGetAbility(string id, out AbilitySourceEntry ability)
     {
         for (var i = 0; i < Abilities.Count; i++)

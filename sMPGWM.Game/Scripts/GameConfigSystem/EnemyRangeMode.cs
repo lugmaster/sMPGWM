@@ -1,6 +1,6 @@
 namespace sMPGWM.Scripts.GameConfigSystem;
 
-internal enum EnemyWeaponRangeMode
+internal enum EnemyRangeMode
 {
     Off,
     SelectedOnly,

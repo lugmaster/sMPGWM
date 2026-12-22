@@ -1,5 +1,6 @@
 using sMPGWM.Scripts.AbilitySystem;
 using Godot;
+using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.EquipmentSystem;
@@ -1456,8 +1457,15 @@ public sealed class WeaponSimulationTests
         weapons.EntityIndex = id => id == enemy.EntityId ? 2 : 1;
 
         var agent = enemy.Agent!;
-        agent.Step(world, abilities, 0);
-        weapons.Step(0, _ => false);
+        var reaction = GameConfig.EnemyReactionTicks;
+        for (var tick = 0; tick < reaction; tick++)
+        {
+            agent.Step(world, abilities, tick);
+            weapons.Step(tick, _ => false);
+        }
+        Assert.That(shots, Is.Empty);
+        agent.Step(world, abilities, reaction);
+        weapons.Step(reaction, _ => false);
         Assert.That(world.Projectiles.Count, Is.Zero);
         Assert.That(shots, Has.Count.EqualTo(turretCount));
         var profile = GameplayDefinitions.Current.WeaponPresentations.GetById(turretProfile).Index;
@@ -1468,8 +1476,8 @@ public sealed class WeaponSimulationTests
             Assert.That(shots[i].Profile, Is.EqualTo(profile));
         }
 
-        var delay = SimulationTiming.MillisecondsToTicks(250);
-        for (var tick = 1; tick <= delay; tick++)
+        var delay = GameConfig.EnemyAimDelayTicks;
+        for (var tick = reaction + 1; tick <= delay; tick++)
         {
             agent.Step(world, abilities, tick);
             weapons.Step(tick, _ => false);

@@ -151,7 +151,9 @@ public partial class ScannerControl : Panel
             var runtime = target.ShipRuntime;
             _text.Clear();
             _text.Append(CultureInfo.InvariantCulture,
-                $"X {target.GlobalPosition.X:F2}  Y {target.GlobalPosition.Y:F2}\nHealth {runtime.Health.Current:F0}/{runtime.Health.Capacity:F0}  Shield {runtime.Shield.Current:F0}/{runtime.Shield.Capacity:F0}\n");
+                $"X {target.GlobalPosition.X:F2}  Y {target.GlobalPosition.Y:F2}\nHealth {runtime.Health.Current:F0}/{runtime.Health.Capacity:F0}  Shield {runtime.Shield.Current:F0}/{runtime.Shield.Capacity:F0}");
+            if (runtime.IsOnStandby) _text.Append(" (off)");
+            _text.Append('\n');
             if (!runtime.IsEnemy)
                 _text.Append(CultureInfo.InvariantCulture, $"Energy {runtime.Energy.Current:F0}/{runtime.Energy.Capacity:F0}  ");
             _text.Append(CultureInfo.InvariantCulture, $"Speed {target.Velocity.Length():F2}");

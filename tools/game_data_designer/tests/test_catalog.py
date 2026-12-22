@@ -485,6 +485,23 @@ class CatalogTests(unittest.TestCase):
         for field in ('FrameCount', 'Region'):
             self.assertTrue(any('heavy_canon_standard.Projectile' in error and field in error for error in errors), errors)
 
+    def test_enemy_ranges_are_positive_and_distinct_at_single_precision(self):
+        documents = copy.deepcopy(self.documents)
+        enemy = documents['enemies.yml']['Enemies'][0]
+        for engage, retreat, field in ((1e-50, 900, 'engage_range'), (700, 690, 'retreat_range'),
+                                       (700, 700, 'retreat_range'), (700, 700.000001, 'retreat_range')):
+            with self.subTest(engage=engage, retreat=retreat):
+                enemy.update(engage_range=engage, retreat_range=retreat)
+                errors = validate_documents(documents, self.schemas)
+                self.assertTrue(any(enemy['Name'] in error and field in error for error in errors), errors)
+
+    def test_enemy_standby_condition_is_required(self):
+        documents = copy.deepcopy(self.documents)
+        conditions = documents['conditions.yml']['Conditions']
+        conditions.remove(next(row for row in conditions if row['Id'] == 'enemyStandby'))
+        errors = validate_documents(documents, self.schemas)
+        self.assertTrue(any('conditions.yml' in error and 'enemyStandby' in error for error in errors), errors)
+
     def test_enemy_weapons_require_matching_projectile_sprites_and_blast_categories(self):
         documents = copy.deepcopy(self.documents)
         weapons = {row['Name']: row['Weapon'] for row in documents['enemies.yml']['Enemies']}

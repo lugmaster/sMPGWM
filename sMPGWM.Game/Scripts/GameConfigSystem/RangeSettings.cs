@@ -10,18 +10,22 @@ internal readonly record struct RangeSettings(bool ShowPlayerWeaponRange, bool S
     private const string PlayerKey = "player";
     internal static RangeSettings Defaults { get; private set; }
     internal static RangeSettings Current { get; private set; }
-    internal static EnemyWeaponRangeMode EnemyWeapons { get; private set; }
+    internal static EnemyRangeMode EnemyWeapons { get; private set; }
+    internal static EnemyRangeMode EnemyEngagement { get; private set; }
 
     internal static void Load(ConfigLoader config)
     {
         Defaults = ReadPlayer(config.GetDefaultValue(ConfigSection, PlayerKey));
         Current = ReadPlayer(config.GetValue(ConfigSection, PlayerKey));
-        EnemyWeapons = config.GetValue(ConfigSection, "enemy_weapons").AsString() switch
+        EnemyWeapons = ReadMode("enemy_weapons");
+        EnemyEngagement = ReadMode("enemy_engagement");
+
+        EnemyRangeMode ReadMode(string key) => config.GetValue(ConfigSection, key).AsString() switch
         {
-            "off" => EnemyWeaponRangeMode.Off,
-            "selected_only" => EnemyWeaponRangeMode.SelectedOnly,
-            "all" => EnemyWeaponRangeMode.All,
-            _ => throw new InvalidOperationException("[ranges] enemy_weapons must be off, selected_only or all.")
+            "off" => EnemyRangeMode.Off,
+            "selected_only" => EnemyRangeMode.SelectedOnly,
+            "all" => EnemyRangeMode.All,
+            _ => throw new InvalidOperationException($"[ranges] {key} must be off, selected_only or all.")
         };
     }
 

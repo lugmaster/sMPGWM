@@ -265,6 +265,10 @@ Set `Tier` to an integer from 1 to 5. Tier 1 has no icon. Tiers 2 through 4 show
 
 Set stats separately for each enemy. The `ShipId` picker in a spawning definition shows each enemy's `Tier` and `Name`. Selecting a different enemy also selects its stats, weapon and drops. The bundled fighters, frigates and destroyers each have five variants.
 
+Set `engage_range` and `retreat_range` in pixels on each enemy. A visible player entering the first distance attracts the ship. The ship keeps tracking that player until the distance exceeds the second. Use positive values with `retreat_range` greater than `engage_range`. The bundled values are 700 and 800. To let a ship pursue beyond firing range, raise `retreat_range` above `Weapon.Range`.
+
+The `enemyStandby` condition keeps shields lowered and automatic turrets idle on patrol and during the reaction delay. Configure the reaction and aiming delays for all enemy ships in the `[enemies]` section of `config.cfg`.
+
 Shield recharge and downtime use milliseconds. Set all three shield fields to zero for an unshielded ship. Set `Mechanical` on ships and enemies for mechanical-only abilities. An enemy starts with full `EnergyStorage`. Its passive energy change per second is `EnergyProduction` minus `EnergyConsumption`. Every admitted shot spends `Weapon.EnergyPerShot`.
 
 Each enemy has one inline `Weapon`. Choose its presentation, damage source and firing rate in shots per second. Set `Range` for the distance at which the agent may fire. For `Projectile` delivery, select a `ProjectileId` such as `heavy_canon_standard` on the frigate or `standard_rocket` on the destroyer. Add `AffectedTargets` only for projectiles with a blast radius. Set `SupplyMode` separately.

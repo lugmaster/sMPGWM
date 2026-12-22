@@ -52,3 +52,6 @@ Conditions:
 - Id: malfunctionImmune
   DisplayName: Malfunction Immune
   Description: "Energy Storage Malfunction cannot operate."
+- Id: enemyStandby
+  DisplayName: Standby
+  Description: "The enemy ship has its shields lowered and automatic turrets idle until it reacts to a target."

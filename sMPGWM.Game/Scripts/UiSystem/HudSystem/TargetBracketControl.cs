@@ -39,7 +39,7 @@ public partial class TargetBracketControl : Control
             DrawWeaponRanges(WeaponRange.Write(observer, _weaponRanges), worldToHud, viewport, SensorPalette.Range);
         if (RangeSettings.Current.ShowPlayerRadarRange && sensors.IsAvailable && sensors.Range > 0)
             DrawRange(observer.GlobalPosition, (float)sensors.Range, worldToHud, viewport, SensorPalette.RadarRange);
-        if (RangeSettings.EnemyWeapons == EnemyWeaponRangeMode.All)
+        if (RangeSettings.EnemyWeapons == EnemyRangeMode.All)
         {
             var stations = sensors.World.SpaceStations;
             for (var i = 0; i < stations.Count; i++)
@@ -63,7 +63,7 @@ public partial class TargetBracketControl : Control
         if (sensors.SelectedTarget?.Station is { } station && sensors.World.IsSelectableSpaceStation(station) &&
             sensors.World.StationAssets is { } stationAssets)
         {
-            if (RangeSettings.EnemyWeapons == EnemyWeaponRangeMode.SelectedOnly)
+            if (RangeSettings.EnemyWeapons == EnemyRangeMode.SelectedOnly)
                 DrawStationWeapons(observer, station, worldToHud, viewport);
             var stationSize = stationAssets.Get(station.DefinitionIndex).Texture.GetSize();
             var stationTransform = worldToHud * new Transform2D(0, station.Position);
@@ -121,6 +121,9 @@ public partial class TargetBracketControl : Control
         DrawWeaponRanges(WeaponRange.Write(station, _weaponRanges), worldToHud, viewport, SensorPalette.HostileRange);
     }
 
+    private static bool ShowRange(EnemyRangeMode mode, bool selected) =>
+        mode == EnemyRangeMode.All || selected && mode == EnemyRangeMode.SelectedOnly;
+
     private void DrawShipMarker(ShipController observer, ShipController ship, Rect2 viewport, Transform2D worldToHud, bool selected)
     {
         if (!IsInstanceValid(ship) || ship.IsQueuedForDeletion() || !ship.IsVisibleInTree() ||
@@ -130,9 +133,13 @@ public partial class TargetBracketControl : Control
         var transform = worldToHud * sprite.GlobalTransform;
         var rect = sprite.GetRect();
         var relation = observer.ShipRuntime.RelationTo(ship.ShipRuntime);
-        if (relation == ShipRelation.Hostile && (RangeSettings.EnemyWeapons == EnemyWeaponRangeMode.All ||
-            selected && RangeSettings.EnemyWeapons == EnemyWeaponRangeMode.SelectedOnly))
-            DrawWeaponRanges(WeaponRange.Write(ship, _weaponRanges), worldToHud, viewport, SensorPalette.HostileRange);
+        if (relation == ShipRelation.Hostile)
+        {
+            if (ShowRange(RangeSettings.EnemyEngagement, selected) && ship.Definition.Enemy is { } enemy)
+                DrawRange(ship.DisplayedPosition, enemy.EngagementRange, worldToHud, viewport, SensorPalette.HostileEngagementRange);
+            if (ShowRange(RangeSettings.EnemyWeapons, selected))
+                DrawWeaponRanges(WeaponRange.Write(ship, _weaponRanges), worldToHud, viewport, SensorPalette.HostileRange);
+        }
         var color = ShipRelationPalette.For(relation);
         if (!viewport.Intersects(transform * rect, true))
         {

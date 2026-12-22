@@ -27,6 +27,8 @@ public static class GameConfig
     public static float DefaultCameraZoom { get; private set; } = 1f;
     public static float MaxCameraZoom { get; private set; } = 1f;
     public static long CloakDamageGraceTicks { get; private set; } = SimulationTiming.MillisecondsToTicks(1500);
+    internal static int EnemyReactionTicks { get; private set; } = (int)SimulationTiming.MillisecondsToTicks(150);
+    internal static int EnemyAimDelayTicks { get; private set; } = (int)SimulationTiming.MillisecondsToTicks(250);
     public static int ShieldOutlinePadding { get; private set; } = 10;
     public static long WeaponIdleReloadDelayTicks { get; private set; } = 2 * SimulationTiming.StepsPerSecond;
     public static long WeaponReactivationCooldownTicks { get; private set; } = SimulationTiming.StepsPerSecond;
@@ -68,6 +70,8 @@ public static class GameConfig
                 throw new InvalidOperationException("respawn_interval must be greater than 0 and at most 86400000 milliseconds.");
             (MinCameraZoom, DefaultCameraZoom, MaxCameraZoom) = ReadCameraZoom();
             CloakDamageGraceTicks = ParseCloakDamageGrace(GetConfigValue("cloak", "damage_grace_ms").AsDouble());
+            EnemyReactionTicks = EnemyDelay("reaction_time_ms");
+            EnemyAimDelayTicks = EnemyDelay("aim_delay_ms");
             var padding = GetConfigValue("shield", "outline_padding_px");
             if (padding.VariantType != Variant.Type.Int || padding.AsInt64() is < 0 or > 32)
                 throw new InvalidOperationException("[shield] outline_padding_px must be an integer within 0..32.");
@@ -167,6 +171,15 @@ public static class GameConfig
         if (!float.IsFinite(zoom) || zoom <= 0)
             throw new InvalidOperationException($"[camera] {key} must be a positive finite number.");
         return zoom;
+    }
+
+    internal static int EnemyDelay(string key)
+    {
+        using var value = GetConfigValue("enemies", key);
+        var milliseconds = value.VariantType is Variant.Type.Float or Variant.Type.Int ? value.AsDouble() : double.NaN;
+        if (!double.IsFinite(milliseconds) || milliseconds is < 0 or > 60000)
+            throw new InvalidOperationException($"[enemies] {key} must be within 0..60000 milliseconds.");
+        return (int)SimulationTiming.MillisecondsToTicks(milliseconds);
     }
 
     private static long WeaponDelay(string key)
