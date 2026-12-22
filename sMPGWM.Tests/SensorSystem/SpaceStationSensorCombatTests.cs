@@ -41,6 +41,31 @@ public sealed class SpaceStationSensorCombatTests
         return station.Position + center / points.Length;
     }
 
+    private static void AddStationSurface(SpaceStationBody body, Rid shape)
+    {
+        // Scene shape changes settle on the next engine frame.
+        PhysicsServer2D.ShapeSetData(shape, 60f);
+        PhysicsServer2D.BodyAddShape(body.GetRid(), shape);
+        PhysicsServer2D.BodySetState(body.GetRid(), PhysicsServer2D.BodyState.Transform, body.GlobalTransform);
+    }
+
+    private static void AddShipSurface(ShipController target, Rid shape)
+    {
+        PhysicsServer2D.BodySetMode(target.GetRid(), PhysicsServer2D.BodyMode.Static);
+        PhysicsServer2D.BodyAddShape(target.GetRid(), shape);
+        PhysicsServer2D.BodySetState(target.GetRid(), PhysicsServer2D.BodyState.Transform, target.GlobalTransform);
+    }
+
+    private static void EquipProjectileWeapon(ShipController shooter, string weapon)
+    {
+        var equipment = shooter.EquipmentController;
+        var slot = equipment.FindSlot("weapon_2");
+        ItemFixture.MoveAway(equipment.ItemStore, equipment.ItemContainer, slot);
+        ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, slot, weapon);
+        equipment.ApplyWeaponGroupDefinition(["weapon_2"], []);
+        shooter.ShipRuntime.CommitConfiguration(0);
+    }
+
     [Test]
     public void RocketsCanTrackSelectableStationsInRangeAndHitMultiplePolygonsOnlyOnce()
     {
@@ -60,16 +85,17 @@ public sealed class SpaceStationSensorCombatTests
         var radius = world.StationAssets!.Get(station.DefinitionIndex).Radius;
         var damage = DamageRequest.Neutral(20);
         var shield = station.Runtime.Shield;
-        Assert.That(ProjectileBlast.Apply(world, position, radius, shooter.EntityId, 1,
-            TargetCategories.Enemy, TargetCategories.Enemy, null, 0, damage, 0, new ShipController[10], out _), Is.False);
-        Assert.That(ProjectileBlast.Apply(world, position, 0, shooter.EntityId, 1,
-            TargetCategories.Allied, TargetCategories.None, null, station.Id, damage, 0, new ShipController[10], out _), Is.False);
+        var recipients = new ShipController[10];
+        bool Blast(float range, TargetCategories direct, TargetCategories area, long hit) =>
+            ProjectileBlast.Apply(world, position, range, shooter.EntityId, 1, direct, area, null, hit, damage, 0,
+                recipients, out _);
+
+        Assert.That(Blast(radius, TargetCategories.Enemy, TargetCategories.Enemy, 0), Is.False);
+        Assert.That(Blast(0, TargetCategories.Allied, TargetCategories.None, station.Id), Is.False);
         Assert.That(station.Runtime.Shield, Is.EqualTo(shield));
-        Assert.That(ProjectileBlast.Apply(world, position, radius, shooter.EntityId, 1,
-            TargetCategories.Enemy, TargetCategories.Neutral, null, 0, damage, 0, new ShipController[10], out _), Is.False);
+        Assert.That(Blast(radius, TargetCategories.Enemy, TargetCategories.Neutral, 0), Is.False);
         Assert.That(station.Runtime.Shield, Is.EqualTo(shield - 20));
-        Assert.That(ProjectileBlast.Apply(world, PickPoint(world, station), 1, shooter.EntityId, 1,
-            TargetCategories.Neutral, TargetCategories.Enemy, null, station.Id, damage, 0, new ShipController[10], out _), Is.True);
+        Assert.That(Blast(radius, TargetCategories.Neutral, TargetCategories.Neutral, station.Id), Is.True);
         Assert.That(station.Runtime.Shield, Is.EqualTo(shield - 40));
         world.DamageSpaceStation(station.Id, 100000, 0);
         Assert.That(target.TryGetPosition(world, shooter.EntityId, 1, TargetCategories.Neutral, out _), Is.False);
@@ -158,8 +184,135 @@ public sealed class SpaceStationSensorCombatTests
         finally { scanner.Free(); }
     }
 
+    [TestCase(0)]
+    [TestCase(2)]
+    public void FiringFromInsideAnUnselectedStationHitsTheShipBeyondIt(int selection)
+    {
+        using var context = new TestWorldContext(new DevelopmentLoadout());
+        var world = context.GameWorld;
+        world.ApproveSpawn(1, PlayerStartupData.Create());
+        world.ApproveSpawn(2, PlayerStartupData.Create());
+        var shooter = world.Players[1].ControlledShip!;
+        var target = world.Players[2].ControlledShip!;
+        var station = InstallStation(world);
+        shooter.Teleport(station.Position - shooter.ShipRuntime.WeaponFixturePoints[0], 0, Vector2.Zero);
+        shooter.ShipRuntime.SetAttackPermissions(TargetCategories.Neutral);
+        target.Teleport(station.Position + Vector2.Right * 300, 0, Vector2.Zero);
+        target.ShipRuntime.SetFaction(2);
+        target.ShipRuntime.SetShieldCurrent(100);
+        using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, abilities)
+        {
+            Session = Guid.NewGuid,
+            EntityIndex = id => id == shooter.EntityId ? 1 : 2,
+            ResolveEntity = index => index == 2 ? target.EntityId : null
+        };
+        var shape = PhysicsServer2D.CircleShapeCreate();
+        try
+        {
+            AddStationSurface(world.StationPool!.ActiveBody(0), shape);
+            AddShipSurface(target, shape);
+            shooter.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, shooter.EquipmentController.Revision)
+                { WeaponTarget = selection });
+            weapons.Step(0, _ => true);
+            Assert.That(target.ShipRuntime.Shield.Current, Is.LessThan(100));
+            Assert.That(station.Runtime.Shield, Is.EqualTo(station.Definition.ShieldCapacity));
+        }
+        finally { PhysicsServer2D.FreeRid(shape); }
+    }
+
+    [TestCase(true, TargetCategories.None, true)]
+    [TestCase(false, TargetCategories.None, false)]
+    [TestCase(false, TargetCategories.Neutral, true)]
+    public void RocketHitsShipThroughUnselectedStationAndAppliesSplashPermissions(
+        bool hostileStation, TargetCategories permissions, bool expectStationDamage)
+    {
+        using var context = new TestWorldContext(new DevelopmentLoadout());
+        var world = context.GameWorld;
+        if (hostileStation) TestWorldContext.InstallPirateStations(world, 1);
+        else InstallStation(world);
+        var station = world.SpaceStations[0];
+        world.ApproveSpawn(1, PlayerStartupData.Create());
+        world.ApproveSpawn(2, PlayerStartupData.Create());
+        var shooter = world.Players[1].ControlledShip!;
+        var target = world.Players[2].ControlledShip!;
+        EquipProjectileWeapon(shooter, "rocket_launcher_mk1");
+        shooter.ShipRuntime.SetAttackPermissions(permissions);
+        shooter.Teleport(station.Position - Vector2.Right * 200 - shooter.ShipRuntime.WeaponFixturePoints[0], 0, Vector2.Zero);
+        target.Teleport(station.Position + Vector2.Right * 120, 0, Vector2.Zero);
+        target.ShipRuntime.SetFaction(2);
+        target.ShipRuntime.SetShieldCurrent(100);
+        var session = Guid.NewGuid();
+        var impact = default(ProjectileEvent);
+        using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, abilities)
+        {
+            Session = () => session,
+            EntityIndex = id => id == shooter.EntityId ? 1 : 2,
+            ResolveEntity = index => index == 2 ? target.EntityId : null,
+            ProjectileChanged = shot => impact = shot
+        };
+        var shape = PhysicsServer2D.CircleShapeCreate();
+        try
+        {
+            AddStationSurface(world.StationPool!.ActiveBody(0), shape);
+            AddShipSurface(target, shape);
+            shooter.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, shooter.EquipmentController.Revision)
+                { WeaponTarget = 2 });
+            weapons.Step(0, _ => true);
+            shooter.ClearInput();
+            Assert.That(world.Projectiles.Count, Is.EqualTo(1));
+            Assert.That(world.Projectiles.Active[0].Target.ShipId, Is.EqualTo(target.EntityId));
+            Assert.That(world.Projectiles.Active[0].SelectedStationId, Is.Zero);
+            weapons.Step(30, _ => true);
+            Assert.That(impact.Kind, Is.EqualTo(ProjectileEventKind.Impact));
+            Assert.That(impact.ShieldImpact.Entity, Is.EqualTo(2));
+            Assert.That(target.ShipRuntime.Shield.Current, Is.LessThan(100));
+            Assert.That(station.Runtime.Shield < station.Definition.ShieldCapacity, Is.EqualTo(expectStationDamage));
+        }
+        finally { PhysicsServer2D.FreeRid(shape); }
+    }
+
+    [TestCase("hercules_mk1")]
+    [TestCase("rocket_launcher_mk1")]
+    public void FlightsFromTheSameShooterKeepTheirOwnStationSelectionAfterTriggerRelease(string weapon)
+    {
+        using var context = new TestWorldContext(new DevelopmentLoadout());
+        var world = context.GameWorld;
+        world.ApproveSpawn(1, PlayerStartupData.Create());
+        var shooter = world.Players[1].ControlledShip!;
+        var station = InstallStation(world);
+        shooter.Teleport(-shooter.ShipRuntime.WeaponFixturePoints[0], 0, Vector2.Zero);
+        EquipProjectileWeapon(shooter, weapon);
+        shooter.ShipRuntime.SetAttackPermissions(TargetCategories.Neutral);
+        var session = Guid.NewGuid();
+        using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, abilities) { Session = () => session, EntityIndex = _ => 1 };
+        var shape = PhysicsServer2D.CircleShapeCreate();
+        try
+        {
+            AddStationSurface(world.StationPool!.ActiveBody(0), shape);
+            shooter.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, shooter.EquipmentController.Revision)
+                { WeaponTarget = -station.Id });
+            weapons.Step(0, _ => true);
+            shooter.ClearInput();
+            Assert.That(world.Projectiles.Count, Is.EqualTo(1));
+            var aimed = world.Projectiles.Active[0];
+            Assert.That(aimed.SelectedStationId, Is.EqualTo(station.Id));
+            var stray = aimed with { Sequence = 2, Target = default, SelectedStationId = 0 };
+            var state = new RestoredWorldState(0, 0, 0, [], [], projectiles: [stray, aimed, stray with { Sequence = 3 }]);
+            world.Projectiles.Restore(state.Projectiles, 0);
+            weapons.Step(50, _ => true);
+            Assert.That(station.Runtime.Shield, Is.LessThan(station.Definition.ShieldCapacity));
+            Assert.That(world.Projectiles.Count, Is.EqualTo(2));
+            Assert.That(world.Projectiles.Active[0].Sequence, Is.EqualTo(2));
+            Assert.That(world.Projectiles.Active[1].Sequence, Is.EqualTo(3));
+        }
+        finally { PhysicsServer2D.FreeRid(shape); }
+    }
+
     [Test]
-    public void HitscanRecognizesStructureAndWeaponDamageUsesStationShield()
+    public void HitscanRequiresTheSelectedStationAndAttackPermission()
     {
         using var context = new TestWorldContext(new DevelopmentLoadout());
         var world = context.GameWorld;
@@ -168,23 +321,22 @@ public sealed class SpaceStationSensorCombatTests
         var shooter = world.Players[1].ControlledShip!;
         shooter.GlobalPosition = Vector2.Zero;
         var station = InstallStation(world);
-        SpaceStationBody? body = null;
-        foreach (var child in world.GetNode("SpaceStationPool").GetChildren())
-            if (child is SpaceStationBody candidate && candidate.StationInstanceId == station.Id) body = candidate;
-        Assert.That(body, Is.Not.Null);
+        var body = world.StationPool!.ActiveBody(0);
+        Assert.That(body.StationInstanceId, Is.EqualTo(station.Id));
         var shape = PhysicsServer2D.CircleShapeCreate();
         using var query = new HitscanQuery();
         using var weaponsAbilities = new AbilityRuntime(GameplayDefinitions.Current);
         using var weapons = new WeaponSimulation(world, weaponsAbilities);
         try
         {
-            // Install a synchronous surface; scene shape changes settle on the next engine frame.
-            PhysicsServer2D.ShapeSetData(shape, 60f);
-            PhysicsServer2D.BodyAddShape(body!.GetRid(), shape);
-            PhysicsServer2D.BodySetState(body.GetRid(), PhysicsServer2D.BodyState.Transform, new Transform2D(0, station.Position));
-            query.Prepare(world, shooter, TargetCategories.Enemy);
+            AddStationSurface(body, shape);
+            query.Prepare(world, shooter, TargetCategories.Enemy, selectedStationId: station.Id);
             Assert.That(query.Cast(Vector2.Zero, new Vector2(1000, 0)).Hit, Is.False);
             query.Prepare(world, shooter, TargetCategories.Neutral);
+            Assert.That(query.Cast(Vector2.Zero, new Vector2(1000, 0)).Hit, Is.False);
+            query.Prepare(world, shooter, TargetCategories.Neutral, selectedStationId: station.Id + 1);
+            Assert.That(query.Cast(Vector2.Zero, new Vector2(1000, 0)).Hit, Is.False);
+            query.Prepare(world, shooter, TargetCategories.Neutral, selectedStationId: station.Id);
             var hit = query.Cast(Vector2.Zero, new Vector2(1000, 0));
             Assert.That(hit.StationInstanceId, Is.EqualTo(station.Id));
             Assert.That(hit.Target, Is.Null);
@@ -207,6 +359,8 @@ public sealed class SpaceStationSensorCombatTests
             using var sensors = new ShipSensorController(world);
             sensors.Bind(shooter);
             var point = PickPoint(world, station);
+            Assert.That(sensors.IsProtectedAt(point), Is.False);
+            sensors.SelectAt(point);
             Assert.That(sensors.IsProtectedAt(point), Is.True);
             shooter.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, shooter.EquipmentController.Revision)
                 { WeaponTarget = -station.Id });

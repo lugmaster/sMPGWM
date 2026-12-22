@@ -81,6 +81,7 @@ public class CompatibilityTests
     {
         var loader = ConfigLoader.Instance;
         using var minZoom = loader.GetValue("camera", "min_zoom");
+        using var defaultZoom = loader.GetValue("camera", "default_zoom");
         using var maxZoom = loader.GetValue("camera", "max_zoom");
         using var padding = loader.GetValue("shield", "outline_padding_px");
         using var delay = loader.GetValue("weapons", "idle_reload_delay_ms");
@@ -88,6 +89,7 @@ public class CompatibilityTests
         try
         {
             loader.SetValue("camera", "min_zoom", minZoom.AsSingle() * .5f);
+            loader.SetValue("camera", "default_zoom", defaultZoom.AsSingle() * .75f);
             loader.SetValue("camera", "max_zoom", maxZoom.AsSingle() * 2);
             loader.SetValue("shield", "outline_padding_px", padding.AsInt32() == 0 ? 1 : 0);
             Assert.That(ChecksumGenerator.Compute(loader.CaptureValues()), Is.EqualTo(before));
@@ -97,6 +99,7 @@ public class CompatibilityTests
         finally
         {
             loader.SetValue("camera", "min_zoom", minZoom);
+            loader.SetValue("camera", "default_zoom", defaultZoom);
             loader.SetValue("camera", "max_zoom", maxZoom);
             loader.SetValue("shield", "outline_padding_px", padding);
             loader.SetValue("weapons", "idle_reload_delay_ms", delay);

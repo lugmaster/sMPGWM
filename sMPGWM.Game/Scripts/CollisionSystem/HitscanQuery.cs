@@ -14,6 +14,7 @@ public sealed class HitscanQuery : IDisposable
         CollideWithBodies = true, CollideWithAreas = false, HitFromInside = true
     };
     private readonly Godot.Collections.Array<Rid> _excluded = new();
+    private bool _includeStations = true;
     private readonly RayCast2D _ray = new()
     {
         Enabled = false, Visible = false, TopLevel = true, ExcludeParent = false,
@@ -21,35 +22,42 @@ public sealed class HitscanQuery : IDisposable
         CollideWithBodies = true, CollideWithAreas = false, HitFromInside = true
     };
 
-    public void Prepare(GameWorld world, ShipController shooter, TargetCategories targets) =>
-        Prepare(world, shooter.EntityId, shooter.ShipRuntime.FactionId, targets);
+    public void Prepare(GameWorld world, ShipController shooter, TargetCategories targets, long selectedStationId = 0) =>
+        Prepare(world, shooter.EntityId, shooter.ShipRuntime.FactionId, targets, selectedStationId);
 
-    internal void Prepare(GameWorld world, string shooterId, int factionId, TargetCategories targets)
+    internal void Prepare(GameWorld world, string shooterId, int factionId, TargetCategories targets, long selectedStationId = 0)
     {
-        Reset(world);
+        Reset(world, selectedStationId > 0);
         foreach (var other in world.Ships)
         {
             var self = other.EntityId == shooterId;
             if ((self || other.ShipRuntime.IsAlive) && !targets.Allows(factionId, other.ShipRuntime.FactionId, self))
                 Exclude(other.GetRid());
         }
-        if (world.StationPool is not { } pool) return;
+        if (selectedStationId <= 0 || world.StationPool is not { } pool) return;
         for (var i = 0; i < pool.ActiveCount; i++)
         {
             var body = pool.ActiveBody(i);
-            if (!targets.Allows(factionId, body.FactionId, false)) Exclude(body.GetRid());
+            if (body.StationInstanceId != selectedStationId || !targets.Allows(factionId, body.FactionId, false))
+                Exclude(body.GetRid());
         }
     }
 
     public void PrepareTool(GameWorld world, ShipController shooter)
     {
-        Reset(world);
+        Reset(world, true);
         Exclude(shooter.GetRid());
     }
 
-    private void Reset(GameWorld world)
+    private void Reset(GameWorld world, bool includeStations)
     {
         if (_ray.GetParent() == null) world.AddChild(_ray);
+        if (_includeStations != includeStations)
+        {
+            _includeStations = includeStations;
+            _query.CollisionMask = _ray.CollisionMask = includeStations
+                ? CollisionLayers.Hitscan : CollisionLayers.Hitscan & ~CollisionLayers.Structure;
+        }
         _ray.ClearExceptions();
         _excluded.Clear();
     }

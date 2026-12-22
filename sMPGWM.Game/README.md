@@ -403,7 +403,7 @@ The host validates transfers, equipped consumable types and beam toggles. Each p
 
 ### MovementSystem
 
-Use the mouse wheel during flight to zoom in or out. The `[camera]` section of [config.cfg](config/config.cfg) sets the local limits. Lower `min_zoom` (default `0.7`) for a wider view or raise `max_zoom` (default `1.0`) for a closer view. The camera starts at `1.0` or the nearest allowed zoom. These settings leave the star map unchanged.
+Use the mouse wheel during flight to zoom in or out. The `[camera]` section of [config.cfg](config/config.cfg) sets the local flight camera's starting zoom and limits. Lower `min_zoom` (default `0.5`) for a wider view or raise `max_zoom` (default `1.0`) for a closer view. Set `default_zoom` (default `1.0`) within those limits, including either endpoint. All three values must be positive and finite. These settings leave the star map unchanged.
 
 **Ownership:** Each ship owns its position, rotation, velocity, and movement configuration. Its controlling player supplies movement input. The host determines authoritative movement; clients predict their own ship's movement and display synchronized movement for other players. The local player owns their camera and input settings.
 
@@ -525,7 +525,9 @@ By default, **Tab** cycles enemy targets and **Shift+Tab** selects the nearest e
 
 Player ships have two permanent mounts. The first accepts light or medium weapons. The second accepts light weapons, and installing the Heavy Weapon Upgrade enables medium and heavy weapons there too. Removing the upgrade returns an incompatible weapon to cargo as part of the same transaction. The host rejects a change that would lose equipment.
 
-Use the Weapons tab to assign each weapon to primary fire, secondary fire or both. **Attack neutral** and **Attack allied** start unchecked. A protected ship or station under the cursor blocks firing. Shots aimed past it pass through, and blasts leave it unharmed. Changing a checkbox also updates protection against projectiles already in flight. The weapon's own `Targets` and `AffectedTargets` still limit direct and area damage.
+Use the Weapons tab to assign each weapon to primary fire, secondary fire or both. **Attack neutral** and **Attack allied** start unchecked. A protected ship or a selected, protected station under the cursor blocks firing. Changing a checkbox also updates protection against projectiles already in flight. The weapon's own `Targets` and `AffectedTargets` still limit direct and area damage.
+
+Shots pass through unselected stations, even when fired from inside their outlines. Rockets can only lock onto a station you explicitly select. Shells and rockets remember the station selected at launch, even if you switch targets or release the trigger. Explosions can damage nearby stations regardless of selection. By default, only hostile stations take splash damage. Automatic turrets target ships.
 
 Weapons reload when empty or after the trigger has been idle for `idle_reload_delay_ms` in the `[weapons]` section of [config.cfg](config/config.cfg). Turning weapons off stops their passive energy draw and leaves launched projectiles, abilities, consumables and tools alone. Press **X** again after the cooldown to restart with full magazines. The host waits for the longest equipped reload, any remaining firing cooldown and the configured minimum `reactivation_cooldown_ms`.
 

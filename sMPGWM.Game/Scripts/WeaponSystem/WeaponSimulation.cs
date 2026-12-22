@@ -5,6 +5,7 @@ using sMPGWM.Scripts.CollisionSystem;
 using sMPGWM.Scripts.CombatSystem;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.ProjectileSystem;
+using sMPGWM.Scripts.SensorSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.SpaceStationSystem;
 using sMPGWM.Scripts.WorldSystem;
@@ -184,14 +185,15 @@ public sealed class WeaponSimulation : IDisposable
             flight.SourceId);
     }
 
-    private bool ProtectedSelection(ShipController shooter, long selection, TargetCategories allowed)
+    private bool ProtectedSelection(ShipController shooter, long selection, TargetCategories allowed, out long selectedStationId)
     {
-        var faction = shooter.ShipRuntime.FactionId;
+        selectedStationId = 0;
         if (selection is > 0 and <= int.MaxValue && ResolveEntity?.Invoke((int)selection) is { } id &&
             _world.Entities.TryGetValue(id, out var target) && target.ShipRuntime.IsAlive)
             return !allowed.Allows(shooter.ShipRuntime, target.ShipRuntime);
-        return selection is < 0 and > -long.MaxValue && _world.TryGetSpaceStation(-selection, out var station) &&
-            _world.IsSelectableSpaceStation(station) && !allowed.Allows(faction, station.Definition.FactionId, false);
+        if (ShipSensorController.ResolveStationSelection(_world, shooter, selection) is not { } station) return false;
+        selectedStationId = station.Id;
+        return !allowed.Allows(shooter.ShipRuntime.FactionId, station.Definition.FactionId, false);
     }
 
     private void Fire(ShipController ship, long tick, Guid session)
@@ -200,8 +202,9 @@ public sealed class WeaponSimulation : IDisposable
         weapons.Refresh();
         var input = ship.ShipInputState;
         var allowed = ship.ShipRuntime.AllowedWeaponTargets();
+        var selectedStationId = 0L;
         var enabled = ship.ShipRuntime.IsEnemy || input.WeaponRevision == ship.EquipmentController.Revision &&
-            (input.WeaponTarget == 0 || !ProtectedSelection(ship, input.WeaponTarget, allowed));
+            (input.WeaponTarget == 0 || !ProtectedSelection(ship, input.WeaponTarget, allowed, out selectedStationId));
         var attackerAccountId = ship.ControllingPlayer?.Account?.RuntimeId ?? 0;
         TargetCategories? preparedTargets = null;
         var fixtures = ship.ShipRuntime.WeaponFixturePoints;
@@ -229,6 +232,7 @@ public sealed class WeaponSimulation : IDisposable
                     ShooterInstanceId = ship.ShipInstanceId,
                     AttackerAccountId = attackerAccountId,
                     AllowedTargets = allowed,
+                    SelectedStationId = selectedStationId,
                     IgnoreShooterUntilClear = !selfOnly && (binding.Targets & TargetCategories.Self) != 0,
                     Target = binding.Projectile?.Flight.Guidance == null ? default :
                         ProjectileTarget.Select(_world, ship, input.WeaponTarget, ResolveEntity, targets)
@@ -239,7 +243,7 @@ public sealed class WeaponSimulation : IDisposable
             if (!selfOnly) targets &= ~TargetCategories.Self;
             if (preparedTargets != targets)
             {
-                _query.Prepare(_world, ship, targets);
+                _query.Prepare(_world, ship, targets, selectedStationId);
                 preparedTargets = targets;
             }
             var contact = _query.Cast(origin, origin + direction * (float)binding.Range);

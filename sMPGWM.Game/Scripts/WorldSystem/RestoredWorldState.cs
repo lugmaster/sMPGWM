@@ -88,6 +88,9 @@ public sealed class RestoredWorldState
                     completedTick - flight.LaunchTick >= flight.DurationTicks ||
                     !flight.Origin.IsFinite() || !flight.Velocity.IsFinite() || flight.Velocity == Godot.Vector2.Zero ||
                     !Godot.Mathf.IsEqualApprox(flight.Velocity.Length(), (float)definition.Flight.Speed) ||
+                    flight.SelectedStationId is < 0 or long.MaxValue ||
+                    flight.SelectedStationId != 0 && ((flight.Item & ProjectileEvent.AbilityFlag) != 0 || flight.Target.ShipId != null) ||
+                    flight.Target.StationId != 0 && flight.Target.StationId != flight.SelectedStationId ||
                     !flight.Target.IsValid || definition.Flight.Guidance == null && flight.Target != default ||
                     !flight.PositionAt(completedTick).IsFinite() || !flight.Damage.IsValid)
                     throw new ArgumentException("Invalid restored projectile identity, timing or damage.");

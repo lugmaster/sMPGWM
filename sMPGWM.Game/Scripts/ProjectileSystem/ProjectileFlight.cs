@@ -17,6 +17,8 @@ public readonly record struct ProjectileFlight(string ShooterId, int FactionId, 
     internal Guid ShooterInstanceId { get; init; }
     internal long AttackerAccountId { get; init; }
     internal TargetCategories AllowedTargets { get; init; } = TargetCategories.All;
+    // Launch selection survives trigger release, target changes and broken guidance.
+    internal long SelectedStationId { get; init; }
     internal ProjectileTarget Target { get; init; }
     internal ProjectileDefinition? Definition { get; init; }
     internal EffectSource SourceId { get; init; } = EffectSource.Weapon;

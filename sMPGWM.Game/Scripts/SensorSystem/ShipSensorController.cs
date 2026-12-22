@@ -4,6 +4,7 @@ using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.SpaceStationSystem;
 using sMPGWM.Scripts.WorldSystem;
 
 namespace sMPGWM.Scripts.SensorSystem;
@@ -93,6 +94,10 @@ public sealed class ShipSensorController : IDisposable
     internal static bool CanScan(ShipController observer, Vector2 position) =>
         observer.ShipRuntime.PoweredSystemsAvailable &&
         observer.SensorCapabilities.InRange(DistanceSquared(observer.GlobalPosition, position));
+
+    internal static SpaceStationInstance? ResolveStationSelection(GameWorld world, ShipController observer, long selection) =>
+        selection is < 0 and > -long.MaxValue && world.TryGetSpaceStation(-selection, out var station) &&
+        world.IsSelectableSpaceStation(station) && CanScan(observer, station.Position) ? station : null;
 
     public void Refresh()
     {
@@ -201,8 +206,9 @@ public sealed class ShipSensorController : IDisposable
         var ship = ShipTargetPicker.Pick(_world, position);
         if (ship != null && ship.ShipRuntime.IsAlive)
             return !allowed.Allows(runtime, ship.ShipRuntime);
-        return _world.PickSpaceStation(position) is { } station &&
-            !allowed.Allows(runtime.FactionId, station.Definition.FactionId, false);
+        return SelectedTarget?.Station is { } station &&
+            !allowed.Allows(runtime.FactionId, station.Definition.FactionId, false) &&
+            ReferenceEquals(_world.PickSpaceStation(position), station);
     }
 
     public void SelectAt(Vector2 position)

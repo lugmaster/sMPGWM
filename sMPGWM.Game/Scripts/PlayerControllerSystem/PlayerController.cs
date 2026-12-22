@@ -75,7 +75,7 @@ public partial class PlayerController : Node
         canvas.InventoryPreparationChanged += PlayerInputPolicy.SetPresentationPreparing;
         PlayerInputPolicy.CanControlPlayerChanged += ApplyAvailability;
         _camera = new Camera2D { Name = "LocalCamera", PositionSmoothingEnabled = true,
-            PositionSmoothingSpeed = 5f, Zoom = ClampedZoom(1) };
+            PositionSmoothingSpeed = 5f, Zoom = Vector2.One * GameConfig.DefaultCameraZoom };
         world.AddChild(_camera);
         PlayerInputPolicy.SetHasBlockingWindow(canvas.HasBlockingWindow);
         ApplyAvailability(false);

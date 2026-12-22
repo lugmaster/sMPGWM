@@ -64,6 +64,7 @@ public sealed class ProjectilePool
         string? shooter = null;
         var faction = 0;
         var preparedTargets = TargetCategories.None;
+        var selectedStationId = 0L;
         for (var i = 0; i < Count; i++)
         {
             ref var flight = ref _flights[i];
@@ -90,12 +91,14 @@ public sealed class ProjectilePool
                     targets &= ~TargetCategories.Self;
                 else flight = flight with { IgnoreShooterUntilClear = false };
             }
-            if (shooter != flight.ShooterId || faction != flight.FactionId || preparedTargets != targets)
+            if (shooter != flight.ShooterId || faction != flight.FactionId || preparedTargets != targets ||
+                selectedStationId != flight.SelectedStationId)
             {
                 shooter = flight.ShooterId;
                 faction = flight.FactionId;
                 preparedTargets = targets;
-                query.Prepare(world, shooter, faction, targets);
+                selectedStationId = flight.SelectedStationId;
+                query.Prepare(world, shooter, faction, targets, selectedStationId);
             }
             if (flight.Target != default) flight = flight.Steer(world, origin, previous, tick);
             var contact = query.Cast(origin, flight.PositionAt(tick));

@@ -22,18 +22,21 @@ namespace sMPGWM.Tests.GamePlaySystem;
 public class LocalCameraTests
 {
     [TestCase(.7f, 1f, 1f)]
-    [TestCase(.5f, 1.5f, 1f)]
+    [TestCase(.5f, 1.5f, .85f)]
     [TestCase(.6f, .9f, .9f)]
+    [TestCase(.5f, 1f, .5f)]
     public void MouseWheelRespectsConfiguredZoomLimitsOnlyDuringFlight(float minimum, float maximum, float initial)
     {
         var focused = InputController.IsWindowFocused;
         var focus = typeof(InputController).GetProperty(nameof(InputController.IsWindowFocused))!;
         var loader = ConfigLoader.Instance;
         using var previousMin = loader.GetValue("camera", "min_zoom");
+        using var previousDefault = loader.GetValue("camera", "default_zoom");
         using var previousMax = loader.GetValue("camera", "max_zoom");
         try
         {
             loader.SetValue("camera", "min_zoom", minimum);
+            loader.SetValue("camera", "default_zoom", initial);
             loader.SetValue("camera", "max_zoom", maximum);
             GameConfig.Load();
             using var context = new TestSessionContext();
@@ -63,7 +66,7 @@ public class LocalCameraTests
             player.SetSessionActive(true);
             Assert.That(camera.Zoom, Is.EqualTo(Vector2.One * initial));
             Scroll(MouseButton.WheelDown);
-            Assert.That(camera.Zoom, Is.EqualTo(Vector2.One * (initial - .05f)));
+            Assert.That(camera.Zoom, Is.EqualTo(Vector2.One * Math.Max(minimum, initial - .05f)));
             Scroll(MouseButton.WheelDown, 30);
             Assert.That(camera.Zoom, Is.EqualTo(Vector2.One * minimum));
             player.PlayerInputPolicy.SetAbilityTargeting(true, false);
@@ -82,9 +85,26 @@ public class LocalCameraTests
         {
             focus.SetValue(null, focused);
             loader.SetValue("camera", "min_zoom", previousMin);
+            loader.SetValue("camera", "default_zoom", previousDefault);
             loader.SetValue("camera", "max_zoom", previousMax);
             GameConfig.Load();
         }
+    }
+
+    [Test]
+    public void DefaultZoomMustBeFiniteAndWithinCameraLimits()
+    {
+        var loader = ConfigLoader.Instance;
+        using var previous = loader.GetValue("camera", "default_zoom");
+        try
+        {
+            foreach (var invalid in new[] { GameConfig.MinCameraZoom * .5f, GameConfig.MaxCameraZoom * 2, float.NaN })
+            {
+                loader.SetValue("camera", "default_zoom", invalid);
+                Assert.That(() => GameConfig.ReadCameraZoom(), Throws.InvalidOperationException.With.Message.Contains("default_zoom"));
+            }
+        }
+        finally { loader.SetValue("camera", "default_zoom", previous); }
     }
 
     [Test]
