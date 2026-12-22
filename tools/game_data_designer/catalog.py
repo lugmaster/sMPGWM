@@ -25,6 +25,7 @@ _ROOT_CATALOGUES = (
     ('damage_sources', 'damage_source_schema', 'DamageSources', 'damage', 'Id'),
     ('effect_definitions', 'effect_definition_schema', 'EffectDefinitions', 'effects', 'Id'),
     ('projectile_definitions', 'projectile_schema', 'ProjectileDefinitions', 'projectiles', 'Id'),
+    ('weapon_archetypes', 'weapon_archetypes.schema', 'WeaponArchetypes', 'weapon_archetypes', 'Id'),
     ('sound_effects', 'sound_effects.schema', 'SoundEffects', 'sound_effects', 'Id'),
     ('explosion_definitions', 'explosion_definitions.schema', 'ExplosionDefinitions', 'explosions', 'Id'),
     ('ship_presentations', 'ship_presentations.schema', 'ShipPresentations', 'ship_presentations', 'Id'),
@@ -93,6 +94,8 @@ _TOOL_SCALARS = {**_GAMEPLAY_SCALARS, 'PresentationId': 'tool_presentations'}
 
 # The same field name can refer to different catalogues within a single row.
 ROW_REFERENCES = {
+    'items/light_weapon.yml': {('Items', 'Archetype'): 'weapon_archetypes'},
+    'items/medium_weapon.yml': {('Items', 'Archetype'): 'weapon_archetypes'},
     'items/turrets.yml': {('Items', 'TurretPresentationId'): 'turret_presentations'},
     'explosion_definitions.yml': {('ExplosionDefinitions', 'SoundId'): 'sound_effects'},
     'weapon_presentations.yml': {

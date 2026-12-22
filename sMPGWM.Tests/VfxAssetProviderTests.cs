@@ -118,6 +118,18 @@ public sealed class VfxAssetProviderTests
     }
 
     [Test]
+    public void StandardLaserTipStaysAlignedWithTheShotPosition()
+    {
+        var laser = GameplayDefinitions.Current.WeaponPresentations.GetById("laser_standard");
+        var tracer = VfxAssetProvider.Current.GetWeaponProfile(laser.Index).Tracer!;
+        using var image = tracer.Texture.GetImage();
+        using var frame = image.GetRegion(tracer.GetFrameRegion(0));
+        var bounds = frame.GetUsedRect();
+        var tip = new Vector2(bounds.End.X, bounds.Position.Y + bounds.Size.Y * .5f);
+        Assert.That(tip - (Vector2)frame.GetSize() * .5f + tracer.Definition.Offset, Is.EqualTo(Vector2.Zero));
+    }
+
+    [Test]
     public void EachTracerHasVisiblePixelsInItsConfiguredFrames()
     {
         var provider = VfxAssetProvider.Current;

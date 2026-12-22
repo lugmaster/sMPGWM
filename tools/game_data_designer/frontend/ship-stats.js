@@ -1,4 +1,5 @@
-import {categoriesForSlot, hasHeavyUpgrade, slots, weaponCategories, weaponGroups, weaponSlots} from './equipment.js';
+import {canPairWeapons, categoriesForSlot, hasHeavyUpgrade, pairedWeaponCategories,
+  slots, weaponCategories, weaponGroups, weaponSlots} from './equipment.js';
 
 const steps = 60;
 export const armorReduction = armor => 100 * (1 - 100 / (100 + Math.max(0, armor)));
@@ -6,8 +7,8 @@ const toolCategories = new Set(['mining_lasers', 'repairing_lasers']);
 
 export function statCatalogue(records, drafts = new Map(), invalid = new Map()) {
   const catalogue = {ships: new Map(), loadouts: new Map(), items: new Map(), projectiles: new Map(),
-    damage: new Map(), settings: new Map()};
-  const renames = {items: new Map(), projectiles: new Map(), damage: new Map()};
+    damage: new Map(), settings: new Map(), weapon_archetypes: new Map()};
+  const renames = {items: new Map(), projectiles: new Map(), damage: new Map(), weapon_archetypes: new Map()};
   for (const record of records) {
     if (!Object.hasOwn(catalogue, record.kind)) continue;
     const id = String(record.id);
@@ -35,9 +36,11 @@ export function statCatalogue(records, drafts = new Map(), invalid = new Map()) 
       loadout.value = {...loadout.value, Equipment: equipment};
     }
   }
-  for (const [field, ids] of [['ProjectileId', renames.projectiles], ['DamageSource', renames.damage]]) {
+  for (const [field, ids] of [['ProjectileId', renames.projectiles], ['DamageSource', renames.damage],
+    ['Archetype', renames.weapon_archetypes]]) {
     if (!ids.size) continue;
     for (const item of catalogue.items.values()) {
+      if (field === 'Archetype' && !pairedWeaponCategories.includes(item.value.CategoryId)) continue;
       if (!item.error && ids.has(item.value[field]))
         item.value = {...item.value, [field]: ids.get(item.value[field])};
     }
@@ -100,23 +103,54 @@ function equipmentFor(loadout, items) {
   return slots.filter(slot => equipment.has(slot)).map(slot => ({slot, item: equipment.get(slot)}));
 }
 
-function weaponStats(item, {projectiles, damage: sources}) {
+const reloadTicks = supply => supply.AmmoCapacity ? Math.max(1, Math.ceil(supply.ReloadDuration * steps / 1000)) : 0;
+
+function sustainedRate(rate, capacity, reload) {
+  const period = steps / rate;
+  if (!capacity || reload <= period) return rate;
+  const lastShot = Math.ceil((capacity - 1) * period - 1e-9);
+  return capacity * steps / (lastShot + reload);
+}
+
+function pairedSustainedRate(rate, first, second) {
+  const a = first.AmmoCapacity ?? 0, b = second.AmmoCapacity ?? 0;
+  const reloadA = reloadTicks(first), reloadB = reloadTicks(second);
+  if (a === b) return sustainedRate(rate, a, Math.max(reloadA, reloadB));
+  const period = steps / rate;
+  if (reloadA <= period || reloadB <= period)
+    return Math.min(sustainedRate(rate, a, reloadA), sustainedRate(rate, b, reloadB));
+
+  // Full magazines empty together every LCM shots, so only the longer reload counts then.
+  let gcd = a, remainder = b;
+  while (remainder) [gcd, remainder] = [remainder, gcd % remainder];
+  const lcm = a / gcd * b;
+  const average = period + (reloadA - period) / a + (reloadB - period) / b
+    - (Math.min(reloadA, reloadB) - period) / lcm;
+  return steps / average;
+}
+
+function weaponPair(loadout, bySlot, archetypes) {
+  const field = weaponGroups.find(key => loadout[key]?.length === 2);
+  if (!field) return null;
+  const [first, second] = loadout[field].map(slot => bySlot.get(slot).item);
+  if (!canPairWeapons(first, second))
+    throw new Error(field + ' requires light or medium weapons with the same archetype.');
+  const bonus = read(archetypes, first.Archetype, 'weapon archetype').SetBonusPercent;
+  const rate = Math.min(steps, first.AttackSpeed, second.AttackSpeed);
+  return {bonus, rate, shots: pairedSustainedRate(rate, first.Supply, second.Supply)};
+}
+
+function weaponStats(item, {projectiles, damage: sources}, pair) {
   const projectile = item.ProjectileId && read(projectiles, item.ProjectileId, 'projectile');
   const source = read(sources, item.DamageSource, 'damage source');
-  const damage = item.Damage;
-  const rate = Math.min(steps, item.AttackSpeed);
+  const damage = item.Damage * (1 + (pair?.bonus ?? 0) / 100);
+  const rate = pair?.rate ?? Math.min(steps, item.AttackSpeed);
   const supply = item.Supply;
-  const magazine = supply.AmmoCapacity ?? 0;
-  const ticks = magazine ? Math.max(1, Math.ceil(supply.ReloadDuration * steps / 1000)) : 0;
-  const period = steps / rate;
-  let shots = rate;
-  // WeaponSustainedDps resets the cadence only when reloading exceeds one shot interval.
-  if (magazine && ticks > Math.floor(period)) {
-    const lastShot = Math.ceil((magazine - 1) * period - 1e-9);
-    shots = magazine * steps / (lastShot + ticks);
-  }
+  const ticks = reloadTicks(supply);
+  const shots = pair?.shots ?? sustainedRate(rate, supply.AmmoCapacity, ticks);
   const dps = shots * damage;
-  return {rate, damage, dps, source, shieldDps: dps * source.ShieldDamageMultiplier, hullDps: dps * source.HullDamageMultiplier,
+  if (!Number.isFinite(dps)) throw new Error(item.DisplayName + ' damage exceeds the numeric range.');
+  return {rate, damage, dps, bonus: pair?.bonus, source, shieldDps: dps * source.ShieldDamageMultiplier, hullDps: dps * source.HullDamageMultiplier,
     maxLifetimeMs: projectile?.MaxLifetimeMs, blastRadius: projectile?.BlastRadius,
     reloadMs: ticks ? ticks * 1000 / steps : null, active: rate * (supply.EnergyPerShot ?? 0)};
 }
@@ -165,6 +199,7 @@ export function previewShip(catalogue, shipKey, loadoutKey) {
   });
   equipment.push(...equipmentFor(loadout, catalogue.items));
   const bySlot = new Map(equipment.map(entry => [entry.slot, entry]));
+  const pair = weaponPair(loadout, bySlot, catalogue.weapon_archetypes);
   const modules = equipment.filter(entry => entry.item.CategoryId === 'hightech_slot');
   const stats = {};
   const rows = [];
@@ -236,7 +271,7 @@ export function previewShip(catalogue, shipKey, loadoutKey) {
   for (const entry of equipment) {
     const {item} = entry;
     if (weaponCategories.includes(item.CategoryId) || item.CategoryId === 'turret') {
-      entry.weapon = weaponStats(item, catalogue);
+      entry.weapon = weaponStats(item, catalogue, weaponSlots.includes(entry.slot) ? pair : null);
       entry.active = entry.weapon.active;
       firing += entry.active;
     } else if (toolCategories.has(item.CategoryId)) {

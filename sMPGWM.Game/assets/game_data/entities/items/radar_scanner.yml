@@ -1,4 +1,4 @@
-Version: "5.25"
+Version: "5.41"
 SchemaVersion: "5.0"
 Items:
 - Id: basic_radar_scanner
@@ -8,7 +8,7 @@ Items:
     \ within range."
   CategoryId: radar_scanner
   Range: 3850
-  EnergyConsumption: 5
+  EnergyConsumption: 15
   Mass: 8
 - Id: advanced_radar_scanner
   DisplayName: Advanced Radar Scanner

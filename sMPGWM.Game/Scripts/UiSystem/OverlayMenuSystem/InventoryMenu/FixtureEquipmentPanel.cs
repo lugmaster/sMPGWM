@@ -216,7 +216,12 @@ public partial class FixtureEquipmentPanel : VBoxContainer
             row.Label.Text = item.ItemDefinition.DisplayName;
             row.First.SetPressedNoSignal(membership.Primary);
             row.Second.SetPressedNoSignal(membership.Secondary);
-            row.First.Disabled = row.Second.Disabled = network == null || network.WeaponGroupRequestPending;
+            row.Blocked = snapshot.WeaponGroupConfiguration.BlockedGroups(snapshot.Slots, i);
+            row.RefreshButtons();
+            var hint = snapshot.WeaponGroupConfiguration.SharedGroups != 0 && item.ItemDefinition is WeaponItemDefinition weapon
+                ? $"Matching {weapon.Archetype} pair  +{ItemDisplayFormatter.FormatStat(weapon.SetBonusPercent)}% damage at the slower fire rate."
+                : "Only light or medium weapons of the same archetype can share a fire group.";
+            row.First.TooltipText = row.Second.TooltipText = hint;
         }
         for (; index < _groupRows.Count; index++)
         {
@@ -237,6 +242,14 @@ public partial class FixtureEquipmentPanel : VBoxContainer
         internal long Revision;
         internal bool Primary;
         internal bool Secondary;
+        internal int Blocked;
+
+        internal void RefreshButtons()
+        {
+            var unavailable = Network == null || Network.WeaponGroupRequestPending;
+            First.Disabled = unavailable || (Blocked & 1) != 0;
+            Second.Disabled = unavailable || (Blocked & 2) != 0;
+        }
 
         internal GroupRow(HBoxContainer view)
         {
@@ -254,7 +267,7 @@ public partial class FixtureEquipmentPanel : VBoxContainer
             First.Disabled = Second.Disabled = true;
             var result = Network.RequestWeaponGroups(Slot, ItemId, Revision, First.ButtonPressed, Second.ButtonPressed);
             if (result == TransferResult.Pending || !IsInstanceValid(View)) return;
-            First.Disabled = Second.Disabled = false;
+            RefreshButtons();
             if (result is TransferResult.Success or TransferResult.NoChange) return;
             First.SetPressedNoSignal(Primary);
             Second.SetPressedNoSignal(Secondary);

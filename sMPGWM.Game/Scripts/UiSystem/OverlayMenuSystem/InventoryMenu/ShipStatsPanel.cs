@@ -45,7 +45,7 @@ public partial class ShipStatsPanel : ScrollContainer
     private void Refresh()
     {
         if (_ship == null || !_overview.Refresh(_ship.Definition, _ship.ShipRuntime,
-                _ship.EquipmentController.EquipmentSnapshot, _ship.ShipInputState)) return;
+                _ship.EquipmentController.EquipmentSnapshot, _ship.WeaponInput)) return;
         var rows = _overview.Rows;
         var sectionIndex = 0;
         var rowIndex = 0;

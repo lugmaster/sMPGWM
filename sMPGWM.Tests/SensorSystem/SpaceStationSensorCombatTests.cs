@@ -60,7 +60,9 @@ public sealed class SpaceStationSensorCombatTests
     {
         var equipment = shooter.EquipmentController;
         var slot = equipment.FindSlot("weapon_2");
-        ItemFixture.MoveAway(equipment.ItemStore, equipment.ItemContainer, slot);
+        var upgrade = equipment.FindSlot("hightech_slot_1");
+        ItemFixture.MoveAway(equipment.ItemStore, equipment.ItemContainer, slot, upgrade);
+        ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, upgrade, "heavy_weapon_upgrade");
         ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, slot, weapon);
         equipment.ApplyWeaponGroupDefinition(["weapon_2"], []);
         shooter.ShipRuntime.CommitConfiguration(0);
@@ -74,7 +76,7 @@ public sealed class SpaceStationSensorCombatTests
         world.ApproveSpawn(1, PlayerStartupData.Create());
         var shooter = world.Players[1].ControlledShip!;
         var station = InstallStation(world);
-        shooter.GlobalPosition = new(-2000, 0);
+        shooter.GlobalPosition = station.Position - Vector2.Right * ((float)shooter.SensorCapabilities.Range + 1);
         Assert.That(ProjectileTarget.Select(world, shooter, -station.Id, null, TargetCategories.Neutral), Is.EqualTo(default(ProjectileTarget)));
         shooter.GlobalPosition = Vector2.Zero;
         Assert.That(ProjectileTarget.Select(world, shooter, -station.Id, null, TargetCategories.Enemy), Is.EqualTo(default(ProjectileTarget)));
@@ -153,6 +155,37 @@ public sealed class SpaceStationSensorCombatTests
             Assert.That(icon.Visible, Is.False);
         }
         finally { scanner.Free(); }
+    }
+
+    [TestCase(true, true)]
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    public void OnlyDestroyedHostileStationsRetargetToTheNearestEnemyShip(bool hostile, bool destroyed)
+    {
+        using var context = new TestWorldContext(new DevelopmentLoadout());
+        var world = context.GameWorld;
+        if (hostile) TestWorldContext.InstallPirateStations(world, 1);
+        else InstallStation(world);
+        world.ApproveSpawn(1, PlayerStartupData.Create());
+        var observer = world.Players[1].ControlledShip!;
+        var station = world.SpaceStations[0];
+        observer.Teleport(station.Position + Vector2.Right * 500, 0, Vector2.Zero);
+        using var sensors = new ShipSensorController(world);
+        sensors.Bind(observer);
+        sensors.SelectAt(PickPoint(world, station));
+        Assert.That(sensors.SelectedTarget?.Station, Is.SameAs(station));
+        var enemy = world.SpawnEntity(new EntitySpawnRecord("00000000000000000000000000000002", "fighter",
+            observer.GlobalPosition + Vector2.Right * 300, 0, Vector2.Zero));
+        enemy.ShipRuntime.SetFaction(2);
+        var state = SpaceStationSnapshot.Capture(station) with
+        {
+            Active = false, Destroyed = destroyed, Health = destroyed ? 0 : station.Runtime.Health,
+            Shield = 0, Revision = station.Revision + 1
+        };
+        Assert.That(world.ApplySpaceStations([state], false), Is.True);
+        sensors.Refresh();
+        if (hostile && destroyed) Assert.That(sensors.ScanTarget, Is.SameAs(enemy));
+        else Assert.That(sensors.SelectedTarget, Is.Null);
     }
 
     [Test]

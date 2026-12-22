@@ -45,9 +45,10 @@ public class ItemDisplayTests
         Assert.That(energy.Tooltip, Does.Contain("\n" + definitions.GetById("laser_mk1").Description + "\n"));
 
         Assert.That(ammunitionLines, Does.Contain("Mass: 3").And.Contain("Supply: Ammunition")
-            .And.Contain("AmmoCapacity: 60").And.Contain("ReloadDuration: 1500 ms")
-            .And.Contain("Damage: 2.8").And.Contain("SpreadDegrees: 0 degrees")
-            .And.Contain("EnergyConsumption: 5 /s").And.Contain("Range: 1000"));
+            .And.Contain("AmmoCapacity: 80").And.Contain("ReloadDuration: 1500 ms")
+            .And.Contain("Damage: 2.8").And.Contain("SpreadDegrees: 6 degrees")
+            .And.Contain("EnergyConsumption: 5 /s").And.Contain("Range: 655")
+            .And.Contain("Matching set damage bonus: 10%"));
         Assert.That(ammunition.Tooltip, Does.Not.Contain("EnergyPerShot:"));
         Assert.That(ammunitionLines, Does.Contain("Targets: Allied, Neutral, Enemy"));
         Assert.That(ammunition.Tooltip, Does.Not.Contain("Area affects:"));
@@ -55,6 +56,8 @@ public class ItemDisplayTests
             .And.Contain("EnergyPerShot: 2").And.Contain("Damage: 6").And.Contain("SpreadDegrees: 0 degrees")
             .And.Contain("EnergyConsumption: 5 /s"));
         Assert.That(energy.Tooltip, Does.Not.Contain("AmmoCapacity:").And.Not.Contain("ReloadDuration:"));
+        var cannon = ItemDisplayFormatter.Create(new ItemEntity(ItemEntityId.FromNetwork(4), definitions.GetById("hercules_mk1"), 1));
+        Assert.That(cannon.Tooltip, Does.Not.Contain("Matching set damage bonus"));
         var launcher = ItemDisplayFormatter.Create(new ItemEntity(ItemEntityId.FromNetwork(3), definitions.GetById("rocket_launcher_mk1"), 1));
         Assert.That(launcher.Tooltip, Does.Not.Contain("Range:"));
         Assert.That(launcher.Tooltip.Split('\n'), Does.Contain("Supply: Ammunition").And.Contain("Damage: 120")
@@ -79,7 +82,7 @@ public class ItemDisplayTests
             items.GetById("basic_radar_scanner"), 1));
         Assert.That(scanner.Quantity, Is.Null);
         Assert.That(scanner.Tooltip.Split('\n'), Does.Contain("Mass: 8").And.Contain("EnergyConsumption: 5 /s")
-            .And.Contain("Range: 1500"));
+            .And.Contain("Range: 3850"));
         Assert.That(scanner.Tooltip, Does.Not.Contain("Radius:"));
 
         foreach (var (id, mass) in new[] { ("lithium_ore", 10), ("repair_drone", 1) })

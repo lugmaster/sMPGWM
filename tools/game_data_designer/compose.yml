@@ -8,7 +8,7 @@ services:
     ports:
       - "127.0.0.1:8766:8766"
     volumes:
-      - designer-data-v16:/data
+      - designer-data-v17:/data
       - ../../sMPGWM.Game/assets/game_data:/seed:ro
       - ./exports:/exports
     restart: unless-stopped
@@ -20,4 +20,4 @@ services:
       start_period: 30s
 
 volumes:
-  designer-data-v16:
+  designer-data-v17:

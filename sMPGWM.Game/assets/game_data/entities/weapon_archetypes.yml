@@ -1,0 +1,11 @@
+Version: "5.41"
+SchemaVersion: "5.0"
+WeaponArchetypes:
+- Id: Laser
+  SetBonusPercent: 10
+- Id: SMG
+  SetBonusPercent: 10
+- Id: Plasma
+  SetBonusPercent: 10
+- Id: RocketLauncher
+  SetBonusPercent: 10

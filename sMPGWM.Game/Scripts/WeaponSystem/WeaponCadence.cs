@@ -46,6 +46,9 @@ public sealed class WeaponCadence
         _lastEligibleTick = -2;
     }
 
+    internal void SynchronizeCooldown(WeaponCadence other) =>
+        NextEligibleTick = other.NextEligibleTick = Math.Max(NextEligibleTick, other.NextEligibleTick);
+
     public WeaponCadence Capture()
     {
         var copy = new WeaponCadence();

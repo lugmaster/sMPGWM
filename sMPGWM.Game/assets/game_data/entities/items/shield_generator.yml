@@ -1,4 +1,4 @@
-Version: "5.25"
+Version: "5.41"
 SchemaVersion: "5.0"
 Items:
 - Id: electromagnetic_deflector
@@ -7,10 +7,10 @@ Items:
   CategoryId: shield_generator
   Description: "Activate Shield Recharge to restore up to half of an active shield."
   ShieldCapacity: 100
-  ShieldRegenerationPerSecond: 5
+  ShieldRegenerationPerSecond: 4
   EnergyPerShieldPoint: 1
   DownTime: 3000
-  EnergyConsumption: 125
+  EnergyConsumption: 90
   Mass: 25
   Abilities:
   - AbilityId: shieldRecharge
@@ -96,7 +96,7 @@ Items:
   ShieldRegenerationPerSecond: 5
   EnergyPerShieldPoint: 1
   DownTime: 3000
-  EnergyConsumption: 125
+  EnergyConsumption: 90
   Mass: 25
   Abilities:
   - AbilityId: shieldBlock

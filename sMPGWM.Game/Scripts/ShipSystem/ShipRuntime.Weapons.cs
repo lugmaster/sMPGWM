@@ -1,4 +1,5 @@
 using System;
+using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.NetworkSystem;
@@ -109,6 +110,17 @@ public sealed partial class ShipRuntime
 
     public long WeaponModifierRevision => _stats.WeaponRevision;
     public EffectiveWeaponValues ResolveWeaponValues(WeaponItemDefinition definition) => WeaponValueResolver.Resolve(definition, _stats);
+    internal EffectiveWeaponValues ResolveEquippedWeaponValues(EquipmentSnapshot equipment, ItemEntity item, byte fireMask = 3)
+    {
+        var weapon = (WeaponItemDefinition)item.ItemDefinition;
+        var values = ResolveWeaponValues(weapon);
+        var groups = equipment.WeaponGroupConfiguration;
+        if ((groups.SharedGroups & fireMask) == 0) return values;
+        var partner = groups.Bindings[groups.Bindings[0].Item == item.Id ? 1 : 0];
+        var other = (WeaponItemDefinition)equipment.Slots[partner.Slot]!.ItemDefinition;
+        return values.PairedWith(ResolveWeaponValues(other), weapon.SetBonusPercent);
+    }
+
     internal EffectiveWeaponValues ResolveWeaponValues(TurretDefinition definition) => WeaponValueResolver.Resolve(definition, _stats);
 
     private void CoordinateWeapons()
@@ -120,7 +132,7 @@ public sealed partial class ShipRuntime
         for (var i = 0; i < slots.Count; i++) slots[i]?.WeaponRuntimeState?.CancelReload();
     }
 
-    internal bool PrepareShotAdmission(ShipWeaponController.Binding binding, long tick, bool requested, out PreparedShotAdmission admission)
+    internal bool PrepareShotAdmission(in ShipWeaponController.Binding binding, long tick, bool requested, out PreparedShotAdmission admission)
     {
         admission = default;
         var state = binding.State;
@@ -145,21 +157,22 @@ public sealed partial class ShipRuntime
         return true;
     }
 
-    internal bool CommitShotAdmission(PreparedShotAdmission admission)
+    internal bool CommitShotAdmission(in PreparedShotAdmission admission, PreparedShotAdmission? partner = null)
     {
-        var binding = admission.Binding;
-        var state = binding.State;
         var tick = admission.Tick;
-        if (!WeaponsAvailable || !state.CanAccept(tick, binding.Values.AttackSpeed)) return false;
-        if (admission.EnergyCost == 0 && !IsCloaked)
-            return state.TryAccept(tick, binding.Values.AttackSpeed, true, binding.Values.ReloadDurationTicks);
+        if (!WeaponsAvailable || !admission.CanCommit ||
+            partner is { } second && (second.Tick != tick || !second.CanCommit)) return false;
+        var cost = admission.EnergyCost + (partner?.EnergyCost ?? 0);
+        if (partner == null && cost == 0 && !IsCloaked) return admission.Commit();
         var revision = Revision;
         _committing = true;
         try
         {
-            if (!TrySpendEnergy(admission.EnergyCost)) return false;
-            if (!state.TryAccept(tick, binding.Values.AttackSpeed, true, binding.Values.ReloadDurationTicks))
+            if (!double.IsFinite(cost) || !TrySpendEnergy(cost)) return false;
+            if (!admission.Commit() || partner?.Commit() == false)
                 throw new InvalidOperationException("Prepared shot admission became invalid.");
+            // A gun previously firing solo can have a different fractional cooldown.
+            if (partner is { } paired) admission.State.SynchronizeCooldown(paired.State);
             Decloak(tick);
             CoordinateWeapons();
             return true;

@@ -1,4 +1,4 @@
-Version: "5.25"
+Version: "5.41"
 SchemaVersion: "5.0"
 Items:
 - Id: lithium_graphite_battery
@@ -7,7 +7,7 @@ Items:
   Description: "Stores energy to power ship systems when demand exceeds reactor output."
   CategoryId: battery
   EnergyStorage: 100
-  EnergyConsumption: 25
+  EnergyConsumption: 10
   Mass: 10
 - Id: lithium_graphene_battery
   DisplayName: Lithium Graphene Battery

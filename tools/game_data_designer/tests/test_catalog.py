@@ -59,6 +59,37 @@ class CatalogTests(unittest.TestCase):
         errors = validate_documents(documents, self.schemas)
         self.assertTrue(any('duplicate high-tech module' in error for error in errors), errors)
 
+    def test_only_light_and_medium_weapons_reference_set_bonuses(self):
+        documents = copy.deepcopy(self.documents)
+        expected = {'items/light_weapon.yml', 'items/medium_weapon.yml'}
+        refs = [ref for ref in describe_references(documents) if ref.target_kind == 'weapon_archetypes']
+        self.assertEqual(expected, {ref.document for ref in refs})
+        self.assertEqual(sum(len(documents[path]['Items']) for path in expected), len(refs))
+        laser = next(item for item in documents['items/light_weapon.yml']['Items'] if item['Id'] == 'laser_mk1')
+        laser['Damage'] = 1.7e308
+        errors = validate_documents(documents, self.schemas)
+        self.assertTrue(any('SetBonusPercent' in error for error in errors), errors)
+        documents['items/light_weapon.yml']['Items'][0]['Archetype'] = 'Unknown'
+        errors = validate_documents(documents, self.schemas)
+        self.assertTrue(any('unknown weapon_archetypes reference' in error for error in errors), errors)
+
+    def test_firing_groups_allow_matching_archetypes_and_reject_mixed_or_heavy_pairs(self):
+        documents = copy.deepcopy(self.documents)
+        starter = documents['loadouts/loadouts.yml']['Loadouts'][0]
+        second = {'Slot': 'weapon_2', 'ItemId': 'vulcan_mk2'}
+        starter['Equipment'].extend([{'Slot': 'hightech_slot_1', 'ItemId': 'heavy_weapon_upgrade'}, second])
+        starter['PrimaryWeapons'] = ['weapon_1', 'weapon_2']
+        starter['SecondaryWeapons'] = ['weapon_2', 'weapon_1']
+        self.assertEqual([], validate_documents(documents, self.schemas))
+        for item in ('laser_mk1', 'hercules_mk1'):
+            second['ItemId'] = item
+            errors = validate_documents(documents, self.schemas)
+            for group in ('PrimaryWeapons', 'SecondaryWeapons'):
+                self.assertTrue(any(group in error and 'same archetype' in error for error in errors), errors)
+        starter['PrimaryWeapons'] = ['weapon_1']
+        starter['SecondaryWeapons'] = ['weapon_2']
+        self.assertEqual([], validate_documents(documents, self.schemas))
+
     def test_hull_sizes_share_the_hull_slot(self):
         documents = copy.deepcopy(self.documents)
         starter = documents['loadouts/loadouts.yml']['Loadouts'][0]

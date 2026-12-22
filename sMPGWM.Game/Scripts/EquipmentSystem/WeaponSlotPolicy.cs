@@ -7,6 +7,9 @@ public static class WeaponSlotPolicy
 {
     public const int MaxSlots = 2;
 
+    internal static int MuzzleIndex(int weaponCount, int bindingIndex, long sequence, int fixtureCount) =>
+        weaponCount == 1 ? (int)((sequence - 1) % fixtureCount) : bindingIndex % fixtureCount;
+
     public static bool IsWeaponCategory(string categoryId) =>
         categoryId is "light_weapon" or "medium_weapon" or "heavy_weapon";
 

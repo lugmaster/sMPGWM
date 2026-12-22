@@ -5,6 +5,7 @@ using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.WorldSystem;
 using sMPGWM.Tests.LoadoutSystem;
+using sMPGWM.Tests.Support;
 
 namespace sMPGWM.Tests.WorldSystem;
 
@@ -30,6 +31,7 @@ public sealed class WeaponGroupRestorationTests
             root.AddChild(target);
             source.ApproveSpawn(1, PlayerStartupData.Create());
             var equipment = source.Players[1].ControlledShip!.EquipmentController;
+            ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, equipment.FindSlot("weapon_2"), "vulcan_mk2");
             var bindings = equipment.EquipmentSnapshot.WeaponGroupConfiguration.Bindings;
             Assert.That(bindings.Count, Is.EqualTo(2));
             foreach (var binding in bindings)

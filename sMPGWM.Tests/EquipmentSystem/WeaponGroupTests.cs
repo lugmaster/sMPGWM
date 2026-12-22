@@ -7,6 +7,31 @@ namespace sMPGWM.Tests.EquipmentSystem;
 [Category("Godot")]
 public sealed class WeaponGroupTests
 {
+    [TestCase(true, false, false, true)]
+    [TestCase(false, true, true, false)]
+    [TestCase(true, true, false, false)]
+    public void NewArchetypeUsesAFreeGroupAndCannotJoinAnIncompatibleGroup(
+        bool primary, bool secondary, bool newPrimary, bool newSecondary)
+    {
+        using var inventory = new InventoryController();
+        using var equipment = new EquipmentController(inventory.ItemStore);
+        var first = Equip(inventory, equipment, "vulcan_mk1", "weapon_2");
+        var firstSlot = equipment.FindSlot("weapon_2");
+        equipment.SetWeaponGroups(firstSlot, first.Id, equipment.Revision, primary, secondary);
+        var added = Equip(inventory, equipment, "laser_mk1", "weapon_1");
+        var slot = equipment.FindSlot("weapon_1");
+        var snapshot = equipment.EquipmentSnapshot;
+        Assert.That(snapshot.WeaponGroupConfiguration.Bindings, Is.EqualTo(new[]
+        {
+            new WeaponGroupBinding(slot, added.Id, newPrimary, newSecondary),
+            new WeaponGroupBinding(firstSlot, first.Id, primary, secondary)
+        }));
+        Assert.That(equipment.SetWeaponGroups(slot, added.Id, equipment.Revision, true, true),
+            Is.EqualTo(TransferResult.IncompatiblePlacement));
+        Assert.Throws<ArgumentException>(() => equipment.ApplyWeaponGroupDefinition(["weapon_1", "weapon_2"], []));
+        Assert.That(equipment.EquipmentSnapshot, Is.SameAs(snapshot));
+    }
+
     [TestCase(false, false)]
     [TestCase(false, true)]
     [TestCase(true, false)]

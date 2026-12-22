@@ -230,17 +230,18 @@ public sealed class ItemDefinitionSchemaTests
 
         var vulcan = (WeaponItemDefinition)definitions["vulcan_mk1"];
         var laser = (WeaponItemDefinition)definitions["laser_mk1"];
-        Assert.That(vulcan.Supply, Is.EqualTo(new AmmunitionSupplyDefinition(60, 1500)));
+        Assert.That(vulcan.Supply, Is.EqualTo(new AmmunitionSupplyDefinition(80, 1500)));
         Assert.That(laser.Supply, Is.EqualTo(new EnergySupplyDefinition(2)));
         Assert.That(vulcan.Damage, Is.EqualTo(2.8));
-        Assert.That(vulcan.SpreadDegrees, Is.Zero);
+        Assert.That(vulcan.SpreadDegrees, Is.EqualTo(6));
+        Assert.That(vulcan.SetBonusPercent, Is.EqualTo(10));
         Assert.That(laser.Damage, Is.EqualTo(6));
         Assert.That(laser.SpreadDegrees, Is.Zero);
         var row = GameplayTestData.Find((JArray)document["Items"]!, "vulcan_mk1");
         row["Damage"] = 500;
         row["Supply"]!["AmmoCapacity"] = 100;
         Assert.That(vulcan.Damage, Is.EqualTo(2.8));
-        Assert.That(((AmmunitionSupplyDefinition)vulcan.Supply).AmmoCapacity, Is.EqualTo(60));
+        Assert.That(((AmmunitionSupplyDefinition)vulcan.Supply).AmmoCapacity, Is.EqualTo(80));
     }
 
     [Test]

@@ -49,6 +49,30 @@ public class MovementSynchronizationTests
         Assert.That(MovementPresentation.Sample(2, lower, 6, upper with { Revision = 1 }, 4).Position, Is.EqualTo(upper.Position));
     }
     private static ShipInputState Thrust => new(Vector2.Right, 0, true, true, false, true);
+
+    [Test]
+    public void AutomaticFireAlignmentSurvivesCommandsAndSnapshotsButRequiresAnArmedTrigger()
+    {
+        var codec = new MovementCodecFixture();
+        var session = Guid.NewGuid();
+        var input = Thrust with { AimAngle = 1.5f, FireMask = 2, AlignBeforeFire = true };
+        var commands = codec.Commands(session, "fighter", 1, [new(1, input), new(2, input with { AlignBeforeFire = false })]);
+        Assert.That(codec.ReadCommands(commands, out _, out _, out _, out var parsed), Is.True);
+        Assert.That(parsed[0].Input, Is.EqualTo(input));
+        Assert.That(parsed[1].Input.AlignBeforeFire, Is.False);
+        Assert.That(MovementWire.Valid(input with { FireMask = 0 }), Is.False);
+        Assert.That(MovementWire.Valid(input with { HasAim = false }), Is.False);
+        var sample = new MovementSample(1, "fighter", 1, 0, Vector2.Zero, 0, Vector2.Zero, input, 1);
+        var snapshot = codec.Snapshot(session, 1, [sample]);
+        Assert.That(codec.ReadSnapshot(snapshot, out _, out _, out var samples), Is.True);
+        Assert.That(samples[0].Input, Is.EqualTo(input));
+        var queue = new CommandQueue();
+        Assert.That(queue.Accept(parsed[0], 0), Is.True);
+        Assert.That(queue.Consume(1), Is.EqualTo(input with { FireMask = 0, HasAim = false, AlignBeforeFire = false }));
+        Assert.That(queue.Accept(parsed[1], 1), Is.True);
+        Assert.That(queue.Consume(2).HasAim, Is.True, "Manual rotation remains independent of the trigger.");
+    }
+
     [Test]
     public void QueueEnforcesDeadlinesDuplicatesBoundsAndRelease()
     {

@@ -241,6 +241,17 @@ class DesignerBackendTests(StoreTest):
             document = parse_yaml((folder / record['document']).read_bytes())
             self.assertEqual('blue_smg', at_pointer(document, record['pointer'] + path))
 
+    def test_archetype_rename_updates_only_groupable_weapons_in_export(self):
+        snapshot = self.store.snapshot()
+        laser = self.record(snapshot, 'weapon_archetypes', 'Laser')
+        laser['value'].update(Id='PulseLaser', SetBonusPercent=12.5)
+        folder = self.exports / self.commit(snapshot, [laser])['export']['directory']
+        self.assertIn(laser['value'], parse_yaml((folder / laser['document']).read_bytes())['WeaponArchetypes'])
+        for path, key, expected in [('items/light_weapon.yml', 'laser_mk1', 'PulseLaser'),
+                                    ('items/turrets.yml', 'laser_turret_mk1', 'Laser')]:
+            items = parse_yaml((folder / path).read_bytes())['Items']
+            self.assertEqual(expected, next(item['Archetype'] for item in items if item['Id'] == key))
+
     def test_damage_source_rename_updates_weapons_and_effects_in_export(self):
         snapshot = self.store.snapshot()
         source = self.record(snapshot, 'damage', 'explosive')

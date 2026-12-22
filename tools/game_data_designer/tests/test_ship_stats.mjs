@@ -14,9 +14,9 @@ root = Path("sMPGWM.Game/assets/game_data/entities")
 documents = {str(path.relative_to(root).as_posix()): yaml.safe_load(path.read_text(encoding="utf-8-sig"))
              for path in [root / "ship_definitions.yml", root / "loadouts/loadouts.yml",
                           root / "projectile_definitions.yml", root / "damage_sources.yml",
-                          root / "mass_classes.yml", *root.glob("items/*.yml")]}
+                          root / "mass_classes.yml", root / "weapon_archetypes.yml", *root.glob("items/*.yml")]}
 records = [{"kind": r.kind, "id": i, "value": value_at(documents[r.document], r.pointer)}
-           for i, r in enumerate(describe_entities(documents)) if r.kind in ("ships", "items", "loadouts", "projectiles", "damage")]
+           for i, r in enumerate(describe_entities(documents)) if r.kind in ("ships", "items", "loadouts", "projectiles", "damage", "weapon_archetypes")]
 records.append({"kind": "settings", "id": "document:mass_classes.yml", "document": "mass_classes.yml",
                 "value": documents["mass_classes.yml"]})
 print(json.dumps(records))
@@ -51,6 +51,58 @@ test('fixed turret mounts contribute weapon stats, mass and power after a draft 
   assert.equal(armed.stats.EnergyConsumption, base.stats.EnergyConsumption + 10);
   assert.equal(armed.scenarios[2].demand, base.scenarios[2].demand + 30);
   assert.equal(armed.equipment[0].weapon.dps, 30);
+});
+
+test('a pair uses the slower weapon and one bonus even on both triggers, excluding turrets', () => {
+  const {id, value} = saved.weapon_archetypes.get('Laser');
+  const drafts = new Map([[id, {value: {...value, Id: 'PulseLaser', SetBonusPercent: 25}}]]);
+  const data = statCatalogue(structuredClone(records), drafts);
+  const loadout = data.loadouts.get('starter').value;
+  data.ships.get('fighter').value.TurretIds = ['laser_turret_mk1'];
+  loadout.Equipment.find(entry => entry.Slot === 'weapon_1').ItemId = 'laser_mk2';
+  loadout.Equipment.push({Slot: 'weapon_2', ItemId: 'laser_mk1'});
+  loadout.SecondaryWeapons = ['weapon_2'];
+  const weapons = () => preview(data).equipment.filter(entry => entry.weapon).map(entry => entry.weapon);
+  assert.deepEqual(weapons().map(w => w.dps), [30, 48, 30]);
+  loadout.SecondaryWeapons.push('weapon_1');
+  assert.deepEqual(weapons().map(w => w.dps), [30, 50, 37.5]);
+  loadout.PrimaryWeapons.push('weapon_2');
+  assert.deepEqual(weapons().map(w => [w.damage, w.rate, w.active]), [[6, 5, 10], [10, 5, 10], [7.5, 5, 10]]);
+  assert.equal(preview(data).scenarios[2].extra, 30);
+  loadout.Equipment.at(-1).ItemId = 'vulcan_mk1';
+  assert.throws(weapons, /same archetype/);
+});
+
+test('paired DPS waits for both magazines and counts simultaneous reloads once', () => {
+  const data = structuredClone(saved);
+  const loadout = data.loadouts.get('starter').value;
+  loadout.Equipment.push({Slot: 'weapon_2', ItemId: 'vulcan_mk2'});
+  loadout.PrimaryWeapons.push('weapon_2');
+  function check(rate, shots, ticks) {
+    const pair = preview(data).equipment.filter(entry => entry.weapon);
+    for (const {item, weapon} of pair) {
+      assert.equal(weapon.rate, rate);
+      assert.ok(Math.abs(weapon.dps - shots * 60 / ticks * (item.Damage * 1.1)) < 1e-9);
+    }
+  }
+  check(15, 80, 316 + 90);
+  const first = data.items.get('vulcan_mk1').value;
+  const second = data.items.get('vulcan_mk2').value;
+  Object.assign(first.Supply, {AmmoCapacity: 4, ReloadDuration: 100});
+  Object.assign(second.Supply, {AmmoCapacity: 6, ReloadDuration: 150});
+  // Twelve volleys include two 6-tick waits, two 9-tick waits and eight standard intervals.
+  check(15, 12, 2 * 6 + 2 * 9 + 8 * 4);
+  loadout.PrimaryWeapons.reverse();
+  check(15, 12, 62);
+  first.AttackSpeed = 17;
+  check(17, 12, 2 * 6 + 2 * 9 + 8 * 60 / 17);
+  second.Supply.AmmoCapacity = 4;
+  check(17, 4, 11 + 9);
+  second.Supply.AmmoCapacity = 6;
+  first.Supply.ReloadDuration = 50;
+  check(17, 6, 18 + 9);
+  first.Supply = {Mode: 'Energy', EnergyPerShot: 1};
+  check(17, 6, 18 + 9);
 });
 
 test('radar range is zero without a scanner and follows the selected loadout', () => {

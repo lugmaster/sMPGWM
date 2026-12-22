@@ -144,7 +144,7 @@ public static class MovementWire
 
     public static bool Valid(ShipInputState input) => input.Direction.IsFinite() && input.Direction.LengthSquared() <= 1.001f &&
         float.IsFinite(input.AimAngle) && input.FireMask <= 3 && input.WeaponRevision >= 0 && input.WeaponRevision < long.MaxValue &&
-        ValidTarget(input.WeaponTarget);
+        (!input.AlignBeforeFire || input.HasAim && input.FireMask != 0) && ValidTarget(input.WeaponTarget);
 
     private static bool ValidTarget(long target) => target is > -long.MaxValue and <= int.MaxValue;
 
@@ -160,7 +160,8 @@ public static class MovementWire
         public void Input(ShipInputState value)
         {
             Vector(value.Direction); Float(value.AimAngle);
-            Byte((byte)((value.HasAim ? 1 : 0) | (value.Afterburner ? 2 : 0) | (value.Brake ? 4 : 0) | (value.AutomaticBraking ? 8 : 0)));
+            Byte((byte)((value.HasAim ? 1 : 0) | (value.Afterburner ? 2 : 0) | (value.Brake ? 4 : 0) |
+                        (value.AutomaticBraking ? 8 : 0) | (value.AlignBeforeFire ? 16 : 0)));
             Byte(value.FireMask); Long(value.WeaponRevision);
         }
         public void Configuration(MovementConfiguration value)
@@ -183,8 +184,8 @@ public static class MovementWire
         {
             var direction = Vector(); var angle = Float(); var flags = Byte();
             var value = new ShipInputState(direction, angle, (flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0,
-                (flags & 8) != 0, Byte(), Long());
-            valid = flags <= 15 && Valid(value);
+                (flags & 8) != 0, Byte(), Long()) { AlignBeforeFire = (flags & 16) != 0 };
+            valid = flags <= 31 && Valid(value);
             return value;
         }
         public MovementConfiguration Configuration(out bool valid)

@@ -1,4 +1,4 @@
-Version: "5.25"
+Version: "5.41"
 SchemaVersion: "5.0"
 ShipPresentations:
 - Id: fighter
@@ -112,9 +112,9 @@ ShipPresentations:
   - 0
   WeaponFixturePoints:
   - - 20
-    - -12
+    - -16
   - - 20
-    - 12
+    - 16
   ColliderType: generated
 - Id: allied_fighter
   TexturePath: res://assets/mocks/ship_fighter_reference.png

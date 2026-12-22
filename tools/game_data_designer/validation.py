@@ -278,6 +278,13 @@ def _economy_rules(documents):
 
 def _equipment_rules(documents, entities, items):
     errors = []
+    bonuses = {row['Id']: row['SetBonusPercent'] for row in
+               documents.get('weapon_archetypes.yml', {}).get('WeaponArchetypes', [])}
+    for path in ('items/light_weapon.yml', 'items/medium_weapon.yml'):
+        for item in documents.get(path, {}).get('Items', []):
+            if not math.isfinite(item['Damage'] * (1 + bonuses[item['Archetype']] / 100)):
+                errors.append(f"{path}: {item['Id']}: damage with SetBonusPercent exceeds the numeric range")
+
     for category in documents.get('items/item_category_definitions.yml', {}).get('Categories', []):
         key, tab = category['Id'], category.get('TabCategoryId')
         if (key in ('drone', 'kit')) != (tab == 'consumable'):
@@ -348,9 +355,15 @@ def _equipment_rules(documents, entities, items):
             if not fits:
                 errors.append(f"{owner}: {item['Id']} does not fit {slot}")
         for group in ('PrimaryWeapons', 'SecondaryWeapons'):
+            weapons = []
             for slot in loadout[group]:
                 if slot not in ('weapon_1', 'weapon_2') or slot not in equipment:
                     errors.append(f'{owner}: {group} references invalid weapon {slot}')
+                else:
+                    weapons.append(equipment[slot])
+            if len(weapons) == 2 and (any(w['CategoryId'] not in ('light_weapon', 'medium_weapon') for w in weapons)
+                                     or weapons[0].get('Archetype') != weapons[1].get('Archetype')):
+                errors.append(f'{owner}: {group} requires light or medium weapons with the same archetype')
         consumables = set()
         for selected in loadout['SelectedAbilities']:
             key, ability = selected['Key'], selected['AbilityId']

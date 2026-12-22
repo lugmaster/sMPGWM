@@ -8,6 +8,21 @@ namespace sMPGWM.Tests.NetworkSystem;
 public sealed class WeaponGroupReplicationTests
 {
     [Test]
+    public void MixedArchetypesCannotBeGroupedByAnIncomingSnapshot()
+    {
+        using var host = new ShipItemTestContext();
+        using var client = new ShipItemTestContext();
+        Equip(host, "vulcan_mk1", "weapon_1");
+        Equip(host, "laser_mk1", "weapon_2");
+        using var snapshot = ItemSnapshotCodec.Encode(host.PlayerSession);
+        var before = client.EquipmentController.EquipmentSnapshot;
+        using var groups = snapshot[9].AsGodotArray()[0].AsGodotArray();
+        groups[1].AsGodotArray()[2] = true;
+        Assert.That(ItemSnapshotCodec.Apply(snapshot, client.PlayerSession), Is.False);
+        Assert.That(client.EquipmentController.EquipmentSnapshot, Is.SameAs(before));
+    }
+
+    [Test]
     public void ReloadOnlyBaselineAdvancesStateAndDelayedBaselineCannotUndoIt()
     {
         using var host = new ShipItemTestContext();
@@ -22,7 +37,7 @@ public sealed class WeaponGroupReplicationTests
         Assert.That(ItemSnapshotCodec.Apply(reloading, client.PlayerSession), Is.True);
         var state = client.EquipmentController.EquipmentSnapshot.Slots[slot]!.WeaponRuntimeState!;
         Assert.That(state.IsReloading, Is.True);
-        Assert.That(state.Rounds, Is.EqualTo(59));
+        Assert.That(state.Rounds, Is.EqualTo(state.Capacity - 1));
         Assert.That(state.ReloadDeadlineTick, Is.EqualTo(91));
         Assert.That(ItemSnapshotCodec.Apply(beforeReload, client.PlayerSession), Is.True);
         Assert.That(client.EquipmentController.EquipmentSnapshot.Slots[slot]!.WeaponRuntimeState, Is.SameAs(state));
@@ -31,7 +46,7 @@ public sealed class WeaponGroupReplicationTests
         Assert.That(ItemSnapshotCodec.Apply(completed, client.PlayerSession), Is.True);
         Assert.That(ItemSnapshotCodec.Apply(reloading, client.PlayerSession), Is.True);
         state = client.EquipmentController.EquipmentSnapshot.Slots[slot]!.WeaponRuntimeState!;
-        Assert.That(state.Rounds, Is.EqualTo(60));
+        Assert.That(state.Rounds, Is.EqualTo(state.Capacity));
         Assert.That(state.IsReloading, Is.False);
         Assert.That(state.Sequence, Is.EqualTo(1));
     }
@@ -45,9 +60,10 @@ public sealed class WeaponGroupReplicationTests
         var slot = host.EquipmentController.FindSlot("weapon_1");
         using var snapshot = ItemSnapshotCodec.Encode(host.PlayerSession);
         Assert.That(ItemSnapshotCodec.Apply(snapshot, client.PlayerSession), Is.True);
-        snapshot[8].AsGodotArray()[slot].AsGodotArray()[7] = 59;
+        var state = client.EquipmentController.EquipmentSnapshot.Slots[slot]!.WeaponRuntimeState!;
+        snapshot[8].AsGodotArray()[slot].AsGodotArray()[7] = state.Capacity - 1;
         Assert.That(ItemSnapshotCodec.Apply(snapshot, client.PlayerSession), Is.False);
-        Assert.That(client.EquipmentController.EquipmentSnapshot.Slots[slot]!.WeaponRuntimeState!.Rounds, Is.EqualTo(60));
+        Assert.That(client.EquipmentController.EquipmentSnapshot.Slots[slot]!.WeaponRuntimeState!.Rounds, Is.EqualTo(state.Capacity));
     }
 
     [Test]

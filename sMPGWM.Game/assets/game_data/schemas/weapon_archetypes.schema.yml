@@ -1,0 +1,28 @@
+$schema: http://json-schema.org/draft-07/schema#
+Version: '5.0'
+type: object
+additionalProperties: false
+required: [Version, SchemaVersion, WeaponArchetypes]
+properties:
+  Version:
+    type: string
+    pattern: ^5\.[0-9]+(?![\s\S])
+  SchemaVersion:
+    type: string
+    const: '5.0'
+  WeaponArchetypes:
+    type: array
+    minItems: 1
+    items:
+      type: object
+      additionalProperties: false
+      required: [Id, SetBonusPercent]
+      properties:
+        Id:
+          type: string
+          pattern: \S
+        SetBonusPercent:
+          description: Extra damage per weapon when two matching light or medium weapons fire together in one group.
+          type: number
+          minimum: 0
+          maximum: 1.7976931348623157e+308

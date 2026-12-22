@@ -1,4 +1,4 @@
-Version: "5.25"
+Version: "5.41"
 SchemaVersion: "5.0"
 Items:
 - Id: vulcan_mk1
@@ -19,7 +19,7 @@ Items:
   Damage: 2.8
   AttackSpeed: 15
   Range: 655
-  SpreadDegrees: 6
+  SpreadDegrees: 0
   EnergyConsumption: 5
   Supply:
     Mode: Ammunition

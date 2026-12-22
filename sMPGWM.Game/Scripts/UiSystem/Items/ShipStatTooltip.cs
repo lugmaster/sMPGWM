@@ -32,7 +32,7 @@ internal static class ShipStatTooltip
         if (row.Id == "radar_range" && row.Item == null)
             text.Append("\nNo radar equipped.");
         else if (row.Id is "dps" or "firing")
-            AppendWeaponRates(text, row, runtime);
+            AppendWeaponRates(text, row, runtime, equipment);
         else
         {
             if (data.Stats.TryGetById(row.Id, out var definition))
@@ -85,6 +85,12 @@ internal static class ShipStatTooltip
             }
             if (row.Id is "reload_duration" or "pulse") text.Append("\n\nRounded up to simulation ticks");
             if (row.Id == "attack_speed") text.Append("\n\nLimit   ").Append(SimulationTiming.StepsPerSecond).Append("/s");
+        }
+        if (equipment.WeaponGroupConfiguration.SharedGroups != 0 && row.Item?.ItemDefinition is WeaponItemDefinition paired &&
+            row.Id is "weapon_damage" or "attack_speed" or "dps" or "firing")
+        {
+            text.Append("\n\nMatching ").Append(paired.Archetype).Append(" pair   +").Append(FormatStat(paired.SetBonusPercent))
+                .Append("% damage\nBoth fire at the slower rate and wait for each other to reload.");
         }
         return text.Append("\n\nTotal   ").Append(row.Value).ToString();
     }
@@ -269,15 +275,21 @@ internal static class ShipStatTooltip
                 items.Append(" (").Append(FormatStat(engine.AfterBurnerEnergyConsumption, true)).Append("/s boosting)");
             else if (item.ItemDefinition is ToolItemDefinition tool)
                 items.Append(" (").Append(FormatStat(tool.EnergyPerSec, true)).Append("/s active)");
-            else if (item.ItemDefinition is WeaponItemDefinition { Supply: EnergySupplyDefinition } weapon &&
+            else if (item.ItemDefinition is WeaponItemDefinition { Supply: EnergySupplyDefinition supply } weapon &&
                      equipment.WeaponGroupConfiguration.TryGetBinding(i, item.Id, out var group) && (group.Primary || group.Secondary))
             {
-                var rate = ShipEnergyUsage.FiringRate(runtime, weapon);
-                if (group.Primary) primary += rate;
-                if (group.Secondary) secondary += rate;
+                var rate = supply.EnergyPerShot * runtime.ResolveEquippedWeaponValues(equipment, item).AttackSpeed;
+                var shared = equipment.WeaponGroupConfiguration.SharedGroups;
+                var soloRate = shared != 0 && group.Mask != shared
+                    ? supply.EnergyPerShot * runtime.ResolveWeaponValues(weapon).AttackSpeed : rate;
+                if (group.Primary) primary += (shared & 1) != 0 ? rate : soloRate;
+                if (group.Secondary) secondary += (shared & 2) != 0 ? rate : soloRate;
                 both += rate;
                 var groupName = group.Primary && group.Secondary ? "either group" : group.Primary ? "primary" : "secondary";
-                items.Append(" (").Append(FormatStat(rate, true)).Append("/s ").Append(groupName).Append(')');
+                if (rate == soloRate)
+                    items.Append(" (").Append(FormatStat(rate, true)).Append("/s ").Append(groupName).Append(')');
+                else
+                    items.Append(" (").Append(FormatStat(rate, true)).Append("/s paired, ").Append(FormatStat(soloRate, true)).Append("/s solo)");
             }
         }
 
@@ -303,10 +315,10 @@ internal static class ShipStatTooltip
         text.Append(items);
     }
 
-    private static void AppendWeaponRates(StringBuilder text, ShipStatRow row, ShipRuntime runtime)
+    private static void AppendWeaponRates(StringBuilder text, ShipStatRow row, ShipRuntime runtime, EquipmentSnapshot equipment)
     {
         var weapon = (WeaponItemDefinition)row.Item!.ItemDefinition;
-        var values = runtime.ResolveWeaponValues(weapon);
+        var values = runtime.ResolveEquippedWeaponValues(equipment, row.Item);
         if (row.Id == "firing")
             text.Append("\n\nEnergy per shot   ").Append(FormatStat(((EnergySupplyDefinition)weapon.Supply).EnergyPerShot));
         else

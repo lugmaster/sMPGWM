@@ -17,16 +17,13 @@ internal static class ShipEnergyUsage
         for (var i = 0; i < bindings.Count; i++)
         {
             var binding = bindings[i];
-            if (!(binding.Primary && (input.FireMask & 1) != 0 || binding.Secondary && (input.FireMask & 2) != 0)) continue;
+            if ((binding.Mask & input.FireMask) == 0) continue;
             var item = equipment.Slots[binding.Slot];
-            if (item?.Id != binding.Item || item.ItemDefinition is not WeaponItemDefinition weapon ||
+            if (item?.Id != binding.Item || item.ItemDefinition is not WeaponItemDefinition { Supply: EnergySupplyDefinition supply } ||
                 item.WeaponRuntimeState is not { LastAcceptedTick: >= 0 } state || runtime.AuthoritativeTick >= state.NextEligibleTick)
                 continue;
-            demand += FiringRate(runtime, weapon);
+            demand += supply.EnergyPerShot * runtime.ResolveEquippedWeaponValues(equipment, item, input.FireMask).AttackSpeed;
         }
         return demand;
     }
-
-    internal static double FiringRate(ShipRuntime runtime, WeaponItemDefinition weapon) =>
-        weapon.Supply is EnergySupplyDefinition supply ? supply.EnergyPerShot * runtime.ResolveWeaponValues(weapon).AttackSpeed : 0;
 }

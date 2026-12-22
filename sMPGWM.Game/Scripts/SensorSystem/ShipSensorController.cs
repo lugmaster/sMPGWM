@@ -66,7 +66,7 @@ public sealed class ShipSensorController : IDisposable
     {
         if (SelectedTarget?.Ship is { } ship &&
             (!ship.ShipRuntime.IsAlive || !ship.ShipRuntime.IsVisibleTo(Observer?.ShipRuntime)))
-        { Select(null); Refresh(); }
+            Refresh();
     }
     private void RuntimeChanged()
     {
@@ -135,7 +135,13 @@ public sealed class ShipSensorController : IDisposable
                     _capabilities.InRange(DistanceSquared(observer.GlobalPosition, asteroid.Position));
         }
         for (var i = ContactCount; i < oldCount; i++) _contacts[i] = null;
-        if (!selectedFound) Select(null);
+        if (!selectedFound && SelectedTarget is { } lost)
+        {
+            var destroyed = lost.Ship?.ShipRuntime.IsAlive == false || lost.Station?.Runtime.Destroyed == true;
+            var replacement = destroyed && Observer is { } active && lost.IsHostileTo(active.ShipRuntime)
+                ? FindContact(active, ShipRelation.Hostile, null) : null;
+            Select(replacement == null ? null : new SensorTarget(replacement));
+        }
         var selectionChanged = !ReferenceEquals(_notifiedObserver, Observer) ||
             !ReferenceEquals(_notifiedSelection, SelectedTarget);
         var changed = selectionChanged || contactsChanged || oldCount != ContactCount ||
@@ -176,25 +182,34 @@ public sealed class ShipSensorController : IDisposable
     {
         Refresh();
         if (Observer is not { } observer) return;
-        ShipController? closest = null, first = null, next = null;
-        var closestDistance = double.PositiveInfinity;
         var selectedShip = SelectedTarget?.Ship;
         var relation = allied ? ShipRelation.Allied : ShipRelation.Hostile;
         var cycle = !nearest && selectedShip != null && observer.ShipRuntime.RelationTo(selectedShip.ShipRuntime) == relation;
+        var chosen = FindContact(observer, relation, cycle ? selectedShip : null);
+        if (chosen == null || ReferenceEquals(chosen, selectedShip)) return;
+        Select(new SensorTarget(chosen));
+        Refresh();
+    }
+
+    private ShipController? FindContact(ShipController observer, ShipRelation relation, ShipController? after)
+    {
+        ShipController? chosen = null, first = null;
+        var closestDistance = double.PositiveInfinity;
         for (var i = 0; i < ContactCount; i++)
         {
             var ship = _contacts[i]!;
             if (observer.ShipRuntime.RelationTo(ship.ShipRuntime) != relation) continue;
+            if (after != null)
+            {
+                if (Compare(ship, first) < 0) first = ship;
+                if (Compare(ship, after) > 0 && Compare(ship, chosen) < 0) chosen = ship;
+                continue;
+            }
             var distance = DistanceSquared(observer, ship);
-            if (distance < closestDistance || distance == closestDistance && Compare(ship, closest) < 0)
-            { closest = ship; closestDistance = distance; }
-            if (Compare(ship, first) < 0) first = ship;
-            if (cycle && Compare(ship, selectedShip) > 0 && Compare(ship, next) < 0) next = ship;
+            if (distance < closestDistance || distance == closestDistance && Compare(ship, chosen) < 0)
+            { chosen = ship; closestDistance = distance; }
         }
-        var chosen = cycle ? next ?? first : closest;
-        if (chosen == null) return;
-        if (!ReferenceEquals(chosen, selectedShip)) Select(new SensorTarget(chosen));
-        Refresh();
+        return chosen ?? first;
     }
 
     internal bool IsProtectedAt(Vector2 position)

@@ -55,8 +55,8 @@ internal static class LoadoutDefinitionValidator
         var consumables = new HashSet<string>(StringComparer.Ordinal);
         foreach (var selection in loadout.SelectedAbilities)
             if (selection.Kind == AbilitySourceKind.Consumable && consumables.Add(selection.Key)) usedTools++;
-        ValidateWeapons(loadout, loadout.PrimaryWeapons);
-        ValidateWeapons(loadout, loadout.SecondaryWeapons);
+        ValidateWeapons(loadout, loadout.PrimaryWeapons, items);
+        ValidateWeapons(loadout, loadout.SecondaryWeapons, items);
         if (usedTools > toolCapacity) throw new ArgumentException($"{loadout.DisplayName} loadout: tool capacity {toolCapacity} is insufficient for cost {usedTools}.");
     }
 
@@ -118,16 +118,20 @@ internal static class LoadoutDefinitionValidator
         return false;
     }
 
-    private static void ValidateWeapons(LoadoutDefinition loadout, IReadOnlyList<string> weapons)
+    private static void ValidateWeapons(LoadoutDefinition loadout, IReadOnlyList<string> weapons, DefinitionSet<ItemDefinition> items)
     {
         var unique = new HashSet<string>(StringComparer.Ordinal);
+        WeaponItemDefinition? first = null;
         foreach (var key in weapons)
         {
-            var found = false;
+            WeaponItemDefinition? weapon = null;
             foreach (var entry in loadout.Equipment)
-                if (entry.Slot == key && FindSlot(key)?.IsWeaponSlot == true) { found = true; break; }
-            if (!found || !unique.Add(key))
+                if (entry.Slot == key) { weapon = items.GetById(entry.ItemId) as WeaponItemDefinition; break; }
+            if (weapon == null || !unique.Add(key))
                 throw new ArgumentException($"{loadout.DisplayName} loadout: weapon group references missing or duplicate weapon '{key}'.");
+            if (first != null && !first.CanPairWith(weapon))
+                throw new ArgumentException($"{loadout.DisplayName} loadout: weapon group requires matching light or medium weapon archetypes.");
+            first = weapon;
         }
     }
 

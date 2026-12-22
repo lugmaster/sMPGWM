@@ -22,7 +22,7 @@ public static class WeaponDefinitionCompiler
             (weapon.DeliveryType == WeaponDeliveryType.Projectile) != (weapon.Projectile != null) ||
             !double.IsFinite(weapon.AttackSpeed) || weapon.AttackSpeed <= 0 || weapon.AttackSpeed > SimulationTiming.StepsPerSecond ||
             weapon.DeliveryType == WeaponDeliveryType.HitScan && !(weapon.Range is > 0 and <= float.MaxValue) ||
-            !double.IsFinite(weapon.Damage) || weapon.Damage < 0 ||
+            weapon.Damage < 0 || weapon.SetBonusPercent < 0 || !double.IsFinite(weapon.Damage * (1 + weapon.SetBonusPercent / 100)) ||
             !double.IsFinite(weapon.ArmorPenetrationPercent) ||
             !double.IsFinite(weapon.ShieldDamageMultiplier) || weapon.ShieldDamageMultiplier <= 0 ||
             !double.IsFinite(weapon.HullDamageMultiplier) || weapon.HullDamageMultiplier <= 0 ||

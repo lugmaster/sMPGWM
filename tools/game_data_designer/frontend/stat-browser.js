@@ -128,12 +128,14 @@ function renderEquipment(container, result) {
   }
   const weapons = equipment.filter(entry => entry.weapon);
   if (weapons.length) {
-    const weaponsTable = table(container, 'Weapons', ['Slot', 'Weapon', 'Damage', 'Rate', 'Sustained DPS', 'Hitscan range', 'Max flight time', 'Spread', 'Magazine', 'Reload', 'Energy / shot']);
+    const weaponsTable = table(container, 'Weapons', ['Slot', 'Weapon', 'Set bonus', 'Damage', 'Rate', 'Sustained DPS', 'Hitscan range', 'Max flight time', 'Spread', 'Magazine', 'Reload', 'Energy / shot']);
+    if (weapons.some(entry => entry.weapon.bonus != null))
+      weaponsTable.parentElement.after(element('p', 'Paired weapons fire together at the slower rate. Damage includes the set bonus. DPS assumes full magazines and includes waits for both weapons to reload.', 'muted'));
     const rows = weaponsTable.createTBody();
     const damageTable = table(container, 'Damage per target', ['Slot', 'Weapon', 'Damage source', 'Shield DPS', 'Hull DPS', 'Armor penetration', 'Blast radius']);
     const damageRows = damageTable.createTBody();
     for (const {slot, item, weapon} of weapons) {
-      appendRow(rows, [slot, item.DisplayName, format(weapon.damage), format(weapon.rate, '/s'), format(weapon.dps),
+      appendRow(rows, [slot, item.DisplayName, format(weapon.bonus, '%'), format(weapon.damage), format(weapon.rate, '/s'), format(weapon.dps),
         format(item.Range), format(weapon.maxLifetimeMs, ' ms'), format(item.SpreadDegrees ?? 0, '°'), format(item.Supply.AmmoCapacity),
         format(weapon.reloadMs, ' ms'), format(item.Supply.EnergyPerShot)]);
       const {source} = weapon;

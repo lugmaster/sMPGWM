@@ -36,6 +36,7 @@ public static class GameConfig
     public static int ShieldOutlinePadding { get; private set; } = 10;
     public static long WeaponIdleReloadDelayTicks { get; private set; } = 2 * SimulationTiming.StepsPerSecond;
     public static long WeaponReactivationCooldownTicks { get; private set; } = SimulationTiming.StepsPerSecond;
+    public static float MinCrosshairRangeFraction { get; private set; } = .30f;
     /// <summary>Normalized celestial projection ratio; the host config supplies a percentage (40 becomes 0.40).</summary>
     public static float CelestialParallaxFactor { get; private set; } = 0.60f;
     public static string UniverseSize { get; private set; } = "small";
@@ -90,6 +91,7 @@ public static class GameConfig
             UnpoweredShieldDrainPercentPerSecond = drain.AsDouble();
             WeaponIdleReloadDelayTicks = WeaponDelay("idle_reload_delay_ms");
             WeaponReactivationCooldownTicks = WeaponDelay("reactivation_cooldown_ms");
+            MinCrosshairRangeFraction = ReadMinCrosshairRangeFraction();
             CelestialParallaxFactor = ParseCelestialParallaxPercent(GetConfigValue("universe", "celestial_parallax_factor").AsDouble());
             UniverseSize = ParseUniverseSize(GetConfigValue("universe", "size").AsString());
             RunSteamEx = GetConfigValue("general", "run_steam_ex").AsBool();
@@ -221,6 +223,15 @@ public static class GameConfig
         if (!double.IsFinite(milliseconds) || milliseconds < 1 || milliseconds > 86400000)
             throw new InvalidOperationException($"[weapons] {key} must be within 1..86400000 milliseconds.");
         return SimulationTiming.MillisecondsToTicks(milliseconds);
+    }
+
+    internal static float ReadMinCrosshairRangeFraction()
+    {
+        using var value = GetConfigValue(RangeSettings.ConfigSection, "min_crosshair_range_fraction");
+        var fraction = value.VariantType is Variant.Type.Float or Variant.Type.Int ? value.AsDouble() : double.NaN;
+        if (!double.IsFinite(fraction) || fraction is < 0 or > 1)
+            throw new InvalidOperationException("[ranges] min_crosshair_range_fraction must be within 0..1.");
+        return (float)fraction;
     }
 
     private static double AsteroidNumber(string key, double minimum, double maximum)

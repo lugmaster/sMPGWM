@@ -44,7 +44,7 @@ public static class GameplayDefinitions
                     texture.GetWidth() > 0 && texture.GetHeight() > 0);
             if (!result.IsSuccess) throw new InvalidOperationException(result.Error!.ToDisplayString());
             var catalogues = result.Value!;
-            inputs.Add("GameplayProtocol", "28:flight-state");
+            inputs.Add("GameplayProtocol", "29:fire-alignment");
             var checksum = ChecksumGenerator.Compute(inputs);
             foreach (var diagnostic in catalogues.SupportDiagnostics) Log.Warning(diagnostic);
             if (Log.IsEnabled(LogLevel.Debug))

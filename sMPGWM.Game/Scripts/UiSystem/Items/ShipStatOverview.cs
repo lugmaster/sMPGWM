@@ -157,7 +157,7 @@ internal sealed class ShipStatOverview
 
     private void AddWeapon(string section, ItemEntity item, WeaponItemDefinition basis, WeaponItemDefinition weapon, ShipRuntime runtime)
     {
-        var values = runtime.ResolveWeaponValues(weapon);
+        var values = runtime.ResolveEquippedWeaponValues(_equipment!, item);
         AddItem(section, item, "weapon_damage", basis.Damage, values.Damage, stat: ShipStat.WeaponDamage);
         AddItem(section, item, "shield_damage", basis.ShieldDamageMultiplier * 100, values.ShieldDamageMultiplier * 100,
             "%", ShipStat.WeaponShieldDamage);

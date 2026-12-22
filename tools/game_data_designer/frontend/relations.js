@@ -1,4 +1,4 @@
-import {categoriesForSlot, equippedWeapons, hasHeavyUpgrade, slots, weaponGroups} from './equipment.js';
+import {canPairWeapons, categoriesForSlot, equippedWeapons, hasHeavyUpgrade, slots, weaponGroups} from './equipment.js';
 
 export function pathMatches(pattern, path, i = 0, j = 0) {
   if (i === pattern.length) return j === path.length;
@@ -24,10 +24,16 @@ function loadoutEquipmentChoices(records, getDraft) {
     return current(definitions.get(id));
   }
 
-  return (equipment, field, index) => {
+  return (loadout, field, index) => {
+    const equipment = loadout.Equipment;
     if (weaponGroups.includes(field)) {
-      return equippedWeapons(equipment).map(({Slot, ItemId}) => ({
+      const weapons = equippedWeapons(equipment);
+      return weapons.map(({Slot, ItemId}) => ({
         value: Slot,
+        get incompatible() {
+          const partner = weapons.find(other => other.Slot !== Slot && loadout[field].includes(other.Slot));
+          return !!partner && !canPairWeapons(current(items.get(ItemId)), current(items.get(partner.ItemId)));
+        },
         get label() {
           const item = current(items.get(ItemId));
           return item ? `${Slot} · Tier ${item.Tier} · ${item.DisplayName}` : Slot;
@@ -65,9 +71,9 @@ export function relationChoices(snapshot, document, prefix, getDraft) {
   const equipment = prefix[0] === 'Loadouts' && loadoutEquipmentChoices(snapshot.records, getDraft);
   return (path, formValue) => {
     if (equipment && path.length === 3 && weaponGroups.includes(path[2]))
-      return equipment(formValue.Equipment, path[2]);
+      return equipment(formValue, path[2]);
     if (equipment && path[2] === 'Equipment' && path.length === 5 && (path[4] === 'Slot' || path[4] === 'ItemId'))
-      return equipment(formValue.Equipment, path[4], path[3]);
+      return equipment(formValue, path[4], path[3]);
     let restricted = false;
     for (const rule of rules) {
       if (!pathMatches(rule.path, path)) continue;

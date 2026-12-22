@@ -270,7 +270,7 @@ public sealed class ShipStatOverviewTests
         Assert.That(view.Tooltip(shield), Does.Contain("Base   125%").And.Contain("Pale-Cyan Shard")
             .And.Contain("+2%").And.Contain("+5%").And.Contain("Total   132%"));
         Assert.That(view.Rows[Find(view, "hull_damage", plasma)].Value, Is.EqualTo("75%"));
-        Assert.That(view.Rows[Find(view, "range", plasma)].Value, Is.EqualTo("1000"));
+        Assert.That(view.Rows[Find(view, "range", plasma)].Value, Is.EqualTo("800"));
         Assert.That(view.Rows[Find(view, "dps", plasma)].Value, Is.EqualTo("95"));
     }
 
@@ -291,8 +291,8 @@ public sealed class ShipStatOverviewTests
         snapshot = new EquipmentSnapshot(2, slots);
         using var equipped = CreateRuntime(ship, snapshot);
         view.Refresh(ship, equipped, snapshot, default);
-        Assert.That(view.Rows[radar].Value, Is.EqualTo("1500"));
-        Assert.That(view.Tooltip(radar), Does.Contain("Basic Radar Scanner").And.Contain("Total   1500"));
+        Assert.That(view.Rows[radar].Value, Is.EqualTo("3850"));
+        Assert.That(view.Tooltip(radar), Does.Contain("Basic Radar Scanner").And.Contain("Total   3850"));
         Assert.That(view.Tooltip(Find(view, "energy_consumption")), Does.Contain("Basic Radar Scanner   5/s"));
     }
 
@@ -315,17 +315,19 @@ public sealed class ShipStatOverviewTests
         Assert.That(view.Rows[index].Value, Is.EqualTo("48.65/s"));
         var tooltip = view.Tooltip(index);
         Assert.That(tooltip, Does.Contain("Passive draw   48.65/s").And.Contain("base 50/s")
-            .And.Contain("Fusion Reactor   0/s").And.Contain("Medium weapon · Laser Mk3   45 → 43.65/s (+14/s either group)")
+            .And.Contain("Fusion Reactor   0/s").And.Contain("Medium weapon · Laser Mk3   45 → 43.65/s (+10/s paired, +14/s solo)")
             .And.Contain("Light weapon · Laser Mk1   5/s (+10/s secondary)")
             .And.Contain("Yellow Stardust").And.Contain("-3%"));
-        Assert.That(tooltip, Does.Contain("Primary   62.65/s").And.Contain("Secondary   72.65/s").And.Contain("Both groups   72.65/s"));
+        Assert.That(tooltip, Does.Contain("Primary   62.65/s").And.Contain("Secondary   68.65/s").And.Contain("Both groups   68.65/s"));
+        Assert.That(view.Rows[Find(view, "weapon_damage", laser)].Value, Is.EqualTo("11"));
+        Assert.That(view.Tooltip(Find(view, "dps", laser)), Does.Contain("Matching Laser pair   +10%").And.Contain("Total   55"));
         Assert.That(laser.WeaponRuntimeState!.TryAccept(0, 7, true), Is.True);
-        Assert.That(view.Refresh(ship, runtime, snapshot, input), Is.True);
+        Assert.That(view.Refresh(ship, runtime, snapshot, input with { FireMask = 1 }), Is.True);
         Assert.That(view.Rows[index].Value, Is.EqualTo("62.65/s"));
         Assert.That(view.Tooltip(index), Does.Contain("Firing (estimated)   +14/s"));
         Assert.That(other.WeaponRuntimeState!.TryAccept(0, 5, true), Is.True);
         view.Refresh(ship, runtime, snapshot, input);
-        Assert.That(view.Rows[index].Value, Is.EqualTo("72.65/s"));
+        Assert.That(view.Rows[index].Value, Is.EqualTo("68.65/s"));
         view.Refresh(ship, runtime, snapshot, input with { FireMask = 1 });
         Assert.That(view.Rows[index].Value, Is.EqualTo("62.65/s"));
         view.Refresh(ship, runtime, snapshot, input with { FireMask = 0 });

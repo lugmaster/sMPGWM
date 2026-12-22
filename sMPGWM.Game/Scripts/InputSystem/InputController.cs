@@ -34,6 +34,9 @@ public partial class InputController : AbstractSingleton<InputController>
     public Vector2 Direction { get; private set; }
     public bool PrimaryFirePressed { get; private set; }
     public bool SecondaryFirePressed { get; private set; }
+    internal byte FireMask => (byte)((PrimaryFirePressed ? 1 : 0) | (SecondaryFirePressed ? 2 : 0));
+    internal (byte Mask, Vector2 Position)? FirePress { get; private set; }
+    internal bool PointerBlocked { get; private set; }
     public bool ToggleWeaponSystemsJustPressed { get; private set; }
     public bool ActionButtonPressed { get; private set; }
     public bool RotateShipButtonPressed { get; private set; }
@@ -57,6 +60,7 @@ public partial class InputController : AbstractSingleton<InputController>
     private bool _wasInputAvailable;
     private bool _movementWaitingForRelease;
     private bool _weaponTogglePending;
+    private (byte Mask, Vector2 Position)? _pendingFirePress;
     private Func<bool> _isPointerOverUi = () => false;
 
     public bool IsGameplayInputAvailable => _gameplayInputEnabled && IsWindowFocused;
@@ -131,6 +135,14 @@ public partial class InputController : AbstractSingleton<InputController>
             }
         }
         if (_isPointerOverUi()) return;
+        // A short click can finish between two physics samples.
+        var fire = _primaryFireInput.IsPress(input) ? 1 : _secondaryFireInput.IsPress(input) ? 2 : 0;
+        if (fire != 0)
+        {
+            var point = input is InputEventMouseButton click ? click.Position : GetViewport().GetMousePosition();
+            _pendingFirePress = ((byte)(fire | (_pendingFirePress?.Mask ?? 0)), point);
+            return;
+        }
         if (input is InputEventMouseButton { ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } wheel)
         {
             var steps = wheel.Factor > 0 && double.IsFinite(wheel.Factor) ? wheel.Factor : 1;
@@ -165,7 +177,7 @@ public partial class InputController : AbstractSingleton<InputController>
         }
     }
 
-    // Sample once per local physics tick, before the player supplies input to its ship.
+    // Sample before the player supplies input to its ship.
     public void SampleInput()
     {
         if (!IsGameplayInputAvailable)
@@ -176,12 +188,12 @@ public partial class InputController : AbstractSingleton<InputController>
         }
 
         _wasInputAvailable = true;
-        var pointerBlocked = _heldHotbarButton?.Mouse == MouseButton.Left || _isPointerOverUi();
+        PointerBlocked = _heldHotbarButton?.Mouse == MouseButton.Left || _isPointerOverUi();
         _enableAutoBreaking.Update();
         _afterBurnerInput.Update();
         foreach (var input in _pointerInputs)
         {
-            if (pointerBlocked) input.ResetState();
+            if (PointerBlocked) input.ResetState();
             else input.Update();
         }
 
@@ -195,10 +207,16 @@ public partial class InputController : AbstractSingleton<InputController>
         Direction = _movementWaitingForRelease || Braking
             ? Vector2.Zero
             : Input.GetVector(Backwards, Forwards, StrafeLeft, StrafeRight);
+        var previousFire = FireMask;
         UpdateInputs();
+        FirePress = PointerBlocked ? null : _pendingFirePress;
+        _pendingFirePress = null;
+        var pressed = (byte)(FireMask & ~previousFire);
+        if (FirePress == null && pressed != 0)
+            FirePress = (pressed, GetViewport().GetMousePosition());
         DetectTargetSwitchPressed();
         if (Log.IsEnabled(LogLevel.Trace))
-            Log.Trace($"Input sampled: direction={Direction} primary={PrimaryFirePressed} secondary={SecondaryFirePressed} pointerBlocked={pointerBlocked}.");
+            Log.Trace($"Input sampled: direction={Direction} primary={PrimaryFirePressed} secondary={SecondaryFirePressed} pointerBlocked={PointerBlocked}.");
     }
 
     private void UpdateInputs()
@@ -230,6 +248,8 @@ public partial class InputController : AbstractSingleton<InputController>
         Direction = Vector2.Zero;
         Braking = false;
         _weaponTogglePending = false;
+        _pendingFirePress = FirePress = null;
+        PointerBlocked = true;
         ToggleWeaponSystemsJustPressed = false;
         TargetEnemySwitchJustReleased = false;
         TargetNearestEnemySwitchJustReleased = false;

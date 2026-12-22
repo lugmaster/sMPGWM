@@ -1,8 +1,10 @@
 using Godot;
+using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.SensorSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.SpaceStationSystem;
+using sMPGWM.Scripts.UtilitySystem.UiComponents;
 using sMPGWM.Scripts.WeaponSystem;
 
 namespace sMPGWM.Scripts.UiSystem.HudSystem;
@@ -11,11 +13,15 @@ public partial class TargetBracketControl : Control
 {
     public ShipSensorController? ShipSensorController { get; set; }
     private readonly Vector2[] _corners = new Vector2[4];
+    private readonly Vector2[] _selectionBorder = new Vector2[5];
     private readonly Vector2[] _bracketSegments = new Vector2[16];
     private readonly Vector2[] _triangle = new Vector2[3];
     private static readonly Vector2[] RangeCircle = CreateRangeCircle();
     private readonly Vector2[] _rangePoints = new Vector2[RangeCircle.Length];
     private readonly WeaponRange[] _weaponRanges = new WeaponRange[WeaponRange.Capacity];
+    private static readonly Vector2 CrosshairSize = new(13, 13);
+    private readonly Texture2D _crosshair = CursorTextureProvider.LoadCrosshair();
+    private readonly Vector2[] _crosshairPoints = new Vector2[WeaponSlotPolicy.MaxSlots];
 
     private static Vector2[] CreateRangeCircle()
     {
@@ -45,14 +51,17 @@ public partial class TargetBracketControl : Control
             for (var i = 0; i < stations.Count; i++)
                 DrawStationWeapons(observer, stations[i], worldToHud, viewport);
         }
-        var selected = sensors.SelectedTarget?.Ship;
+        var selection = sensors.IsAvailable ? sensors.SelectedTarget : null;
+        var selected = selection?.Ship;
         foreach (var ship in sensors.World.Ships)
         {
             if (ReferenceEquals(ship, observer) || ReferenceEquals(ship, selected)) continue;
             DrawShipMarker(observer, ship, viewport, worldToHud, false);
         }
-        if (!sensors.IsAvailable) return;
         if (selected != null) DrawShipMarker(observer, selected, viewport, worldToHud, true);
+        DrawWeaponCrosshairs(observer, worldToHud, viewport,
+            selection?.IsHostileTo(observer.ShipRuntime) == true ? selection.Position : null);
+        if (!sensors.IsAvailable) return;
         if (sensors.Waypoint is { } waypoint)
         {
             var point = worldToHud * waypoint.Position;
@@ -69,8 +78,10 @@ public partial class TargetBracketControl : Control
             var stationTransform = worldToHud * new Transform2D(0, station.Position);
             var bounds = TargetIndicatorGeometry.ProjectBounds(new Rect2(-stationSize * .5f, stationSize).Grow(4), stationTransform, _corners);
             var color = SensorPalette.StationColor(observer.ShipRuntime.FactionId, station.Definition.FactionId);
-            if (viewport.Intersects(bounds, true)) DrawBrackets(color);
-            else DrawIndicator(worldToHud * station.Position, viewport, color, true);
+            if (!viewport.Intersects(bounds, true)) DrawIndicator(worldToHud * station.Position, viewport, color, true);
+            else if (ShipRuntime.RelationBetween(observer.ShipRuntime.FactionId, station.Definition.FactionId) == ShipRelation.Hostile)
+                DrawHostileSelection();
+            else DrawBrackets(color);
             if (station.Definition.HasHubs)
                 DrawRange(station.Position, StationDockingRules.CommunicationsRadius, worldToHud, viewport, SensorPalette.Range);
         }
@@ -114,6 +125,17 @@ public partial class TargetBracketControl : Control
             DrawRange(_weaponRanges[i].Center, _weaponRanges[i].Radius, worldToHud, viewport, color);
     }
 
+    private void DrawWeaponCrosshairs(ShipController observer, Transform2D worldToHud, Rect2 viewport, Vector2? hostilePosition)
+    {
+        var count = WeaponRange.WriteCrosshairs(observer, _crosshairPoints, hostilePosition);
+        for (var i = 0; i < count; i++)
+        {
+            var center = worldToHud * _crosshairPoints[i];
+            var rect = new Rect2((center - CrosshairSize * .5f).Round(), CrosshairSize);
+            if (viewport.Intersects(rect)) DrawTextureRect(_crosshair, rect, false, Colors.Lime);
+        }
+    }
+
     private void DrawStationWeapons(ShipController observer, SpaceStationInstance station, Transform2D worldToHud, Rect2 viewport)
     {
         if (!station.Active || station.Runtime.Destroyed || station.Turrets == null ||
@@ -155,7 +177,8 @@ public partial class TargetBracketControl : Control
         var width = TargetIndicatorGeometry.ShipBracketWidth(relation, selected);
         if (width == 0) return;
         var bounds = TargetIndicatorGeometry.ProjectBounds(rect.Grow(4), transform, _corners);
-        DrawBrackets(color, width);
+        if (selected && relation == ShipRelation.Hostile) DrawHostileSelection();
+        else DrawBrackets(color, width);
         if (SensorPalette.RankIcon(ship.Definition.Enemy) is { } icon)
             DrawTextureRect(icon, TargetIndicatorGeometry.RankIconRect(bounds, _corners), false);
     }
@@ -164,6 +187,13 @@ public partial class TargetBracketControl : Control
     {
         TargetIndicatorGeometry.WriteTriangle(target, viewport, selected, _triangle);
         DrawColoredPolygon(_triangle, color);
+    }
+
+    private void DrawHostileSelection()
+    {
+        _corners.CopyTo(_selectionBorder, 0);
+        _selectionBorder[^1] = _corners[0];
+        DrawPolyline(_selectionBorder, ShipRelationPalette.Hostile, 2, true);
     }
 
     private void DrawBrackets(Color color, float width = 2)

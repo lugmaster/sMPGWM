@@ -21,10 +21,10 @@ public sealed class ProjectilePool
     public long Rejected { get; private set; }
     public ReadOnlySpan<ProjectileFlight> Active => _flights.AsSpan(0, Count);
 
-    internal bool CanLaunch()
+    internal bool CanLaunch(int count = 1)
     {
-        if (Count < Capacity) return true;
-        Rejected++;
+        if (Count <= Capacity - count) return true;
+        Rejected += count;
         return false;
     }
 

@@ -5,12 +5,14 @@ using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ProjectileSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.VfxSystem;
+using sMPGWM.Scripts.WeaponSystem;
 
 namespace sMPGWM.Scripts.GameplayDataSystem;
 
 internal sealed record WeaponCatalogues(PresentationCatalogues Presentations,
     DefinitionSet<TurretPresentationDefinition> TurretPresentations,
-    DefinitionSet<ProjectileDefinition> Projectiles, DefinitionSet<DamageSourceDefinition> DamageSources)
+    DefinitionSet<ProjectileDefinition> Projectiles, DefinitionSet<DamageSourceDefinition> DamageSources,
+    DefinitionSet<WeaponArchetypeDefinition> Archetypes)
 {
     internal WeaponPresentationDefinition Presentation(string id, WeaponDeliveryType delivery)
     {

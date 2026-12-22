@@ -13,6 +13,35 @@ namespace sMPGWM.Tests.UiSystem;
 public sealed class WeaponEquipmentViewTests
 {
     [Test]
+    public void MixedWeaponsDisableOnlyTheOtherWeaponsGroup()
+    {
+        using var context = new TestSessionContext();
+        using var equipment = new EquipmentController();
+        var first = equipment.FindSlot("weapon_1");
+        var second = equipment.FindSlot("weapon_2");
+        ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, first, "laser_mk1");
+        ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, second, "vulcan_mk1");
+        var view = CreateView();
+        try
+        {
+            view.RenderGroups(equipment.Definitions, equipment.EquipmentSnapshot, context.GameSession.NetworkManager);
+            var groups = view.GetNode<VBoxContainer>("Weapons/Groups");
+            var firstRow = groups.GetChild(1);
+            var secondRow = groups.GetChild(2);
+            Assert.That(firstRow.GetNode<CheckButton>("FirstButton").Disabled, Is.False);
+            Assert.That(firstRow.GetNode<CheckButton>("SecondButton").Disabled, Is.True);
+            Assert.That(secondRow.GetNode<CheckButton>("FirstButton").Disabled, Is.True);
+            Assert.That(secondRow.GetNode<CheckButton>("SecondButton").Disabled, Is.False);
+            ItemFixture.MoveAway(equipment.ItemStore, equipment.ItemContainer, second);
+            ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, second, "laser_mk2");
+            view.RenderGroups(equipment.Definitions, equipment.EquipmentSnapshot, context.GameSession.NetworkManager);
+            Assert.That(secondRow.GetNode<CheckButton>("FirstButton").Disabled, Is.False);
+            Assert.That(firstRow.GetNode<CheckButton>("FirstButton").TooltipText, Does.Contain("+10%"));
+        }
+        finally { view.Free(); }
+    }
+
+    [Test]
     public void WeaponTabReflectsIndependentHostPermissionsAndPower()
     {
         using var context = new TestSessionContext();

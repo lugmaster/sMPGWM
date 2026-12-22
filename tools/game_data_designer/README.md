@@ -38,7 +38,7 @@ Choose **Expand** in a node header for a larger editor. Each entry shows its sca
 
 ## Stat Browser
 
-Choose **Stat Browser** on the toolbar and select a player ship and loadout. **Include drafts** starts enabled and applies local ship, loadout, item, projectile, damage source and mass class edits over the current board snapshot. Uncheck it to compare with the saved values. Close the dialog to edit the board, then reopen it to see the updated numbers. Use **Refresh** to fetch new entries or changes saved elsewhere.
+Choose **Stat Browser** on the toolbar and select a player ship and loadout. **Include drafts** starts enabled and applies local ship, loadout, item, weapon archetype, projectile, damage source and mass class edits over the current board snapshot. Uncheck it to compare with the saved values. Close the dialog to edit the board, then reopen it to see the updated numbers. Use **Refresh** to fetch new entries or changes saved elsewhere.
 
 **Damage per target** shows sustained shield and hull DPS if every shot hits one target. Both include reloads and the damage source multipliers. Hull DPS is shown before armor mitigation. Fixed penetration stays at its configured value even with upgrades or temporary effects. Blast radius comes from the projectile.
 
@@ -48,7 +48,9 @@ Armor shows the rating followed by its damage reduction in parentheses. Expand A
 
 In `items/hull.yml`, choose `light_hull`, `medium_hull` or `heavy_hull` for `CategoryId`. All three fit the same `hull` slot and share its upgrade options. The ship's movement depends on total mass, so set each hull's `Mass` and `Armor` independently.
 
-Energy scenarios estimate all equipped weapons firing at their sustained rate or all tools active, independently of assigned fire groups. The shield generator’s **Active** column shows its additional draw during normal regeneration. During double-speed recovery, firing uses the same energy as firing with full shields. Add any simultaneous tool costs when checking peak demand. Battery times use the full capacity and average energy flow. They do not predict whether the battery can cover each individual shot.
+When either firing group contains a pair, the preview assumes you use that group. The **Weapons** table shows each weapon’s damage with its set bonus and the pair’s shared rate. Sustained DPS assumes both magazines start full and both weapons wait for each reload. When both reload together, only the longer delay counts. For unequal magazine sizes with two long reloads, the estimate averages these delays over a full cycle and ignores fractional tick rounding between reloads.
+
+Energy scenarios estimate all equipped weapons firing at their displayed rates or all tools active. The shield generator’s **Active** column shows its additional draw during normal regeneration. During double-speed recovery, firing uses the same energy as firing with full shields. Add any simultaneous tool costs when checking peak demand. Battery times use the full capacity and average energy flow. They do not predict whether the battery can cover each individual shot.
 
 The starter carries a Vulcan Mk1 and a blocking shield generator with Shield Block selected. It draws 171 energy per second from a 225-unit reactor. A matching tier 1 scanner, mining laser, repair laser and second weapon bring that draw to 185. Holding Shield Block drains 25 energy per second from the battery even when the ship is idle. A full tier 1 battery lasts four seconds under those conditions. A deflector of the same tier has the same mass and passive draw and grants Shield Recharge instead.
 
@@ -326,6 +328,10 @@ All hull sizes fit `hull`. The first weapon mount accepts light and medium weapo
 
 Use the `PrimaryWeapons` and `SecondaryWeapons` checkboxes to assign each equipped weapon to either group, both or neither. Removing a weapon clears its assignments. Moving it to another compatible mount keeps them. A group can be empty.
 
+Only light and medium weapons with matching `Archetype` values can share a group. The two weapons can have different tiers. Replacing a weapon with an incompatible one removes the changed slot from the pair. Assign heavy weapons to a group of their own.
+
+Open `weapon_archetypes` to adjust `SetBonusPercent` for each archetype. A value of 10 adds 10% to each weapon’s damage when the pair fires. Both weapons fire together at the slower attack speed and wait until both are ready. Assigning the pair to both groups grants the bonus once.
+
 ## Configure equipment upgrades
 
 1. In `space_station_definitions`, expand a station's `UpgradeEquipmentCategoryIds` list and add the equipment categories it can upgrade. The Armory uses `weapon`, which includes all weapon item categories linked to it by `EquipmentCategoryId`. Every station needs this list. Leave it empty to disable upgrading. Crafting recipes are configured separately.
@@ -357,7 +363,7 @@ To use a copied backup, place its complete version folder under `tools/game_data
 
 | Location | Purpose |
 | --- | --- |
-| Podman named volume `designer-data-v16` (prefixed by the Compose project) | SQLite database at `/data/designer.sqlite3` with format marker `16` |
+| Podman named volume `designer-data-v17` (prefixed by the Compose project) | SQLite database at `/data/designer.sqlite3` with format marker `17` |
 | `sMPGWM.Game/assets/game_data` → `/seed` | Read-only initial import source |
 | `tools/game_data_designer/exports` → `/exports` | Exported version folders available on Windows |
 
@@ -367,7 +373,7 @@ Validation covers the imported version 5 schemas, duplicate identifiers, and kno
 
 The designer checks crafting outputs and ingredients, starting cargo duplicates and capacity, equipment stacking, station loadout IDs, trading rates and provided ship polygons. Starting inventories can hold up to 4,096 stacks and must list each item ID once. Keep the `basic`, `advanced` and `superior` station loadouts. Set the trader buy rate at or below the sell rate.
 
-Authoring database format 16 uses a fresh volume seeded with the per-engine afterburner costs and the updated schemas for all engine forms. Run `.\tools\game_data_designer\start.ps1` and reload the page. Earlier volumes stay untouched. Edits and browser drafts remain tied to their original database. A fresh database reserves existing `game_data_v5.<minor>` folder numbers so the first export uses the next available revision after the highest existing one.
+Authoring database format 17 uses a fresh volume seeded with the weapon archetype catalogue and set bonuses. Run `.\tools\game_data_designer\start.ps1` and reload the page. Earlier volumes stay untouched. Edits and browser drafts remain tied to their original database. A fresh database reserves existing `game_data_v5.<minor>` folder numbers so the first export uses the next available revision after the highest existing one.
 
 ## REST operations
 

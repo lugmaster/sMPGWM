@@ -203,6 +203,24 @@ test('loadout weapon choices follow both high-tech slots and the current upgrade
     }
 });
 
+test('firing group checkboxes allow pairs with matching light or medium archetypes only', () => {
+    const records = [
+        {id: 1, kind: 'items', key: 'first', value: {Archetype: 'Laser', CategoryId: 'light_weapon'}},
+        {id: 2, kind: 'items', key: 'second', value: {Archetype: 'SMG', CategoryId: 'light_weapon'}},
+    ];
+    const loadout = {Equipment: [{Slot: 'weapon_1', ItemId: 'first'}, {Slot: 'weapon_2', ItemId: 'second'}],
+        PrimaryWeapons: ['weapon_1'], SecondaryWeapons: []};
+    const drafts = new Map();
+    const options = relationChoices({reference_rules: [], records}, 'loadouts/loadouts.yml', ['Loadouts', 0], id => drafts.get(id));
+    const primary = options(['Loadouts', 0, 'PrimaryWeapons'], loadout);
+    assert.equal(primary[1].incompatible, true);
+    assert.equal(options(['Loadouts', 0, 'SecondaryWeapons'], loadout)[1].incompatible, false);
+    drafts.set(2, {CategoryId: 'medium_weapon', Archetype: 'Laser'});
+    assert.equal(primary[1].incompatible, false);
+    drafts.set(2, {CategoryId: 'heavy_weapon', Archetype: 'Laser'});
+    assert.equal(primary[1].incompatible, true);
+});
+
 test('firing groups follow a moved weapon, stay independent and allow no weapons', () => {
     const first = {Slot: 'weapon_1', ItemId: 'vulcan_mk1'};
     const loadout = {Equipment: [first, {Slot: 'weapon_2', ItemId: first.ItemId}],

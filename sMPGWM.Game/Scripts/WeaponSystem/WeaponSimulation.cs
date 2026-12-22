@@ -200,7 +200,7 @@ public sealed class WeaponSimulation : IDisposable
     {
         var weapons = ship.ShipWeaponController;
         weapons.Refresh();
-        var input = ship.ShipInputState;
+        var input = ship.WeaponInput;
         var allowed = ship.ShipRuntime.AllowedWeaponTargets();
         var selectedStationId = 0L;
         var enabled = ship.ShipRuntime.IsEnemy || input.WeaponRevision == ship.EquipmentController.Revision &&
@@ -208,21 +208,27 @@ public sealed class WeaponSimulation : IDisposable
         var attackerAccountId = ship.ControllingPlayer?.Account?.RuntimeId ?? 0;
         TargetCategories? preparedTargets = null;
         var fixtures = ship.ShipRuntime.WeaponFixturePoints;
+        var assigned = weapons.Groups?.AssignedCount ?? 1;
+        var paired = weapons.Groups is { } groups && (groups.SharedGroups & input.FireMask) != 0;
+        if (paired && !TryFirePair(ship.ShipRuntime, weapons, tick, enabled && fixtures.Count != 0, allowed)) return;
         for (var i = 0; i < weapons.Count; i++)
         {
-            var binding = weapons.GetBinding(i);
-            var state = binding.State;
+            var binding = paired ? weapons.GetPairedBinding(i) : weapons.GetBinding(i);
             var targets = binding.Targets & allowed;
-            var requested = enabled && fixtures.Count != 0 && targets != TargetCategories.None && (input.FireMask & binding.Groups) != 0;
-            if (!ship.ShipRuntime.PrepareShotAdmission(binding, tick, requested, out var admission)) continue;
-            var sequence = checked(state.Sequence + 1);
-            var muzzle = (int)((sequence - 1) % fixtures.Count);
+            if (!paired)
+            {
+                var requested = enabled && fixtures.Count != 0 && targets != TargetCategories.None && (input.FireMask & binding.Groups) != 0;
+                if (!ship.ShipRuntime.PrepareShotAdmission(binding, tick, requested, out var admission) ||
+                    binding.ProjectileSpeed > 0 && !_world.Projectiles.CanLaunch() ||
+                    !ship.ShipRuntime.CommitShotAdmission(admission)) continue;
+            }
+            var sequence = binding.State.Sequence;
+            var muzzle = WeaponSlotPolicy.MuzzleIndex(assigned, i, sequence, fixtures.Count);
             var selfOnly = binding.Targets == TargetCategories.Self;
             var origin = selfOnly ? ship.GlobalPosition : ship.GlobalTransform * fixtures[muzzle];
             var direction = ship.GlobalTransform.X.Normalized().Rotated(Spread(binding.Id, sequence, binding.SpreadDegrees));
             if (binding.ProjectileSpeed > 0)
             {
-                if (!_world.Projectiles.CanLaunch() || !ship.ShipRuntime.CommitShotAdmission(admission)) continue;
                 _world.Projectiles.Launch(new(ship.EntityId, ship.ShipRuntime.FactionId,
                     ship.ControllingPlayer?.ControlGeneration ?? 0, binding.Id, sequence, muzzle, binding.Profile,
                     tick, origin, direction * binding.ProjectileSpeed, binding.FlightDurationTicks, binding.Values.DamageRequest,
@@ -248,11 +254,27 @@ public sealed class WeaponSimulation : IDisposable
             }
             var contact = _query.Cast(origin, origin + direction * (float)binding.Range);
             var target = contact.Target;
-            if (!ship.ShipRuntime.CommitShotAdmission(admission)) continue;
             QueueHitscan(binding, EntityIndex!(ship.EntityId), ship.ControllingPlayer?.ControlGeneration ?? 0,
                 muzzle, origin, contact, target != null && targets.Allows(ship.ShipRuntime, target.ShipRuntime) ? target : null,
                 attackerAccountId, ship.ShipInstanceId);
         }
+    }
+
+    private bool TryFirePair(ShipRuntime runtime, ShipWeaponController weapons, long tick, bool enabled, TargetCategories allowed)
+    {
+        var left = weapons.GetPairedBinding(0);
+        var right = weapons.GetPairedBinding(1);
+        var requested = enabled && (left.Targets & allowed) != 0 && (right.Targets & allowed) != 0;
+        var leftReady = runtime.PrepareShotAdmission(left, tick, requested, out var first);
+        var rightReady = runtime.PrepareShotAdmission(right, tick, requested, out var second);
+        if (!leftReady || !rightReady)
+        {
+            if (leftReady) left.State.WaitForPartner(tick);
+            if (rightReady) right.State.WaitForPartner(tick);
+            return false;
+        }
+        var flights = (left.ProjectileSpeed > 0 ? 1 : 0) + (right.ProjectileSpeed > 0 ? 1 : 0);
+        return (flights == 0 || _world.Projectiles.CanLaunch(flights)) && runtime.CommitShotAdmission(first, second);
     }
 
     private void FireTurrets(MountedTurrets turrets, Transform2D transform, int faction,

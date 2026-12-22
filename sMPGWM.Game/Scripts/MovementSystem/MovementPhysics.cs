@@ -7,6 +7,7 @@ namespace sMPGWM.Scripts.MovementSystem;
 public static class MovementPhysics
 {
     internal const int CruiseExitTicks = SimulationTiming.StepsPerSecond / 5;
+    internal const float AimTolerance = .001f;
     private const float ThrustDeadzoneSquared = .01f;
     private const float VelocityStopperSq = 5000f;
     private const float BaseFriction = 0.05f;
@@ -48,13 +49,11 @@ public static class MovementPhysics
         float targetRotationAngle,
         float rotationSpeedPerSecond,
         float delta,
-        float angleEpsilon = 0.001f)
+        float angleEpsilon = AimTolerance)
     {
         var rotationSpeedPerFrame = rotationSpeedPerSecond * delta;
 
-        var signedDeltaAngle = Mathf.PosMod(
-            targetRotationAngle - currentRotation + Mathf.Pi,
-            Mathf.Tau) - Mathf.Pi;
+        var signedDeltaAngle = Mathf.AngleDifference(currentRotation, targetRotationAngle);
 
         var absDeltaAngle = Mathf.Abs(signedDeltaAngle);
         if (absDeltaAngle <= angleEpsilon)

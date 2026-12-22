@@ -456,7 +456,8 @@ public static class StationUiRenderingTests
         var inventory = ship.InventoryController;
         var store = equipment.ItemStore;
         var slots = equipment.ItemContainer;
-        ItemFixture.MoveAway(store, slots, equipment.FindSlot("weapon_2"), equipment.FindSlot("hightech_slot_1"));
+        ItemFixture.MoveAway(store, slots, equipment.FindSlot("weapon_2"), equipment.FindSlot("hightech_slot_1"), equipment.FindSlot("tool_fixture"));
+        ItemFixture.Place(store, slots, equipment.FindSlot("tool_fixture"), "advanced_tool_fixture");
         ItemFixture.Place(store, slots, equipment.FindSlot("hightech_slot_1"), "short_range_teleporter");
         var amplifier = ItemFixture.Place(store, slots, equipment.FindSlot("hightech_slot_2"), "psionic_amplifier");
         var position = 0;
@@ -664,7 +665,7 @@ public static class StationUiRenderingTests
 
     private static async Task VerifyRangeIndicators(SceneTree tree)
     {
-        var viewport = new SubViewport { Size = new(1200, 840), TransparentBg = true, World2D = new World2D(),
+        var viewport = new SubViewport { Size = new(2048, 1680), TransparentBg = true, World2D = new World2D(),
             RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
         tree.Root.GetNode("Tests").AddChild(viewport);
         var config = ConfigLoader.Instance;
@@ -683,6 +684,9 @@ public static class StationUiRenderingTests
             world.BindLocalPeer(1);
             world.ApproveSpawn(1, PlayerStartupData.Create());
             var ship = world.LocalParticipant!.ControlledShip!;
+            var equipment = ship.EquipmentController;
+            var primary = equipment.EquipmentSnapshot.Slots[equipment.FindSlot("weapon_1")]!;
+            var playerRange = (float)primary.WeaponExecutionPlan!.Definition.Range;
             ship.Teleport(position, 0, Vector2.Zero);
             var hostile = world.SpawnHostileShip("alien_fighter", position - Vector2.Right * 1100, 0, 2);
             using var sensors = new ShipSensorController(world);
@@ -708,6 +712,30 @@ public static class StationUiRenderingTests
             Capture(viewport, "flight-ranges");
             hostile.ShipRuntime.SetFaction(ship.ShipRuntime.FactionId);
             await CheckFlight(false, true, ("all", false, true), ("all", false), ("all", false));
+
+            const float flightZoom = .68f;
+            viewport.CanvasTransform = new Transform2D(Vector2.Right * flightZoom, Vector2.Down * flightZoom, center - position * flightZoom);
+            sensors.SelectAt(position);
+            await CheckCrosshairs(playerRange);
+            using var showRange = new Godot.Collections.Dictionary { ["weapons"] = true, ["radar"] = true };
+            config.SetValue("ranges", "player", showRange);
+            RangeSettings.Load(config);
+            await CheckCrosshairs(playerRange);
+            Capture(viewport, "weapon-crosshairs", new Rect2I((Vector2I)center - new Vector2I(50, 80), new Vector2I(570, 160)));
+            hostile.Teleport(position + new Vector2(400, -78), Mathf.Pi / 5, Vector2.Zero);
+            hostile.ShipPresentation.Snap();
+            sensors.SelectAt(hostile.DisplayedPosition);
+            Assert.That(sensors.ScanTarget, Is.SameAs(hostile));
+            await CheckCrosshairs(playerRange);
+            hostile.ShipRuntime.SetFaction(2);
+            await CheckCrosshairs(400);
+            Capture(viewport, "selected-enemy", new Rect2I((Vector2I)center - new Vector2I(55, 120), new Vector2I(560, 190)));
+            hostile.Teleport(position + new Vector2(100, -78), 0, Vector2.Zero);
+            hostile.ShipPresentation.Snap();
+            await CheckCrosshairs(playerRange * .30f);
+            Assert.That(ship.ShipRuntime.TryToggleWeaponSystems(ship.ShipRuntime.AuthoritativeTick), Is.True);
+            await CheckCrosshairs(playerRange * .30f, false);
+            viewport.CanvasTransform = projection;
 
             var bounds = world.Universe!.Bounds;
             ship.Teleport(bounds * .5f, 0, Vector2.Zero);
@@ -737,6 +765,21 @@ public static class StationUiRenderingTests
             }
             Assert.That(changed, Is.GreaterThan(15), "Missing radar boundary on the zoomed map.");
 
+            async Task CheckCrosshairs(float depth, bool visible = true)
+            {
+                await DrawFrame(tree);
+                using var image = viewport.GetTexture().GetImage();
+                foreach (var muzzle in ship.ShipRuntime.WeaponFixturePoints)
+                {
+                    var point = (Vector2I)(center + new Vector2(depth, muzzle.Y) * flightZoom).Round();
+                    var green = 0;
+                    for (var y = point.Y - 6; y <= point.Y + 6; y++)
+                    for (var x = point.X - 6; x <= point.X + 6; x++)
+                        if (image.GetPixel(x, y) is { A: > .5f, G: > .6f, R: < .2f, B: < .2f }) green++;
+                    Assert.That(green > 10, Is.EqualTo(visible), $"Weapon crosshair at {point}");
+                }
+            }
+
             async Task CheckFlight(bool weapons, bool radar, (string Mode, bool Ship, bool Station) enemyWeapons,
                 (string Mode, bool Visible) enemyEngagement, (string Mode, bool Visible) enemyRetreat)
             {
@@ -749,7 +792,7 @@ public static class StationUiRenderingTests
                 await DrawFrame(tree);
                 using var image = viewport.GetTexture().GetImage();
                 var enemy = hostile.Definition.Enemy!;
-                Assert.That(HasArc(position, 1000), Is.EqualTo(weapons), "Player weapon");
+                Assert.That(HasArc(position, playerRange), Is.EqualTo(weapons), "Player weapon");
                 Assert.That(HasArc(position, (float)sensors.Range), Is.EqualTo(radar), "Player radar");
                 Assert.That(HasArc(hostile.DisplayedPosition, (float)enemy.Weapon.Range),
                     Is.EqualTo(enemyWeapons.Ship), "Hostile ship");
@@ -763,6 +806,7 @@ public static class StationUiRenderingTests
                 bool HasArc(Vector2 origin, float range)
                 {
                     var top = (Vector2I)(projection * (origin + Vector2.Up * range)).Round();
+                    Assert.That(top.Y, Is.GreaterThanOrEqualTo(8), "Range sample outside the viewport.");
                     var pixels = 0;
                     for (var x = top.X - 24; x <= top.X + 24; x++)
                     for (var y = top.Y - 8; y <= top.Y + 8; y++)
@@ -785,8 +829,20 @@ public static class StationUiRenderingTests
     private static void AssertBracketRanks(SubViewport viewport, ShipController[] fighters)
     {
         using var image = viewport.GetTexture().GetImage();
+        var corners = new Vector2[4];
         foreach (var fighter in fighters)
         {
+            var sprite = fighter.ShipPresentation.Sprite;
+            TargetIndicatorGeometry.ProjectBounds(sprite.GetRect().Grow(4), sprite.GlobalTransform, corners);
+            for (var edge = 0; edge < corners.Length; edge++)
+            {
+                var middle = (Vector2I)corners[edge].Lerp(corners[(edge + 1) % 4], .5f).Round();
+                var red = false;
+                for (var y = middle.Y - 2; y <= middle.Y + 2; y++)
+                for (var x = middle.X - 2; x <= middle.X + 2; x++)
+                    red |= image.GetPixel(x, y) is { A: > .7f, R: > .8f, G: < .4f, B: < .4f };
+                Assert.That(red, Is.EqualTo(fighter == fighters[^1]), $"Hostile border at {middle}");
+            }
             var whitePixels = 0;
             var center = (Vector2I)fighter.DisplayedPosition;
             for (var y = center.Y + 38; y < center.Y + 58; y++)

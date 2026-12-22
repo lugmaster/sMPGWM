@@ -16,6 +16,7 @@ using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.MovementSystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
 using sMPGWM.Scripts.VfxSystem;
+using sMPGWM.Scripts.WeaponSystem;
 using sMPGWM.Scripts.WorldSystem;
 
 using static sMPGWM.Scripts.GameplayDataSystem.GameplayDefinitionParser;
@@ -118,6 +119,9 @@ public static class GameplayCatalogueLoader
     private static readonly Catalogue<DamageSourceDefinition> DamageSources = new(
         new("damage_sources.yml", "damage_source_schema.yml", "DamageSources"),
         DamageSourceDefinition.Parse);
+    private static readonly Catalogue<WeaponArchetypeDefinition> WeaponArchetypes = new(
+        new("weapon_archetypes.yml", "weapon_archetypes.schema.yml", "WeaponArchetypes"),
+        row => new(Text(row, "Id"), Number(row, "SetBonusPercent")));
 
     internal static WeaponCatalogues LoadWeapons(Func<CatalogueSource, JObject> read,
         DefinitionSet<ExplosionDefinition> explosions, SoundEffectDefinitions sounds, Func<string, bool> textureAvailable)
@@ -128,13 +132,14 @@ public static class GameplayCatalogueLoader
             row => TurretPresentationDefinition.Parse(row, textureAvailable)), read);
         return new(new PresentationCatalogues(read(PresentationCatalogues.Source), explosions, sounds),
             new DefinitionSet<TurretPresentationDefinition>(turrets, TurretPresentationSource),
-            new DefinitionSet<ProjectileDefinition>(projectiles, Projectiles.Source), sources);
+            new DefinitionSet<ProjectileDefinition>(projectiles, Projectiles.Source), sources,
+            new DefinitionSet<WeaponArchetypeDefinition>(CatalogueParser.Load(WeaponArchetypes, read), WeaponArchetypes.Source));
     }
 
     public static IReadOnlyList<CatalogueSource> Sources { get; } = Array.AsReadOnly(new[]
     {
         Abilities.Source, EffectSource, BehaviourSource, Targeting.Source, Classifications.Source,
-        Stats.Source, MassClasses.Source, Conditions.Source, Projectiles.Source, DamageSources.Source, PresentationCatalogues.Source,
+        Stats.Source, MassClasses.Source, Conditions.Source, Projectiles.Source, DamageSources.Source, WeaponArchetypes.Source, PresentationCatalogues.Source,
         SoundEffectDefinitions.Source, ExplosionSource, ShipPresentationSource, SpaceStationPresentationSource, EnemySource,
         SpawningDefinitionSource, TurretPresentationSource,
         EquipmentCatalogueLoader.ModifierSource, EquipmentCatalogueLoader.CategorySource, EquipmentCatalogueLoader.TierSource,

@@ -1,5 +1,11 @@
 export const hullSizes = {light_hull: 'Light', medium_hull: 'Medium', heavy_hull: 'Heavy'};
-export const weaponCategories = ['light_weapon', 'medium_weapon', 'heavy_weapon'];
+export const pairedWeaponCategories = ['light_weapon', 'medium_weapon'];
+export const weaponCategories = [...pairedWeaponCategories, 'heavy_weapon'];
+
+export function canPairWeapons(first, second) {
+  return !!first?.Archetype && first.Archetype === second?.Archetype &&
+    pairedWeaponCategories.includes(first.CategoryId) && pairedWeaponCategories.includes(second.CategoryId);
+}
 
 // Keep EquipmentSlotDefinition.Defaults order for the ship preview's stat calculations.
 const categories = new Map([
@@ -10,7 +16,7 @@ const categories = new Map([
   ['battery', ['battery']],
   ['hightech_slot_1', ['hightech_slot']],
   ['hightech_slot_2', ['hightech_slot']],
-  ['weapon_1', ['light_weapon', 'medium_weapon']],
+  ['weapon_1', pairedWeaponCategories],
   ['weapon_2', ['light_weapon']],
   ['radar_scanner', ['radar_scanner']],
   ['tool_fixture', ['tool_fixture']],

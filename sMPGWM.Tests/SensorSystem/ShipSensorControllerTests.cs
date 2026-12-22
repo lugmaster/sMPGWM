@@ -54,6 +54,7 @@ public sealed class ShipSensorControllerTests
     }
 
     private int SensorSlot => _observer.EquipmentController.FindSlot("radar_scanner");
+    private float RadarRange => (float)_sensors.Range;
 
     private void Equip(string id, int slot)
     {
@@ -129,7 +130,7 @@ public sealed class ShipSensorControllerTests
         var (asteroid, hit) = InstallAsteroid();
         _sensors.SelectAt(hit);
         Assert.That(_sensors.SelectedTarget?.Asteroid, Is.SameAs(asteroid));
-        _observer.GlobalPosition = new(-1001, 0);
+        _observer.GlobalPosition = asteroid.Position - Vector2.Right * (RadarRange + 1);
         _sensors.Refresh();
         Assert.That(_sensors.SelectedTarget, Is.Null);
         _sensors.SelectAt(hit);
@@ -197,7 +198,7 @@ public sealed class ShipSensorControllerTests
         _sensors.HandleSelection(false, true);
         Assert.That(selections, Is.EqualTo(1));
         Assert.That(changes, Is.EqualTo(2));
-        target.GlobalPosition = new(1500.25f, 0);
+        target.GlobalPosition = new(RadarRange + .25f, 0);
         _sensors.Refresh();
         Assert.That(_sensors.SelectedTarget, Is.Null);
         Assert.That(_sensors.ScanTarget, Is.Null);
@@ -239,7 +240,7 @@ public sealed class ShipSensorControllerTests
     [Test]
     public void DetectionAndScanningShareInclusiveRangeAndDoNotAutoselectOnReturn()
     {
-        var target = Spawn(2, 1500);
+        var target = Spawn(2, RadarRange);
         _sensors.Refresh();
         Assert.That(_sensors.ContactCount, Is.EqualTo(1));
         Assert.That(_sensors.SelectedTarget, Is.Null);
@@ -247,13 +248,13 @@ public sealed class ShipSensorControllerTests
         _sensors.HandleSelection(false, true);
         Assert.That(_sensors.SelectedTarget?.Ship, Is.SameAs(target));
         Assert.That(_sensors.ScanTarget, Is.SameAs(target));
-        target.GlobalPosition = new(1500.25f, 0);
+        target.GlobalPosition = new(RadarRange + .25f, 0);
         _sensors.Refresh();
         Assert.That(_sensors.ContactCount, Is.Zero);
         Assert.That(_sensors.SelectedTarget, Is.Null);
         Assert.That(_sensors.ScanTarget, Is.Null);
         Assert.That(ShipSensorController.CanScan(_observer, target), Is.False);
-        target.GlobalPosition = new(1500, 0);
+        target.GlobalPosition = new(RadarRange, 0);
         _sensors.Refresh();
         Assert.That(_sensors.ContactCount, Is.EqualTo(1));
         Assert.That(_sensors.SelectedTarget, Is.Null);
@@ -306,6 +307,76 @@ public sealed class ShipSensorControllerTests
         _sensors.HandleSelection(false, false);
         Assert.That(_sensors.SelectedTarget?.Ship, Is.SameAs(first));
     }
+    [TestCase(false)]
+    [TestCase(true)]
+    public void HostileDeathSelectsTheNearestRemainingContactInOneNotification(bool replicated)
+    {
+        var target = Spawn(2, 20);
+        var farther = Spawn(3, 500);
+        Spawn(4, 60, true);
+        Spawn(5, 70).ShipRuntime.SetFaction(0);
+        var hidden = _world.SpawnHostileShip("alien_fighter", new(90, 0), 0, 2);
+        hidden.ShipRuntime.StartCloak("cloak", 1, 1, 0, 0, null);
+        Assert.That(hidden.ShipRuntime.IsCloaked, Is.True);
+        var departing = Spawn(7, 100);
+        _sensors.HandleSelection(false, true);
+        Assert.That(_sensors.ScanTarget, Is.SameAs(target));
+        departing.GlobalPosition = new(RadarRange + 100, 0);
+        var tied = Spawn(9, -200);
+        var nearest = Spawn(8, 200);
+        var selections = new List<ShipController?>();
+        _sensors.SelectionChanged += () => selections.Add(_sensors.ScanTarget);
+        if (replicated)
+        {
+            var source = Spawn(10, RadarRange + 200);
+            source.ShipRuntime.SetHealthCurrent(0);
+            var update = new ShipGameplaySyncState();
+            source.CaptureGameplaySyncState(update);
+            Assert.That(target.ApplyGameplaySyncState(update), Is.True);
+        }
+        else target.ShipRuntime.SetHealthCurrent(0);
+        Assert.That(selections, Is.EqualTo(new[] { nearest }));
+        _world.DestroyEntity(target.EntityId);
+        _sensors.Refresh();
+        Assert.That(selections, Has.Count.EqualTo(1));
+        nearest.ShipRuntime.SetHealthCurrent(0);
+        Assert.That(_sensors.ScanTarget, Is.SameAs(tied));
+        tied.ShipRuntime.SetHealthCurrent(0);
+        Assert.That(_sensors.ScanTarget, Is.SameAs(farther));
+        farther.ShipRuntime.SetHealthCurrent(0);
+        Assert.That(_sensors.SelectedTarget, Is.Null);
+        departing.GlobalPosition = Vector2.Right * 100;
+        _sensors.Refresh();
+        Assert.That(_sensors.SelectedTarget, Is.Null);
+    }
+
+    [TestCase("ally")]
+    [TestCase("neutral")]
+    [TestCase("deselection")]
+    [TestCase("cloak")]
+    [TestCase("range")]
+    [TestCase("despawn")]
+    public void OnlyDestructionOfASelectedHostileRetargets(string reason)
+    {
+        var target = reason == "cloak" ? _world.SpawnHostileShip("alien_fighter", new(200, 0), 0, 2)
+            : Spawn(2, 200, reason == "ally");
+        if (reason == "neutral") target.ShipRuntime.SetFaction(0);
+        Spawn(3, 500);
+        if (reason == "cloak") _sensors.HandleSelection(false, true);
+        else _sensors.SelectAt(target.DisplayedPosition);
+        Assert.That(_sensors.ScanTarget, Is.SameAs(target));
+        switch (reason)
+        {
+            case "deselection": _sensors.SelectAt(new(0, 1000)); break;
+            case "cloak": target.ShipRuntime.StartCloak("cloak", 1, 1, 0, 0, null); break;
+            case "range": target.GlobalPosition = new(RadarRange + 50, 0); break;
+            case "despawn": _world.DestroyEntity(target.EntityId); break;
+        }
+        _sensors.Refresh();
+        if (reason != "despawn") target.ShipRuntime.SetHealthCurrent(0);
+        Assert.That(_sensors.SelectedTarget, Is.Null);
+    }
+
     [Test]
     public void DeathReleaseAndReusedEntityIdentityClearSelectionImmediately()
     {
@@ -521,7 +592,7 @@ public sealed class ShipSensorControllerTests
     [Test]
     public void EquipmentRangeShrinkInvalidatesBeforeNextPollingStep()
     {
-        var target = Spawn(2, 1800);
+        var target = Spawn(2, RadarRange + 1);
         Assert.That(_sensors.ContactCount, Is.Zero);
         Equip("advanced_radar_scanner", SensorSlot);
         Assert.That(_sensors.ContactCount, Is.EqualTo(1));

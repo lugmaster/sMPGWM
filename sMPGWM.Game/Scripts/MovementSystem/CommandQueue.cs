@@ -40,7 +40,8 @@ public sealed class CommandQueue
         {
             _last = _pending[index].Input;
             if (_last.FireMask == 0 && tick > _fireReleaseAfterTick) _fireArmed = true;
-            if (!_fireArmed) _last = _last with { FireMask = 0 };
+            if (!_fireArmed)
+                _last = _last with { FireMask = 0, HasAim = _last.HasAim && !_last.AlignBeforeFire, AlignBeforeFire = false };
             _applied = tick;
             _occupied &= ~bit;
         }

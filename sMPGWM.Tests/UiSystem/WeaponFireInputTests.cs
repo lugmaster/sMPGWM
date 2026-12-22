@@ -1,12 +1,110 @@
 using Godot;
+using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.InputSystem;
 using sMPGWM.Scripts.PlayerControllerSystem;
+using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.WeaponSystem;
+using sMPGWM.Tests.Support;
 
 namespace sMPGWM.Tests.UiSystem;
 
 [Category("Godot")]
 public sealed class WeaponFireInputTests
 {
+    [Test]
+    public void ClickTurnsToTheWorldPointBeforeOneShotAndManualRotationFiresMidTurn()
+    {
+        var focused = InputController.IsWindowFocused;
+        using var context = new TestSessionContext();
+        try
+        {
+            context.GameWorld.EnrollPlayer(1, "test:fire-aim");
+            context.GameWorld.ApproveSpawn(1, PlayerStartupData.Create());
+            context.UiCanvas.GetNode<Control>("Root/Hudlayer").Hide();
+            var player = context.GameSession.PlayerController;
+            var ship = player.PlayerSession!.ControlledShip!;
+            var network = context.GameSession.NetworkManager;
+            var weapons = network.GameplaySimulation.WeaponSimulation;
+            var session = Guid.NewGuid();
+            var shots = new List<AcceptedShot>();
+            weapons.Session = () => session;
+            weapons.Accepted = shots.Add;
+            var tick = 0L;
+            void Step()
+            {
+                player.SampleMovementInput(network.GetNetworkEntityIndex);
+                ship.Simulate(SimulationTiming.DeltaSeconds);
+                weapons.Step(++tick, _ => true);
+            }
+
+            Focus(true);
+            player.SetSessionActive(true);
+            ship.Teleport(new(5000, 5000), 0, Vector2.Zero);
+            Step();
+            var target = ship.GlobalPosition + Vector2.Up * 300;
+            using var click = new InputEventMouseButton
+            {
+                ButtonIndex = MouseButton.Left, Pressed = true, Position = ship.GetCanvasTransform() * target
+            };
+            player.InputController._UnhandledInput(click);
+            Step();
+            Assert.That(ship.ShipInputState.AlignBeforeFire, Is.True);
+            Assert.That(ship.GlobalRotation, Is.LessThan(0));
+            Assert.That(shots, Is.Empty);
+            ship.GlobalPosition += Vector2.Right * 100;
+            for (var i = 0; i < 60 && shots.Count == 0; i++) Step();
+            Assert.That(shots, Has.Count.EqualTo(1));
+            Assert.That(ship.GlobalRotation, Is.EqualTo((target - ship.GlobalPosition).Angle()).Within(.001));
+            for (var i = 0; i < 10; i++) Step();
+            Assert.That(ship.ShipInputState.FireMask, Is.Zero);
+            Assert.That(shots, Has.Count.EqualTo(1));
+
+            click.Position = ship.GetCanvasTransform() * (ship.GlobalPosition + Vector2.Down * 300);
+            player.InputController._UnhandledInput(click);
+            Step();
+            player.PlayerInputPolicy.SetAbilityTargeting(true, false);
+            Step();
+            player.PlayerInputPolicy.SetAbilityTargeting(false, false);
+            Step();
+            Assert.That(ship.ShipInputState.HasAim, Is.False);
+            Assert.That(ship.ShipInputState.FireMask, Is.Zero);
+
+            ship.Teleport(new(5000, 5000), Mathf.Pi / 2, Vector2.Zero);
+            var point = new Vector2(player.GetViewport().GetVisibleRect().GetCenter().X, 1);
+            using var motion = new InputEventMouseMotion { Position = point, GlobalPosition = point };
+            Input.ParseInputEvent(motion);
+            Input.FlushBufferedEvents();
+            Input.ActionPress("RotateShip");
+            Input.ActionPress("PrimaryFire");
+            Step();
+            Assert.That(ship.ShipInputState.HasAim, Is.True);
+            Assert.That(ship.ShipInputState.AlignBeforeFire, Is.False);
+            Assert.That(Mathf.Abs(Mathf.AngleDifference(ship.GlobalRotation, ship.ShipInputState.AimAngle)), Is.GreaterThan(1));
+            Assert.That(shots, Has.Count.EqualTo(2));
+            var direction = (shots[1].Endpoint - shots[1].Origin).Normalized();
+            Assert.That(direction.Dot(ship.GlobalTransform.X), Is.GreaterThan(.99f));
+            Input.ActionRelease("RotateShip");
+            Step();
+            Assert.That(ship.ShipInputState.AlignBeforeFire, Is.True);
+            Assert.That(ship.WeaponInput.FireMask, Is.Zero);
+            Input.ActionRelease("PrimaryFire");
+            Step();
+            Assert.That(ship.ShipInputState.FireMask, Is.Zero, "Ending sustained fire must not queue another shot.");
+
+            ship.EquipmentController.ApplyWeaponGroupDefinition([], []);
+            player.InputController._UnhandledInput(click);
+            Step();
+            Assert.That(ship.ShipInputState.HasAim, Is.False, "An empty fire group should not steer the ship.");
+            Assert.That(ship.ShipInputState.FireMask, Is.Zero);
+        }
+        finally
+        {
+            Input.ActionRelease("RotateShip");
+            Input.ActionRelease("PrimaryFire");
+            Focus(focused);
+        }
+    }
+
     [TestCase(false, 0, false)]
     [TestCase(false, 0, true)]
     [TestCase(true, 0, false)]

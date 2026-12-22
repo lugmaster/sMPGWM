@@ -14,9 +14,11 @@ internal sealed class CursorTextureProvider : IDisposable
     private static Texture2D Load(string name) => ResourceLoader.Load<Texture2D>($"res://assets/ui/cursors/{name}.png")
         ?? throw new InvalidOperationException($"Could not load cursor: {name}");
 
+    internal static Texture2D LoadCrosshair() => Load("crosshair");
+
     internal CursorTextureProvider()
     {
-        using var source = Load("crosshair").GetImage();
+        using var source = LoadCrosshair().GetImage();
         if (source.IsCompressed() && source.Decompress() != Error.Ok)
             throw new InvalidOperationException("Could not decompress crosshair cursor.");
         Red = Tint(source, Colors.Red);

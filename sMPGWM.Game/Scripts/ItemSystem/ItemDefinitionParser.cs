@@ -234,6 +234,8 @@ public static class ItemDefinitionParser
             return new WeaponItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             {
                 Mass = mass, Archetype = RequiredString(row, "Archetype"), DeliveryType = delivery,
+                SetBonusPercent = categoryId is "light_weapon" or "medium_weapon"
+                    ? GameplayDefinitionParser.RequiredReference(row, "Archetype", weapons.Archetypes).SetBonusPercent : 0,
                 Targets = targets, AffectedTargets = affectedTargets, TurretPresentation = turret,
                 Projectile = projectile,
                 Presentation = weapons.Presentation(RequiredString(row, "PresentationId"), delivery), DamageSource = source.Id,

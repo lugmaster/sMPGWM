@@ -77,6 +77,10 @@ public sealed class WeaponRuntimeState
     internal bool NeedsIdleReload(long tick, long delay) =>
         !IsReloading && Rounds < Capacity && tick - _lastRequestedTick >= Math.Max(2, delay);
 
+    internal void WaitForPartner(long tick) => _lastRequestedTick = tick;
+
+    internal void SynchronizeCooldown(WeaponRuntimeState partner) => _cadence.SynchronizeCooldown(partner._cadence);
+
     public bool TryStartReload(long tick, long? reloadDurationTicks = null)
     {
         if (Capacity == 0 || Rounds == Capacity || IsReloading) return false;

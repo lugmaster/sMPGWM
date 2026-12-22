@@ -110,6 +110,14 @@ export function createForm(container, {
                 }
                 syncWeaponGroups(data, previous, replacement);
             }
+            if (equipmentField(path) && path[2] === 'ItemId') {
+                for (const field of weaponGroups) {
+                    if (data[field].length < 2 || !data[field].includes(parent.Slot)) continue;
+                    const choices = relationOptions(pathPrefix.concat(field), data);
+                    if (choices?.some(option => option.incompatible))
+                        data[field] = data[field].filter(slot => slot !== parent.Slot);
+                }
+            }
             if (path.at(-2) === 'StackingPolicy' && path.at(-1) === 'Mode' && replacement !== 'IndependentStacks')
                 delete parent.MaxStacks;
             if (path.at(-1) === 'EngineMode' && replacement === 'simple') {
@@ -506,12 +514,18 @@ export function createForm(container, {
                 register(choice, path.concat(key));
                 choice.addEventListener('change', () => {
                     const selected = get(data, path);
-                    assign(path, choice.checked ? [...selected, key] : selected.filter(value => value !== key));
+                    assign(path, choice.checked ? [...selected, key] : selected.filter(value => value !== key), weaponGroup);
                 });
                 const text = document.createTextNode(option.label);
-                if (weaponGroup) liveChoices.push(() => {
-                    if (text.data !== option.label) text.data = option.label;
-                });
+                if (weaponGroup) {
+                    const refresh = () => {
+                        choice.disabled = !choice.checked && option.incompatible;
+                        label.title = option.incompatible ? 'Pair light or medium weapons of the same archetype.' : '';
+                        if (text.data !== option.label) text.data = option.label;
+                    };
+                    refresh();
+                    liveChoices.push(refresh);
+                }
                 label.append(choice, text);
                 group.append(label);
             }

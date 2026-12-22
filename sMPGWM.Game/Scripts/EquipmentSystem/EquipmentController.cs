@@ -129,6 +129,12 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
                 bindings[index++] = _weaponGroups.TryGetBinding(i, item.Id, out var previous)
                     ? previous : new WeaponGroupBinding(i, item.Id, true, false);
             }
+            if (count == 2 && bindings[0].Primary && bindings[1].Primary &&
+                !WeaponGroupConfiguration.CanShare(slots, bindings[0], bindings[1]))
+            {
+                var added = _weaponGroups.TryGetBinding(bindings[1].Slot, bindings[1].Item, out _) ? 0 : 1;
+                bindings[added] = bindings[added] with { Primary = false, Secondary = !bindings[1 - added].Secondary };
+            }
             groups = count == 0 ? WeaponGroupConfiguration.Empty : new WeaponGroupConfiguration(bindings);
         }
         var installShipChange = PrepareShipChange?.Invoke(slots);
@@ -177,6 +183,8 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
         }
         if (bindingIndex != groups.Bindings.Count || revision == Revision && (!same || !_weaponGroups.SameAs(groups)))
             throw new ArgumentException("Conflicting equipment configuration.");
+        if (groups.SharedGroups != 0 && !WeaponGroupConfiguration.CanShare(slots, groups.Bindings[0], groups.Bindings[1]))
+            throw new ArgumentException("Only matching light or medium weapon archetypes can share a fire group.");
         return () =>
         {
             _weaponGroups = groups;
@@ -234,11 +242,14 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
         if (ItemContainer.Entities[slot] is not { } item || item.Id != identity) return TransferResult.StaleEntity;
         if (!_weaponGroups.TryGetBinding(slot, identity, out var previous)) return TransferResult.StaleEntity;
         if (previous.Primary == primary && previous.Secondary == secondary) return TransferResult.NoChange;
+        var proposed = previous with { Primary = primary, Secondary = secondary };
+        if ((_weaponGroups.BlockedGroups(ItemContainer.Entities, slot) & proposed.Mask) != 0)
+            return TransferResult.IncompatiblePlacement;
         var bindings = new WeaponGroupBinding[_weaponGroups.Bindings.Count];
         for (var i = 0; i < bindings.Length; i++)
         {
             var binding = _weaponGroups.Bindings[i];
-            bindings[i] = binding.Slot == slot ? binding with { Primary = primary, Secondary = secondary } : binding;
+            bindings[i] = binding.Slot == slot ? proposed : binding;
         }
         var result = ConfirmConfiguration(new WeaponGroupConfiguration(bindings), EquippedConsumables) ? TransferResult.Success : TransferResult.IncompatiblePlacement;
         if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Fire group update: slot={slot}, item={identity}, revision={revision}, primary={primary}, secondary={secondary}, result={result}.");

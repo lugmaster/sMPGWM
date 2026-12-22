@@ -45,13 +45,17 @@ The Game tab in both settings menus controls two local range indicators. Save ap
 - **Weapon range** draws a grey circle for each distinct range in the player's primary and secondary fire groups while weapons are online. Projectile range uses speed and flight time.
 - **Radar scanner range** draws a blue circle around the local ship in flight and on the navigation map while the scanner is powered. The boundary can lie outside the camera view. Zoom out in flight or zoom in on the ship on the map to see it.
 
+While weapons are online, each green crosshair normally sits where a muzzle's firing line meets the weapon range circle. The crosshairs remain visible when range circles are hidden. A single assigned weapon alternates between both muzzles. With two assigned weapons, each crosshair uses the range of its corresponding weapon. Long-range crosshairs can fall outside the camera view.
+
+Select a hostile ship or station to bring the crosshairs level with its center along the ship's firing direction. Each crosshair stays on its muzzle's line between 30% and 100% of its usual distance. Adjust `min_crosshair_range_fraction` under `[ranges]` in `config.cfg` to change the lower limit. Use `0` for no minimum or `1` to keep the crosshairs at full range. This local display setting leaves shot direction and range unchanged.
+
 In `config.cfg`, the `[ranges]` section controls three independent hostile range indicators in flight. Set each to `"off"`, `"selected_only"` for the selected hostile, or `"all"` for every visible hostile.
 
 - `enemy_engagement` draws an amber circle around each enemy ship at the distance where it can first engage a visible player.
 - `enemy_retreat` draws a violet circle around each enemy ship at its normal pursuit limit.
 - `enemy_weapons` draws red firing ranges for hostile ships and stations, with each turret centered on its mount.
 
-The starter Vulcan reaches 1,000 px. The bundled enemy ships use the following distances in pixels across all five tiers.
+The starter Vulcan reaches 655 px. The bundled enemy ships use the following distances in pixels across all five tiers.
 
 | Ship | Primary weapon (red) | Engage (amber) | Retreat (violet) |
 | --- | ---: | ---: | ---: |
@@ -68,6 +72,16 @@ Taking damage from another visible player redirects the ship that was hit. For `
 The scanner marks a lowered shield as `(off)` while showing its stored charge. Hits reach the hull until the ship raises its shield.
 
 The `[enemies]` section controls two delays in milliseconds. Both start at detection. After `reaction_time_ms` (150 by default), the ship turns toward the player, raises its shield if available and activates its turrets. The primary weapon tracks positions from `aim_delay_ms` ago (250 by default) and waits for both delays before firing. Changing targets during combat resets only the aim history. Losing the last target lowers the shield and resets both timers.
+
+## Firing and turning
+
+Tap **Primary Fire** or **Secondary Fire** to turn toward the point under the cursor. The ship turns at its normal speed and attempts one shot when aligned, even if you release the button during the turn. Keep holding fire to track the cursor after that first turn.
+
+Hold **Rotate Ship** while firing to shoot along the ship's current heading throughout the turn. Taking manual control of rotation cancels a pending tap.
+
+Light and medium weapons with the same archetype can share a fire group across tiers. Both fire together from separate muzzles at the slower rate. Each shot gains the archetype's `SetBonusPercent` from `weapon_archetypes.yml`. Both weapons must be ready and have enough energy or ammunition. A heavy weapon always fires alone in its group.
+
+If one weapon is also assigned to a group of its own, firing that group alone uses its normal damage and rate. Pressing both triggers together fires the pair once.
 
 ## Flight camera
 
@@ -91,7 +105,9 @@ See [Choose direct and area targets](../../../tools/game_data_designer/README.md
 
 `ShipRuntime.RelationTo` treats the observer as allied to itself. For other ships, faction zero on either side means neutral. Matching nonzero factions are allied and different nonzero factions are hostile. The two keyboard cycles still select hostiles and allies. Neutral contacts can be selected directly.
 
-Visible hostile ships have thin red brackets. Selection doubles the bracket width. Offscreen contacts within powered scanner range use the radar colors of red for hostiles, orange for neutrals, and blue for allies. The selected ship has a larger arrow. Shield or hull damage triggers a short white flash, and the latest hit revision travels with the gameplay snapshot and resource updates.
+Visible hostile ships have thin red corner brackets. A selected hostile ship or station has a solid red border. When that target is destroyed, the scanner selects the nearest visible hostile ship in radar range. If there are none, the selection clears. Losing contact through cloaking or distance also clears selection.
+
+Offscreen contacts within powered scanner range use the radar colors of red for hostiles, orange for neutrals, and blue for allies. The selected ship has a larger arrow. Shield or hull damage triggers a short white flash, and the latest hit revision travels with the gameplay snapshot and resource updates.
 
 Tier 1 enemies have no rank icon. Tiers 2, 3 and 4 use Skoll's Rank1, Rank2 and Rank3 icons respectively. Tier 5 uses Lorc's LaurelCrown. The icon appears in the scanner preview and stays upright at the lower left of the hostile ship's brackets even when unselected.
 

@@ -38,6 +38,7 @@ public partial class PlayerController : Node
     private bool _audio3DEnabled;
     private bool _dockingInputLocked;
     private bool _weaponsEnabled;
+    private (byte Mask, Vector2 Point)? _pendingFire;
 
     public void SuspendRespawnView()
     {
@@ -174,11 +175,42 @@ public partial class PlayerController : Node
     private void SnapCamera()
     {
         if (_ship == null) return;
+        _pendingFire = null;
         _lookAhead = default;
         _camera.Offset = Vector2.Zero;
         _camera.ResetSmoothing();
         _camera.ForceUpdateScroll();
     }
+
+    private byte SampleFire(ShipController ship, ref Vector2 cursor)
+    {
+        if (!_weaponsEnabled || InputController.PointerBlocked)
+        {
+            _pendingFire = null;
+            return 0;
+        }
+
+        var press = InputController.FirePress;
+        var assigned = ship.EquipmentController.EquipmentSnapshot.WeaponGroupConfiguration.AssignedGroups;
+        var fire = (byte)((InputController.FireMask | (press?.Mask ?? 0)) & assigned);
+        if (InputController.RotateShipButtonPressed) _pendingFire = null;
+        else if (press is { } click && (click.Mask & assigned) != 0)
+            _pendingFire = ((byte)(click.Mask & assigned), ship.GetCanvasTransform().AffineInverse() * click.Position);
+        else if (_pendingFire.HasValue && (!ship.ShipInputState.AlignBeforeFire || ship.WeaponInput.FireMask != 0 ||
+                 !ship.MovementEnabled || ship.ShipInputState.WeaponRevision != ship.EquipmentController.Revision))
+            _pendingFire = null;
+
+        // Keep the first click fixed in world space until the turn finishes, even after release.
+        if (_pendingFire is { } pending)
+        {
+            cursor = pending.Point;
+            fire |= pending.Mask;
+        }
+        if (fire == 0 || ShipSensorController?.IsProtectedAt(cursor) != true) return fire;
+        _pendingFire = null;
+        return 0;
+    }
+
     public void SampleMovementInput(Func<string, int> entityIndex)
     {
         if (_shutdown) return;
@@ -202,10 +234,9 @@ public partial class PlayerController : Node
             else if (InputController.TargetUnhostileSwitchJustReleased) ShipSensorController?.HandleSelection(true, false);
             if (InputController.ToggleWeaponSystemsJustPressed) WeaponSystemsToggleRequested?.Invoke();
             var cursor = _ship.GetGlobalMousePosition();
+            var fire = SampleFire(_ship, ref cursor);
             var aim = cursor - _ship.GlobalPosition;
-            var hasAim = InputController.RotateShipButtonPressed && aim.LengthSquared() > 0;
-            var fire = (byte)((InputController.PrimaryFirePressed ? 1 : 0) | (InputController.SecondaryFirePressed ? 2 : 0));
-            if (fire != 0 && (!_weaponsEnabled || ShipSensorController?.IsProtectedAt(cursor) == true)) fire = 0;
+            var hasAim = (InputController.RotateShipButtonPressed || fire != 0) && aim.LengthSquared() > 0;
             var selection = fire != 0 ? ShipSensorController?.SelectedTarget : null;
             var selectedFaction = selection?.Ship?.ShipRuntime.FactionId ?? selection?.Station?.Definition.FactionId;
             if (selectedFaction.HasValue && !_ship.ShipRuntime.AllowedWeaponTargets().Allows(
@@ -214,13 +245,15 @@ public partial class PlayerController : Node
                 InputController.AfterBurnerPressed, InputController.Braking, InputController.AutoBreakingEnabled,
                 fire, _ship.EquipmentController.Revision)
                 {
+                    AlignBeforeFire = hasAim && !InputController.RotateShipButtonPressed,
                     WeaponTarget = selection?.Ship is { } target ? entityIndex(target.EntityId) : -selection?.Station?.Id ?? 0
                 });
-            cameraAim = hasAim ? aim : _ship.GlobalTransform.X;
+            cameraAim = hasAim && InputController.RotateShipButtonPressed ? aim : _ship.GlobalTransform.X;
         }
         else
         {
             // Release held actions while preserving the ship's braking/inertia behavior.
+            _pendingFire = null;
             _ship.ClearInput();
         }
 

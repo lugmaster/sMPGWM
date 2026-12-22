@@ -223,9 +223,10 @@ public partial class SynchronizationCoordinator : Node
         var local = PlayerController.PlayerSession?.ControlledShip;
         if (local == null) { _client.FinishWarmup(); return; }
         if (_prediction.AtCapacity || Math.Abs(PredictionTick - HostEstimate) > 32) { Recover(); return; }
-        PlayerController.SampleMovementInput(_entityIndex ??= NetworkManager.GetNetworkEntityIndex);
         long target = (long)Math.Floor(HostEstimate) + Lead;
         int steps = PredictionTick < target - 1 ? 2 : PredictionTick > target + 1 ? 0 : 1;
+        // Keep short presses queued until there is a command to carry them.
+        if (steps != 0) PlayerController.SampleMovementInput(_entityIndex ??= NetworkManager.GetNetworkEntityIndex);
         for (int n = 0; n < steps; n++)
         {
             _prediction.Step(Multiplayer.GetUniqueId(), PlayerController.PlayerSession!);

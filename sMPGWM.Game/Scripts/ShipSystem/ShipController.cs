@@ -163,6 +163,10 @@ public partial class ShipController : CharacterBody2D
         BelowMaxSpeedTicks = 0;
     }
     public ShipInputState ShipInputState => _input;
+    internal ShipInputState WeaponInput => _input.AlignBeforeFire &&
+        Mathf.Abs(Mathf.AngleDifference(GlobalRotation, _input.AimAngle)) > MovementPhysics.AimTolerance
+            ? _input with { FireMask = 0 }
+            : _input;
     public long DiscontinuityRevision { get; private set; }
     public ShipMovementState CaptureMovementState() => new(_input.AutomaticBraking,
         DiscontinuityRevision, MovementConfigurationRevision, MovementConfiguration);
