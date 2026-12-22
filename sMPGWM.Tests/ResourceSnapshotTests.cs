@@ -65,7 +65,7 @@ public sealed class ResourceSnapshotTests
     public void AfterburnerDemandAndStateRoundTripAndRejectMalformedValues()
     {
         var definitions = GameplayTestData.Load();
-        var stats = new ResolvedShipStats(0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 8.5, 8, 0) { EngineEnergyConsumption = 4 };
+        var stats = new ResolvedShipStats(0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 8.5, 8, 0) { AfterBurnerEnergyConsumption = 9 };
         var host = new ShipRuntime();
         host.ApplyTestStats(stats, 0);
         host.SetAfterburner(true);
@@ -81,7 +81,7 @@ public sealed class ResourceSnapshotTests
             entry.Stats, entry.EnergyCurrent, entry.EnergyDepleted, entry.ShieldProtectionAvailable, entry.ShieldDowntimeDeadline,
             entry.AuthoritativeTick, entry.ConfigurationRevision, entry.AfterburnerActive, 0, entry.InstalledShipConfiguration), Is.True);
         Assert.That(client.AfterburnerActive, Is.True);
-        Assert.That(client.EnergyConsumption, Is.EqualTo(9));
+        Assert.That(client.EnergyConsumption, Is.EqualTo(17));
         Assert.That(client.EnergyDepleted, Is.True);
         Assert.That(client.ResolvedShipStats, Is.EqualTo(stats));
         Assert.Throws<ArgumentException>(() => new ShipRuntime().Confirm(entry.Revision, entry.Current,
@@ -93,7 +93,7 @@ public sealed class ResourceSnapshotTests
             var values = row[6].AsFloat64Array();
             if (mode == "flagType") row[12] = true;
             else if (mode == "flagDemand") row[12] = row[12].AsInt32() & ~4;
-            else if (mode == "demand") values[13] = 9;
+            else if (mode == "demand") values[13] = 0;
             else if (mode == "negative") values[13] = -1;
             else if (mode == "nonfinite") values[13] = double.NaN;
             else if (mode == "noEngine") { values[13] = 0; row[7] = 8; }

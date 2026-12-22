@@ -67,7 +67,7 @@ public sealed class EquipmentDefinitionValidationTests
         var items = Items();
         for (var i = 0; i < items.Length; i++)
         {
-            if (items[i] is EngineItemDefinition engine) items[i] = engine with { EnergyConsumption = double.MaxValue / 2 };
+            if (items[i] is EngineItemDefinition engine) items[i] = engine with { AfterBurnerEnergyConsumption = double.MaxValue * 0.6 };
             if (items[i] is BatteryItemDefinition battery) items[i] = battery with { EnergyConsumption = double.MaxValue / 2 };
         }
         var error = Assert.Catch<ArgumentException>(() => EquipmentDefinitionValidator.Validate(Ships(), items));

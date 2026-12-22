@@ -205,16 +205,16 @@ export function previewShip(catalogue, shipKey, loadoutKey) {
     rows.push({name, unit, ship: available ? intrinsic : null, equipment: entries.length ? itemTotal : null, parts,
       base: available ? total : null, total: available ? total : null});
   }
-  function component(slot, key, name, unit = '', field = key) {
+  function component(slot, key, name, unit = '') {
     const entry = bySlot.get(slot);
-    const intrinsic = field === key ? ship.StatModifiers[key] ?? null : null;
-    row(name, unit, intrinsic, entry ? [entry] : [], field, key, slot === 'engine' && field !== 'EnergyConsumption');
+    const movement = slot === 'engine' && key !== 'AfterBurnerEnergyConsumption';
+    row(name, unit, ship.StatModifiers[key] ?? null, entry ? [entry] : [], key, key, movement);
   }
   row('Mass', '', ship.Mass, equipment, 'Mass', 'Mass');
   component('reactor', 'EnergyProduction', 'Production', '/s');
   row('Passive consumption', '/s', null, equipment, 'EnergyConsumption', 'EnergyConsumption');
   component('battery', 'EnergyStorage', 'Storage');
-  component('engine', 'EngineEnergyConsumption', 'Engine consumption', '/s', 'EnergyConsumption');
+  component('engine', 'AfterBurnerEnergyConsumption', 'Extra afterburner consumption', '/s');
   row('Health capacity', '', ship.Health, [], null, 'HealthCapacity');
   component('hull', 'Armor', 'Armor');
   component('shield_generator', 'ShieldCapacity', 'Shield capacity');
@@ -246,7 +246,8 @@ export function previewShip(catalogue, shipKey, loadoutKey) {
     }
     entry.share = stats.Mass ? item.Mass / stats.Mass : 0;
   }
-  const boost = stats.EngineEnergyConsumption * 0.25;
+  const boost = stats.AfterBurnerEnergyConsumption;
+  if (bySlot.has('engine')) bySlot.get('engine').active = boost;
   const projections = [
     ['Idle', 0], ['Afterburner', boost], ['Firing', firing], ['Firing + afterburner', firing + boost],
     ['Active tools', tools], ['Tools + afterburner', tools + boost], ['Weapons + tools', firing + tools],
@@ -261,6 +262,7 @@ export function previewShip(catalogue, shipKey, loadoutKey) {
   }
   const scenarios = projections.map(([label, extra]) => {
     const demand = stats.EnergyConsumption + extra;
+    if (!Number.isFinite(demand)) throw new Error(`${label} energy demand exceeds the game’s numeric range.`);
     const balance = stats.EnergyProduction - demand;
     const duration = balance && stats.EnergyStorage ? stats.EnergyStorage / Math.abs(balance) : null;
     return {label, extra, demand, balance, duration};

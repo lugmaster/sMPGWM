@@ -18,6 +18,19 @@ public sealed class DefinitionValueBoundsTests
     }
 
     [Test]
+    public void AfterburnerConsumptionIsRequiredAndNonnegative()
+    {
+        var document = OneItem("engine");
+        var item = (JObject)document["Items"]![0]!;
+        item.Remove("AfterBurnerEnergyConsumption");
+        AssertRejected(document, "engine");
+        item["AfterBurnerEnergyConsumption"] = -1;
+        AssertRejected(document, "engine");
+        item["AfterBurnerEnergyConsumption"] = 0;
+        AssertAccepted(document, "engine");
+    }
+
+    [Test]
     public void MassIsMandatoryAndBoundedByRuntimeCapacity()
     {
         var document = OneItem("engine");

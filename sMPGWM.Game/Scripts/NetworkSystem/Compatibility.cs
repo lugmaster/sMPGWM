@@ -21,7 +21,7 @@ internal static class Compatibility
         return new()
         {
             ["handshake"] = "3",
-            ["protocol"] = "40",
+            ["protocol"] = "41",
             ["game_id"] = GameConfig.LobbyGameId,
             ["mode"] = GameConfig.LobbyMode,
             ["version"] = GameConfig.Version,

@@ -111,7 +111,8 @@ internal static class ItemDisplayFormatter
                 AppendNumber(tooltip, nameof(engine.RotationSpeed), engine.RotationSpeed);
                 AppendNumber(tooltip, nameof(engine.Acceleration), engine.Acceleration);
                 AppendNumber(tooltip, nameof(engine.AfterBurnerAcceleration), engine.AfterBurnerAcceleration);
-                AppendNumber(tooltip, nameof(engine.EnergyConsumption), engine.EnergyConsumption, " /s");
+                AppendNumber(tooltip, "Passive energy", engine.EnergyConsumption, " /s");
+                AppendNumber(tooltip, "Extra afterburner energy", engine.AfterBurnerEnergyConsumption, " /s");
                 break;
             case HullItemDefinition hull:
                 AppendNumber(tooltip, nameof(hull.Armor), hull.Armor);

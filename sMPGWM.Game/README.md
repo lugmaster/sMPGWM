@@ -335,7 +335,7 @@ The host simulates each ship's and station's energy reserve. Player ship equipme
 
 **Responsibility:** Balance reactor production against equipment consumption, charge or drain the battery, and determine whether powered ship systems can operate. Stored energy stays between zero and the installed battery's capacity.
 
-**Contribution to gameplay:** Reactor output supports the ship's continuous equipment demand. Surplus energy charges the battery, while a shortfall draws from stored energy. Afterburner adds 25% of the engine's normal energy consumption, making sustained boosting a loadout and energy-management choice. If demand exceeds production and the battery is empty, thrust, turning, braking, and shield protection become unavailable. The ship continues drifting, and its shields lose charge while unpowered. Releasing afterburner can restore power if production then covers demand. An empty battery alone does not disable systems when production meets demand. The HUD shows current energy, storage capacity, and net energy production per second.
+**Contribution to gameplay:** Reactor output supports the ship's continuous equipment demand. Surplus energy charges the battery, while a shortfall draws from stored energy. While boosting, the engine adds the fixed `AfterBurnerEnergyConsumption` rate from [engine.yml](assets/game_data/entities/items/engine.yml) to its passive `EnergyConsumption`. Upgrades to passive draw leave this extra cost unchanged. If demand exceeds production and the battery is empty, thrust, turning, braking, and shield protection become unavailable. The ship continues drifting, and its shields lose charge while unpowered. Releasing afterburner can restore power if production then covers demand. An empty battery alone does not disable systems when production meets demand. The HUD shows current energy, storage capacity, and net energy production per second.
 
 **Synced: Yes.** The host updates energy during the 60 Hz gameplay simulation. Changes to stored energy, production, consumption, capacity, afterburner state, and depletion are sent through reliable gameplay snapshots on the 30 Hz network cadence. Clients use the confirmed state for their energy display and powered-system availability. Joining players receive the current state during initial synchronization.
 
@@ -463,7 +463,7 @@ Keep the ID file private. Players who share the same user directory share a LAN 
 
 #### World resource replication
 
-Network protocol 40 uses world resource schema 6. The reliable packet contains `[version, session, batch, baseline, index, chunks, loot, removed, stations, motion]`. A baseline carries full stacks. Subsequent batches send a full stack for each new or changed item, removed drop IDs for pickups, and a flat array of `[dropId, dropRevision, containerRevision, x, y, driftX, driftY]` groups for motion alone. Clients validate the complete batch and reuse existing items and containers when only the position and drift have changed.
+Network protocol 41 uses world resource schema 6. The reliable packet contains `[version, session, batch, baseline, index, chunks, loot, removed, stations, motion]`. A baseline carries full stacks. Subsequent batches send a full stack for each new or changed item, removed drop IDs for pickups, and a flat array of `[dropId, dropRevision, containerRevision, x, y, driftX, driftY]` groups for motion alone. Clients validate the complete batch and reuse existing items and containers when only the position and drift have changed.
 
 ### Sessions
 

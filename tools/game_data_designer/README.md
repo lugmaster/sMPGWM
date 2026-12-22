@@ -54,6 +54,10 @@ The starter carries a Vulcan Mk1 and a blocking shield generator with Shield Blo
 
 At every tier, filling all slots except high-tech with matching gear leaves 40 energy per second before firing, regenerating shields or using tools. Each reactor upgrade adds 150 energy per second. A scanner or battery upgrade adds 15 to the passive draw, and each engine, shield generator, tool or weapon upgrade adds 20. A fully equipped ship can power two of those upgrades. A third draws on the battery until the player upgrades the reactor or frees up power elsewhere.
 
+## Configure engine energy use
+
+Select **items/engine**. The editor, **Create entry** and **Create from this entry** show `AfterBurnerEnergyConsumption` directly below `EnergyConsumption`. Set it to the extra energy per second while boosting. The Ion Thruster draws 16 per second and another 4 while boosting, for a total of 20. The Stat Browser shows these costs in the engine’s **Passive** and **Active** columns.
+
 ## Configure ship shields
 
 Open `items/shield_generator` for player shields. `EnergyConsumption` is the generator's fixed draw. Set `ShieldRegenerationPerSecond` to the normal rate in points per second. During normal regeneration, each point restored costs an additional `EnergyPerShieldPoint`. Set this cost to zero for free normal regeneration. A full shield draws only the fixed amount.
@@ -70,7 +74,7 @@ Only shield generators offer these upgrades. The cyan-white shard adds 1 or 2 po
 
 Open `mass_classes` to edit the ordered list. Give each entry a unique `Id`. Start the first `MinMass` at zero and increase it for every subsequent entry. The game adds the ship’s mass and all equipped items, then selects the last class whose `MinMass` is at or below that total. Cargo adds no mass.
 
-The bundled thresholds are `very_light` at 0, `light` at 460, `medium` at 500, `heavy` at 540 and `very_heavy` at 580. In the Stat Browser, `fighter_m` has 232 base mass. Both bundled presets fall in `heavy`, with 545 total mass for `starter` and 560 for `development`.
+The bundled thresholds are `very_light` at 0, `light` at 460, `medium` at 500, `heavy` at 540 and `very_heavy` at 580. In the Stat Browser, `fighter_m` has 232 base mass. The `starter` preset weighs 545 and falls in `heavy`. The `development` preset weighs 517 and falls in `medium`.
 
 To check the balance of `fighter_m`, equip the same tier of engine, shield generator, reactor, battery, radar scanner, tool fixture, mining laser and repairing laser. Fill both weapon mounts and match the hull, weapons and any modules to that tier. The ranges below cover every allowed weapon pair. Light weapons weigh 3, medium weapons weigh 5 and heavy weapons weigh 7 at every tier.
 
@@ -353,7 +357,7 @@ To use a copied backup, place its complete version folder under `tools/game_data
 
 | Location | Purpose |
 | --- | --- |
-| Podman named volume `designer-data-v15` (prefixed by the Compose project) | SQLite database at `/data/designer.sqlite3` with format marker `15` |
+| Podman named volume `designer-data-v16` (prefixed by the Compose project) | SQLite database at `/data/designer.sqlite3` with format marker `16` |
 | `sMPGWM.Game/assets/game_data` → `/seed` | Read-only initial import source |
 | `tools/game_data_designer/exports` → `/exports` | Exported version folders available on Windows |
 
@@ -363,7 +367,7 @@ Validation covers the imported version 5 schemas, duplicate identifiers, and kno
 
 The designer checks crafting outputs and ingredients, starting cargo duplicates and capacity, equipment stacking, station loadout IDs, trading rates and provided ship polygons. Starting inventories can hold up to 4,096 stacks and must list each item ID once. Keep the `basic`, `advanced` and `superior` station loadouts. Set the trader buy rate at or below the sell rate.
 
-Authoring database format 15 uses a fresh volume seeded with shield regeneration rates, energy costs and inline enemy turrets. Rebuild and start the designer with `.\tools\game_data_designer\start.ps1 up --build -d --wait`. Earlier volumes stay untouched. Edits and browser drafts remain tied to their original database. A fresh database reserves existing `game_data_v5.<minor>` folder numbers so the first export uses the next available revision after the highest existing one.
+Authoring database format 16 uses a fresh volume seeded with the per-engine afterburner costs and the updated schemas for all engine forms. Run `.\tools\game_data_designer\start.ps1` and reload the page. Earlier volumes stay untouched. Edits and browser drafts remain tied to their original database. A fresh database reserves existing `game_data_v5.<minor>` folder numbers so the first export uses the next available revision after the highest existing one.
 
 ## REST operations
 

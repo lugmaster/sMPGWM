@@ -11,10 +11,10 @@ public readonly record struct ResolvedShipStats(
     public double EnergyPerShieldPoint { get; init; }
     public double HealthCapacity { get; init; }
     public double ShieldFlatModifier { get; init; }
-    public double EngineEnergyConsumption { get; init; }
+    public double AfterBurnerEnergyConsumption { get; init; }
 
     public double GetEnergyConsumption(bool afterburnerActive) =>
-        EnergyConsumption + (afterburnerActive ? EngineEnergyConsumption * 0.25 : 0);
+        EnergyConsumption + (afterburnerActive ? AfterBurnerEnergyConsumption : 0);
 
     public bool IsValid =>
         double.IsFinite(HealthCapacity) && HealthCapacity >= 0 &&
@@ -31,8 +31,7 @@ public readonly record struct ResolvedShipStats(
         double.IsFinite(DownTime) && DownTime >= 0 && DownTime <= long.MaxValue / (double)GamePlaySystem.SimulationTiming.StepsPerSecond &&
         double.IsFinite(EnergyProduction) && EnergyProduction >= 0 &&
         double.IsFinite(EnergyConsumption) && EnergyConsumption >= 0 &&
-        double.IsFinite(EngineEnergyConsumption) && EngineEnergyConsumption >= 0 &&
-        EngineEnergyConsumption <= EnergyConsumption &&
+        double.IsFinite(AfterBurnerEnergyConsumption) && AfterBurnerEnergyConsumption >= 0 &&
         double.IsFinite(GetEnergyConsumption(true)) &&
         double.IsFinite(EnergyStorage) && EnergyStorage >= 0;
 }

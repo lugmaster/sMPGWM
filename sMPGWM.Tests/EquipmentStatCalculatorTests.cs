@@ -32,7 +32,7 @@ public sealed class EquipmentStatCalculatorTests
     {
         var engine = new EngineItemDefinition("engine", "engine", "engine", "", false, 1, new IconDefinition { IconTexture = null! })
         {
-            CategoryId = "engine", Speed = 200, Mass = 2, EnergyConsumption = 3,
+            CategoryId = "engine", Speed = 200, Mass = 2, EnergyConsumption = 3, AfterBurnerEnergyConsumption = 9.5,
             AfterBurnerSpeed = 0, RotationSpeed = 0, Acceleration = 0, AfterBurnerAcceleration = 0
         };
         var weapon = new WeaponItemDefinition("weapon", "weapon", "light_weapon", "", false, 1, new IconDefinition { IconTexture = null! })
@@ -47,8 +47,8 @@ public sealed class EquipmentStatCalculatorTests
         var equipment = new EquipmentSnapshot(1, new ItemEntity?[] { new(ItemEntityId.FromNetwork(1), engine, 1), new(ItemEntityId.FromNetwork(2), weapon, 1) });
         var modifiers = new ShipStatModifiersDefinition { Speed = 50, ShieldCapacity = 100, EnergyProduction = 100, EnergyStorage = 100, Armor = 100 };
         var stats = EquipmentStatCalculator.Calculate(modifiers, 10, equipment, slots);
-        Assert.That(stats.EngineEnergyConsumption, Is.EqualTo(3));
-        Assert.That(stats.GetEnergyConsumption(true), Is.EqualTo(8.75));
+        Assert.That(stats.AfterBurnerEnergyConsumption, Is.EqualTo(9.5));
+        Assert.That(stats.GetEnergyConsumption(true), Is.EqualTo(17.5));
         Assert.That(stats.GetEnergyConsumption(false), Is.EqualTo(8));
         Assert.That(stats.Speed, Is.EqualTo(250));
         Assert.That(stats.Mass, Is.EqualTo(16));
@@ -60,7 +60,7 @@ public sealed class EquipmentStatCalculatorTests
         Assert.That(StatValueCalculator.Calculate(200, 50, .2), Is.EqualTo(300));
         var missingEngine = new EquipmentSnapshot(2, new ItemEntity?[] { null, new(ItemEntityId.FromNetwork(2), weapon, 1) });
         var bare = EquipmentStatCalculator.Calculate(modifiers, 10, missingEngine, slots);
-        Assert.That(bare.EngineEnergyConsumption, Is.Zero);
+        Assert.That(bare.AfterBurnerEnergyConsumption, Is.Zero);
         Assert.That(bare.GetEnergyConsumption(true), Is.EqualTo(5));
         Assert.That(bare.Speed, Is.Zero);
         Assert.That(bare.Mass, Is.EqualTo(14));
@@ -71,7 +71,7 @@ public sealed class EquipmentStatCalculatorTests
     {
         var engine = new EngineItemDefinition("engine", "Engine", "engine", "", false, 1, null!)
         { CategoryId = "engine", Speed = 200, AfterBurnerSpeed = 0, RotationSpeed = 0,
-            Acceleration = 0, AfterBurnerAcceleration = 0, EnergyConsumption = 3, Mass = 2 };
+            Acceleration = 0, AfterBurnerAcceleration = 0, EnergyConsumption = 3, AfterBurnerEnergyConsumption = 2, Mass = 2 };
         var equipment = new ItemEntity?[] { new(ItemEntityId.FromNetwork(42), engine, 1) };
         var slots = new[] { new EquipmentSlotDefinition("engine", "Engine", "engine") };
         var stats = new StatsController();
@@ -90,6 +90,9 @@ public sealed class EquipmentStatCalculatorTests
         Assert.That(explanation.EquipmentContributions[0].DefinitionId, Is.EqualTo("engine"));
         Assert.That(explanation.EquipmentContributions[0].Value, Is.EqualTo(200));
         Assert.That(explanation.EffectiveValue, Is.EqualTo(250));
+        var boost = stats.Explain(ShipStat.AfterBurnerEnergyConsumption);
+        Assert.That(boost.EquipmentContributions[0].Value, Is.EqualTo(2));
+        Assert.That(boost.EffectiveValue, Is.EqualTo(2));
     }
 
     [Test]

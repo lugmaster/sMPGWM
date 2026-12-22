@@ -16,7 +16,8 @@ public static class ItemDefinitionParser
     private static readonly string[] TabFields = ["Id", "DisplayName", "Description", "Icon"];
     private static readonly string[] IngredientFields = ["BaseValue", "OfferedModifierIds"];
     private static readonly string[] ResourceFields = ["BaseValue"];
-    private static readonly string[] EngineFields = ["Speed", "AfterBurnerSpeed", "RotationSpeed", "Acceleration", "AfterBurnerAcceleration", "EnergyConsumption"];
+    private static readonly string[] EngineFields = ["Speed", "AfterBurnerSpeed", "RotationSpeed", "Acceleration",
+        "AfterBurnerAcceleration", "EnergyConsumption", "AfterBurnerEnergyConsumption"];
     private static readonly string[] HullFields = ["Armor"];
     private static readonly string[] ShieldFields = ["ShieldCapacity", "ShieldRegenerationPerSecond", "EnergyPerShieldPoint", "DownTime", "EnergyConsumption"];
     private static readonly string[] ReactorFields = ["EnergyProduction"];
@@ -125,7 +126,9 @@ public static class ItemDefinitionParser
             {
                 Mass = mass, Speed = BoundedNumber(row, "Speed", float.MaxValue), AfterBurnerSpeed = BoundedNumber(row, "AfterBurnerSpeed", float.MaxValue),
                 RotationSpeed = BoundedNumber(row, "RotationSpeed", float.MaxValue), Acceleration = BoundedNumber(row, "Acceleration", float.MaxValue),
-                AfterBurnerAcceleration = BoundedNumber(row, "AfterBurnerAcceleration", float.MaxValue), EnergyConsumption = Number(row, "EnergyConsumption")
+                AfterBurnerAcceleration = BoundedNumber(row, "AfterBurnerAcceleration", float.MaxValue),
+                EnergyConsumption = Number(row, "EnergyConsumption"),
+                AfterBurnerEnergyConsumption = Number(row, "AfterBurnerEnergyConsumption")
             },
             _ when HullItemDefinition.IsHullCategory(categoryId) =>
                 new HullItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)

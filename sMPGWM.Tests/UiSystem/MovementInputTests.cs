@@ -52,7 +52,7 @@ public sealed class MovementInputTests
             Assert.That(runtime.AfterburnerActive, Is.True);
             Step(12);
             Assert.That(ship.FlightState, Is.EqualTo(FlightState.Afterburning));
-            Assert.That(runtime.EnergyConsumption, Is.EqualTo(demand + runtime.ResolvedShipStats.EngineEnergyConsumption * .25));
+            Assert.That(runtime.EnergyConsumption, Is.EqualTo(demand + runtime.ResolvedShipStats.AfterBurnerEnergyConsumption));
             Assert.That(boost.Playing, Is.True);
             Assert.That(jet.GetInstanceShaderParameter("throttle").AsVector3().Y, Is.EqualTo(1));
 

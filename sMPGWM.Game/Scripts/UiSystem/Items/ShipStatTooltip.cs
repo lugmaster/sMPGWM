@@ -231,7 +231,7 @@ internal static class ShipStatTooltip
         if (shieldDraw > 0) text.Append("\n  Shield regeneration   ").Append(FormatStat(shieldDraw, true)).Append("/s");
         if (!runtime.StationDocked)
         {
-            if (runtime.AfterburnerActive) text.Append("\n  Afterburner   ").Append(FormatStat(boost - idle, true)).Append("/s");
+            if (runtime.AfterburnerActive) text.Append("\n  Afterburner   ").Append(FormatStat(stats.AfterBurnerEnergyConsumption, true)).Append("/s");
             if (runtime.IsCloaked) text.Append("\n  Cloak   ").Append(FormatStat(runtime.Hightech.CloakEnergyConsumption, true)).Append("/s");
             if (runtime.IsBlocking)
             {
@@ -265,8 +265,8 @@ internal static class ShipStatTooltip
             items.Append(item.ItemDefinition.DisplayName).Append("   ");
             if (original != demand) items.Append(FormatStat(original)).Append(" → ");
             items.Append(FormatStat(demand)).Append("/s");
-            if (item.ItemDefinition is EngineItemDefinition)
-                items.Append(" (").Append(FormatStat(boost - idle, true)).Append("/s boosting)");
+            if (item.ItemDefinition is EngineItemDefinition engine)
+                items.Append(" (").Append(FormatStat(engine.AfterBurnerEnergyConsumption, true)).Append("/s boosting)");
             else if (item.ItemDefinition is ToolItemDefinition tool)
                 items.Append(" (").Append(FormatStat(tool.EnergyPerSec, true)).Append("/s active)");
             else if (item.ItemDefinition is WeaponItemDefinition { Supply: EnergySupplyDefinition } weapon &&

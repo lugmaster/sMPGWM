@@ -7,6 +7,7 @@ public sealed record EngineItemDefinition(string id, string displayName, string 
     : ItemDefinition(id, displayName, categoryName, description, canStack, stackLimit, icon)
 {
     public required double EnergyConsumption { get; init; }
+    public required double AfterBurnerEnergyConsumption { get; init; }
     public required double Speed { get; init; }
     public required double AfterBurnerSpeed { get; init; }
     public required double RotationSpeed { get; init; }

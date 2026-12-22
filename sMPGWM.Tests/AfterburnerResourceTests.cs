@@ -9,7 +9,7 @@ public sealed class AfterburnerResourceTests
     [Test]
     public void BatteryDrainAndRecoveryPreserveEquipmentStats()
     {
-        var stats = new ResolvedShipStats(0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 9, 8, 10) { EngineEnergyConsumption = 8 };
+        var stats = new ResolvedShipStats(0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 9, 8, 10) { AfterBurnerEnergyConsumption = 2 };
         var state = new ShipRuntime();
         state.ApplyTestStats(stats, 1);
         state.InitializeResources();
@@ -45,13 +45,13 @@ public sealed class AfterburnerResourceTests
     [Test]
     public void RemovingEngineClearsAfterburnerAndRejectsFurtherRequests()
     {
-        var stats = new ResolvedShipStats(0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 8.5, 8, 0) { EngineEnergyConsumption = 4 };
+        var stats = new ResolvedShipStats(0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 8.5, 8, 0) { AfterBurnerEnergyConsumption = 1 };
         var state = new ShipRuntime();
         state.ApplyTestStats(stats, 0);
         state.SetAfterburner(true);
         Assert.That(state.AfterburnerActive, Is.True);
         Assert.That(state.EnergyDepleted, Is.True);
-        var withoutEngine = stats with { EngineEnergyConsumption = 0, EnergyConsumption = 4 };
+        var withoutEngine = stats with { AfterBurnerEnergyConsumption = 0, EnergyConsumption = 4 };
         state.ApplyTestStats(withoutEngine, 0);
         Assert.That(state.AfterburnerActive, Is.False);
         Assert.That(state.EnergyConsumption, Is.EqualTo(4));
@@ -63,23 +63,24 @@ public sealed class AfterburnerResourceTests
     }
 
     [Test]
-    public void InvalidEngineConsumptionIsRejected()
+    public void InvalidAfterburnerConsumptionIsRejected()
     {
-        var baseline = new ResolvedShipStats(0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 8, 0) { EngineEnergyConsumption = 4 };
-        foreach (var demand in new[] { -1d, 9d, double.NaN, double.PositiveInfinity })
+        var baseline = new ResolvedShipStats(0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 8, 0) { AfterBurnerEnergyConsumption = 9 };
+        Assert.That(baseline.IsValid, Is.True);
+        foreach (var demand in new[] { -1d, double.NaN, double.PositiveInfinity })
         {
-            var invalid = baseline with { EngineEnergyConsumption = demand };
+            var invalid = baseline with { AfterBurnerEnergyConsumption = demand };
             Assert.That(invalid.IsValid, Is.False);
             Assert.Throws<ArgumentException>(() => new ShipRuntime().ApplyTestStats(invalid, 0));
         }
         Assert.That(default(InstalledShipConfiguration).Allows(baseline), Is.False);
-        Assert.That((baseline with { EnergyConsumption = double.MaxValue, EngineEnergyConsumption = double.MaxValue }).IsValid, Is.False);
+        Assert.That((baseline with { EnergyConsumption = double.MaxValue, AfterBurnerEnergyConsumption = double.MaxValue }).IsValid, Is.False);
     }
 
     [Test]
     public void TogglingAtFullBatteryPublishesWithoutChangingStats()
     {
-        var stats = new ResolvedShipStats(0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 20, 8, 1) { EngineEnergyConsumption = 4 };
+        var stats = new ResolvedShipStats(0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 20, 8, 1) { AfterBurnerEnergyConsumption = 1 };
         var state = new ShipRuntime();
         state.ApplyTestStats(stats, 1);
         state.InitializeResources();

@@ -207,10 +207,14 @@ def check_loadout_weapon_groups(page):
         records = page.request.get('/records?document=loadouts/loadouts.yml').json()
         return next(row for row in records if row['key'] == 'development')
 
-    page.locator('#entity-select').select_option('loadouts/loadouts.yml')
     loadout = development()
     expected = loadout['value']
-    index = next(i for i, entry in enumerate(expected['Equipment']) if entry['Slot'] == 'weapon_2')
+    index = len(expected['Equipment'])
+    expected['Equipment'].append({'Slot': 'weapon_2', 'ItemId': 'laser_mk1'})
+    expected['SecondaryWeapons'] = ['weapon_2']
+    assert page.request.put(f'/records/{loadout["id"]}', data=expected).status == 200
+    page.locator('#refresh').click()
+    page.locator('#entity-select').select_option('loadouts/loadouts.yml')
     node = page.locator(f'.graph-node[data-record-id="{loadout["id"]}"]')
     node.get_by_role('button', name='Expand editor').click()
     dialog = page.locator('#editor-dialog')
@@ -385,6 +389,38 @@ def check_entry_filters(page):
     expect(cards).to_have_count(15)
 
 
+def check_engine_forms(page):
+    page.locator('#entity-select').select_option('items/engine.yml')
+    engine = page.get_by_role('article', name='items: Ion Thruster', exact=True)
+    pointer = ['Items', 0, 'AfterBurnerEnergyConsumption']
+    expect(field(engine, pointer)).to_have_value('4')
+    engine.get_by_role('button', name='Expand editor').click()
+    editor = page.locator('#editor-dialog')
+    field(editor, pointer).fill('7.5')
+    editor.get_by_role('button', name='Done', exact=True).click()
+    expect(field(engine, pointer)).to_have_value('7.5')
+    expect(page.locator('#commit')).to_be_enabled()
+
+    create = page.locator('#create-form')
+    engine.get_by_role('button', name='Create from this entry').click()
+    expect(field(create, pointer)).to_have_value('7.5')
+    field(create, ['Items', 0, 'Id']).fill('test_engine')
+    expect(page.locator('#create-submit')).to_be_enabled()
+    page.keyboard.press('Escape')
+    field(engine, pointer).fill('4')
+    expect(page.locator('#draft-count')).to_have_text('0')
+
+    page.locator('#create-open').click()
+    cost = field(create, pointer)
+    expect(cost).to_have_value('0')
+    cost.fill('-1')
+    cost.blur()
+    expect(cost).to_have_attribute('aria-invalid', 'true')
+    cost.fill('8')
+    expect(cost).not_to_have_attribute('aria-invalid', 'true')
+    page.keyboard.press('Escape')
+
+
 def check_hull_creation(page):
     page.locator('#entity-select').select_option('items/hull.yml')
     page.locator('#create-open').click()
@@ -429,7 +465,9 @@ def check_stat_browser(page):
     expect(health).to_have_text('150')
     dialog.locator('#stats-drafts').check()
     dialog.locator('#stats-loadout').select_option('development')
-    expect(dialog.get_by_role('cell', name='Titanium Hull (Heavy)', exact=True)).to_be_visible()
+    expect(dialog.get_by_role('cell', name='Steel Alloy Hull (Medium)', exact=True)).to_be_visible()
+    boost = dialog.get_by_role('row').filter(has_text='Extra afterburner consumption')
+    expect(boost.locator('td').last).to_have_text('4/s')
     dialog.locator('summary').filter(has_text='Passive consumption').click()
     expect(dialog.locator('details[open]')).to_contain_text('Radar Scanner')
     dialog.get_by_role('button', name='Total').click()
@@ -441,6 +479,8 @@ def check_stat_browser(page):
 def check_draft_workflow(page):
     page.goto('/')
     expect(page.locator('#entity-select')).to_be_enabled()
+    check_engine_forms(page)
+    page.locator('#entity-select').select_option('ship_definitions.yml')
     assert page.request.post('/exports', data={}).status == 201
     page.locator('#refresh').click()
     expect(page.locator('#version-label')).to_contain_text('v5.1')

@@ -13,7 +13,7 @@ public static class EquipmentStatCalculator
 
     private sealed class Values
     {
-        internal readonly double Speed, AfterBurnerSpeed, RotationSpeed, Acceleration, AfterBurnerAcceleration;
+        internal readonly double Speed, AfterBurnerSpeed, RotationSpeed, Acceleration, AfterBurnerAcceleration, AfterBurnerEnergyConsumption;
         internal readonly double Mass, Armor, ShieldCapacity, ShieldRegenerationPerSecond, EnergyPerShieldPoint, DownTime, EnergyProduction, EnergyConsumption, EnergyStorage;
         internal Values(ItemDefinition item)
         {
@@ -27,6 +27,7 @@ public static class EquipmentStatCalculator
                     Acceleration = engine.Acceleration;
                     AfterBurnerAcceleration = engine.AfterBurnerAcceleration;
                     EnergyConsumption = engine.EnergyConsumption;
+                    AfterBurnerEnergyConsumption = engine.AfterBurnerEnergyConsumption;
                     break;
                 case HullItemDefinition hull:
                     Armor = hull.Armor;
@@ -85,7 +86,7 @@ public static class EquipmentStatCalculator
         var storageFraction = 0d;
         var mass = intrinsicMass;
         var demand = weaponsEnabled ? modifiers.TurretEnergyConsumption : 0;
-        var engineDemand = 0d;
+        var afterburnerDemand = 0d;
         for (var i = 0; i < slots.Count; i++)
         {
             if (equipment[i] is not { } item) continue;
@@ -96,7 +97,7 @@ public static class EquipmentStatCalculator
             if (weaponsEnabled || item.ItemDefinition is not WeaponItemDefinition) demand += value.EnergyConsumption;
             switch (slots[i].ComponentCategory)
             {
-                case "engine": engine = value; engineDemand += value.EnergyConsumption; break;
+                case "engine": engine = value; afterburnerDemand += value.AfterBurnerEnergyConsumption; break;
                 case "hull": hull = value; break;
                 case "shield_generator": shield = value; break;
                 case "reactor": reactor = value; break;
@@ -125,7 +126,7 @@ public static class EquipmentStatCalculator
             Resolve(battery, battery?.EnergyStorage ?? 0, storageFlat, storageFraction))
         {
             EnergyPerShieldPoint = Resolve(shield, shield?.EnergyPerShieldPoint ?? 0, modifiers.EnergyPerShieldPoint),
-            EngineEnergyConsumption = engineDemand,
+            AfterBurnerEnergyConsumption = afterburnerDemand,
             ShieldFlatModifier = shield == null ? 0 : modifiers.ShieldCapacity
         };
         if (!InstalledShipConfiguration.FromEquipment(equipment).Allows(result)) throw new ArgumentException("Equipment resolves to invalid stats, shield regeneration, or overflowing movement values.");
@@ -173,7 +174,7 @@ public static class EquipmentStatCalculator
                     Add(ShipStat.RotationSpeed, value.RotationSpeed);
                     Add(ShipStat.Acceleration, value.Acceleration);
                     Add(ShipStat.AfterBurnerAcceleration, value.AfterBurnerAcceleration);
-                    Add(ShipStat.EngineEnergyConsumption, value.EnergyConsumption);
+                    Add(ShipStat.AfterBurnerEnergyConsumption, value.AfterBurnerEnergyConsumption);
                     break;
                 case HightechItemDefinition module:
                     if (configuration.HasHull && (module.ArmorFlat != 0 || module.ArmorFraction != 0))

@@ -590,6 +590,19 @@ class CatalogTests(unittest.TestCase):
         for field in ('EnergyPerShot', 'EnergyRegenerationPerSecond'):
             self.assertTrue(any('alien_frigate' in error and field in error for error in errors), errors)
 
+    def test_engine_requires_a_nonnegative_afterburner_cost(self):
+        path = 'items/engine.yml'
+        schema = self.schemas[schema_for_path(path)]
+        document = copy.deepcopy(self.documents[path])
+        engine = document['Items'][0]
+        field = 'AfterBurnerEnergyConsumption'
+        engine[field] = 0
+        self.assertEqual([], schema_errors(document, schema, path))
+        engine[field] = -1
+        self.assertTrue(any(field in error for error in schema_errors(document, schema, path)))
+        del engine[field]
+        self.assertTrue(any(field in error for error in schema_errors(document, schema, path)))
+
     def test_shield_generator_requires_positive_regeneration_and_allows_free_regeneration(self):
         path = 'items/shield_generator.yml'
         schema = self.schemas[schema_for_path(path)]

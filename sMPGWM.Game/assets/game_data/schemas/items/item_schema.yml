@@ -47,6 +47,7 @@ definitions:
     - Description
     - CategoryId
     - EnergyConsumption
+    - AfterBurnerEnergyConsumption
     - Speed
     - AfterBurnerSpeed
     - RotationSpeed
@@ -107,6 +108,11 @@ definitions:
         minItems: 1
       EnergyConsumption:
         type: number
+        minimum: 0
+        maximum: 1.7976931348623157e+308
+      AfterBurnerEnergyConsumption:
+        type: number
+        description: Extra energy per second while the afterburner is active.
         minimum: 0
         maximum: 1.7976931348623157e+308
       Speed:

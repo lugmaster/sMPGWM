@@ -30,6 +30,17 @@ public sealed class EquipmentUpgradeRulesTests
     }
 
     [Test]
+    public void EngineEfficiencyUpgradeLeavesAfterburnerCostUnchanged()
+    {
+        var engine = (EngineItemDefinition)_data.Items.GetById("impuls_thruster");
+        var shard = Ingredient("pitch_violet_shard", "fractured", "energy_consumption_flat");
+        Assert.That(EquipmentUpgradeRules.TryApply(engine, [shard], out var result, _data), Is.True);
+        var upgraded = (EngineItemDefinition)result;
+        Assert.That(upgraded.EnergyConsumption, Is.EqualTo(35));
+        Assert.That(upgraded.AfterBurnerEnergyConsumption, Is.EqualTo(9));
+    }
+
+    [Test]
     public void GeneratorUpgradesCombineFlatAndPercentageRegenerationAndReduceEnergyCost()
     {
         var generator = (ShieldGeneratorItemDefinition)_data.Items.GetById("shield_blocker_mk5");

@@ -39,8 +39,13 @@ internal static class EquipmentDefinitionValidator
                 var slot = slots[index];
                 if (!slot.Accepts(item.CategoryId) || slot.IsWeaponSlot && !WeaponSlotPolicy.Accepts(slot.Key, item.CategoryId, true)) continue;
                 masses[index] = Math.Max(masses[index], item.Mass);
-                demands[index] = Math.Max(demands[index], EquipmentStatCalculator.PassiveDemand(item) +
-                    (item is ToolItemDefinition tool ? tool.EnergyPerSec : 0));
+                var activeDemand = item switch
+                {
+                    EngineItemDefinition engine => engine.AfterBurnerEnergyConsumption,
+                    ToolItemDefinition tool => tool.EnergyPerSec,
+                    _ => 0
+                };
+                demands[index] = Math.Max(demands[index], EquipmentStatCalculator.PassiveDemand(item) + activeDemand);
                 equipment[index] = new ItemEntity(default, item, 1);
                 foreach (var ship in ships)
                 {
@@ -71,7 +76,6 @@ internal static class EquipmentDefinitionValidator
                     case "weapon_2": secondary = index; continue;
                     case "tool_1": mining = index; continue;
                     case "tool_2": repair = index; continue;
-                    case "engine": demand += demands[index] * 0.25; break;
                 }
                 mass += masses[index];
                 demand += demands[index];

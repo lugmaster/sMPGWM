@@ -27,7 +27,7 @@ internal static class GameplaySnapshotCodec
         values[3] = s.Acceleration; values[4] = s.AfterBurnerAcceleration; values[5] = s.Mass;
         values[6] = s.Armor; values[7] = s.ShieldCapacity; values[8] = s.ShieldRegenerationPerSecond;
         values[9] = s.DownTime; values[10] = s.EnergyProduction; values[11] = s.EnergyConsumption;
-        values[12] = s.EnergyStorage; values[13] = s.EngineEnergyConsumption; values[14] = s.HealthCapacity;
+        values[12] = s.EnergyStorage; values[13] = s.AfterBurnerEnergyConsumption; values[14] = s.HealthCapacity;
         values[15] = s.EnergyPerShieldPoint;
     }
 
@@ -230,7 +230,7 @@ internal static class GameplaySnapshotCodec
         var stats = new ResolvedShipStats((float)statsValues[0], (float)statsValues[1], (float)statsValues[2],
             (float)statsValues[3], (float)statsValues[4], statsValues[5], statsValues[6], statsValues[7],
             statsValues[8], statsValues[9], statsValues[10], statsValues[11], statsValues[12])
-            { EngineEnergyConsumption = statsValues[13], HealthCapacity = statsValues[14], EnergyPerShieldPoint = statsValues[15] };
+            { AfterBurnerEnergyConsumption = statsValues[13], HealthCapacity = statsValues[14], EnergyPerShieldPoint = statsValues[15] };
         var energy = row[8].AsDouble();
         var configurationRevision = row[9].AsInt64();
         var tick = row[10].AsInt64();

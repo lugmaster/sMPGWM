@@ -6,7 +6,7 @@ Categories:
   TabCategoryId: modules
   DisplayName: Engines
   Icon: IconsOne.Travel.CarVeichleEngine
-  Description: "Engines move ships. Afterburner thrust increases engine energy consumption by 25%."
+  Description: "Engines move ships. Each engine draws a fixed amount of extra energy per second while its afterburner is active."
 - Id: light_hull
   EquipmentCategoryId: hull
   TabCategoryId: defense

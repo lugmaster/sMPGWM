@@ -12,7 +12,7 @@ public readonly record struct InstalledShipConfiguration(
 
     public bool Allows(ResolvedShipStats stats) => IsValid && stats.IsValid &&
         (HasEngine || stats.Speed == 0 && stats.AfterBurnerSpeed == 0 && stats.RotationSpeed == 0 &&
-            stats.Acceleration == 0 && stats.AfterBurnerAcceleration == 0 && stats.EngineEnergyConsumption == 0) &&
+            stats.Acceleration == 0 && stats.AfterBurnerAcceleration == 0 && stats.AfterBurnerEnergyConsumption == 0) &&
         (HasHull || stats.Armor == 0) &&
         (HasShieldGenerator ? stats.ShieldRegenerationPerSecond > 0 : stats.ShieldCapacity == 0 && stats.ShieldFlatModifier == 0 &&
             stats.ShieldRegenerationPerSecond == 0 && stats.EnergyPerShieldPoint == 0 && stats.DownTime == 0) &&

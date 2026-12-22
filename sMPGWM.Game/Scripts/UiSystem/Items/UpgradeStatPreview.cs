@@ -92,6 +92,7 @@ internal static class UpgradeStatPreview
                 Row("Acceleration", a.Acceleration, b.Acceleration);
                 Row("Boost acceleration", a.AfterBurnerAcceleration, b.AfterBurnerAcceleration);
                 Row("Passive energy", a.EnergyConsumption, b.EnergyConsumption, "/s");
+                Row("Extra boost energy", a.AfterBurnerEnergyConsumption, b.AfterBurnerEnergyConsumption, "/s");
                 break;
             case (HullItemDefinition a, HullItemDefinition b):
                 Row("Armor", a.Armor, b.Armor);

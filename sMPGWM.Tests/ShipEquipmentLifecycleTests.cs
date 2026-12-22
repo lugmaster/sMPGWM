@@ -11,7 +11,7 @@ public sealed class ShipEquipmentLifecycleTests
     private static ItemEntity Engine() => new(ItemEntityId.FromNetwork(1),
         new EngineItemDefinition("engine", "Engine", "engine", "", false, 1, null!)
         { Mass = 0, CategoryId = "engine", Speed = 0, AfterBurnerSpeed = 0, RotationSpeed = 0,
-            Acceleration = 0, AfterBurnerAcceleration = 0, EnergyConsumption = 10 }, 1);
+            Acceleration = 0, AfterBurnerAcceleration = 0, EnergyConsumption = 10, AfterBurnerEnergyConsumption = 0 }, 1);
 
     private static ItemEntity Generator() => new(ItemEntityId.FromNetwork(2),
         new ShieldGeneratorItemDefinition("shield", "Shield", "shield_generator", "", false, 1, null!)

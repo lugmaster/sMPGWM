@@ -431,7 +431,7 @@ public sealed class StatsController
             EnergyProduction = values[(int)ShipStat.EnergyProduction],
             EnergyConsumption = values[(int)ShipStat.EnergyConsumption],
             EnergyStorage = values[(int)ShipStat.EnergyStorage],
-            EngineEnergyConsumption = values[(int)ShipStat.EngineEnergyConsumption],
+            AfterBurnerEnergyConsumption = values[(int)ShipStat.AfterBurnerEnergyConsumption],
             HealthCapacity = values[(int)ShipStat.HealthCapacity]
         };
         if (!configuration.Allows(result) || inputs.HealthCapacity > 0 && result.HealthCapacity == 0)
@@ -459,7 +459,7 @@ public sealed class StatsController
     internal static bool IsAvailable(ResolvedShipStats stats, InstalledShipConfiguration configuration, ShipStat stat) => stat switch
     {
         ShipStat.Speed or ShipStat.AfterBurnerSpeed or ShipStat.RotationSpeed or ShipStat.Acceleration or
-            ShipStat.AfterBurnerAcceleration or ShipStat.EngineEnergyConsumption => configuration.HasEngine,
+            ShipStat.AfterBurnerAcceleration or ShipStat.AfterBurnerEnergyConsumption => configuration.HasEngine,
         ShipStat.Armor => configuration.HasHull,
         ShipStat.ShieldCapacity or ShipStat.ShieldRegenerationPerSecond or ShipStat.EnergyPerShieldPoint or ShipStat.DownTime => configuration.HasShieldGenerator,
         ShipStat.EnergyProduction => configuration.HasReactor,
@@ -477,7 +477,7 @@ public sealed class StatsController
         ShipStat.ShieldRegenerationPerSecond => stats.ShieldRegenerationPerSecond, ShipStat.DownTime => stats.DownTime,
         ShipStat.EnergyPerShieldPoint => stats.EnergyPerShieldPoint,
         ShipStat.EnergyProduction => stats.EnergyProduction, ShipStat.EnergyConsumption => stats.EnergyConsumption,
-        ShipStat.EnergyStorage => stats.EnergyStorage, ShipStat.EngineEnergyConsumption => stats.EngineEnergyConsumption,
+        ShipStat.EnergyStorage => stats.EnergyStorage, ShipStat.AfterBurnerEnergyConsumption => stats.AfterBurnerEnergyConsumption,
         ShipStat.HealthCapacity => stats.HealthCapacity,
         _ when IsWeaponStat(stat) => 0,
         _ => throw new ArgumentOutOfRangeException(nameof(stat))

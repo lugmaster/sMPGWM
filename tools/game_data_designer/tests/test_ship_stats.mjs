@@ -56,7 +56,7 @@ test('fixed turret mounts contribute weapon stats, mass and power after a draft 
 test('radar range is zero without a scanner and follows the selected loadout', () => {
   const range = result => result.rows.find(row => row.name === 'Radar range').total;
   assert.equal(range(preview()), 0);
-  assert.equal(range(preview(saved, 'development')), 1500);
+  assert.equal(range(preview(saved, 'development')), 3850);
 });
 
 test('preview includes ship, loadout and item drafts without changing saved values', () => {
@@ -158,8 +158,10 @@ test('mass class drafts scale turning, both accelerations and the full brake rat
 
 test('energy budget distinguishes firing demand, boost and battery exhaustion', () => {
   const data = structuredClone(saved);
-  data.loadouts.get('development').value.Equipment.find(entry => entry.Slot === 'weapon_1').ItemId = 'laser_mk2';
-  data.items.get('fusion_reactor').value.EnergyProduction = 249;
+  const equipment = data.loadouts.get('development').value.Equipment;
+  equipment.find(entry => entry.Slot === 'engine').ItemId = 'impuls_thruster';
+  equipment.find(entry => entry.Slot === 'weapon_1').ItemId = 'laser_mk2';
+  data.items.get('neutron_reactor').value.EnergyProduction = 224;
   const result = preview(data, 'development');
   const [idle, boost, firing, combined] = result.scenarios;
   assert.equal(idle.balance, 0);
@@ -170,7 +172,24 @@ test('energy budget distinguishes firing demand, boost and battery exhaustion', 
   assert.equal(combined.balance, -(laserDemand + 9));
   assert.equal(combined.duration, 100 / (laserDemand + 9));
   assert.equal(preview().scenarios[0].duration, 100 / 54);
-  assert.equal(preview().equipment.find(entry => entry.weapon).weapon.dps, 2.8 * (60 * 60 / (236 + 90)));
+  assert.equal(preview().equipment.find(entry => entry.weapon).weapon.dps, 2.8 * (80 * 60 / (316 + 90)));
+});
+
+test('afterburner demand is a flat extra cost independent of passive engine draw', () => {
+  const data = structuredClone(saved);
+  const engine = data.items.get('ion_thruster').value;
+  const passive = preview().stats.EnergyConsumption;
+  for (const cost of [0, 7.1, 21]) {
+    engine.AfterBurnerEnergyConsumption = cost;
+    const {equipment, scenarios, stats} = preview(data);
+    assert.equal(stats.EnergyConsumption, passive);
+    assert.equal(equipment.find(entry => entry.slot === 'engine').active, cost);
+    assert.equal(scenarios[1].extra, cost);
+    assert.equal(scenarios[1].demand, passive + cost);
+  }
+  engine.EnergyConsumption = Number.MAX_VALUE;
+  engine.AfterBurnerEnergyConsumption = Number.MAX_VALUE;
+  assert.throws(() => preview(data), /Afterburner energy demand/);
 });
 
 test('area damage and reload come from the launcher', () => {

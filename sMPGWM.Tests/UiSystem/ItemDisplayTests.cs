@@ -25,6 +25,14 @@ public class ItemDisplayTests
     }
 
     [Test]
+    public void EngineTooltipShowsPassiveAndAdditionalAfterburnerDemand()
+    {
+        var engine = GameplayTestData.Load().Items.GetById("ion_thruster");
+        var display = ItemDisplayFormatter.Create(new ItemEntity(ItemEntityId.FromNetwork(1), engine, 1));
+        Assert.That(display.Tooltip.Split('\n'), Does.Contain("Passive energy: 16 /s").And.Contain("Extra afterburner energy: 4 /s"));
+    }
+
+    [Test]
     public void WeaponTooltipsShowOnlyTheirTypedSupplyFields()
     {
         var definitions = GameplayTestData.Load().Items;

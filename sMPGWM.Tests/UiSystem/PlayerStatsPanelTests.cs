@@ -115,7 +115,7 @@ public sealed class PlayerStatsPanelTests
         var ship = world.LocalParticipant!.ControlledShip!;
         var state = ship.ShipRuntime;
         state.ApplyTestStats(new(200, 320, 1, 50, 80, 10, 100, 100, 20, 3000, 25, 20, 100)
-            { HealthCapacity = ship.Definition.Health, EngineEnergyConsumption = 12, EnergyPerShieldPoint = 1 },
+            { HealthCapacity = ship.Definition.Health, AfterBurnerEnergyConsumption = 3, EnergyPerShieldPoint = 1 },
             state.InstalledShipConfiguration.BatteryIdentity);
         state.InitializeResources();
         state.SetShieldCurrent(100);

@@ -154,7 +154,8 @@ public class EquipmentTransferTests
                       "RotationSpeed": 30,
                       "Acceleration": 1.2,
                       "AfterBurnerAcceleration": 1.7,
-                      "EnergyConsumption": 16
+                      "EnergyConsumption": 16,
+                      "AfterBurnerEnergyConsumption": 4
                     },
                     {
                       "Id": "custom_hull",

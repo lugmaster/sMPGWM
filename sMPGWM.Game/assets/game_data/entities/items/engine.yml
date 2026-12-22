@@ -7,6 +7,7 @@ Items:
   CategoryId: engine
   Description: "The most basic thruster."
   EnergyConsumption: 16
+  AfterBurnerEnergyConsumption: 4
   Speed: 450
   AfterBurnerSpeed: 525
   RotationSpeed: 30
@@ -19,6 +20,7 @@ Items:
   CategoryId: engine
   Description: "A more advanced thruster."
   EnergyConsumption: 36
+  AfterBurnerEnergyConsumption: 9
   Speed: 500
   AfterBurnerSpeed: 575
   RotationSpeed: 37
@@ -31,6 +33,7 @@ Items:
   CategoryId: engine
   Description: "A plasma jet gives the ship faster acceleration and tighter turns."
   EnergyConsumption: 56
+  AfterBurnerEnergyConsumption: 14
   Speed: 550
   AfterBurnerSpeed: 625
   RotationSpeed: 44
@@ -43,6 +46,7 @@ Items:
   CategoryId: engine
   Description: "Magnetic nozzles steer the exhaust for rapid changes in heading."
   EnergyConsumption: 76
+  AfterBurnerEnergyConsumption: 19
   Speed: 600
   AfterBurnerSpeed: 675
   RotationSpeed: 51
@@ -55,6 +59,7 @@ Items:
   CategoryId: engine
   Description: "A lightweight drive that uses antimatter to produce high thrust."
   EnergyConsumption: 96
+  AfterBurnerEnergyConsumption: 24
   Speed: 650
   AfterBurnerSpeed: 725
   RotationSpeed: 58

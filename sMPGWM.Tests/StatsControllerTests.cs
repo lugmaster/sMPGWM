@@ -5,7 +5,7 @@ namespace sMPGWM.Tests;
 public sealed class StatsControllerTests
 {
     private static ResolvedShipStats Inputs => new(100, 150, 2, 50, 75, 10, 20, 100, 1000, 500,
-        100, 20, 80) { EngineEnergyConsumption = 10, ShieldFlatModifier = 10 };
+        100, 20, 80) { AfterBurnerEnergyConsumption = 2.5, ShieldFlatModifier = 10 };
 
     [Test]
     public void SourcesComposeAcrossStatsAndReplacementRemovesPreviousModifiers()
@@ -56,18 +56,18 @@ public sealed class StatsControllerTests
     {
         var stats = new StatsController();
         stats.SetBaseStats(Inputs, RuntimeTestConfiguration.ForStats(Inputs));
-        var engine = new StatContributionSource(StatContributionKind.Equipment, 1);
+        var shield = new StatContributionSource(StatContributionKind.Equipment, 1);
         var pilot = new StatContributionSource(StatContributionKind.Player, 2);
-        stats.SetSource(engine, [new(ShipStat.EnergyConsumption, StatModifierOperation.Flat, 20)]);
-        stats.SetSource(pilot, [new(ShipStat.EngineEnergyConsumption, StatModifierOperation.Flat, 25)]);
+        stats.SetSource(shield, [new(ShipStat.ShieldRegenerationPerSecond, StatModifierOperation.Flat, 20)]);
+        stats.SetSource(pilot, [new(ShipStat.ShieldRegenerationPerSecond, StatModifierOperation.Flat, -1000)]);
         var before = stats.ResolvedShipStats;
-        Assert.Throws<InvalidOperationException>(() => stats.RemoveSource(engine));
-        Assert.Throws<InvalidOperationException>(() => stats.SetSource(engine,
+        Assert.Throws<InvalidOperationException>(() => stats.RemoveSource(shield));
+        Assert.Throws<InvalidOperationException>(() => stats.SetSource(shield,
             [new(ShipStat.Speed, StatModifierOperation.More, double.MaxValue)]));
-        Assert.Throws<ArgumentOutOfRangeException>(() => stats.SetSource(engine,
+        Assert.Throws<ArgumentOutOfRangeException>(() => stats.SetSource(shield,
             [new(ShipStat.Speed, StatModifierOperation.Flat, double.NaN)]));
         Assert.That(stats.ResolvedShipStats, Is.EqualTo(before));
-        Assert.That(stats.Explain(ShipStat.EnergyConsumption).Modifiers.Count, Is.EqualTo(1));
+        Assert.That(stats.Explain(ShipStat.ShieldRegenerationPerSecond).Modifiers.Count, Is.EqualTo(2));
     }
 
     [Test]
