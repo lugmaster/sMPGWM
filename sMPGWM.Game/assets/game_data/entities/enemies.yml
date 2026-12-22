@@ -1,17 +1,16 @@
-Version: "5.6"
+Version: "5.10"
 SchemaVersion: "5.0"
 Enemies:
 - Name: alien_fighter
   Tier: 1
-  engage_range: 1188
-  retreat_range: 1625
+  engage_range: 500
+  retreat_range: 650
   Description: "An agile hostile fighter with a rapid-fire laser."
   PresentationId: alien_fighter
   Health: 75
   Armor: 3
   Mass: 200
-  Speed: 535
-  BrakeRelativeToTarget: true
+  Speed: 450
   RotationSpeed: 32
   Acceleration: 1.3
   ShieldCapacity: 50
@@ -32,24 +31,23 @@ Enemies:
     Damage: 1.42
     AttackSpeed: 15
     EnergyPerShot: 2
-    Range: 750
+    Range: 600
     SpreadDegrees: 0
   Drops:
   - ItemId: iron_ore
     Quantity: 1
 - Name: alien_fighter_t2
   Tier: 2
-  engage_range: 1188
-  retreat_range: 1625
+  engage_range: 700
+  retreat_range: 800
   Description: "A reinforced fighter with a higher-output laser."
   PresentationId: alien_fighter
   Health: 100
   Armor: 5
   Mass: 200
-  Speed: 585
-  BrakeRelativeToTarget: true
+  Speed: 465
   RotationSpeed: 33
-  Acceleration: 1.6
+  Acceleration: 1.35
   ShieldCapacity: 65
   RechargeTime: 1950
   DownTime: 2000
@@ -68,24 +66,23 @@ Enemies:
     Damage: 3.4
     AttackSpeed: 15
     EnergyPerShot: 2
-    Range: 750
+    Range: 800
     SpreadDegrees: 0
   Drops:
   - ItemId: iron_ore
     Quantity: 2
 - Name: alien_fighter_t3
   Tier: 3
-  engage_range: 1188
-  retreat_range: 1625
+  engage_range: 700
+  retreat_range: 800
   Description: "A veteran fighter with heavier shielding and a rapid-fire laser."
   PresentationId: alien_fighter
   Health: 130
   Armor: 7
   Mass: 200
-  Speed: 635
-  BrakeRelativeToTarget: true
+  Speed: 480
   RotationSpeed: 34
-  Acceleration: 1.9
+  Acceleration: 1.4
   ShieldCapacity: 85
   RechargeTime: 2550
   DownTime: 2000
@@ -104,24 +101,23 @@ Enemies:
     Damage: 4
     AttackSpeed: 15
     EnergyPerShot: 2
-    Range: 750
+    Range: 800
     SpreadDegrees: 0
   Drops:
   - ItemId: iron_ore
     Quantity: 3
 - Name: alien_fighter_t4
   Tier: 4
-  engage_range: 1188
-  retreat_range: 1625
+  engage_range: 700
+  retreat_range: 800
   Description: "An elite fighter with reinforced armor and a powerful laser."
   PresentationId: alien_fighter
   Health: 165
   Armor: 9
   Mass: 200
-  Speed: 685
-  BrakeRelativeToTarget: true
+  Speed: 495
   RotationSpeed: 35
-  Acceleration: 2.2
+  Acceleration: 1.45
   ShieldCapacity: 110
   RechargeTime: 3300
   DownTime: 2000
@@ -140,24 +136,23 @@ Enemies:
     Damage: 4.8
     AttackSpeed: 15
     EnergyPerShot: 2
-    Range: 750
+    Range: 800
     SpreadDegrees: 0
   Drops:
   - ItemId: iron_ore
     Quantity: 4
 - Name: alien_fighter_t5
   Tier: 5
-  engage_range: 1188
-  retreat_range: 1625
+  engage_range: 700
+  retreat_range: 800
   Description: "A command fighter with heavy shields and a high-energy laser."
   PresentationId: alien_fighter
   Health: 210
   Armor: 12
   Mass: 200
-  Speed: 735
-  BrakeRelativeToTarget: true
+  Speed: 510
   RotationSpeed: 36
-  Acceleration: 2.5
+  Acceleration: 1.5
   ShieldCapacity: 140
   RechargeTime: 4200
   DownTime: 2000
@@ -176,15 +171,15 @@ Enemies:
     Damage: 5.6
     AttackSpeed: 15
     EnergyPerShot: 2
-    Range: 750
+    Range: 800
     SpreadDegrees: 0
   Drops:
   - ItemId: iron_ore
     Quantity: 5
 - Name: alien_frigate
   Tier: 1
-  engage_range: 1313
-  retreat_range: 1813
+  engage_range: 700
+  retreat_range: 800
   Description: "A patrol frigate with a heavy cannon and an automatic plasma turret."
   PresentationId: alien_frigate
   TurretIds:
@@ -216,15 +211,15 @@ Enemies:
     Damage: 60
     AttackSpeed: 1
     EnergyPerShot: 0
-    Range: 1000
+    Range: 800
     SpreadDegrees: 0
   Drops:
   - ItemId: iron_ore
     Quantity: 3
 - Name: alien_frigate_t2
   Tier: 2
-  engage_range: 1313
-  retreat_range: 1813
+  engage_range: 700
+  retreat_range: 800
   Description: "An armored frigate with a heavy cannon and an automatic plasma turret."
   PresentationId: alien_frigate
   TurretIds:
@@ -256,15 +251,15 @@ Enemies:
     Damage: 75
     AttackSpeed: 1
     EnergyPerShot: 0
-    Range: 1000
+    Range: 800
     SpreadDegrees: 0
   Drops:
   - ItemId: iron_ore
     Quantity: 4
 - Name: alien_frigate_t3
   Tier: 3
-  engage_range: 1313
-  retreat_range: 1813
+  engage_range: 700
+  retreat_range: 800
   Description: "A veteran frigate with stronger shields and a heavier cannon round."
   PresentationId: alien_frigate
   TurretIds:
@@ -296,15 +291,15 @@ Enemies:
     Damage: 90
     AttackSpeed: 1
     EnergyPerShot: 0
-    Range: 1000
+    Range: 800
     SpreadDegrees: 0
   Drops:
   - ItemId: iron_ore
     Quantity: 5
 - Name: alien_frigate_t4
   Tier: 4
-  engage_range: 1313
-  retreat_range: 1813
+  engage_range: 700
+  retreat_range: 800
   Description: "An elite frigate with reinforced armor and a plasma turret for close defense."
   PresentationId: alien_frigate
   TurretIds:
@@ -336,15 +331,15 @@ Enemies:
     Damage: 110
     AttackSpeed: 1
     EnergyPerShot: 0
-    Range: 1000
+    Range: 800
     SpreadDegrees: 0
   Drops:
   - ItemId: iron_ore
     Quantity: 6
 - Name: alien_frigate_t5
   Tier: 5
-  engage_range: 1313
-  retreat_range: 1813
+  engage_range: 700
+  retreat_range: 800
   Description: "A command frigate with heavy shielding and a powerful main cannon."
   PresentationId: alien_frigate
   TurretIds:
@@ -376,15 +371,15 @@ Enemies:
     Damage: 135
     AttackSpeed: 1
     EnergyPerShot: 0
-    Range: 1000
+    Range: 800
     SpreadDegrees: 0
   Drops:
   - ItemId: iron_ore
     Quantity: 7
 - Name: alien_destroyer
   Tier: 1
-  engage_range: 1688
-  retreat_range: 2250
+  engage_range: 700
+  retreat_range: 800
   Description: "A slow destroyer with guided rockets and twin automatic laser turrets."
   PresentationId: alien_destroyer
   TurretIds:
@@ -419,15 +414,15 @@ Enemies:
     Damage: 85
     AttackSpeed: 1
     EnergyPerShot: 0
-    Range: 1375
+    Range: 800
     SpreadDegrees: 0
   Drops:
   - ItemId: iron_ore
     Quantity: 4
 - Name: alien_destroyer_t2
   Tier: 2
-  engage_range: 1688
-  retreat_range: 2250
+  engage_range: 700
+  retreat_range: 800
   Description: "An armored destroyer with upgraded rocket warheads and twin laser turrets."
   PresentationId: alien_destroyer
   TurretIds:
@@ -462,15 +457,15 @@ Enemies:
     Damage: 100
     AttackSpeed: 1
     EnergyPerShot: 0
-    Range: 1375
+    Range: 800
     SpreadDegrees: 0
   Drops:
   - ItemId: iron_ore
     Quantity: 5
 - Name: alien_destroyer_t3
   Tier: 3
-  engage_range: 1688
-  retreat_range: 2250
+  engage_range: 700
+  retreat_range: 800
   Description: "A slow, heavily shielded destroyer with a guided rocket launcher and twin automatic laser turrets."
   PresentationId: alien_destroyer
   TurretIds:
@@ -505,15 +500,15 @@ Enemies:
     Damage: 120
     AttackSpeed: 1
     EnergyPerShot: 0
-    Range: 1375
+    Range: 800
     SpreadDegrees: 0
   Drops:
   - ItemId: iron_ore
     Quantity: 6
 - Name: alien_destroyer_t4
   Tier: 4
-  engage_range: 1688
-  retreat_range: 2250
+  engage_range: 700
+  retreat_range: 800
   Description: "An elite destroyer with reinforced armor and high-yield guided rockets."
   PresentationId: alien_destroyer
   TurretIds:
@@ -548,15 +543,15 @@ Enemies:
     Damage: 145
     AttackSpeed: 1
     EnergyPerShot: 0
-    Range: 1375
+    Range: 800
     SpreadDegrees: 0
   Drops:
   - ItemId: iron_ore
     Quantity: 7
 - Name: alien_destroyer_t5
   Tier: 5
-  engage_range: 1688
-  retreat_range: 2250
+  engage_range: 700
+  retreat_range: 800
   Description: "A command destroyer with thick armor, heavy shields and devastating guided rockets."
   PresentationId: alien_destroyer
   TurretIds:
@@ -591,7 +586,7 @@ Enemies:
     Damage: 170
     AttackSpeed: 1
     EnergyPerShot: 0
-    Range: 1375
+    Range: 800
     SpreadDegrees: 0
   Drops:
   - ItemId: iron_ore

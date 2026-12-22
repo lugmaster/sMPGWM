@@ -1,4 +1,4 @@
-Version: "5.6"
+Version: "5.10"
 SchemaVersion: "5.0"
 Items:
 - Id: plasma_mk1
@@ -19,7 +19,7 @@ Items:
   - Neutral
   - Enemy
   PresentationId: plasma_standard
-  Range: 1000
+  Range: 800
   Supply:
     Mode: Energy
     EnergyPerShot: 5
@@ -41,7 +41,7 @@ Items:
   - Neutral
   - Enemy
   PresentationId: plasma_standard
-  Range: 1000
+  Range: 800
   Supply:
     Mode: Energy
     EnergyPerShot: 5
@@ -63,7 +63,7 @@ Items:
   - Neutral
   - Enemy
   PresentationId: plasma_standard
-  Range: 1000
+  Range: 800
   Supply:
     Mode: Energy
     EnergyPerShot: 5
@@ -85,7 +85,7 @@ Items:
   - Neutral
   - Enemy
   PresentationId: plasma_standard
-  Range: 1000
+  Range: 800
   Supply:
     Mode: Energy
     EnergyPerShot: 5
@@ -107,7 +107,7 @@ Items:
   - Neutral
   - Enemy
   PresentationId: plasma_standard
-  Range: 1000
+  Range: 800
   Supply:
     Mode: Energy
     EnergyPerShot: 5

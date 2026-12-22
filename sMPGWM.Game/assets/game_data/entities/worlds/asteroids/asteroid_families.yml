@@ -1,4 +1,4 @@
-Version: "5.6"
+Version: "5.10"
 SchemaVersion: "5.0"
 Format: smpgwm_asteroid_atlas
 AtlasId: asteroid_atlas_01
@@ -1291,199 +1291,415 @@ Archetypes:
     Appearances:
     - AppearanceIndex: 1
       Image: minerals_green_a
-      Rect: [256, 0, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 256
+      - 0
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 2
       Image: minerals_green_a
-      Rect: [320, 0, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 320
+      - 0
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 3
       Image: minerals_green_a
-      Rect: [384, 0, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 384
+      - 0
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 4
       Image: minerals_green_a
-      Rect: [448, 0, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 448
+      - 0
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
   - TypeId: ore_aluminum
     Appearances:
     - AppearanceIndex: 1
       Image: minerals_green_a
-      Rect: [384, 128, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 384
+      - 128
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 2
       Image: minerals_green_a
-      Rect: [448, 128, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 448
+      - 128
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 3
       Image: minerals_green_a
-      Rect: [512, 128, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 512
+      - 128
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 4
       Image: minerals_green_a
-      Rect: [0, 192, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 0
+      - 192
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
   - TypeId: ore_rare_earth
     Appearances:
     - AppearanceIndex: 1
       Image: minerals_green_a
-      Rect: [0, 256, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 0
+      - 256
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 2
       Image: minerals_green_a
-      Rect: [64, 256, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 64
+      - 256
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 3
       Image: minerals_green_a
-      Rect: [128, 256, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 128
+      - 256
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 4
       Image: minerals_green_a
-      Rect: [192, 256, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 192
+      - 256
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
   - TypeId: crystal_pale_cyan
     Appearances:
     - AppearanceIndex: 1
       Image: minerals_green_a
-      Rect: [256, 256, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 256
+      - 256
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 2
       Image: minerals_green_a
-      Rect: [320, 256, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 320
+      - 256
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 3
       Image: minerals_green_a
-      Rect: [384, 256, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 384
+      - 256
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 4
       Image: minerals_green_a
-      Rect: [448, 256, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 448
+      - 256
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
   - TypeId: crystal_cyan_white
     Appearances:
     - AppearanceIndex: 1
       Image: minerals_green_a
-      Rect: [512, 256, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 512
+      - 256
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 2
       Image: minerals_green_a
-      Rect: [0, 320, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 0
+      - 320
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 3
       Image: minerals_green_a
-      Rect: [64, 320, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 64
+      - 320
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 4
       Image: minerals_green_a
-      Rect: [128, 320, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 128
+      - 320
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
   - TypeId: crystal_emerald_green
     Appearances:
     - AppearanceIndex: 1
       Image: minerals_green_a
-      Rect: [64, 448, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 64
+      - 448
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 2
       Image: minerals_green_a
-      Rect: [128, 448, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 128
+      - 448
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 3
       Image: minerals_green_a
-      Rect: [192, 448, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 192
+      - 448
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 4
       Image: minerals_green_a
-      Rect: [256, 448, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 256
+      - 448
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
   - TypeId: crystal_amber_gold
     Appearances:
     - AppearanceIndex: 1
       Image: minerals_green_a
-      Rect: [192, 320, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 192
+      - 320
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 2
       Image: minerals_green_a
-      Rect: [256, 320, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 256
+      - 320
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 3
       Image: minerals_green_a
-      Rect: [320, 320, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 320
+      - 320
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 4
       Image: minerals_green_a
-      Rect: [384, 320, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 384
+      - 320
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
   - TypeId: rock_phosphate
     Appearances:
     - AppearanceIndex: 1
       Image: minerals_green_a
-      Rect: [448, 320, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 448
+      - 320
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 2
       Image: minerals_green_a
-      Rect: [512, 320, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 512
+      - 320
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 3
       Image: minerals_green_a
-      Rect: [0, 384, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 0
+      - 384
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 4
       Image: minerals_green_a
-      Rect: [64, 384, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 64
+      - 384
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
   - TypeId: rock_quartz
     Appearances:
     - AppearanceIndex: 1
       Image: minerals_green_a
-      Rect: [128, 384, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 128
+      - 384
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 2
       Image: minerals_green_a
-      Rect: [192, 384, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 192
+      - 384
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 3
       Image: minerals_green_a
-      Rect: [256, 384, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 256
+      - 384
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 4
       Image: minerals_green_a
-      Rect: [320, 384, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 320
+      - 384
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
 - ArchetypeId: green_b
   Families:
@@ -2763,197 +2979,413 @@ Archetypes:
     Appearances:
     - AppearanceIndex: 1
       Image: minerals_green_b
-      Rect: [256, 0, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 256
+      - 0
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 2
       Image: minerals_green_b
-      Rect: [320, 0, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 320
+      - 0
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 3
       Image: minerals_green_b
-      Rect: [384, 0, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 384
+      - 0
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 4
       Image: minerals_green_b
-      Rect: [448, 0, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 448
+      - 0
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
   - TypeId: ore_aluminum
     Appearances:
     - AppearanceIndex: 1
       Image: minerals_green_b
-      Rect: [384, 128, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 384
+      - 128
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 2
       Image: minerals_green_b
-      Rect: [448, 128, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 448
+      - 128
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 3
       Image: minerals_green_b
-      Rect: [512, 128, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 512
+      - 128
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 4
       Image: minerals_green_b
-      Rect: [0, 192, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 0
+      - 192
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
   - TypeId: ore_rare_earth
     Appearances:
     - AppearanceIndex: 1
       Image: minerals_green_b
-      Rect: [0, 256, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 0
+      - 256
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 2
       Image: minerals_green_b
-      Rect: [64, 256, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 64
+      - 256
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 3
       Image: minerals_green_b
-      Rect: [128, 256, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 128
+      - 256
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 4
       Image: minerals_green_b
-      Rect: [192, 256, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 192
+      - 256
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
   - TypeId: crystal_pale_cyan
     Appearances:
     - AppearanceIndex: 1
       Image: minerals_green_b
-      Rect: [256, 256, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 256
+      - 256
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 2
       Image: minerals_green_b
-      Rect: [320, 256, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 320
+      - 256
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 3
       Image: minerals_green_b
-      Rect: [384, 256, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 384
+      - 256
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 4
       Image: minerals_green_b
-      Rect: [448, 256, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 448
+      - 256
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
   - TypeId: crystal_cyan_white
     Appearances:
     - AppearanceIndex: 1
       Image: minerals_green_b
-      Rect: [512, 256, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 512
+      - 256
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 2
       Image: minerals_green_b
-      Rect: [0, 320, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 0
+      - 320
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 3
       Image: minerals_green_b
-      Rect: [64, 320, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 64
+      - 320
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 4
       Image: minerals_green_b
-      Rect: [128, 320, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 128
+      - 320
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
   - TypeId: crystal_emerald_green
     Appearances:
     - AppearanceIndex: 1
       Image: minerals_green_b
-      Rect: [64, 448, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 64
+      - 448
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 2
       Image: minerals_green_b
-      Rect: [128, 448, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 128
+      - 448
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 3
       Image: minerals_green_b
-      Rect: [192, 448, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 192
+      - 448
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 4
       Image: minerals_green_b
-      Rect: [256, 448, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 256
+      - 448
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
   - TypeId: crystal_amber_gold
     Appearances:
     - AppearanceIndex: 1
       Image: minerals_green_b
-      Rect: [192, 320, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 192
+      - 320
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 2
       Image: minerals_green_b
-      Rect: [256, 320, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 256
+      - 320
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 3
       Image: minerals_green_b
-      Rect: [320, 320, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 320
+      - 320
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 4
       Image: minerals_green_b
-      Rect: [384, 320, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 384
+      - 320
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
   - TypeId: rock_phosphate
     Appearances:
     - AppearanceIndex: 1
       Image: minerals_green_b
-      Rect: [448, 320, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 448
+      - 320
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 2
       Image: minerals_green_b
-      Rect: [512, 320, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 512
+      - 320
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 3
       Image: minerals_green_b
-      Rect: [0, 384, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 0
+      - 384
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 4
       Image: minerals_green_b
-      Rect: [64, 384, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 64
+      - 384
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
   - TypeId: rock_quartz
     Appearances:
     - AppearanceIndex: 1
       Image: minerals_green_b
-      Rect: [128, 384, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 128
+      - 384
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 2
       Image: minerals_green_b
-      Rect: [192, 384, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 192
+      - 384
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 3
       Image: minerals_green_b
-      Rect: [256, 384, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 256
+      - 384
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0
     - AppearanceIndex: 4
       Image: minerals_green_b
-      Rect: [320, 384, 64, 64]
-      FootprintCells: [[0, 0]]
+      Rect:
+      - 320
+      - 384
+      - 64
+      - 64
+      FootprintCells:
+      - - 0
+        - 0
       PackingRotationDegrees: 0

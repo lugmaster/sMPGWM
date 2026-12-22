@@ -1,4 +1,4 @@
-Version: "5.6"
+Version: "5.10"
 SchemaVersion: "5.0"
 Items:
 - Id: laser_turret_mk1
@@ -15,7 +15,7 @@ Items:
   DamageSource: laser
   Damage: 6
   AttackSpeed: 5
-  Range: 1500
+  Range: 1200
   EnergyConsumption: 5
   Supply:
     Mode: Energy
@@ -34,7 +34,7 @@ Items:
   DamageSource: plasma
   Damage: 15
   AttackSpeed: 4
-  Range: 1000
+  Range: 800
   EnergyConsumption: 5
   Supply:
     Mode: Energy

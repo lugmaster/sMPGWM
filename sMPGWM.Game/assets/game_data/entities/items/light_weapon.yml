@@ -1,4 +1,4 @@
-Version: "5.6"
+Version: "5.10"
 SchemaVersion: "5.0"
 Items:
 - Id: vulcan_mk1
@@ -18,12 +18,12 @@ Items:
   DamageSource: physical
   Damage: 2.8
   AttackSpeed: 15
-  Range: 1000
-  SpreadDegrees: 0
+  Range: 610
+  SpreadDegrees: 6
   EnergyConsumption: 5
   Supply:
     Mode: Ammunition
-    AmmoCapacity: 60
+    AmmoCapacity: 80
     ReloadDuration: 1500
 - Id: laser_mk1
   DisplayName: Laser Mk1
@@ -42,7 +42,7 @@ Items:
   DamageSource: laser
   Damage: 6
   AttackSpeed: 5
-  Range: 1500
+  Range: 1200
   EnergyConsumption: 5
   Supply:
     Mode: Energy
@@ -64,7 +64,7 @@ Items:
   DamageSource: laser
   Damage: 8
   AttackSpeed: 6
-  Range: 1500
+  Range: 1200
   EnergyConsumption: 25
   Supply:
     Mode: Energy
@@ -86,8 +86,8 @@ Items:
   DamageSource: physical
   Damage: 3.5
   AttackSpeed: 20
-  Range: 1000
-  SpreadDegrees: 0
+  Range: 800
+  SpreadDegrees: 6
   EnergyConsumption: 25
   Supply:
     Mode: Ammunition
@@ -110,7 +110,7 @@ Items:
   DamageSource: laser
   Damage: 10
   AttackSpeed: 7
-  Range: 1500
+  Range: 1200
   EnergyConsumption: 45
   Supply:
     Mode: Energy
@@ -132,8 +132,8 @@ Items:
   DamageSource: physical
   Damage: 4
   AttackSpeed: 22
-  Range: 1000
-  SpreadDegrees: 0
+  Range: 800
+  SpreadDegrees: 6
   EnergyConsumption: 45
   Supply:
     Mode: Ammunition
@@ -156,7 +156,7 @@ Items:
   DamageSource: laser
   Damage: 12
   AttackSpeed: 8
-  Range: 1625
+  Range: 1300
   EnergyConsumption: 65
   Supply:
     Mode: Energy
@@ -178,8 +178,8 @@ Items:
   DamageSource: physical
   Damage: 4.5
   AttackSpeed: 24
-  Range: 1063
-  SpreadDegrees: 0
+  Range: 850
+  SpreadDegrees: 5.5
   EnergyConsumption: 65
   Supply:
     Mode: Ammunition
@@ -202,7 +202,7 @@ Items:
   DamageSource: laser
   Damage: 14
   AttackSpeed: 9
-  Range: 1750
+  Range: 1400
   EnergyConsumption: 85
   Supply:
     Mode: Energy
@@ -224,8 +224,8 @@ Items:
   DamageSource: physical
   Damage: 5
   AttackSpeed: 26
-  Range: 1125
-  SpreadDegrees: 0
+  Range: 900
+  SpreadDegrees: 5
   EnergyConsumption: 85
   Supply:
     Mode: Ammunition
@@ -248,7 +248,7 @@ Items:
   DamageSource: laser
   Damage: 16
   AttackSpeed: 4
-  Range: 1500
+  Range: 1200
   EnergyConsumption: 45
   Supply:
     Mode: Energy

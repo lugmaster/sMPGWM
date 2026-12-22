@@ -1,14 +1,14 @@
-Version: "5.6"
+Version: "5.10"
 SchemaVersion: "5.0"
 SpawningDefinitions:
 - Id: pirate_t1
-  MaxSpawned: 6
+  MaxSpawned: 3
   Spawnings:
   - SpawningId: pirate_fighters
     ShipId: alien_fighter
-    Count: 3
+    Count: 1
     IntervalMs: 15000
-    MaxSpawned: 6
+    MaxSpawned: 3
     SquadId: 1
     Radius: 100
 - Id: pirate_t2
