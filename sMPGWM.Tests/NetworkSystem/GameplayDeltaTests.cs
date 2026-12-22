@@ -18,7 +18,7 @@ public sealed class GameplayDeltaTests
         using var publisher = new GameplayDeltaState();
         host.ResolveDamage(1);
         var state = host.CaptureForSync();
-        state.LatestShieldContact = new(state.LastHitRevision, Vector2.Zero);
+        state.LatestShieldContact = new(state.Revision, Vector2.Zero);
         using var row = GameplaySnapshotCodec.Encode(Guid.NewGuid().ToString("N"), state);
         using var rows = new Godot.Collections.Array { row };
         using var resources = publisher.Encode(1, state)![5].AsGodotArray();
@@ -35,7 +35,7 @@ public sealed class GameplayDeltaTests
             Assert.That(GameplayDeltaState.TryReadResources(resources, definitions, out _), Is.False);
         }
 
-        using var contact = new Godot.Collections.Array { state.LastHitRevision, 0f };
+        using var contact = new Godot.Collections.Array { state.Revision, 0f };
         Reject(1);
         Reject(contact);
         contact.Add(float.NaN);
@@ -58,7 +58,7 @@ public sealed class GameplayDeltaTests
         {
             host.ResolveDamage(.01);
             var state = host.CaptureForSync();
-            state.LatestShieldContact = new(state.LastHitRevision, new Vector2(i, -i));
+            state.LatestShieldContact = new(state.Revision, new Vector2(i, -i));
             publisher.Encode(1, state);
         }
 
@@ -70,7 +70,7 @@ public sealed class GameplayDeltaTests
         using var delta = publisher.RowVariant.AsGodotArray();
         using var resources = delta[5].AsGodotArray();
         Assert.That(GameplayDeltaState.TryReadResources(resources, GameplayDefinitions.Current, out var update), Is.True);
-        Assert.That(update.LatestShieldContact, Is.EqualTo(new ShieldContact(host.LastHitRevision, new(999, -999))));
+        Assert.That(update.LatestShieldContact, Is.EqualTo(new ShieldContact(host.Revision, new(999, -999))));
     }
 
     [Test]

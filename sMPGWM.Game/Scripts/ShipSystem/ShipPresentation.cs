@@ -67,6 +67,7 @@ public sealed class ShipPresentation(ShipController ship)
 
     internal void FlashHit()
     {
+        if (ShieldState == ShieldSoundState.Up) return;
         var animation = _hitFlash ??= Visuals.GetNode<AnimationPlayer>("HitFlash");
         if (animation.IsPlaying()) return;
         animation.Play(HitAnimation);
@@ -95,6 +96,7 @@ public sealed class ShipPresentation(ShipController ship)
         ShieldState = GetShieldState(runtime);
         if (previous != ShieldState)
         {
+            if (ShieldState == ShieldSoundState.Up) ClearHitFlash();
             if (previous == ShieldSoundState.Up || ShieldState == ShieldSoundState.Up)
                 Shield.SetOnline(ShieldState == ShieldSoundState.Up);
             ShieldChanged?.Invoke(ship, previous, presentChanges);

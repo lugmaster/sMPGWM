@@ -514,7 +514,8 @@ public sealed partial class ShipRuntime : IDisposable
         Revision = revision;
         if (absorbed > 0 || healthDamage > 0)
         {
-            LastHitRevision = revision;
+            // Only unshielded hits trigger the hull flash, even when this hit breaks the shield.
+            if (!protectedByShield) LastHitRevision = revision;
             if (!dies && attackerInstance != Guid.Empty) Attacked?.Invoke(attackerInstance, tick);
         }
         if (publish) PublishChanges();

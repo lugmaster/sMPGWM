@@ -330,14 +330,18 @@ public sealed class ShipPresentationTests
             var other = world.Entities[world.ApproveSpawn(2, PlayerStartupData.Create()).EntityId];
             var shield = ship.ShipPresentation.Shield;
             var runtime = ship.ShipRuntime;
+            var flash = ship.GetNode<AnimationPlayer>("ShipVisuals/HitFlash");
             Assert.That(shield.Texture, Is.SameAs(other.ShipPresentation.Shield.Texture));
             Assert.That(shield.Visible && shield.IsProcessing(), Is.True);
             shield._Process(1.3);
             Assert.That(shield.Visible || shield.IsProcessing(), Is.False);
             runtime.ResolveDamage(1);
+            Assert.That(flash.IsPlaying(), Is.False);
             runtime.AdvanceResources(1);
             Assert.That(shield.Visible, Is.False);
-            runtime.SetShieldCurrent(0);
+            runtime.ResolveDamage(runtime.Shield.Current);
+            Assert.That(runtime.ShieldProtectionAvailable, Is.False);
+            Assert.That(flash.IsPlaying(), Is.False);
             ship.ShipPresentation.RippleShield(new(5, -12));
             shield._Process(.1);
             ship.ShipPresentation.RippleShield(new(-3, 10));
@@ -347,8 +351,12 @@ public sealed class ShipPresentationTests
             Assert.That(shield.GetInstanceShaderParameter("ripples").AsVector4().X, Is.InRange(.17f, .19f));
             shield._Process(.6);
             Assert.That(shield.Visible || shield.IsProcessing(), Is.False);
+            runtime.ResolveDamage(1);
+            Assert.That(flash.IsPlaying(), Is.True);
             runtime.AdvanceResources(runtime.ShieldDowntimeDeadline);
             Assert.That(runtime.ShieldProtectionAvailable && shield.Visible, Is.True);
+            Assert.That(flash.IsPlaying(), Is.False);
+            Assert.That(ship.ShipPresentation.Sprite.GetInstanceShaderParameter("hit_flash").AsSingle(), Is.Zero);
             shield._Process(.3);
             runtime.AdvanceResources(runtime.AuthoritativeTick + 1);
             Assert.That(shield.GetInstanceShaderParameter("activation").AsSingle(), Is.EqualTo(.25f).Within(.001));
@@ -600,7 +608,7 @@ public sealed class ShipPresentationTests
     }
 
     [Test]
-    public void SnapshotsSkipHistoricalHitsAndDeltasFlashOnceEvenAfterImmediateShieldRecovery()
+    public void SnapshotsSkipHistoricalHitsAndDeltasFlashOnlyForUnshieldedDamage()
     {
         var world = new GameWorld();
         TestRoot.AddChild(world);
@@ -619,7 +627,8 @@ public sealed class ShipPresentationTests
                 Assert.That(receiver.Apply(rows, world, definitions, Resolve), Is.True);
             }
 
-            Assert.That(host.ResolveDamage(1).ShieldDamage, Is.Positive);
+            host.SetShieldCurrent(0);
+            Assert.That(host.ResolveDamage(1).HealthDamage, Is.Positive);
             using var row = GameplaySnapshotCodec.Encode(ship.EntityId, host.CaptureForSync());
             using var baseline = new Godot.Collections.Array { row };
             Assert.That(GameplaySnapshotCodec.TryDecode(baseline, definitions, out var entries), Is.True);
@@ -628,11 +637,18 @@ public sealed class ShipPresentationTests
             Assert.That(flash.IsPlaying(), Is.False);
             row[20] = host.Revision + 1;
             Assert.That(GameplaySnapshotCodec.TryDecode(baseline, definitions, out _), Is.False);
+            host.AdvanceResources(host.ShieldDowntimeDeadline);
             host.SetShieldCurrent(30);
             Publish();
             Assert.That(flash.IsPlaying(), Is.False);
-            host.ResolveDamage(5);
+            Assert.That(host.ResolveDamage(5).ShieldDamage, Is.Positive);
             host.SetShieldCurrent(30);
+            Publish();
+            Assert.That(flash.IsPlaying(), Is.False);
+            Assert.That(host.ResolveDamage(31).HealthDamage, Is.Positive);
+            Publish();
+            Assert.That(flash.IsPlaying(), Is.False);
+            host.ResolveDamage(5);
             Publish();
             Assert.That(flash.IsPlaying(), Is.True);
             flash.Advance(.2);
@@ -643,6 +659,13 @@ public sealed class ShipPresentationTests
             host.SetFaction(8);
             Publish();
             Assert.That(flash.IsPlaying(), Is.True);
+            flash.Advance(.2);
+            host.ResolveDamage(5);
+            host.AdvanceResources(host.ShieldDowntimeDeadline);
+            host.SetShieldCurrent(30);
+            Publish();
+            Assert.That(ship.ShipRuntime.ShieldProtectionAvailable, Is.True);
+            Assert.That(flash.IsPlaying(), Is.False);
         }
         finally { world.Clear(); world.Free(); }
     }

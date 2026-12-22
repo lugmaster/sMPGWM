@@ -212,6 +212,7 @@ public sealed class ConsumableTargetingTests
     {
         Equip("salvage_drones");
         var flash = _other.GetNode<AnimationPlayer>("ShipVisuals/HitFlash");
+        _other.ShipRuntime.SetShieldCurrent(0);
         _other.ShipRuntime.ResolveDamage(1_000_000);
         Assert.That(flash.IsPlaying(), Is.True);
         flash.Advance(1);

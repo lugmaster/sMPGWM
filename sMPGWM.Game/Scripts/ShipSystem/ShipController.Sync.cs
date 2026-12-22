@@ -17,8 +17,7 @@ public partial class ShipController
 
     internal ShieldImpact RecordShieldImpact(int entity, Vector2 localPoint, long previousRevision)
     {
-        // A fully blocked shield hit changes the gameplay revision without triggering a damage flash.
-        var revision = ShipRuntime.LastHitRevision > previousRevision ? ShipRuntime.LastHitRevision : ShipRuntime.Revision;
+        var revision = ShipRuntime.Revision;
         if (revision <= previousRevision) return new(entity, localPoint);
         _latestShieldContact = new(revision, localPoint);
         return new(entity, localPoint) { Revision = revision };

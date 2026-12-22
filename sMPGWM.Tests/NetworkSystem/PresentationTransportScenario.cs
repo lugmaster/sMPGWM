@@ -86,7 +86,6 @@ internal static class PresentationTransportScenario
         var grid = panel.GetNode<GridContainer>("%ActiveEffects");
         var shield = ship.ShipPresentation.Shield;
         var flash = ship.GetNode<AnimationPlayer>("ShipVisuals/HitFlash");
-        var sawHit = false;
         var sawRipple = false;
         var sawHud = false;
         var sawTint = false;
@@ -119,17 +118,16 @@ internal static class PresentationTransportScenario
         File.WriteAllText(ready, "");
         await session.Until(() =>
         {
-            sawHit |= flash.IsPlaying();
+            Assert.That(flash.IsPlaying(), Is.False);
             sawRipple |= shield.Visible && shield.GetInstanceShaderParameter("hit_a").AsVector2() == point;
             sawTint |= ship.ShipPresentation.Visuals.Modulate.B > 1;
             sawHud |= grid.IsVisibleInTree() && grid.GetChildCount() != 0 &&
                 grid.GetChild<Control>(0).TooltipText.StartsWith("Shield Block", StringComparison.Ordinal);
             if (Time.GetTicksMsec() > deadline)
-                throw new TimeoutException($"Client presentation failed. Shots={liveShots}, drones={launches}, kits={kits}, purges={purges}, hit={sawHit}, ripple={sawRipple}, tint={sawTint}, HUD={sawHud}.");
-            return launches > 0 && kits > 0 && purges > 0 && liveShots > 0 && sawHit && sawRipple && sawTint && sawHud && !world.Entities.ContainsKey(shooterId);
-        }, "confirmed flash, shield ripple, block tint and HUD icon");
+                throw new TimeoutException($"Client presentation failed. Shots={liveShots}, drones={launches}, kits={kits}, purges={purges}, ripple={sawRipple}, tint={sawTint}, HUD={sawHud}.");
+            return launches > 0 && kits > 0 && purges > 0 && liveShots > 0 && sawRipple && sawTint && sawHud && !world.Entities.ContainsKey(shooterId);
+        }, "shield ripple without a hull flash, block tint and HUD icon");
 
-        var previousHit = ship.ShipRuntime.LastHitRevision;
         var clears = 0;
         network.ShotPresentationCleared += _ => clears++;
         sync.BindingChanged(world.LocalParticipant!.ControllingPeerId);
@@ -138,7 +136,8 @@ internal static class PresentationTransportScenario
         await session.Until(() =>
         {
             recoveredRipple |= shield.Visible && shield.GetInstanceShaderParameter("hit_b").AsVector2() == lostPoint;
-            return clears >= 2 && recoveredRipple && ship.ShipRuntime.LastHitRevision > previousHit;
+            Assert.That(flash.IsPlaying(), Is.False);
+            return clears >= 2 && recoveredRipple;
         }, "movement baseline and reliable ripple after a dropped shot");
         await session.Until(() => ship.ShipRuntime.Energy.Current < 65, "held block drains battery");
         Assert.That(shield.Visible && ship.ShipRuntime.IsBlocking, Is.True);

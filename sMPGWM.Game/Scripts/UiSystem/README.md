@@ -107,7 +107,7 @@ See [Choose direct and area targets](../../../tools/game_data_designer/README.md
 
 Visible hostile ships have thin red corner brackets. A selected hostile ship or station has a solid red border. When that target is destroyed, the scanner selects the nearest visible hostile ship in radar range. If there are none, the selection clears. Losing contact through cloaking or distance also clears selection.
 
-Offscreen contacts within powered scanner range use the radar colors of red for hostiles, orange for neutrals, and blue for allies. The selected ship has a larger arrow. Shield or hull damage triggers a short white flash, and the latest hit revision travels with the gameplay snapshot and resource updates.
+Offscreen contacts within powered scanner range use the radar colors of red for hostiles, orange for neutrals, and blue for allies. The selected ship has a larger arrow. Shielded impacts show a ripple, including the hit that breaks the shield. Only unshielded damage triggers a short white flash. Gameplay snapshots and resource updates carry the latest unshielded hit revision and shield contact separately.
 
 Tier 1 enemies have no rank icon. Tiers 2, 3 and 4 use Skoll's Rank1, Rank2 and Rank3 icons respectively. Tier 5 uses Lorc's LaurelCrown. The icon appears in the scanner preview and stays upright at the lower left of the hostile ship's brackets even when unselected.
 
