@@ -148,7 +148,7 @@ public partial class ConfigLoader : AbstractSingleton<ConfigLoader>
         foreach (var config in new[] { _defaultConfig, _userConfig })
             foreach (var section in config.GetSections())
             {
-                if (section is KeyBindingSettings.ConfigSection or AudioSettings.ConfigSection or "camera") continue;
+                if (section is KeyBindingSettings.ConfigSection or AudioSettings.ConfigSection or RangeSettings.ConfigSection or "camera") continue;
                 foreach (var key in config.GetSectionKeys(section))
                 {
                     // The effective gameplay data is checked independently of local override loading.

@@ -21,3 +21,76 @@ metadata/_tab_index = 0
 visible = false
 layout_mode = 2
 metadata/_tab_index = 1
+
+[node name="Graphics" type="CenterContainer" parent="."]
+visible = false
+layout_mode = 2
+metadata/_tab_index = 2
+metadata/settings_placeholder = true
+
+[node name="Placeholder" type="Label" parent="Graphics"]
+layout_mode = 2
+text = "Graphics settings — not implemented yet."
+
+[node name="Game" type="VBoxContainer" parent="."]
+visible = false
+custom_minimum_size = Vector2(684, 514)
+layout_mode = 2
+theme_override_constants/separation = 12
+metadata/_tab_index = 3
+
+[node name="RangeHeading" type="Label" parent="Game"]
+layout_mode = 2
+theme_type_variation = &"SectionTitle"
+text = "Player range indicators"
+
+[node name="HSeparator" type="HSeparator" parent="Game"]
+layout_mode = 2
+
+[node name="PlayerWeaponRange" type="CheckButton" parent="Game"]
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+text = "Show weapon range in flight"
+
+[node name="WeaponHint" type="Label" parent="Game"]
+layout_mode = 2
+theme_type_variation = &"Muted"
+text = "Grey circles mark each distinct range in your primary and secondary weapon groups."
+autowrap_mode = 3
+
+[node name="PlayerRadarRange" type="CheckButton" parent="Game"]
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+text = "Show radar scanner range in flight and on the navigation map"
+
+[node name="RadarHint" type="Label" parent="Game"]
+layout_mode = 2
+theme_type_variation = &"Muted"
+text = "A powered scanner shows a blue circle. If its edge is off-screen, zoom out in flight or check the map."
+autowrap_mode = 3
+
+[node name="Spacer" type="Control" parent="Game"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="Status" type="Label" parent="Game"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="ActionsContainer" type="HBoxContainer" parent="Game"]
+layout_mode = 2
+theme_override_constants/separation = 9
+alignment = 2
+
+[node name="ResetDefaultsButton" type="Button" parent="Game/ActionsContainer"]
+custom_minimum_size = Vector2(130, 36)
+layout_mode = 2
+text = "Restore Defaults"
+
+[node name="ApplyButton" type="Button" parent="Game/ActionsContainer"]
+custom_minimum_size = Vector2(110, 36)
+layout_mode = 2
+theme_type_variation = &"PrimaryButton"
+text = "Save"

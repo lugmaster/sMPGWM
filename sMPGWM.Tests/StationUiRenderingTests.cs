@@ -2,6 +2,7 @@ using Godot;
 using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.EconomySystem;
 using sMPGWM.Scripts.EquipmentSystem;
+using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ItemSystem.Hotbar;
@@ -132,6 +133,7 @@ public static class StationUiRenderingTests
         finally { viewport.Free(); network.Free(); world.Free(); }
         await VerifyMenus(tree);
         await VerifyEnemyRanks(tree);
+        await VerifyRangeIndicators(tree);
         await UiSystem.TradingGestureInputTests.Verify(tree);
     }
 
@@ -328,7 +330,13 @@ public static class StationUiRenderingTests
             row.GetChild<MainMenu>(-1).GetNode<Button>("%ContentContainer/Settings").EmitSignal(Button.SignalName.Pressed);
             await DrawFrame(tree);
             Capture(viewport, "settings");
-            Assert.That(area.GetGlobalRect().Encloses(row.GetChild<SettingsOverlayMenu>(-1).GetGlobalRect()), Is.True);
+            var settings = row.GetChild<SettingsOverlayMenu>(-1);
+            Assert.That(area.GetGlobalRect().Encloses(settings.GetGlobalRect()), Is.True);
+            var settingsTabs = settings.GetNode<TabContainer>("%ContentContainer/SettingsTabMenu");
+            settingsTabs.CurrentTab = settingsTabs.GetTabIdxFromControl(settingsTabs.GetNode<Control>("Game"));
+            await DrawFrame(tree);
+            Assert.That(settingsTabs.GetGlobalRect().Encloses(settingsTabs.GetNode<Control>("Game/PlayerRadarRange").GetGlobalRect()), Is.True);
+            Capture(viewport, "settings-game");
             canvas.CloseAllMenus();
             await VerifyShipScanner(tree, viewport, canvas, world, ship);
             tabs.CurrentTab = 0;
@@ -628,6 +636,117 @@ public static class StationUiRenderingTests
             }
         }
         finally { viewport.Free(); }
+    }
+
+    private static async Task VerifyRangeIndicators(SceneTree tree)
+    {
+        var viewport = new SubViewport { Size = new(1200, 840), TransparentBg = true, World2D = new World2D(),
+            RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
+        tree.Root.GetNode("Tests").AddChild(viewport);
+        var config = ConfigLoader.Instance;
+        using var player = config.GetValue("ranges", "player");
+        using var enemies = config.GetValue("ranges", "enemy_weapons");
+        try
+        {
+            var world = new GameWorld { AuthoritativeItems = true, Loadout = new DevelopmentLoadout() };
+            viewport.AddChild(world);
+            TestWorldContext.InstallPirateStations(world, 1);
+            var station = world.SpaceStations[0];
+            var position = station.Position - Vector2.Right * 1100;
+            world.BindLocalPeer(1);
+            world.ApproveSpawn(1, PlayerStartupData.Create());
+            var ship = world.LocalParticipant!.ControlledShip!;
+            ship.Teleport(position, 0, Vector2.Zero);
+            var hostile = world.SpawnHostileShip("alien_fighter", position - Vector2.Right * 1100, 0, 2);
+            using var sensors = new ShipSensorController(world);
+            sensors.Bind(ship);
+            var center = (Vector2)viewport.Size * .5f;
+            const float zoom = .2f;
+            var projection = new Transform2D(Vector2.Right * zoom, Vector2.Down * zoom, center - position * zoom);
+            viewport.CanvasTransform = projection;
+            var hud = new CanvasLayer();
+            viewport.AddChild(hud);
+            hud.AddChild(new TargetBracketControl { ShipSensorController = sensors, Size = viewport.Size });
+
+            SetRanges(false, false, "off");
+            await CheckFlight(false, false, false, false);
+            SetRanges(true, true, "selected_only");
+            sensors.SelectAt(hostile.DisplayedPosition);
+            Assert.That(sensors.ScanTarget, Is.SameAs(hostile));
+            await CheckFlight(true, true, true, false);
+            sensors.SelectAt(station.Position);
+            Assert.That(sensors.SelectedTarget?.Station, Is.SameAs(station));
+            await CheckFlight(true, true, false, true);
+            SetRanges(true, true, "all");
+            await CheckFlight(true, true, true, true);
+            Capture(viewport, "flight-ranges");
+            hostile.ShipRuntime.SetFaction(ship.ShipRuntime.FactionId);
+            SetRanges(false, true, "all");
+            await CheckFlight(false, true, false, true);
+
+            var bounds = world.Universe!.Bounds;
+            ship.Teleport(bounds * .5f, 0, Vector2.Zero);
+            var map = new UniverseMapPlot { Size = viewport.Size };
+            hud.AddChild(map);
+            map.Bind(world);
+            map.BindSensors(sensors);
+            using var wheel = new InputEventMouseButton { ButtonIndex = MouseButton.WheelUp, Factor = 32, Pressed = true, Position = center };
+            map._GuiInput(wheel);
+            await DrawFrame(tree);
+            Capture(viewport, "map-range");
+            using var active = viewport.GetTexture().GetImage();
+            ship.ShipRuntime.SetCondition(new Scripts.ConditionSystem.ConditionDefinition("disrupted", "Disrupted", ""), true);
+            map.QueueRedraw();
+            await DrawFrame(tree);
+            using var offline = viewport.GetTexture().GetImage();
+            var overview = new UniverseMapProjection(new Rect2(Vector2.Zero, bounds), map.Size, 18);
+            var radius = (float)sensors.Range * overview.Scale * 32;
+            var changed = 0;
+            for (var y = (int)center.Y - 10; y <= center.Y + 10; y++)
+            for (var x = (int)center.X - (int)radius - 10; x < center.X; x++)
+            {
+                if (active.GetPixel(x, y) == offline.GetPixel(x, y)) continue;
+                var distance = center.DistanceTo(new Vector2(x + .5f, y + .5f));
+                Assert.That(distance, Is.EqualTo(radius).Within(3));
+                changed++;
+            }
+            Assert.That(changed, Is.GreaterThan(15), "Missing radar boundary on the zoomed map.");
+
+            async Task CheckFlight(bool weapons, bool radar, bool enemyShip, bool enemyStation)
+            {
+                await DrawFrame(tree);
+                using var image = viewport.GetTexture().GetImage();
+                Assert.That(HasArc(position, 800), Is.EqualTo(weapons), "Player weapon");
+                Assert.That(HasArc(position, (float)sensors.Range), Is.EqualTo(radar), "Player radar");
+                Assert.That(HasArc(hostile.DisplayedPosition, 800), Is.EqualTo(enemyShip), "Hostile ship");
+                Assert.That(HasArc(station.Position, 1200), Is.EqualTo(enemyStation), "Hostile station");
+
+                bool HasArc(Vector2 origin, float range)
+                {
+                    var top = (Vector2I)(projection * (origin + Vector2.Up * range)).Round();
+                    var pixels = 0;
+                    for (var x = top.X - 24; x <= top.X + 24; x++)
+                    for (var y = top.Y - 8; y <= top.Y + 8; y++)
+                        if (image.GetPixel(x, y).A > .1f) pixels++;
+                    return pixels > 30;
+                }
+            }
+
+            void SetRanges(bool weapons, bool radar, string mode)
+            {
+                using var settings = new Godot.Collections.Dictionary { ["weapons"] = weapons, ["radar"] = radar };
+                config.SetValue("ranges", "player", settings);
+                config.SetValue("ranges", "enemy_weapons", mode);
+                RangeSettings.Load(config);
+            }
+        }
+        finally
+        {
+            config.SetValue("ranges", "player", player);
+            config.SetValue("ranges", "enemy_weapons", enemies);
+            RangeSettings.Load(config);
+            viewport.Free();
+        }
     }
 
     private static void AssertBracketRanks(SubViewport viewport, ShipController[] fighters)

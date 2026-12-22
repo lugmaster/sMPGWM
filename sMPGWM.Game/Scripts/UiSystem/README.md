@@ -38,6 +38,15 @@ The start menu and in-game overlay share the Audio tab. Master controls overall 
 
 Restore Defaults previews the levels from `config.cfg`. Save keeps the current levels. Closing Settings discards any unsaved changes.
 
+## Game settings
+
+The Game tab in both settings menus controls two local range indicators. Save applies the changes. Restore Defaults stages the values from `[ranges]` in `config.cfg`. With `reload_config_on_start = true`, the bundled defaults return on restart.
+
+- **Weapon range** draws a grey circle for each distinct range in the player's primary and secondary fire groups while weapons are online. Projectile range uses speed and flight time.
+- **Radar scanner range** draws a blue circle around the local ship in flight and on the navigation map while the scanner is powered. The boundary can lie outside the camera view. Zoom out in flight or zoom in on the ship on the map to see it.
+
+Hostile weapon ranges are only configurable through `[ranges] enemy_weapons` in `config.cfg`. Use `"off"` (default), `"selected_only"` for the targeted hostile ship or station, or `"all"` for all hostiles. Red circles show firing ranges, with each turret centered on its mount.
+
 ## Flight camera
 
 Scroll down over the game world to zoom out from 100% to 70%. Scroll up to return to 100%. Each wheel notch changes zoom by five percentage points. The camera stays centered on the ship. Scrolling over interactive UI or while targeting an ability leaves the camera zoom unchanged.

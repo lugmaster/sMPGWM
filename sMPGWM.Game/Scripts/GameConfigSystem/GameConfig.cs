@@ -98,6 +98,7 @@ public static class GameConfig
             LobbyGameId = GetConfigValue("general", "lobby_game_id").AsString();
             MaxPlayers = GetConfigValue("general", "max_players").AsInt32();
             AudioSettings.Load(ConfigLoader.Instance);
+            RangeSettings.Load(ConfigLoader.Instance);
             KeyBindingSettings.LoadConfiguration(
                 ConfigLoader.Instance.GetDefaultValue(KeyBindingSettings.ConfigSection, KeyBindingSettings.ConfigKey),
                 GetConfigValue(KeyBindingSettings.ConfigSection, KeyBindingSettings.ConfigKey),

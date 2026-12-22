@@ -1,7 +1,9 @@
 using Godot;
+using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.SensorSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.SpaceStationSystem;
+using sMPGWM.Scripts.WeaponSystem;
 
 namespace sMPGWM.Scripts.UiSystem.HudSystem;
 
@@ -12,13 +14,15 @@ public partial class TargetBracketControl : Control
     private readonly Vector2[] _bracketSegments = new Vector2[16];
     private readonly Vector2[] _triangle = new Vector2[3];
     private static readonly Vector2[] RangeCircle = CreateRangeCircle();
-    private readonly Vector2[] _rangePoints = new Vector2[97];
+    private readonly Vector2[] _rangePoints = new Vector2[RangeCircle.Length];
+    private readonly WeaponRange[] _weaponRanges = new WeaponRange[WeaponRange.Capacity];
 
     private static Vector2[] CreateRangeCircle()
     {
         var points = new Vector2[97];
-        for (var i = 0; i < points.Length; i++)
-            points[i] = Vector2.FromAngle(Mathf.Tau * i / 96) * StationDockingRules.CommunicationsRadius;
+        for (var i = 0; i < points.Length - 1; i++)
+            points[i] = Vector2.FromAngle(Mathf.Tau * i / (points.Length - 1));
+        points[^1] = points[0];
         return points;
     }
 
@@ -31,6 +35,16 @@ public partial class TargetBracketControl : Control
         var viewport = new Rect2(Vector2.Zero, Size);
         var screenToHud = GetScreenTransform().AffineInverse();
         var worldToHud = screenToHud * observer.GetScreenTransform() * observer.GlobalTransform.AffineInverse();
+        if (RangeSettings.Current.ShowPlayerWeaponRange)
+            DrawWeaponRanges(WeaponRange.Write(observer, _weaponRanges), worldToHud, viewport, SensorPalette.Range);
+        if (RangeSettings.Current.ShowPlayerRadarRange && sensors.IsAvailable && sensors.Range > 0)
+            DrawRange(observer.GlobalPosition, (float)sensors.Range, worldToHud, viewport, SensorPalette.RadarRange);
+        if (RangeSettings.EnemyWeapons == EnemyWeaponRangeMode.All)
+        {
+            var stations = sensors.World.SpaceStations;
+            for (var i = 0; i < stations.Count; i++)
+                DrawStationWeapons(observer, stations[i], worldToHud, viewport);
+        }
         var selected = sensors.SelectedTarget?.Ship;
         foreach (var ship in sensors.World.Ships)
         {
@@ -49,6 +63,8 @@ public partial class TargetBracketControl : Control
         if (sensors.SelectedTarget?.Station is { } station && sensors.World.IsSelectableSpaceStation(station) &&
             sensors.World.StationAssets is { } stationAssets)
         {
+            if (RangeSettings.EnemyWeapons == EnemyWeaponRangeMode.SelectedOnly)
+                DrawStationWeapons(observer, station, worldToHud, viewport);
             var stationSize = stationAssets.Get(station.DefinitionIndex).Texture.GetSize();
             var stationTransform = worldToHud * new Transform2D(0, station.Position);
             var bounds = TargetIndicatorGeometry.ProjectBounds(new Rect2(-stationSize * .5f, stationSize).Grow(4), stationTransform, _corners);
@@ -56,11 +72,7 @@ public partial class TargetBracketControl : Control
             if (viewport.Intersects(bounds, true)) DrawBrackets(color);
             else DrawIndicator(worldToHud * station.Position, viewport, color, true);
             if (station.Definition.HasHubs)
-            {
-                for (var point = 0; point < _rangePoints.Length; point++)
-                    _rangePoints[point] = stationTransform * RangeCircle[point];
-                DrawPolyline(_rangePoints, new Color(.55f, .55f, .55f, .65f), 1);
-            }
+                DrawRange(station.Position, StationDockingRules.CommunicationsRadius, worldToHud, viewport, SensorPalette.Range);
         }
 
         var docking = observer.Docking;
@@ -85,6 +97,30 @@ public partial class TargetBracketControl : Control
         else DrawBrackets(SensorPalette.Asteroid);
     }
 
+    private void DrawRange(Vector2 position, float radius, Transform2D worldToHud, Rect2 viewport, Color color)
+    {
+        var center = worldToHud * position;
+        var extent = (worldToHud.X.Abs() + worldToHud.Y.Abs()) * radius;
+        if (!viewport.Intersects(new Rect2(center - extent, extent * 2), true)) return;
+        var transform = new Transform2D(worldToHud.X * radius, worldToHud.Y * radius, center);
+        for (var i = 0; i < _rangePoints.Length; i++)
+            _rangePoints[i] = transform * RangeCircle[i];
+        DrawPolyline(_rangePoints, color, 1, true);
+    }
+
+    private void DrawWeaponRanges(int count, Transform2D worldToHud, Rect2 viewport, Color color)
+    {
+        for (var i = 0; i < count; i++)
+            DrawRange(_weaponRanges[i].Center, _weaponRanges[i].Radius, worldToHud, viewport, color);
+    }
+
+    private void DrawStationWeapons(ShipController observer, SpaceStationInstance station, Transform2D worldToHud, Rect2 viewport)
+    {
+        if (!station.Active || station.Runtime.Destroyed || station.Turrets == null ||
+            ShipRuntime.RelationBetween(observer.ShipRuntime.FactionId, station.Definition.FactionId) != ShipRelation.Hostile) return;
+        DrawWeaponRanges(WeaponRange.Write(station, _weaponRanges), worldToHud, viewport, SensorPalette.HostileRange);
+    }
+
     private void DrawShipMarker(ShipController observer, ShipController ship, Rect2 viewport, Transform2D worldToHud, bool selected)
     {
         if (!IsInstanceValid(ship) || ship.IsQueuedForDeletion() || !ship.IsVisibleInTree() ||
@@ -94,6 +130,9 @@ public partial class TargetBracketControl : Control
         var transform = worldToHud * sprite.GlobalTransform;
         var rect = sprite.GetRect();
         var relation = observer.ShipRuntime.RelationTo(ship.ShipRuntime);
+        if (relation == ShipRelation.Hostile && (RangeSettings.EnemyWeapons == EnemyWeaponRangeMode.All ||
+            selected && RangeSettings.EnemyWeapons == EnemyWeaponRangeMode.SelectedOnly))
+            DrawWeaponRanges(WeaponRange.Write(ship, _weaponRanges), worldToHud, viewport, SensorPalette.HostileRange);
         var color = ShipRelationPalette.For(relation);
         if (!viewport.Intersects(transform * rect, true))
         {

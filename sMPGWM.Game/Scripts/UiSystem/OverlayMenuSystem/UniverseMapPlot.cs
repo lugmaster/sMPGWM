@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.UniverseSystem;
 using sMPGWM.Scripts.SensorSystem;
 using sMPGWM.Scripts.UiSystem.HudSystem;
@@ -331,6 +332,10 @@ public partial class UniverseMapPlot : Control
                 if (!ship.ShipRuntime.IsVisibleTo(_world.LocalParticipant?.ControlledShip?.ShipRuntime)) continue;
                 var local = ReferenceEquals(player, _world.LocalParticipant);
                 var point = projection.Project(ship.Position);
+                if (local && _preview == null && RangeSettings.Current.ShowPlayerRadarRange &&
+                    _sensors is { IsAvailable: true, Range: > 0 } && ReferenceEquals(_sensors.World, _world) &&
+                    ReferenceEquals(_sensors.Observer, ship))
+                    DrawArc(point, (float)(_sensors.Range * projection.Scale), 0, Mathf.Tau, 97, SensorPalette.RadarRange, 1, true);
                 var color = PlayerColor(player.ControllingPeerId, local);
                 DrawCircle(point, local ? 7 : 5, color, false, 1.5f, true);
                 DrawCircle(point, 2, color);

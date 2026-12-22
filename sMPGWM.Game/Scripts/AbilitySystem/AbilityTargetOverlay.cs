@@ -1,5 +1,6 @@
 using Godot;
 using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.UiSystem.HudSystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
 using sMPGWM.Scripts.WorldSystem;
 
@@ -63,7 +64,7 @@ internal partial class AbilityTargetOverlay : Node2D
     {
         if (!IsInstanceValid(_caster) || !_caster.IsInsideTree()) return;
         if (_aim.Range > 0)
-            DrawArc(_caster.GlobalPosition, _aim.Range, 0, Mathf.Tau, 97, new Color(.55f, .55f, .55f, .65f), 1, true);
+            DrawArc(_caster.GlobalPosition, _aim.Range, 0, Mathf.Tau, 97, SensorPalette.Range, 1, true);
         if (!_pointing) return;
         var tint = _valid ? new Color(.58f, 1, .7f, .82f) : new Color(1, .42f, .32f, .8f);
         var fill = new Color(tint, .16f);
