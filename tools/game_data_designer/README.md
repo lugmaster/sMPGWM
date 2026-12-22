@@ -38,7 +38,9 @@ Choose **Expand** in a node header for a larger editor. Fields use the available
 
 ## Stat Browser
 
-Choose **Stat Browser** on the toolbar and select a player ship and loadout. **Include drafts** starts enabled and applies local ship, loadout, item and mass class edits over the current board snapshot. Uncheck it to compare with the saved values. Close the dialog to edit the board, then reopen it to see the updated numbers. Use **Refresh** to fetch new entries or changes saved elsewhere.
+Choose **Stat Browser** on the toolbar and select a player ship and loadout. **Include drafts** starts enabled and applies local ship, loadout, item, projectile, damage source and mass class edits over the current board snapshot. Uncheck it to compare with the saved values. Close the dialog to edit the board, then reopen it to see the updated numbers. Use **Refresh** to fetch new entries or changes saved elsewhere.
+
+**Damage per target** shows sustained shield and hull DPS if every shot hits one target. Both include reloads and the damage source multipliers. Hull DPS is shown before armor mitigation. Fixed penetration stays at its configured value even with upgrades or temporary effects. Blast radius comes from the projectile.
 
 The browser shows mass and energy by slot, battery endurance, movement factors, weapon and tool values, and sortable resolved stats. Expand a stat to see each source. Ship `StatModifiers` are part of the base together with the original equipment values. Loadout presets have no upgrades or temporary effects. Missing systems show a dash. Shield times use milliseconds. Reload and pulse times round up to simulation steps.
 
@@ -229,6 +231,10 @@ In `projectile_definitions`, set `Speed` in units per second and `MaxLifetimeMs`
 
 A projectile's abilities use the impact geometry and must target living ships. Each accepted ability charges the firing ship once per impact. Set damage, damage source, presentation and reload on the weapon. To fire a projectile from a skill, use a `LaunchProjectile` effect with `ProjectileId` and `PresentationId`. Avoid chains that lead back to the same ability, including behaviour hooks.
 
+Choose a `DamageSource` for each weapon and a `DamageSourceId` for each damage effect. Both reference `damage_sources.yml`. A source applies the same `ShieldDamageMultiplier`, `HullDamageMultiplier` and `ArmorPenetrationPercent` regardless of delivery type. Both multipliers must be positive. Penetration specifies the percentage of armor ignored, from 0 to 100. Set `AllowArmorPenetrationModifiers` to `false` to keep that percentage fixed even with upgrades or temporary effects.
+
+For example, Hercules cannons use `armor_piercing` and rocket launchers use `explosive`. To make an armor-piercing rocket, change the launcher's `DamageSource` to `armor_piercing`. The rocket keeps its guidance and blast radius.
+
 For a remotely detonated orb, choose a `Point` targeting profile with a positive `MaxRange`, set `Targets: []` and list the categories in `AffectedTargets`. The `DeployOrb` effect needs an `Area` profile, a timed `BehaviourId`, `Speed` in world units per second and `DurationMs` from launch. The orb passes through obstacles and waits at the selected point. Reactivating the skill or reaching the time limit detonates it at its current position and starts the source's cooldown. See `disruptiveExplosion` in the ability and effect definitions.
 
 For a temporary cloud, choose a `Point` targeting profile with a positive `MaxRange`. A `CreateArea` effect selects a radius profile, `DurationMs` and a behaviour with an `UntilRemoved` lifetime. Its `FadeOutMs` starts after the last contributing area ends.
@@ -331,7 +337,7 @@ To use a copied backup, place its complete version folder under `tools/game_data
 
 | Location | Purpose |
 | --- | --- |
-| Podman named volume `designer-data-v13` (prefixed by the Compose project) | SQLite database at `/data/designer.sqlite3` with format marker `13` |
+| Podman named volume `designer-data-v14` (prefixed by the Compose project) | SQLite database at `/data/designer.sqlite3` with format marker `14` |
 | `sMPGWM.Game/assets/game_data` → `/seed` | Read-only initial import source |
 | `tools/game_data_designer/exports` → `/exports` | Exported version folders available on Windows |
 
@@ -341,7 +347,7 @@ Validation covers the imported version 5 schemas, duplicate identifiers, and kno
 
 The designer checks crafting outputs and ingredients, starting cargo duplicates and capacity, equipment stacking, station loadout IDs, trading rates and provided ship polygons. Starting inventories can hold up to 4,096 stacks and must list each item ID once. Keep the `basic`, `advanced` and `superior` station loadouts. Set the trader buy rate at or below the sell rate.
 
-Authoring database format 13 uses a fresh volume seeded with the reusable spawning definitions and station references. Rebuild and start the designer with `.\tools\game_data_designer\start.ps1 up --build -d --wait`. Earlier volumes stay untouched. Edits and browser drafts remain tied to their original database. A fresh database reserves existing `game_data_v5.<minor>` folder numbers so the first export uses the next available revision after the highest existing one.
+Authoring database format 14 uses a fresh volume seeded with per-projectile flight settings and damage sources that work across delivery types. Rebuild and start the designer with `.\tools\game_data_designer\start.ps1 up --build -d --wait`. Earlier volumes stay untouched. Edits and browser drafts remain tied to their original database. A fresh database reserves existing `game_data_v5.<minor>` folder numbers so the first export uses the next available revision after the highest existing one.
 
 ## REST operations
 

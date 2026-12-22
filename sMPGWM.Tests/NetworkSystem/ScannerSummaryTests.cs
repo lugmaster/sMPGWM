@@ -71,7 +71,7 @@ public sealed class ScannerSummaryTests
     public void CodecRoundTripPreservesSummaryUsingPackedAbilityIds()
     {
         var summary = new ScannerSummary(7,
-            [new ScannerWeaponSummary(7, 3, "vulcan_mk1", 10, "physical")], ["shieldRecharge"]);
+            [new ScannerWeaponSummary(7, 3, "vulcan_mk1", 10, "kinetic")], ["shieldRecharge"]);
         using var payload = ScannerSummaryCodec.Encode(summary);
         Assert.That(payload[2].VariantType, Is.EqualTo(Variant.Type.PackedInt32Array));
         using var rows = payload[1].AsGodotArray();

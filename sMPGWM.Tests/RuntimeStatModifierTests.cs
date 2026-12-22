@@ -152,6 +152,25 @@ public sealed class RuntimeStatModifierTests
     }
 
     [Test]
+    public void FixedPenetrationPreservesTheConfiguredValueAcrossUpgradesAndShipEffects()
+    {
+        var definitions = GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != "damage_sources.yml") return;
+            var source = GameplayTestData.Find((JArray)document["DamageSources"]!, "kinetic");
+            source["ArmorPenetrationPercent"] = 12;
+            source["AllowArmorPenetrationModifiers"] = false;
+        });
+        var weapon = (WeaponItemDefinition)definitions.Items.GetById("vulcan_mk2");
+        var modifier = definitions.Modifiers.GetById("armor_penetration_flat");
+        Assert.That(EquipmentUpgradeRules.IsCompatible(weapon, modifier, definitions), Is.False);
+        using var ship = ShipRuntimeFixture.WithCombatSystems();
+        ship.SetStatModifiers(new(StatContributionKind.Player, 1),
+            [new(ShipStat.WeaponArmorPenetration, StatModifierOperation.Flat, -5)]);
+        Assert.That(ship.ResolveWeaponValues(weapon).ArmorPenetrationPercent, Is.EqualTo(12));
+    }
+
+    [Test]
     public void ConfirmedEffectsExplainHostTotalsAndResolveWeaponValuesOnceThroughExpiry()
     {
         var definitions = GameplayTestData.Load(edit: (file, document) =>
@@ -180,6 +199,7 @@ public sealed class RuntimeStatModifierTests
         using var replica = new ShipRuntime();
         var weapon = (WeaponItemDefinition)definitions.Items.GetById("vulcan_mk1");
         var heavy = (WeaponItemDefinition)definitions.Items.GetById("hercules_mk1");
+        var rocket = (WeaponItemDefinition)definitions.Items.GetById("rocket_launcher_mk1");
         var original = host.ResolveWeaponValues(weapon);
 
         void Confirm()
@@ -209,6 +229,10 @@ public sealed class RuntimeStatModifierTests
         Assert.That(shot.ArmorPenetrationPercent, Is.EqualTo(20));
         Assert.That(shot.ShieldDamageMultiplier, Is.EqualTo(.85).Within(1e-12));
         Assert.That(replica.ResolveWeaponValues(heavy).DamageRequest, Is.EqualTo(shot));
+        var explosive = host.ResolveWeaponValues(rocket).DamageRequest;
+        Assert.That(explosive.ArmorPenetrationPercent, Is.Zero);
+        Assert.That(explosive.ShieldDamageMultiplier, Is.EqualTo(.85).Within(1e-12));
+        Assert.That(replica.ResolveWeaponValues(rocket).DamageRequest, Is.EqualTo(explosive));
 
         revision = replica.StatSourceRevision;
         host.SetHealthCurrent(75);

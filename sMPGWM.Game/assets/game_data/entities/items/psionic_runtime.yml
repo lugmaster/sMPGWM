@@ -42,7 +42,7 @@ Items:
 - Id: psionic_runtime_delayed_explosion
   DisplayName: Delayed Explosion Runtime
   CategoryId: psionic_runtime
-  Description: "Attach a charge that detonates after two seconds for 100 physical damage within 200 units."
+  Description: "Attach a charge that detonates after two seconds for 100 explosive damage within 200 units."
   Mass: 1
   Icon: IconsOne.Warfare.ExplosionBomb
   Abilities:

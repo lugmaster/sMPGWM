@@ -136,7 +136,7 @@ Items:
     Mode: Ammunition
     AmmoCapacity: 1
     ReloadDuration: 2000
-  DamageSource: physical
+  DamageSource: explosive
   Damage: 120
 - Id: rocket_launcher_mk2
   DisplayName: Rocket Launcher Mk2
@@ -163,7 +163,7 @@ Items:
     Mode: Ammunition
     AmmoCapacity: 1
     ReloadDuration: 2000
-  DamageSource: physical
+  DamageSource: explosive
   Damage: 190
 - Id: rocket_launcher_mk3
   DisplayName: Rocket Launcher Mk3
@@ -190,7 +190,7 @@ Items:
     Mode: Ammunition
     AmmoCapacity: 1
     ReloadDuration: 2000
-  DamageSource: physical
+  DamageSource: explosive
   Damage: 276
 - Id: rocket_launcher_mk4
   DisplayName: Rocket Launcher Mk4
@@ -217,7 +217,7 @@ Items:
     Mode: Ammunition
     AmmoCapacity: 1
     ReloadDuration: 2000
-  DamageSource: physical
+  DamageSource: explosive
   Damage: 378
 - Id: rocket_launcher_mk5
   DisplayName: Rocket Launcher Mk5
@@ -244,7 +244,7 @@ Items:
     Mode: Ammunition
     AmmoCapacity: 1
     ReloadDuration: 2000
-  DamageSource: physical
+  DamageSource: explosive
   Damage: 496
 - Id: hazardous_rocket_launcher_mk1
   DisplayName: Hazardous Rocket Launcher Mk1
@@ -271,7 +271,7 @@ Items:
     Mode: Ammunition
     AmmoCapacity: 1
     ReloadDuration: 2000
-  DamageSource: physical
+  DamageSource: explosive
   Damage: 90
 - Id: hazardous_rocket_launcher_mk2
   DisplayName: Hazardous Rocket Launcher Mk2
@@ -298,7 +298,7 @@ Items:
     Mode: Ammunition
     AmmoCapacity: 1
     ReloadDuration: 2000
-  DamageSource: physical
+  DamageSource: explosive
   Damage: 142.5
 - Id: hazardous_rocket_launcher_mk3
   DisplayName: Hazardous Rocket Launcher Mk3
@@ -325,7 +325,7 @@ Items:
     Mode: Ammunition
     AmmoCapacity: 1
     ReloadDuration: 2000
-  DamageSource: physical
+  DamageSource: explosive
   Damage: 207
 - Id: hazardous_rocket_launcher_mk4
   DisplayName: Hazardous Rocket Launcher Mk4
@@ -352,7 +352,7 @@ Items:
     Mode: Ammunition
     AmmoCapacity: 1
     ReloadDuration: 2000
-  DamageSource: physical
+  DamageSource: explosive
   Damage: 283.5
 - Id: hazardous_rocket_launcher_mk5
   DisplayName: Hazardous Rocket Launcher Mk5
@@ -379,5 +379,5 @@ Items:
     Mode: Ammunition
     AmmoCapacity: 1
     ReloadDuration: 2000
-  DamageSource: physical
+  DamageSource: explosive
   Damage: 372

@@ -166,6 +166,9 @@ public sealed class StationUpgradingMenuTests
         Pick(menu, menu.GetNode<Button>("%SelectTarget"));
         Pick(menu, Shard(menu));
         Pick(menu, menu.GetNode<GridContainer>("%StardustSlots").GetChild<ClickableIconWithLabel>(0).Cell);
+        Assert.That(menu.HasNode("%ModifierRows/armor_penetration_flat_T1"), Is.False);
+        Assert.That(menu.HasNode("%ModifierRows/armor_penetration_flat_T2"), Is.False);
+        Assert.That(menu.HasNode("%ModifierRows/shield_damage_flat_T1"), Is.True);
         Press(Adjust(menu, "blast_radius_flat_T1"));
         Press(Adjust(menu, "projectile_speed_flat_T1"));
         Press(Adjust(menu, "projectile_max_lifetime_flat_T2"));
@@ -181,6 +184,7 @@ public sealed class StationUpgradingMenuTests
                 rows.Add(heading.Text, (grid.GetChild<Label>(i + 1).Text, grid.GetChild<Label>(i + 2).Text));
         }
         Assert.That(rows, Does.Not.ContainKey("Range"));
+        Assert.That(rows["Armor penetration"], Is.EqualTo(("0%", "0%")));
         Assert.That(rows["Projectile speed"], Is.EqualTo(("750/s", "800/s")));
         Assert.That(rows["Max lifetime"], Is.EqualTo(("3000 ms", "3200 ms")));
         Assert.That(rows["Blast radius"], Is.EqualTo(("100", "105")));

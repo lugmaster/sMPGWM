@@ -52,7 +52,7 @@ public sealed class AbilityRuntime : IDisposable
         if (_disposed || !source.IsValid || source.Kind == BehaviourSourceKind.None || !target.IsAlive) return false;
         if (step.Tick < target.AuthoritativeTick) throw new ArgumentOutOfRangeException(nameof(step));
         if (!target.ShipEffectState.TryContinuousDamage(behaviourId, source, step.Tick, out var damage)) return false;
-        target.ResolveDamage(CombatSystem.DamageRequest.Neutral(damage.DamagePerSecond * intensity * step.DeltaSeconds), step.Tick);
+        target.ResolveDamage(damage.DamageSource.CreateRequest(damage.DamagePerSecond * intensity * step.DeltaSeconds), step.Tick);
         return true;
     }
     public long CaptureSequence() => _nextInstance;

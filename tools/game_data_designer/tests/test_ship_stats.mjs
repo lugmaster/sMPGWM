@@ -13,9 +13,10 @@ from tools.game_data_designer.catalog import describe_entities, value_at
 root = Path("sMPGWM.Game/assets/game_data/entities")
 documents = {str(path.relative_to(root).as_posix()): yaml.safe_load(path.read_text(encoding="utf-8-sig"))
              for path in [root / "ship_definitions.yml", root / "loadouts/loadouts.yml",
-                          root / "projectile_definitions.yml", root / "mass_classes.yml", *root.glob("items/*.yml")]}
+                          root / "projectile_definitions.yml", root / "damage_sources.yml",
+                          root / "mass_classes.yml", *root.glob("items/*.yml")]}
 records = [{"kind": r.kind, "id": i, "value": value_at(documents[r.document], r.pointer)}
-           for i, r in enumerate(describe_entities(documents)) if r.kind in ("ships", "items", "loadouts", "projectiles")]
+           for i, r in enumerate(describe_entities(documents)) if r.kind in ("ships", "items", "loadouts", "projectiles", "damage")]
 records.append({"kind": "settings", "id": "document:mass_classes.yml", "document": "mass_classes.yml",
                 "value": documents["mass_classes.yml"]})
 print(json.dumps(records))
@@ -175,6 +176,10 @@ test('area damage and reload come from the launcher', () => {
   const weapon = () => preview(data).equipment.find(entry => entry.weapon).weapon;
   assert.equal(weapon().damage, 120);
   assert.equal(weapon().dps, 60);
+  assert.equal(weapon().shieldDps, 48);
+  assert.equal(weapon().hullDps, 60);
+  assert.equal(weapon().source.ArmorPenetrationPercent, 0);
+  assert.equal(weapon().source.AllowArmorPenetrationModifiers, false);
   data.items.get('rocket_launcher_mk1').value.Damage = 140;
   assert.equal(weapon().dps, 70);
   for (const [tier, damage] of [90, 142.5, 207, 283.5, 372].entries()) {
@@ -184,6 +189,30 @@ test('area damage and reload come from the launcher', () => {
     assert.equal(weapon().dps, damage / 2);
     assert.equal(weapon().maxLifetimeMs, 3000);
   }
+});
+
+test('damage source and projectile drafts independently change DPS and blast radius', () => {
+  const source = saved.damage.get('explosive');
+  const rocket = saved.projectiles.get('standard_rocket');
+  const drafts = new Map([
+    [source.id, {value: {...source.value, Id: 'custom_explosive', ShieldDamageMultiplier: 1.5,
+      HullDamageMultiplier: .5, ArmorPenetrationPercent: 12, AllowArmorPenetrationModifiers: true}}],
+    [rocket.id, {value: {...rocket.value, Id: 'custom_rocket', BlastRadius: 175}}],
+  ]);
+  const data = statCatalogue(structuredClone(records), drafts);
+  const slot = data.loadouts.get('starter').value.Equipment.find(entry => entry.Slot === 'weapon_1');
+  slot.ItemId = 'rocket_launcher_mk1';
+  const weapon = () => preview(data).equipment.find(entry => entry.slot === 'weapon_1').weapon;
+  const shot = weapon();
+  assert.equal(shot.shieldDps, shot.dps * 1.5);
+  assert.equal(shot.hullDps, shot.dps * .5);
+  assert.equal(shot.source.ArmorPenetrationPercent, 12);
+  assert.equal(shot.source.AllowArmorPenetrationModifiers, true);
+  assert.equal(shot.blastRadius, 175);
+  data.items.get(slot.ItemId).value.DamageSource = 'armor_piercing';
+  assert.equal(weapon().source.ArmorPenetrationPercent, 15);
+  assert.equal(weapon().blastRadius, 175);
+  assert.equal(saved.items.get(slot.ItemId).value.DamageSource, 'explosive');
 });
 
 test('all hull sizes contribute armor through the same slot', () => {

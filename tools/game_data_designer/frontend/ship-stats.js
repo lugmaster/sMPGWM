@@ -5,8 +5,9 @@ export const armorReduction = armor => 100 * (1 - 100 / (100 + Math.max(0, armor
 const toolCategories = new Set(['mining_lasers', 'repairing_lasers']);
 
 export function statCatalogue(records, drafts = new Map(), invalid = new Map()) {
-  const catalogue = {ships: new Map(), loadouts: new Map(), items: new Map(), projectiles: new Map(), settings: new Map()};
-  const renames = {items: new Map(), projectiles: new Map()};
+  const catalogue = {ships: new Map(), loadouts: new Map(), items: new Map(), projectiles: new Map(),
+    damage: new Map(), settings: new Map()};
+  const renames = {items: new Map(), projectiles: new Map(), damage: new Map()};
   for (const record of records) {
     if (!Object.hasOwn(catalogue, record.kind)) continue;
     const id = String(record.id);
@@ -34,10 +35,11 @@ export function statCatalogue(records, drafts = new Map(), invalid = new Map()) 
       loadout.value = {...loadout.value, Equipment: equipment};
     }
   }
-  if (renames.projectiles.size) {
+  for (const [field, ids] of [['ProjectileId', renames.projectiles], ['DamageSource', renames.damage]]) {
+    if (!ids.size) continue;
     for (const item of catalogue.items.values()) {
-      if (!item.error && renames.projectiles.has(item.value.ProjectileId))
-        item.value = {...item.value, ProjectileId: renames.projectiles.get(item.value.ProjectileId)};
+      if (!item.error && ids.has(item.value[field]))
+        item.value = {...item.value, [field]: ids.get(item.value[field])};
     }
   }
   return catalogue;
@@ -98,8 +100,9 @@ function equipmentFor(loadout, items) {
   return slots.filter(slot => equipment.has(slot)).map(slot => ({slot, item: equipment.get(slot)}));
 }
 
-function weaponStats(item, {projectiles}) {
+function weaponStats(item, {projectiles, damage: sources}) {
   const projectile = item.ProjectileId && read(projectiles, item.ProjectileId, 'projectile');
+  const source = read(sources, item.DamageSource, 'damage source');
   const damage = item.Damage;
   const rate = Math.min(steps, item.AttackSpeed);
   const supply = item.Supply;
@@ -112,8 +115,10 @@ function weaponStats(item, {projectiles}) {
     const lastShot = Math.ceil((magazine - 1) * period - 1e-9);
     shots = magazine * steps / (lastShot + ticks);
   }
-  return {rate, damage, maxLifetimeMs: projectile?.MaxLifetimeMs, reloadMs: ticks ? ticks * 1000 / steps : null,
-    dps: shots * damage, active: rate * (supply.EnergyPerShot ?? 0)};
+  const dps = shots * damage;
+  return {rate, damage, dps, source, shieldDps: dps * source.ShieldDamageMultiplier, hullDps: dps * source.HullDamageMultiplier,
+    maxLifetimeMs: projectile?.MaxLifetimeMs, blastRadius: projectile?.BlastRadius,
+    reloadMs: ticks ? ticks * 1000 / steps : null, active: rate * (supply.EnergyPerShot ?? 0)};
 }
 
 function movementStats(stats, classes) {

@@ -325,7 +325,7 @@ public sealed class PsionicRuntimeTests
         Assert.That(Runtime(5).Shield.Current, Is.EqualTo(before));
         if (reason == "expiry")
         {
-            carrier.ShipRuntime.ResolveDamage(100);
+            carrier.ShipRuntime.ResolveDamage(GameplayDefinitions.Current.DamageSources.GetById("explosive").CreateRequest(100));
             foreach (var hit in new[] { target, Runtime(3) })
             {
                 Assert.That(hit.Shield.Current, Is.EqualTo(carrier.ShipRuntime.Shield.Current));

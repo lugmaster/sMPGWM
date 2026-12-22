@@ -23,7 +23,8 @@ public sealed class AbilityArchitectureTests
         Assert.That(data.Behaviours.GetById("overheating").OnRemove!.EffectId, Is.EqualTo("overheatingCooldown"));
         Assert.That(data.Behaviours.GetById("infection").PeriodicAccumulator!.IntervalMs, Is.EqualTo(1000));
         Assert.That(data.Projectiles.GetById("heavy_canon_standard").Flight.Speed, Is.EqualTo(800));
-        Assert.That(data.DamageSources.GetById("physical").Id, Is.EqualTo("physical"));
+        var explosion = (DealDamageEffect)data.Effects.GetById("physicalExplosionDamage");
+        Assert.That(explosion.DamageSource, Is.SameAs(data.DamageSources.GetById("explosive")));
         Assert.That(data.Conditions.GetById("dead").Id, Is.EqualTo("dead"));
         Assert.That(data.Classifications.GetById("infection").Id, Is.EqualTo("infection"));
         Assert.That(data.Stats.GetById("shield").IsResource, Is.True);

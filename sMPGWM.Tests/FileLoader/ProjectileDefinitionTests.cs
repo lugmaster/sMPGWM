@@ -10,7 +10,7 @@ public sealed class ProjectileDefinitionTests
 {
     [TestCase(false)]
     [TestCase(true)]
-    public void LaunchersUseTheirRocketGuidanceAndSupplyTheirOwnPhysicalDamage(bool hazardous)
+    public void LaunchersUseTheirRocketGuidanceAndSupplyTheirOwnExplosiveDamage(bool hazardous)
     {
         var data = GameplayTestData.Load();
         int[] damageByTier = [120, 190, 276, 378, 496];
@@ -27,7 +27,8 @@ public sealed class ProjectileDefinitionTests
             Assert.That(rocket.Flight.Guidance, Is.EqualTo(new ProjectileGuidance(90, 60)));
             Assert.That(rocket.Flight.Collision, Is.EqualTo(ProjectileCollision.FirstTargetShipOrWorld));
             Assert.That(rocket.Flight.ExpireWithoutImpact, Is.EqualTo(ProjectileExpiration.Discard));
-            Assert.That(launcher.DamageSource, Is.EqualTo("physical"));
+            Assert.That(launcher.DamageSource, Is.EqualTo("explosive"));
+            Assert.That(launcher.AllowArmorPenetrationModifiers, Is.False);
             Assert.That(rocket.BlastRadius, Is.EqualTo(100));
             Assert.That(rocket.Abilities, Has.Length.EqualTo(hazardous ? 1 : 0));
             if (hazardous)
@@ -45,7 +46,7 @@ public sealed class ProjectileDefinitionTests
             Assert.That(values.SustainedDps, Is.EqualTo(damage / 2d));
             Assert.That(values.ShieldDamageMultiplier, Is.EqualTo(.8));
             Assert.That(values.HullDamageMultiplier, Is.EqualTo(1));
-            Assert.That(values.ArmorPenetrationPercent, Is.EqualTo(15));
+            Assert.That(values.ArmorPenetrationPercent, Is.Zero);
         }
     }
 
@@ -69,11 +70,8 @@ public sealed class ProjectileDefinitionTests
             if (file == "damage_sources.yml")
             {
                 var plasma = GameplayTestData.Find((JArray)document["DamageSources"]!, "plasma");
-                ((JArray)plasma["WeaponInteractions"]!).Add(new JObject
-                {
-                    ["DeliveryType"] = "Projectile", ["ShieldDamageMultiplier"] = 1.5,
-                    ["HullDamageMultiplier"] = .9, ["ArmorPenetrationPercent"] = 0
-                });
+                plasma["ShieldDamageMultiplier"] = 1.5;
+                plasma["HullDamageMultiplier"] = .9;
             }
         });
         var launcher = (WeaponItemDefinition)data.Items.GetById("rocket_launcher_mk1");
@@ -84,6 +82,8 @@ public sealed class ProjectileDefinitionTests
         Assert.That(data.Projectiles.GetById("hazardous_rocket").Flight,
             Is.EqualTo(original.GetById("hazardous_rocket").Flight));
         Assert.That(launcher.DamageSource, Is.EqualTo("plasma"));
+        Assert.That(launcher.AllowArmorPenetrationModifiers, Is.True);
+        Assert.That(launcher.Projectile.BlastRadius, Is.EqualTo(original.GetById("standard_rocket").BlastRadius));
         Assert.That(launcher.ShieldDamageMultiplier, Is.EqualTo(1.5));
         Assert.That(launcher.HullDamageMultiplier, Is.EqualTo(.9));
         var cannon = (WeaponItemDefinition)data.Items.GetById("hercules_mk1");

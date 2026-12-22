@@ -102,7 +102,7 @@ AbilityDefinitions:
   Icon: IconsOne.Misc.SyringeDrugsMedicine2
 - Id: delayedExplosion
   DisplayName: Delayed Explosion
-  Description: "Plant a charge that detonates after two seconds, dealing 100 physical damage to the carrier and nearby hostiles\
+  Description: "Plant a charge that detonates after two seconds, dealing 100 explosive damage to the carrier and nearby hostiles\
     \ within 200 units."
   TargetingId: ship
   Targets:

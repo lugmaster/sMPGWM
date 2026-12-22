@@ -7,7 +7,7 @@ Items:
   Tier: 1
   CategoryId: heavy_weapon
   Description: "Slow firing devastating weapon."
-  DamageSource: physical
+  DamageSource: armor_piercing
   Mass: 7
   Archetype: Canon
   DeliveryType: Projectile
@@ -30,7 +30,7 @@ Items:
   Tier: 2
   CategoryId: heavy_weapon
   Description: "Slow firing devastating weapon."
-  DamageSource: physical
+  DamageSource: armor_piercing
   Mass: 7
   Archetype: Canon
   DeliveryType: Projectile
@@ -53,7 +53,7 @@ Items:
   Tier: 3
   CategoryId: heavy_weapon
   Description: "Slow firing devastating weapon."
-  DamageSource: physical
+  DamageSource: armor_piercing
   Mass: 7
   Archetype: Canon
   DeliveryType: Projectile
@@ -76,7 +76,7 @@ Items:
   Tier: 4
   CategoryId: heavy_weapon
   Description: "Slow firing devastating weapon."
-  DamageSource: physical
+  DamageSource: armor_piercing
   Mass: 7
   Archetype: Canon
   DeliveryType: Projectile
@@ -99,7 +99,7 @@ Items:
   Tier: 5
   CategoryId: heavy_weapon
   Description: "Slow firing devastating weapon."
-  DamageSource: physical
+  DamageSource: armor_piercing
   Mass: 7
   Archetype: Canon
   DeliveryType: Projectile

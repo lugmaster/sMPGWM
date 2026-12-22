@@ -179,7 +179,7 @@ public static class CelestialAreaSimulationTests
             if (file != "behaviour_definitions.yml") return;
             var damage = GameplayTestData.Find((JArray)document["BehaviourDefinitions"]!, "sunExposure")["ContinuousDamage"]!;
             damage["DamagePerSecond"] = 60;
-            damage["DamageSourceId"] = "physical";
+            damage["DamageSourceId"] = "plasma";
             damage["Falloff"] = "Uniform";
         });
         using var abilities = new AbilityRuntime(data);
@@ -188,7 +188,7 @@ public static class CelestialAreaSimulationTests
         await Frames();
         var health = ship.ShipRuntime.Health.Current;
         areas.Step(new(1));
-        Assert.That(health - ship.ShipRuntime.Health.Current, Is.EqualTo(1).Within(1e-8));
+        Assert.That(health - ship.ShipRuntime.Health.Current, Is.EqualTo(.75).Within(1e-8));
     }
 
     private static async Task RemoteShipsAiDeathAndDespawn()

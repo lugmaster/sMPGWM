@@ -34,7 +34,9 @@ public static class WeaponValueResolver
         var milliseconds = weapon.Supply is AmmunitionSupplyDefinition ammo
             ? stats.ResolveWeaponValue(ShipStat.WeaponReloadDuration, ammo.ReloadDurationMs) : 0;
         var shieldBonus = stats.ResolveWeaponValue(ShipStat.WeaponShieldDamage, 0);
-        var penetration = stats.ResolveWeaponValue(ShipStat.WeaponArmorPenetration, weapon.ArmorPenetrationPercent);
+        var penetration = weapon.AllowArmorPenetrationModifiers
+            ? stats.ResolveWeaponValue(ShipStat.WeaponArmorPenetration, weapon.ArmorPenetrationPercent)
+            : weapon.ArmorPenetrationPercent;
         return Resolve(weapon, damage, rate, milliseconds, shieldBonus, penetration);
     }
 

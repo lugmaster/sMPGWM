@@ -220,7 +220,6 @@ public static class ItemDefinitionParser
                 throw new ArgumentException("Range: only valid for hitscan delivery. Projectile flight uses MaxLifetimeMs.");
             var (projectile, affectedTargets) = weapons.ReadProjectile(row, delivery);
             var source = weapons.DamageSource(RequiredString(row, "DamageSource"));
-            var interaction = source.Interaction(delivery);
             var targets = TargetCategoryParser.Read(row, "Targets");
             var supply = ReadSupply(row);
             var turret = GameplayDefinitionParser.OptionalReference(row, "TurretPresentationId", weapons.TurretPresentations);
@@ -233,8 +232,9 @@ public static class ItemDefinitionParser
                 Targets = targets, AffectedTargets = affectedTargets, TurretPresentation = turret,
                 Projectile = projectile,
                 Presentation = weapons.Presentation(RequiredString(row, "PresentationId"), delivery), DamageSource = source.Id,
-                ShieldDamageMultiplier = interaction.ShieldDamageMultiplier, HullDamageMultiplier = interaction.HullDamageMultiplier,
-                ArmorPenetrationPercent = interaction.ArmorPenetrationPercent,
+                ShieldDamageMultiplier = source.ShieldDamageMultiplier, HullDamageMultiplier = source.HullDamageMultiplier,
+                ArmorPenetrationPercent = source.ArmorPenetrationPercent,
+                AllowArmorPenetrationModifiers = source.AllowArmorPenetrationModifiers,
                 Damage = Number(row, "Damage"), AttackSpeed = Number(row, "AttackSpeed", positive: true),
                 Range = projectile == null ? Number(row, "Range", positive: true) : double.PositiveInfinity,
                 SpreadDegrees = ReadSpread(row),

@@ -105,6 +105,18 @@ class CatalogTests(unittest.TestCase):
             Kind='LaunchProjectile', ProjectileId='hazardous_rocket', PresentationId='rocket_standard'))
         return documents
 
+    def test_damage_sources_require_defense_values_independent_of_delivery(self):
+        path = 'damage_sources.yml'
+        schema = self.schemas[schema_for_path(path)]
+        for field, value in (('ShieldDamageMultiplier', 0), ('HullDamageMultiplier', -1),
+                             ('ArmorPenetrationPercent', -1), ('ArmorPenetrationPercent', 101),
+                             ('AllowArmorPenetrationModifiers', 'false'), ('DeliveryType', 'Projectile')):
+            with self.subTest(field=field, value=value):
+                document = copy.deepcopy(self.documents[path])
+                document['DamageSources'][0][field] = value
+                errors = schema_errors(document, schema, path)
+                self.assertTrue(any(field in error for error in errors), errors)
+
     def test_unsupported_projectile_modes_identify_the_projectile_and_field(self):
         documents = copy.deepcopy(self.documents)
         projectiles = documents['projectile_definitions.yml']['ProjectileDefinitions']

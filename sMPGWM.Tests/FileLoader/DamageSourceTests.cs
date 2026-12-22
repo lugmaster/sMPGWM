@@ -8,59 +8,82 @@ namespace sMPGWM.Tests.FileLoader;
 
 public sealed class DamageSourceTests
 {
-    [Test]
-    public void WeaponInteractionDependsOnSourceAndDelivery()
+    [TestCase("laser", "laser", 1, 1, 0)]
+    [TestCase("vulcan", "kinetic", 1, 1, 0)]
+    [TestCase("hercules", "armor_piercing", .8, 1, 15)]
+    [TestCase("plasma", "plasma", 1.25, .75, 0)]
+    public void PlayerWeaponsUseTheirDamageSourceAcrossTiers(string family, string source, double shield, double hull,
+        double penetration)
     {
         var data = GameplayTestData.Load();
-        foreach (var (id, shield, hull, penetration) in new[]
+        for (var tier = 1; tier <= 5; tier++)
         {
-            ("laser_mk1", 1d, 1d, 0), ("vulcan_mk1", 1d, 1d, 0),
-            ("hercules_mk1", .8, 1d, 15), ("hercules_mk5", .8, 1d, 15),
-            ("plasma_mk1", 1.25, .75, 0), ("plasma_mk5", 1.25, .75, 0)
-        })
-        {
+            var id = family + "_mk" + tier;
             var weapon = (WeaponItemDefinition)data.Items.GetById(id);
-            Assert.That(weapon.ShieldDamageMultiplier, Is.EqualTo(shield), id);
-            Assert.That(weapon.HullDamageMultiplier, Is.EqualTo(hull), id);
-            Assert.That(weapon.ArmorPenetrationPercent, Is.EqualTo(penetration), id);
+            Assert.That(weapon.DamageSource, Is.EqualTo(source), id);
+            Assert.That(weapon.AllowArmorPenetrationModifiers, Is.True, id);
+            Assert.That(WeaponValueResolver.Resolve(weapon).DamageRequest,
+                Is.EqualTo(new DamageRequest(weapon.Damage, shield, hull, penetration)), id);
         }
-        Assert.That(data.DamageSources.GetById("plasma").Interaction(WeaponDeliveryType.Projectile), Is.EqualTo((1d, 1d, 0d)));
+    }
+
+    [TestCase("alien_frigate", "armor_piercing", 15)]
+    [TestCase("alien_destroyer", "explosive", 0)]
+    public void EnemyCannonsAndRocketsUseDistinctDamageSources(string family, string source, double penetration)
+    {
+        var data = GameplayTestData.Load();
+        for (var tier = 1; tier <= 5; tier++)
+        {
+            var id = tier == 1 ? family : family + "_t" + tier;
+            var weapon = data.Ships.GetById(id).Enemy!.Weapon;
+            Assert.That(weapon.DamageSource, Is.EqualTo(source), id);
+            Assert.That(WeaponValueResolver.Resolve(weapon).DamageRequest,
+                Is.EqualTo(new DamageRequest(weapon.Damage, .8, 1, penetration)), id);
+        }
     }
 
     [Test]
-    public void EnemyDamageUsesPlasmaInteractionIndependentlyOfPresentation()
+    public void EnemyHitscanAndProjectileWeaponsCanUseTheSameDamageSource()
     {
         var data = GameplayTestData.Load(edit: (file, document) =>
         {
-            if (file == "enemies.yml") document["Enemies"]![0]!["Weapon"]!["DamageSource"] = "plasma";
+            if (file != "enemies.yml") return;
+            foreach (var enemy in document["Enemies"]!)
+                enemy["Weapon"]!["DamageSource"] = "plasma";
         });
-        var weapon = data.Ships.GetById("alien_fighter").Enemy!.Weapon;
-        var shot = WeaponValueResolver.Resolve(weapon).DamageRequest;
-        Assert.That(shot, Is.EqualTo(new DamageRequest(weapon.Damage, 1.25, .75, 0)));
+        foreach (var id in new[] { "alien_fighter", "alien_frigate" })
+        {
+            var weapon = data.Ships.GetById(id).Enemy!.Weapon;
+            var shot = WeaponValueResolver.Resolve(weapon).DamageRequest;
+            Assert.That(shot, Is.EqualTo(new DamageRequest(weapon.Damage, 1.25, .75, 0)), id);
+        }
     }
 
-    [Test]
-    public void DuplicateDeliveriesAreRejectedByTheSourceCatalogue()
+    [TestCase("ShieldDamageMultiplier")]
+    [TestCase("HullDamageMultiplier")]
+    [TestCase("ArmorPenetrationPercent")]
+    [TestCase("AllowArmorPenetrationModifiers")]
+    public void EverySourceRequiresExplicitDamageSettings(string field)
     {
         var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.Load(edit: (file, document) =>
         {
             if (file != "damage_sources.yml") return;
-            var source = GameplayTestData.Find((JArray)document["DamageSources"]!, "physical");
-            var rules = (JArray)source["WeaponInteractions"]!;
-            rules.Add(rules[0].DeepClone());
+            GameplayTestData.Find((JArray)document["DamageSources"]!, "kinetic").Remove(field);
         }));
         Assert.That(error!.CatalogueSource.FileName, Is.EqualTo("damage_sources.yml"));
-        Assert.That(error.Message, Does.Contain("duplicate interaction"));
+        Assert.That(error.Message, Does.Contain(field));
     }
 
     [TestCase("ShieldDamageMultiplier", -1)]
     [TestCase("HullDamageMultiplier", 0)]
+    [TestCase("ArmorPenetrationPercent", -1)]
+    [TestCase("ArmorPenetrationPercent", 101)]
     [TestCase("ArmorPenetrationPercent", double.NaN)]
-    public void InvalidInteractionIsRejectedBeforeBinding(string field, double value)
+    public void InvalidDamageSourceIsRejectedBeforeBinding(string field, double value)
     {
         var data = GameplayTestData.Read("damage_sources.yml", "damage_source_schema.yml");
-        var source = GameplayTestData.Find((JArray)data["DamageSources"]!, "physical");
-        source["WeaponInteractions"]![0]![field] = value;
+        var source = GameplayTestData.Find((JArray)data["DamageSources"]!, "kinetic");
+        source[field] = value;
         var error = Assert.Throws<ArgumentException>(() => DamageSourceDefinition.Parse(source));
         Assert.That(error!.Message, Does.Contain(field));
     }

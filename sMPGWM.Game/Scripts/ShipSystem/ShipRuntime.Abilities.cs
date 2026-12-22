@@ -113,10 +113,7 @@ public sealed partial class ShipRuntime
         if (effect is DealDamageEffect damage)
         {
             if (IsInvulnerable) return AbilityActivationResult.BlockedByCondition;
-            var interaction = runtime.GameplayCatalogues.DamageSources.GetById(damage.DamageSourceId)
-                .Interaction(ItemSystem.WeaponDeliveryType.HitScan);
-            ResolveDamage(new CombatSystem.DamageRequest(damage.Amount, interaction.ShieldDamageMultiplier,
-                interaction.HullDamageMultiplier, interaction.ArmorPenetrationPercent), tick, publish: false,
+            ResolveDamage(damage.DamageSource.CreateRequest(damage.Amount), tick, publish: false,
                 attackerInstance: runtime.CasterInstance(casterId));
             return AbilityActivationResult.Accepted;
         }

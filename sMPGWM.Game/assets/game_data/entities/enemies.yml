@@ -207,7 +207,7 @@ Enemies:
     AmmoCapacity: 1
     ReloadDuration: 1500
     PresentationId: heavy_canon_standard
-    DamageSource: physical
+    DamageSource: armor_piercing
     Damage: 60
     AttackSpeed: 1
     EnergyPerShot: 0
@@ -247,7 +247,7 @@ Enemies:
     AmmoCapacity: 1
     ReloadDuration: 1500
     PresentationId: heavy_canon_standard
-    DamageSource: physical
+    DamageSource: armor_piercing
     Damage: 75
     AttackSpeed: 1
     EnergyPerShot: 0
@@ -287,7 +287,7 @@ Enemies:
     AmmoCapacity: 1
     ReloadDuration: 1500
     PresentationId: heavy_canon_standard
-    DamageSource: physical
+    DamageSource: armor_piercing
     Damage: 90
     AttackSpeed: 1
     EnergyPerShot: 0
@@ -327,7 +327,7 @@ Enemies:
     AmmoCapacity: 1
     ReloadDuration: 1500
     PresentationId: heavy_canon_standard
-    DamageSource: physical
+    DamageSource: armor_piercing
     Damage: 110
     AttackSpeed: 1
     EnergyPerShot: 0
@@ -367,7 +367,7 @@ Enemies:
     AmmoCapacity: 1
     ReloadDuration: 1500
     PresentationId: heavy_canon_standard
-    DamageSource: physical
+    DamageSource: armor_piercing
     Damage: 135
     AttackSpeed: 1
     EnergyPerShot: 0
@@ -410,7 +410,7 @@ Enemies:
     AmmoCapacity: 1
     ReloadDuration: 2000
     PresentationId: rocket_standard
-    DamageSource: physical
+    DamageSource: explosive
     Damage: 85
     AttackSpeed: 1
     EnergyPerShot: 0
@@ -453,7 +453,7 @@ Enemies:
     AmmoCapacity: 1
     ReloadDuration: 2000
     PresentationId: rocket_standard
-    DamageSource: physical
+    DamageSource: explosive
     Damage: 100
     AttackSpeed: 1
     EnergyPerShot: 0
@@ -496,7 +496,7 @@ Enemies:
     AmmoCapacity: 1
     ReloadDuration: 2000
     PresentationId: rocket_standard
-    DamageSource: physical
+    DamageSource: explosive
     Damage: 120
     AttackSpeed: 1
     EnergyPerShot: 0
@@ -539,7 +539,7 @@ Enemies:
     AmmoCapacity: 1
     ReloadDuration: 2000
     PresentationId: rocket_standard
-    DamageSource: physical
+    DamageSource: explosive
     Damage: 145
     AttackSpeed: 1
     EnergyPerShot: 0
@@ -582,7 +582,7 @@ Enemies:
     AmmoCapacity: 1
     ReloadDuration: 2000
     PresentationId: rocket_standard
-    DamageSource: physical
+    DamageSource: explosive
     Damage: 170
     AttackSpeed: 1
     EnergyPerShot: 0

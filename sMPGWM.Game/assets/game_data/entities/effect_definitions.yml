@@ -55,9 +55,9 @@ EffectDefinitions:
   Order: OldestFirst
 - Id: physicalExplosionDamage
   DisplayName: physicalExplosionDamage
-  Description: "Resolve 100 physical damage through normal shields, armor, and immunity rules."
+  Description: "Resolve 100 explosive damage through normal shields, armor, and immunity rules."
   Kind: DealDamage
-  DamageSourceId: physical
+  DamageSourceId: explosive
   Amount: 100
 - Id: detonate
   DisplayName: detonate

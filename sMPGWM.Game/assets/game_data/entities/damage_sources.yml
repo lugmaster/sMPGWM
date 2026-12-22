@@ -3,29 +3,36 @@ SchemaVersion: "5.0"
 DamageSources:
 - Id: laser
   DisplayName: Laser Damage
-  Description: "Shields absorb damage first; armor reduces overflow damage to health"
-  WeaponInteractions:
-  - DeliveryType: HitScan
-    ShieldDamageMultiplier: 1.0
-    HullDamageMultiplier: 1.0
-    ArmorPenetrationPercent: 0
-- Id: physical
-  DisplayName: Physical Damage
-  Description: "Physical projectiles trade shield damage for armor penetration."
-  WeaponInteractions:
-  - DeliveryType: HitScan
-    ShieldDamageMultiplier: 1.0
-    HullDamageMultiplier: 1.0
-    ArmorPenetrationPercent: 0
-  - DeliveryType: Projectile
-    ShieldDamageMultiplier: 0.8
-    HullDamageMultiplier: 1.0
-    ArmorPenetrationPercent: 15
+  Description: "Laser hits deal full damage to shields and hulls before armor mitigation."
+  ShieldDamageMultiplier: 1.0
+  HullDamageMultiplier: 1.0
+  ArmorPenetrationPercent: 0
+  AllowArmorPenetrationModifiers: true
+- Id: kinetic
+  DisplayName: Kinetic Damage
+  Description: "Kinetic hits deal full damage to shields and hulls before armor mitigation."
+  ShieldDamageMultiplier: 1.0
+  HullDamageMultiplier: 1.0
+  ArmorPenetrationPercent: 0
+  AllowArmorPenetrationModifiers: true
+- Id: armor_piercing
+  DisplayName: Armor-Piercing Damage
+  Description: "Armor-piercing hits ignore 15% of armor and deal 20% less damage to shields."
+  ShieldDamageMultiplier: 0.8
+  HullDamageMultiplier: 1.0
+  ArmorPenetrationPercent: 15
+  AllowArmorPenetrationModifiers: true
+- Id: explosive
+  DisplayName: Explosive Damage
+  Description: "Explosive hits deal 20% less damage to shields and cannot penetrate armor."
+  ShieldDamageMultiplier: 0.8
+  HullDamageMultiplier: 1.0
+  ArmorPenetrationPercent: 0
+  AllowArmorPenetrationModifiers: false
 - Id: plasma
   DisplayName: Plasma Damage
   Description: "Plasma hits deal 25% more damage to shields and 25% less damage to hulls."
-  WeaponInteractions:
-  - DeliveryType: HitScan
-    ShieldDamageMultiplier: 1.25
-    HullDamageMultiplier: 0.75
-    ArmorPenetrationPercent: 0
+  ShieldDamageMultiplier: 1.25
+  HullDamageMultiplier: 0.75
+  ArmorPenetrationPercent: 0
+  AllowArmorPenetrationModifiers: true

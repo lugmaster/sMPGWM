@@ -303,11 +303,11 @@ public sealed class ItemDefinitionSchemaTests
         row["AffectedTargets"] = new JArray("Self", "Neutral");
         row["PresentationId"] = "rocket_standard";
         row["Damage"] = 142.5;
-        row["DamageSource"] = "physical";
+        row["DamageSource"] = "explosive";
         var item = (WeaponItemDefinition)AssertAccepted(document, category)["vulcan_mk1"];
         Assert.That(item.Targets, Is.EqualTo(TargetCategories.Allied | TargetCategories.Enemy));
         Assert.That(item.AffectedTargets, Is.EqualTo(TargetCategories.Self | TargetCategories.Neutral));
-        Assert.That(item.DamageSource, Is.EqualTo("physical"));
+        Assert.That(item.DamageSource, Is.EqualTo("explosive"));
         Assert.That(item.Damage, Is.EqualTo(142.5));
         row.Remove("Damage");
         AssertRejected(document, category);

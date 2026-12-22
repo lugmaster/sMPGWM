@@ -6,7 +6,7 @@ Items:
   Icon: IconsTwo.Lorc.Bullets
   Tier: 1
   CategoryId: light_weapon
-  Description: "Fast-firing physical SMG with a reloadable magazine."
+  Description: "Fast-firing kinetic SMG with a reloadable magazine."
   Mass: 3
   Archetype: SMG
   DeliveryType: HitScan
@@ -15,7 +15,7 @@ Items:
   - Neutral
   - Enemy
   PresentationId: smg_standard
-  DamageSource: physical
+  DamageSource: kinetic
   Damage: 2.8
   AttackSpeed: 15
   Range: 610
@@ -74,7 +74,7 @@ Items:
   Icon: IconsTwo.Lorc.Bullets
   Tier: 2
   CategoryId: light_weapon
-  Description: "Fast-firing physical SMG with a reloadable magazine."
+  Description: "Fast-firing kinetic SMG with a reloadable magazine."
   Mass: 3
   Archetype: SMG
   DeliveryType: HitScan
@@ -83,7 +83,7 @@ Items:
   - Neutral
   - Enemy
   PresentationId: smg_standard
-  DamageSource: physical
+  DamageSource: kinetic
   Damage: 3.5
   AttackSpeed: 20
   Range: 800
@@ -120,7 +120,7 @@ Items:
   Icon: IconsTwo.Lorc.Bullets
   Tier: 3
   CategoryId: light_weapon
-  Description: "Fast-firing physical SMG with a reloadable magazine."
+  Description: "Fast-firing kinetic SMG with a reloadable magazine."
   Mass: 3
   Archetype: SMG
   DeliveryType: HitScan
@@ -129,7 +129,7 @@ Items:
   - Neutral
   - Enemy
   PresentationId: smg_standard
-  DamageSource: physical
+  DamageSource: kinetic
   Damage: 4
   AttackSpeed: 22
   Range: 800
@@ -166,7 +166,7 @@ Items:
   Icon: IconsTwo.Lorc.Bullets
   Tier: 4
   CategoryId: light_weapon
-  Description: "Fast-firing physical SMG with a reloadable magazine."
+  Description: "Fast-firing kinetic SMG with a reloadable magazine."
   Mass: 3
   Archetype: SMG
   DeliveryType: HitScan
@@ -175,7 +175,7 @@ Items:
   - Neutral
   - Enemy
   PresentationId: smg_standard
-  DamageSource: physical
+  DamageSource: kinetic
   Damage: 4.5
   AttackSpeed: 24
   Range: 850
@@ -212,7 +212,7 @@ Items:
   Icon: IconsTwo.Lorc.Bullets
   Tier: 5
   CategoryId: light_weapon
-  Description: "Fast-firing physical SMG with a reloadable magazine."
+  Description: "Fast-firing kinetic SMG with a reloadable magazine."
   Mass: 3
   Archetype: SMG
   DeliveryType: HitScan
@@ -221,7 +221,7 @@ Items:
   - Neutral
   - Enemy
   PresentationId: smg_standard
-  DamageSource: physical
+  DamageSource: kinetic
   Damage: 5
   AttackSpeed: 26
   Range: 900

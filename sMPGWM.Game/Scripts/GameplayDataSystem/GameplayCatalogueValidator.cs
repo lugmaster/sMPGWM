@@ -223,9 +223,6 @@ public static class GameplayCatalogueValidator
                             throw new ArgumentException($"{owner}, StatId: cannot restore '{restore.StatId}'.");
                         Conditions(restore.BlockedByConditions, owner, "BlockedByConditions");
                         break;
-                    case DealDamageEffect damage:
-                        Reference(data.DamageSources, damage.DamageSourceId, owner, "DamageSourceId");
-                        break;
                     case RemoveBehavioursEffect remove:
                         foreach (var id in remove.Selector.ClassificationIds) Reference(data.Classifications, id, owner, "Selector.ClassificationIds");
                         foreach (var id in remove.Selector.ModifiedStatIds) Reference(data.Stats, id, owner, "Selector.ModifiedStatIds");
@@ -245,11 +242,8 @@ public static class GameplayCatalogueValidator
                 Conditions(behaviour.GrantedConditions, owner, "GrantedConditions");
                 Conditions(behaviour.GrantedConditionsAfterFirstTick, owner, "GrantedConditionsAfterFirstTick");
                 Conditions(behaviour.BlockedByConditions, owner, "BlockedByConditions");
-                if (behaviour.ContinuousDamage is { } damage)
-                {
-                    Reference(data.DamageSources, damage.DamageSourceId, owner, "ContinuousDamage.DamageSourceId");
+                if (behaviour.ContinuousDamage != null)
                     SourceBehaviourPreparer.Prepare(behaviour);
-                }
                 modifierTotals.Clear();
                 foreach (var modifier in behaviour.Modifiers)
                 {

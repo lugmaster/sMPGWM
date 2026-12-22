@@ -301,8 +301,10 @@ public sealed class StatsController
             var reload = weapon.Supply is AmmunitionSupplyDefinition ammo
                 ? ResolveWeaponValue(ShipStat.WeaponReloadDuration, ammo.ReloadDurationMs, sources, effectsEnabled, replacement, modifiers) : 0;
             var shieldBonus = ResolveWeaponValue(ShipStat.WeaponShieldDamage, 0, sources, effectsEnabled, replacement, modifiers);
-            var penetration = ResolveWeaponValue(ShipStat.WeaponArmorPenetration, weapon.ArmorPenetrationPercent,
-                sources, effectsEnabled, replacement, modifiers);
+            var penetration = weapon.AllowArmorPenetrationModifiers
+                ? ResolveWeaponValue(ShipStat.WeaponArmorPenetration, weapon.ArmorPenetrationPercent,
+                    sources, effectsEnabled, replacement, modifiers)
+                : weapon.ArmorPenetrationPercent;
             WeaponValueResolver.Resolve(weapon, damage, rate, reload, shieldBonus, penetration);
         }
     }

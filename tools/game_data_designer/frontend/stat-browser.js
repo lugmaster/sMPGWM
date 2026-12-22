@@ -123,11 +123,17 @@ function renderEquipment(container, result) {
   if (weapons.length) {
     const weaponsTable = table(container, 'Weapons', ['Slot', 'Weapon', 'Damage', 'Rate', 'Sustained DPS', 'Hitscan range', 'Max flight time', 'Spread', 'Magazine', 'Reload', 'Energy / shot']);
     const rows = weaponsTable.createTBody();
+    const damageTable = table(container, 'Damage per target', ['Slot', 'Weapon', 'Damage source', 'Shield DPS', 'Hull DPS', 'Armor penetration', 'Blast radius']);
+    const damageRows = damageTable.createTBody();
     for (const {slot, item, weapon} of weapons) {
       appendRow(rows, [slot, item.DisplayName, format(weapon.damage), format(weapon.rate, '/s'), format(weapon.dps),
         format(item.Range), format(weapon.maxLifetimeMs, ' ms'), format(item.SpreadDegrees ?? 0, '°'), format(item.Supply.AmmoCapacity),
         format(weapon.reloadMs, ' ms'), format(item.Supply.EnergyPerShot)]);
+      const {source} = weapon;
+      appendRow(damageRows, [slot, item.DisplayName, source.DisplayName, format(weapon.shieldDps), format(weapon.hullDps),
+        format(source.ArmorPenetrationPercent, source.AllowArmorPenetrationModifiers ? '%' : '% (fixed)'), format(weapon.blastRadius)]);
     }
+    damageTable.parentElement.after(element('p', 'Both DPS values assume every shot hits the same target and include reloads. Hull DPS is before armor. Fixed penetration ignores upgrades and temporary effects.', 'muted'));
   }
   const tools = equipment.filter(entry => !entry.weapon && entry.active != null);
   if (tools.length) {

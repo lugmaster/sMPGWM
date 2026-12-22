@@ -135,6 +135,20 @@ public sealed class EquipmentUpgradeRulesTests
         Assert.That(((WeaponItemDefinition)result).ArmorPenetrationPercent, Is.EqualTo(17));
     }
 
+    [TestCase("rocket_launcher_mk2")]
+    [TestCase("hazardous_rocket_launcher_mk2")]
+    public void ExplosiveLaunchersRejectPenetrationShardsButAllowShieldDamage(string id)
+    {
+        var launcher = _data.Items.GetById(id);
+        var penetration = Ingredient("pale_cyan_shard", "fractured", "armor_penetration_flat");
+        Assert.That(EquipmentUpgradeRules.IsCompatible(launcher, penetration.Modifiers[0], _data), Is.False);
+        Assert.That(EquipmentUpgradeRules.TryPreview(launcher, [penetration], out _, _data), Is.False);
+        Assert.That(EquipmentUpgradeRules.TryApply(launcher, [penetration], out _, _data), Is.False);
+        var shield = Ingredient("pale_cyan_shard", "fractured", "shield_damage_flat");
+        Assert.That(EquipmentUpgradeRules.TryApply(launcher, [shield], out var upgraded, _data), Is.True);
+        Assert.That(((WeaponItemDefinition)upgraded).ShieldDamageMultiplier, Is.EqualTo(.82).Within(1e-12));
+    }
+
     [TestCase("laser_mk2", 0)]
     [TestCase("hercules_mk2", 15)]
     public void TierTwoPenetrationAddsFivePointsToOnlyTheUpgradedItem(string id, int baseline)

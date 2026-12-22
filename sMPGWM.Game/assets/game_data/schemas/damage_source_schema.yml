@@ -19,6 +19,10 @@ properties:
       - Id
       - DisplayName
       - Description
+      - ShieldDamageMultiplier
+      - HullDamageMultiplier
+      - ArmorPenetrationPercent
+      - AllowArmorPenetrationModifiers
       properties:
         Id:
           type: string
@@ -31,30 +35,23 @@ properties:
           type: string
           minLength: 1
           pattern: \S
-        WeaponInteractions:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required:
-            - DeliveryType
-            - ShieldDamageMultiplier
-            - HullDamageMultiplier
-            - ArmorPenetrationPercent
-            properties:
-              DeliveryType:
-                type: string
-                enum:
-                - HitScan
-                - Projectile
-              ShieldDamageMultiplier:
-                type: number
-                exclusiveMinimum: 0
-              HullDamageMultiplier:
-                type: number
-                exclusiveMinimum: 0
-              ArmorPenetrationPercent:
-                type: number
+        ShieldDamageMultiplier:
+          type: number
+          default: 1.0
+          exclusiveMinimum: 0
+          maximum: 1.7976931348623157e+308
+        HullDamageMultiplier:
+          type: number
+          default: 1.0
+          exclusiveMinimum: 0
+          maximum: 1.7976931348623157e+308
+        ArmorPenetrationPercent:
+          type: number
+          minimum: 0
+          maximum: 100
+        AllowArmorPenetrationModifiers:
+          type: boolean
+          default: true
   SchemaVersion:
     type: string
     const: '5.0'

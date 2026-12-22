@@ -766,8 +766,11 @@ public sealed class WeaponSimulationTests
             Configure(weapons, _ => Assert.Fail());
             weapons.ProjectileChanged = events.Add;
             weapons.ResolveEntity = _ => target.EntityId;
+            ship.ShipRuntime.SetStatModifiers(new(StatContributionKind.Player, 1),
+                [new(ShipStat.WeaponArmorPenetration, StatModifierOperation.Flat, 25)]);
             FireRocket(ship, 2, hazardous);
             weapons.Step(0, _ => true);
+            Assert.That(world.Projectiles.Active[0].Damage.ArmorPenetrationPercent, Is.Zero);
             ship.ClearInput();
             for (var tick = 1; tick <= 180; tick++) weapons.Step(tick, _ => true);
             Assert.That(events[^1].Kind, Is.EqualTo(ProjectileEventKind.Impact));

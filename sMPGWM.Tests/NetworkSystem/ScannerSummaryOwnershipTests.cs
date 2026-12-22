@@ -7,7 +7,7 @@ public sealed class ScannerSummaryOwnershipTests
     [Test]
     public void MutatingConstructionArraysCannotChangePublishedSummary()
     {
-        var weapons = new[] { new ScannerWeaponSummary(6, 1, "weapon", 10, "physical") };
+        var weapons = new[] { new ScannerWeaponSummary(6, 1, "weapon", 10, "kinetic") };
         var abilities = new[] { "shieldRecharge" };
         var summary = new ScannerSummary(1, weapons, abilities);
 

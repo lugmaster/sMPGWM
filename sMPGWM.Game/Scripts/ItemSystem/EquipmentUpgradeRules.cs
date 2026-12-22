@@ -41,6 +41,8 @@ public static class EquipmentUpgradeRules
         data ??= GameplayDefinitions.Current;
         if (!data.ItemCategories.TryGetById(equipment.CategoryId, out var category) ||
             category.EquipmentCategoryId is not { } id) return false;
+        if (modifier.StatId == "armor_penetration" && equipment is WeaponItemDefinition weapon)
+            return weapon.AllowArmorPenetrationModifiers;
         return IsNative(equipment, modifier.StatId) ||
                Contains(data.EquipmentCategories.GetById(id).AdditionalModifierIds, modifier.Id);
     }
@@ -69,7 +71,8 @@ public static class EquipmentUpgradeRules
         "tool_energy_consumption" => equipment is ToolItemDefinition,
         "mining_impact" or "mining_efficiency" => equipment is MiningLaserItemDefinition,
         "repair_rate" => equipment is RepairingLaserItemDefinition,
-        "attack_speed" or "weapon_damage" or "armor_penetration" or "shield_damage" => equipment is WeaponItemDefinition,
+        "attack_speed" or "weapon_damage" or "shield_damage" => equipment is WeaponItemDefinition,
+        "armor_penetration" => equipment is WeaponItemDefinition { AllowArmorPenetrationModifiers: true },
         "projectile_speed" or "projectile_max_lifetime" => equipment is WeaponItemDefinition { Projectile: not null },
         "projectile_mobility" => equipment is WeaponItemDefinition { Projectile.Flight.Guidance: not null },
         "blast_radius" => equipment is WeaponItemDefinition { Projectile.BlastRadius: > 0 },

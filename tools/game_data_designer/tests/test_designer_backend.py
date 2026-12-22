@@ -188,6 +188,25 @@ class DesignerBackendTests(StoreTest):
             document = parse_yaml((folder / record['document']).read_bytes())
             self.assertEqual('blue_smg', at_pointer(document, record['pointer'] + path))
 
+    def test_damage_source_rename_updates_weapons_and_effects_in_export(self):
+        snapshot = self.store.snapshot()
+        source = self.record(snapshot, 'damage', 'explosive')
+        source['value'].update(Id='custom_explosive', ArmorPenetrationPercent=12,
+                               ShieldDamageMultiplier=0.7, HullDamageMultiplier=1.1,
+                               AllowArmorPenetrationModifiers=True)
+        result = self.commit(snapshot, [source])
+        folder = self.exports / result['export']['directory']
+
+        def exported(kind, key):
+            record = self.record(snapshot, kind, key)
+            return at_pointer(parse_yaml((folder / record['document']).read_bytes()), record['pointer'])
+
+        self.assertEqual(source['value'], exported('damage', 'explosive'))
+        self.assertEqual('custom_explosive', exported('items', 'rocket_launcher_mk1')['DamageSource'])
+        self.assertEqual('custom_explosive', exported('enemies', 'alien_destroyer')['Weapon']['DamageSource'])
+        effect = exported('effects', 'detonate')['EffectId']
+        self.assertEqual('custom_explosive', exported('effects', effect)['DamageSourceId'])
+
     def test_projectile_edits_and_presentation_renames_survive_export(self):
         self.store.create_record('effect_definitions.yml', dict(
             Id='launchRocket', DisplayName='Launch Rocket', Description='Launch a rocket.',

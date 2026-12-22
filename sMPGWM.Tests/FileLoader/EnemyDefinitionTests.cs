@@ -257,7 +257,7 @@ public sealed class EnemyDefinitionTests
         {
             var weapon = row["Weapon"]!;
             weapon["DeliveryType"] = "Projectile";
-            weapon["DamageSource"] = "physical";
+            weapon["DamageSource"] = "explosive";
             weapon["PresentationId"] = "rocket_standard";
             weapon["ProjectileId"] = id;
             if (area) weapon["AffectedTargets"] = new JArray("Enemy");
@@ -282,7 +282,7 @@ public sealed class EnemyDefinitionTests
             var weapon = row["Weapon"]!;
             weapon["SupplyMode"] = "Ammunition";
             weapon["PresentationId"] = "smg_standard";
-            weapon["DamageSource"] = "physical";
+            weapon["DamageSource"] = "kinetic";
             weapon["AmmoCapacity"] = 60;
             weapon["ReloadDuration"] = 1500;
         });

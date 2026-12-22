@@ -151,7 +151,7 @@ internal sealed class ShipStatOverview
             "%", ShipStat.WeaponShieldDamage);
         AddItem(section, item, "hull_damage", basis.HullDamageMultiplier * 100, values.HullDamageMultiplier * 100, "%");
         AddItem(section, item, "armor_penetration", basis.ArmorPenetrationPercent, values.ArmorPenetrationPercent,
-            "%", ShipStat.WeaponArmorPenetration);
+            "%", weapon.AllowArmorPenetrationModifiers ? ShipStat.WeaponArmorPenetration : null);
         AddItem(section, item, "attack_speed", basis.AttackSpeed, values.AttackSpeed, "/s", ShipStat.WeaponAttackSpeed);
         AddItem(section, item, "dps", 0, values.SustainedDps, label: "Sustained DPS");
         if (basis.Supply is AmmunitionSupplyDefinition ammo)

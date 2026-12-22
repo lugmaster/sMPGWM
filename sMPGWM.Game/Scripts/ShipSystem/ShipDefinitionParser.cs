@@ -109,7 +109,6 @@ internal static class ShipDefinitionParser
         var delivery = EnumValue<WeaponDeliveryType>(weapon, "DeliveryType");
         var (projectile, affectedTargets) = weapons.ReadProjectile(weapon, delivery);
         var source = weapons.DamageSource(Text(weapon, "DamageSource"));
-        var interaction = source.Interaction(delivery);
         var attack = new EnemyWeaponDefinition(delivery,
             EnumValue<EnemyWeaponSupplyMode>(weapon, "SupplyMode"), weapons.Presentation(Text(weapon, "PresentationId"), delivery),
             source.Id, Number(weapon, "Damage"), Number(weapon, "AttackSpeed"),
@@ -120,9 +119,9 @@ internal static class ShipDefinitionParser
             AffectedTargets = affectedTargets,
             Projectile = projectile,
             EnergyPerShot = Number(weapon, "EnergyPerShot"),
-            ArmorPenetrationPercent = interaction.ArmorPenetrationPercent,
-            ShieldDamageMultiplier = interaction.ShieldDamageMultiplier,
-            HullDamageMultiplier = interaction.HullDamageMultiplier
+            ArmorPenetrationPercent = source.ArmorPenetrationPercent,
+            ShieldDamageMultiplier = source.ShieldDamageMultiplier,
+            HullDamageMultiplier = source.HullDamageMultiplier
         };
         if (attack.EnergyPerShot < 0)
             throw new ArgumentException("Enemy Weapon.EnergyPerShot must be nonnegative.");

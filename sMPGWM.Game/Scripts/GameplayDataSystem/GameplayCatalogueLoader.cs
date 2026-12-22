@@ -97,10 +97,8 @@ public static class GameplayCatalogueLoader
 
     private static readonly Catalogue<AbilityDefinition> Abilities = new(
         new("ability_definitions.yml", "ability_schema.yml", "AbilityDefinitions"), Ability);
-    private static readonly Catalogue<EffectDefinition> Effects = new(
-        new("effect_definitions.yml", "effect_definition_schema.yml", "EffectDefinitions"), Effect);
-    private static readonly Catalogue<BehaviourDefinition> Behaviours = new(
-        new("behaviour_definitions.yml", "behaviour_schema.yml", "BehaviourDefinitions"), Behaviour);
+    private static readonly CatalogueSource EffectSource = new("effect_definitions.yml", "effect_definition_schema.yml", "EffectDefinitions");
+    private static readonly CatalogueSource BehaviourSource = new("behaviour_definitions.yml", "behaviour_schema.yml", "BehaviourDefinitions");
     private static readonly Catalogue<TargetingDefinition> Targeting = new(
         new("targeting_definitions.yml", "targeting_schema.yml", "TargetingDefinitions"), r => new(
             Text(r, "Id"), Text(r, "DisplayName"), Text(r, "Description"),
@@ -135,7 +133,7 @@ public static class GameplayCatalogueLoader
 
     public static IReadOnlyList<CatalogueSource> Sources { get; } = Array.AsReadOnly(new[]
     {
-        Abilities.Source, Effects.Source, Behaviours.Source, Targeting.Source, Classifications.Source,
+        Abilities.Source, EffectSource, BehaviourSource, Targeting.Source, Classifications.Source,
         Stats.Source, MassClasses.Source, Conditions.Source, Projectiles.Source, DamageSources.Source, PresentationCatalogues.Source,
         SoundEffectDefinitions.Source, ExplosionSource, ShipPresentationSource, SpaceStationPresentationSource, EnemySource,
         SpawningDefinitionSource, TurretPresentationSource,
@@ -179,8 +177,10 @@ public static class GameplayCatalogueLoader
             throw new CatalogueLoadException(Conditions.Source, $"Enemy ships require the '{ShipRuntime.EnemyStandby}' condition.");
         var catalogues = new GameplayCatalogues(
             new AbilityDefinitions(CatalogueParser.Load(Abilities, read), Abilities.Source),
-            new DefinitionSet<EffectDefinition>(CatalogueParser.Load(Effects, read), Effects.Source),
-            new DefinitionSet<BehaviourDefinition>(CatalogueParser.Load(Behaviours, read), Behaviours.Source),
+            new DefinitionSet<EffectDefinition>(CatalogueParser.Load(new Catalogue<EffectDefinition>(EffectSource,
+                row => Effect(row, weapons.DamageSources)), read), EffectSource),
+            new DefinitionSet<BehaviourDefinition>(CatalogueParser.Load(new Catalogue<BehaviourDefinition>(BehaviourSource,
+                row => Behaviour(row, weapons.DamageSources)), read), BehaviourSource),
             new DefinitionSet<TargetingDefinition>(CatalogueParser.Load(Targeting, read), Targeting.Source),
             new DefinitionSet<BehaviourClassificationDefinition>(CatalogueParser.Load(Classifications, read), Classifications.Source),
             new DefinitionSet<StatDefinition>(CatalogueParser.Load(Stats, read), Stats.Source),

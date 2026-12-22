@@ -138,7 +138,7 @@ internal static class GameplayDefinitionParser
         EnumValue<ModifierValueKind>(r, "ValueKind"), EnumValue<ModifierOperation>(r, "Operation"), Number(r, "Value"),
         OptionalNumber(r, "MaxPerTarget"));
 
-    public static BehaviourDefinition Behaviour(JToken r)
+    public static BehaviourDefinition Behaviour(JToken r, DefinitionSet<DamageSourceDefinition> damageSources)
     {
         var lifetime = r["Lifetime"]!;
         var removal = r["OnRemove"];
@@ -160,12 +160,12 @@ internal static class GameplayDefinitionParser
                 Number(periodic, "MaxPerTarget")))
         {
             FadeOutMs = OptionalNumber(r, "FadeOutMs") ?? 0,
-            ContinuousDamage = continuous == null ? null : new(Text(continuous, "DamageSourceId"),
+            ContinuousDamage = continuous == null ? null : new(RequiredReference(continuous, "DamageSourceId", damageSources),
                 Number(continuous, "DamagePerSecond"), EnumValue<AreaIntensityFalloff>(continuous, "Falloff"))
         };
     }
 
-    public static EffectDefinition Effect(JToken r)
+    public static EffectDefinition Effect(JToken r, DefinitionSet<DamageSourceDefinition> damageSources)
     {
         var id = Text(r, "Id"); var name = Text(r, "DisplayName"); var description = Text(r, "Description");
         switch (Text(r, "Kind"))
@@ -186,7 +186,8 @@ internal static class GameplayDefinitionParser
                         Strings(selector, "ModifiedStatIds"), (bool?)selector["FromPsionicRuntime"] ?? false),
                     (int?)r["MaxCount"], EnumValue<BehaviourRemovalOrder>(r, "Order"), (bool?)r["AllowEmpty"] ?? false);
             case "Sequence": return new SequenceEffect(id, name, description, Strings(r, "EffectIds"), (bool)r["ContinueOnFailure"]!);
-            case "DealDamage": return new DealDamageEffect(id, name, description, Text(r, "DamageSourceId"), Number(r, "Amount"));
+            case "DealDamage": return new DealDamageEffect(id, name, description,
+                RequiredReference(r, "DamageSourceId", damageSources), Number(r, "Amount"));
             case "SearchArea": return new SearchAreaEffect(id, name, description, Text(r, "TargetingId"), Text(r, "EffectId"));
             case "CreateArea": return new CreateAreaEffect(id, name, description, Text(r, "TargetingId"), Text(r, "BehaviourId"), Number(r, "DurationMs"));
             case "DeployOrb": return new DeployOrbEffect(id, name, description, Text(r, "TargetingId"), Text(r, "BehaviourId"),

@@ -17,6 +17,7 @@ public sealed record WeaponItemDefinition(string id, string displayName, string 
     public required WeaponPresentationDefinition Presentation { get; init; }
     public TurretPresentationDefinition? TurretPresentation { get; init; }
     public required string DamageSource { get; init; }
+    public required bool AllowArmorPenetrationModifiers { get; init; }
     public double ArmorPenetrationPercent { get; init; }
     public double ShieldDamageMultiplier { get; init; } = 1;
     public double HullDamageMultiplier { get; init; } = 1;

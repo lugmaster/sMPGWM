@@ -168,11 +168,15 @@ public sealed class ShipStatOverviewTests
         var ship = Data.Ships.GetById("fighter");
         var slots = new ItemEntity?[EquipmentSlotDefinition.Defaults.Count];
         slots[Slot("hightech_slot_1")] = new(ItemEntityId.Create(), Data.Items.GetById("heavy_weapon_upgrade"), 1);
+        var launcher = slots[Slot("weapon_1")] = new ItemEntity(ItemEntityId.Create(), Data.Items.GetById("rocket_launcher_mk2"), 1);
         var weapon = slots[Slot("weapon_2")] = Upgraded("hercules_mk2", "pale_cyan_shard", "armor_penetration_flat");
         var snapshot = new EquipmentSnapshot(1, slots);
         using var runtime = CreateRuntime(ship, snapshot);
         var effect = new SupportedBehaviour(Data.Behaviours.GetById("shieldCapacityBoost"), 30)
-            { Modifiers = [new(ShipStat.WeaponArmorPenetration, StatModifierOperation.Flat, 5)] };
+        {
+            Modifiers = [new(ShipStat.WeaponArmorPenetration, StatModifierOperation.Flat, 5),
+                new(ShipStat.WeaponShieldDamage, StatModifierOperation.Flat, 5)]
+        };
         runtime.ApplyBehaviour(effect, 0, 1, out _);
         var view = new ShipStatOverview();
         view.Refresh(ship, runtime, snapshot, default);
@@ -180,6 +184,10 @@ public sealed class ShipStatOverviewTests
         Assert.That(view.Rows[index].Value, Is.EqualTo("22%"));
         Assert.That(view.Tooltip(index), Does.Contain("Base   15%").And.Contain("Pale-Cyan Shard").And.Contain("Total   22%"));
         Assert.That(ItemDisplayFormatter.Create(weapon).Tooltip, Does.Contain("Shield damage: 80%").And.Contain("Armor penetration: 17%"));
+        var rocketPenetration = Find(view, "armor_penetration", launcher);
+        Assert.That(view.Rows[rocketPenetration].Value, Is.EqualTo("0%"));
+        Assert.That(view.Tooltip(rocketPenetration), Does.Contain("Base   0%").And.Not.Contain("Buffs / Debuffs"));
+        Assert.That(view.Tooltip(Find(view, "shield_damage", launcher)), Does.Contain("+5%").And.Contain("Total   85%"));
     }
 
     [Test]
