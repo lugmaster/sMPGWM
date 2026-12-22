@@ -1,4 +1,4 @@
-Version: "5.23"
+Version: "5.25"
 SchemaVersion: "5.0"
 StartingInventories:
 - Id: empty
@@ -187,7 +187,7 @@ StartingInventories:
   - ItemId: vulcan_mk1
     Quantity: 1
   - ItemId: laser_mk1
-    Quantity: 1
+    Quantity: 2
   - ItemId: plasma_mk1
     Quantity: 1
   - ItemId: plasma_mk2

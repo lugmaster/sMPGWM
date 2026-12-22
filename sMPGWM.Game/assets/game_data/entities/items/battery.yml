@@ -1,4 +1,4 @@
-Version: "5.23"
+Version: "5.25"
 SchemaVersion: "5.0"
 Items:
 - Id: lithium_graphite_battery
