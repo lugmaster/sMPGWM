@@ -1,0 +1,37 @@
+Version: "5.6"
+SchemaVersion: "5.0"
+SpawningDefinitions:
+- Id: pirate_t1
+  MaxSpawned: 6
+  Spawnings:
+  - SpawningId: pirate_fighters
+    ShipId: alien_fighter
+    Count: 3
+    IntervalMs: 15000
+    MaxSpawned: 6
+    SquadId: 1
+    Radius: 100
+- Id: pirate_t2
+  MaxSpawned: 4
+  Spawnings:
+  - SpawningId: pirate_fighters
+    ShipId: alien_fighter
+    Count: 1
+    IntervalMs: 15000
+    MaxSpawned: 2
+    SquadId: 1
+    Radius: 100
+  - SpawningId: pirate_frigates
+    ShipId: alien_frigate_t2
+    Count: 1
+    IntervalMs: 60000
+    MaxSpawned: 1
+    SquadId: 1
+    Radius: 100
+  - SpawningId: pirate_destroyers
+    ShipId: alien_destroyer_t3
+    Count: 1
+    IntervalMs: 90000
+    MaxSpawned: 1
+    SquadId: 1
+    Radius: 100

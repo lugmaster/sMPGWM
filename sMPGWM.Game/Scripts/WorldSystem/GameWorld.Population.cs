@@ -8,7 +8,7 @@ namespace sMPGWM.Scripts.WorldSystem;
 
 public partial class GameWorld
 {
-    private readonly List<(SpaceStationInstance Station, AgentSpawnerDefinition Definition, AgentSpawner Pool)> _stationSpawners = new();
+    private readonly List<(SpaceStationInstance Station, SpawningDefinition Definition, AgentSpawner[] Pools)> _stationSpawners = new();
     internal bool StationSpawningPaused { get; set; }
     public WorldPopulation? Population { get; private set; }
 
@@ -26,57 +26,86 @@ public partial class GameWorld
 
     private void InstallStationSpawners(SpaceStationInstance station)
     {
-        if (!AuthoritativeItems) return;
-        foreach (var definition in station.Definition.Spawners)
+        if (!AuthoritativeItems || station.Definition.SpawningDefinition is not { } spawning) return;
+        var pools = new AgentSpawner[spawning.Spawnings.Count];
+        var radius = StationAssets!.Get(station.DefinitionIndex).Radius;
+        for (var i = 0; i < pools.Length; i++)
         {
-            var pool = new AgentSpawner(this)
+            var definition = spawning.Spawnings[i];
+            pools[i] = new AgentSpawner(this)
             {
                 Request = new HostileSpawnRequest(definition.ShipId, station.Position, 0, station.Definition.FactionId)
                     { SquadId = definition.SquadId },
-                MaximumSpawnAmount = definition.MaximumPopulation,
+                WaveSize = definition.Count,
+                MaximumSpawnAmount = definition.MaxSpawned,
                 SpawnInterval = definition.IntervalMs,
-                MinimumDistance = definition.MinimumDistance(StationAssets!.Get(station.DefinitionIndex).Radius),
+                MinimumDistance = definition.MinimumDistance(radius),
                 Radius = definition.Radius
             };
-            _stationSpawners.Add((station, definition, pool));
         }
+        _stationSpawners.Add((station, spawning, pools));
     }
 
     public void StepAgentSpawners(double delta)
     {
         if (StationSpawningPaused) return;
-        foreach (var (station, _, pool) in _stationSpawners)
-            pool.Step(delta, station.Active && !station.Runtime.Destroyed);
+        foreach (var (station, definition, pools) in _stationSpawners)
+        {
+            var enabled = station.Active && !station.Runtime.Destroyed;
+            var available = definition.MaxSpawned;
+            // Count all surviving ships before assigning free slots in definition order.
+            foreach (var pool in pools) available -= pool.Advance(delta, enabled);
+            if (!enabled) continue;
+            foreach (var pool in pools)
+            {
+                if (available <= 0) break;
+                available -= pool.SpawnDue(available);
+            }
+        }
+    }
+
+    private int StationSpawnerCount()
+    {
+        var count = 0;
+        foreach (var (_, _, pools) in _stationSpawners) count += pools.Length;
+        return count;
     }
 
     internal RestoredAgentSpawnerState[] CaptureStationSpawners()
     {
-        var states = new RestoredAgentSpawnerState[_stationSpawners.Count];
-        for (var i = 0; i < states.Length; i++)
-        {
-            var (station, definition, pool) = _stationSpawners[i];
-            states[i] = pool.Capture(station.Id, definition.Id);
-        }
+        var states = new RestoredAgentSpawnerState[StationSpawnerCount()];
+        var index = 0;
+        foreach (var (station, definition, pools) in _stationSpawners)
+            for (var i = 0; i < pools.Length; i++)
+                states[index++] = pools[i].Capture(station.Id, definition.Spawnings[i].SpawningId);
         return states;
     }
 
     private void RestoreStationSpawners(RestoredAgentSpawnerState[] states, Dictionary<string, ShipController> ships)
     {
-        if (states.Length != _stationSpawners.Count) throw new ArgumentException("Incorrect station spawner count.");
+        if (states.Length != StationSpawnerCount()) throw new ArgumentException("Incorrect station spawner count.");
         var assigned = new HashSet<string>(StringComparer.Ordinal);
-        for (var i = 0; i < states.Length; i++)
+        var index = 0;
+        foreach (var (station, definition, pools) in _stationSpawners)
         {
-            var (station, definition, pool) = _stationSpawners[i];
-            var state = states[i];
-            if (station.Id != state.StationId || definition.Id != state.SpawnerId)
-                throw new ArgumentException("Restored agent spawner does not match the station.");
-            pool.Restore(state, ships, assigned);
+            var available = definition.MaxSpawned;
+            for (var i = 0; i < pools.Length; i++)
+            {
+                var state = states[index++];
+                if (station.Id != state.StationId || definition.Spawnings[i].SpawningId != state.SpawnerId)
+                    throw new ArgumentException("Restored agent spawner does not match the station.");
+                if (state.Entities.Length > available)
+                    throw new ArgumentException("Restored agents exceed the station's MaxSpawned.");
+                available -= state.Entities.Length;
+                pools[i].Restore(state, ships, assigned);
+            }
         }
     }
 
     private void ClearStationSpawners()
     {
-        foreach (var (_, _, pool) in _stationSpawners) pool.Clear();
+        foreach (var (_, _, pools) in _stationSpawners)
+            foreach (var pool in pools) pool.Clear();
         _stationSpawners.Clear();
     }
 

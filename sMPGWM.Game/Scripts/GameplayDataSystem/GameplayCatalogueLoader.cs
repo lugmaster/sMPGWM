@@ -31,7 +31,8 @@ public static class GameplayCatalogueLoader
     internal static readonly CatalogueSource SpaceStationPresentationSource = new("space_station_presentations.yml",
         "space_station_presentations.schema.yml", "SpaceStationPresentations");
     internal static readonly CatalogueSource SpaceStationSource = new("space_station_definitions.yml", "space_station_schema.yml", "SpaceStations");
-    internal static readonly CatalogueSource AgentSpawnerSource = new("agent_spawners.yml", "agent_spawners.schema.yml", "AgentSpawners");
+    internal static readonly CatalogueSource SpawningDefinitionSource = new("spawning_definition.yml",
+        "spawning_definition.schema.yml", "SpawningDefinitions");
     internal static readonly CatalogueSource TurretPresentationSource = new("turret_presentations.yml",
         "turret_presentations.schema.yml", "TurretPresentations");
 
@@ -141,7 +142,7 @@ public static class GameplayCatalogueLoader
         Abilities.Source, Effects.Source, Behaviours.Source, Targeting.Source, Classifications.Source,
         Stats.Source, MassClasses.Source, Conditions.Source, ProjectileSource, DamageSources.Source, PresentationCatalogues.Source,
         SoundEffectDefinitions.Source, ExplosionSource, ShipPresentationSource, SpaceStationPresentationSource, EnemySource,
-        AgentSpawnerSource, TurretPresentationSource,
+        SpawningDefinitionSource, TurretPresentationSource,
         EquipmentCatalogueLoader.ModifierSource, EquipmentCatalogueLoader.CategorySource, EquipmentCatalogueLoader.TierSource,
         EquipmentCatalogueLoader.ShardQualitySource, EquipmentCatalogueLoader.StardustQualitySource,
         LoadoutCatalogueLoader.LoadoutSource, LoadoutCatalogueLoader.InventorySource, CraftingCatalogueLoader.Source,
@@ -171,9 +172,9 @@ public static class GameplayCatalogueLoader
         var weapons = LoadWeapons(read, explosions, sounds, textureAvailable);
         var items = ItemCatalogueLoader.LoadItems(read, categories, resolveIcon, weapons);
         var (ships, shipPresentations) = LoadShips(read, textureAvailable, weapons, explosions, sounds, items);
-        var spawners = new DefinitionSet<AgentSpawnerDefinition>(CatalogueParser.Load(
-            new Catalogue<AgentSpawnerDefinition>(AgentSpawnerSource, row => AgentSpawnerDefinition.Parse(row, ships)), read),
-            AgentSpawnerSource);
+        var spawningDefinitions = new DefinitionSet<SpawningDefinition>(CatalogueParser.Load(
+            new Catalogue<SpawningDefinition>(SpawningDefinitionSource, row => SpawningDefinition.Parse(row, ships)), read),
+            SpawningDefinitionSource);
         var stationPresentations = LoadStationPresentations(read, textureAvailable, explosions);
         var loadouts = LoadoutCatalogueLoader.LoadLoadouts(read);
         var inventories = LoadoutCatalogueLoader.LoadInventories(read);
@@ -190,7 +191,7 @@ public static class GameplayCatalogueLoader
             SoundEffects = sounds,
             Explosions = explosions,
             ShipPresentations = shipPresentations,
-            AgentSpawners = spawners,
+            SpawningDefinitions = spawningDefinitions,
             TurretPresentations = weapons.TurretPresentations,
             MassClasses = CatalogueParser.WithSource(MassClasses.Source,
                 () => new MassClassDefinitions(CatalogueParser.Load(MassClasses, read))),
@@ -203,7 +204,7 @@ public static class GameplayCatalogueLoader
             CraftingRecipes = CraftingCatalogueLoader.Load(read, items, categories),
             SpaceStations = new DefinitionSet<SpaceStationDefinition>(
                 CatalogueParser.Load(new Catalogue<SpaceStationDefinition>(SpaceStationSource,
-                    row => SpaceStationDefinitionParser.Parse(row, resolveIcon, stationPresentations, items, spawners)), read), SpaceStationSource),
+                    row => SpaceStationDefinitionParser.Parse(row, resolveIcon, stationPresentations, items, spawningDefinitions)), read), SpaceStationSource),
             StationLoadouts = EconomyCatalogueLoader.LoadStationLoadouts(read),
             TradingPolicy = EconomyCatalogueLoader.LoadTradingPolicy(read),
             ItemTabs = tabs,

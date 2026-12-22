@@ -111,13 +111,19 @@ Open `space_station_definitions` and select `pirate_station_t2` for a working ex
 
 The station starts with a full `EnergyStorage` reserve. Each second it receives `EnergyProduction` and spends its base `EnergyConsumption` plus the passive consumption of each turret. Each accepted shot also spends its `Supply.EnergyPerShot`.
 
-To launch fighters, create an `agent_spawners` entry and select it under the station's `SpawnerIds`. Set `ShipId` to an enemy, `MaximumPopulation` to the live ship limit, `IntervalMs` to the launch interval and `Radius` to the scatter distance beyond the hulls. Each active station runs its own timers and gives launched ships its faction.
+## Configure station spawning
 
-You can select the same ID in multiple slots. Each slot runs its own timer and tracks its own live ships. Select `pirate_fighters` three times for three fighters every 15 seconds of active time, up to six live fighters with the bundled settings. Use separate spawner IDs for different tiers or launch intervals.
+Create a definition in `spawning_definition.yml` and select its `Id` in the station's optional `SpawningDefinitionId` field. Omit the field to disable spawning. Stations can share a definition. Each station tracks its own timers and live ships, and each ship joins the station's faction.
 
-To change the tier, open the station and choose **Spawned ship and tier** below the spawner ID. For example, under `pirate_frigates`, choose **Tier 5 · alien_frigate_t5**. This changes the spawner's `ShipId` in Drafts. **Commit drafts** applies the change to every station using that spawner. For a station-specific choice, create a separate spawner and assign its ID to that station.
+Add one entry to `Spawnings` for each group of enemies.
 
-The same picker appears in **Create entry** and **Create from this entry** once you select a spawner. Creating the station saves its spawner IDs immediately and adds any ship and tier changes to Drafts. Choose **Refresh**, then **Commit drafts** to save those changes. Cancelling the form leaves existing drafts untouched.
+- Give each entry a unique `SpawningId` within the definition. Choose the enemy and tier with `ShipId`.
+- Set `Count` to the number of ships to launch every `IntervalMs` milliseconds of active time. The first launch waits one interval.
+- Set the entry's `MaxSpawned` to its live ship limit. It must be at least `Count`. Use `SquadId` to group ships and `Radius` for the scatter distance beyond the station and ship hulls.
+
+The definition's `MaxSpawned` limits the total number of live ships from one station. It must be at least the number of entries in `Spawnings` and can be lower than the sum of their individual limits. Each launch fills only the available slots.
+
+For example, `pirate_t1` launches three Tier 1 fighters every 15 seconds, up to six live fighters. In `pirate_t2`, the fighter, frigate and destroyer entries have independent launch intervals. To change the frigate tier for all stations using that definition, select another `ShipId` under `pirate_frigates` and choose **Commit drafts**.
 
 ## Configure explosions and sounds
 
@@ -255,7 +261,7 @@ Open `enemies` to edit a ship or create a new enemy. Use a unique `Name` across 
 
 Set `Tier` to an integer from 1 to 5. Tier 1 has no icon. Tiers 2 through 4 show increasing ranks, and tier 5 shows a laurel crown. The scanner shows the selected enemy's rank. A smaller icon stays at the lower left of its targeting brackets even when unselected.
 
-Set stats separately for each enemy. The spawner's `ShipId` picker shows each enemy's `Tier` and `Name`. Selecting a different enemy also selects its stats, weapon and drops. The bundled fighters, frigates and destroyers each have five variants.
+Set stats separately for each enemy. The `ShipId` picker in a spawning definition shows each enemy's `Tier` and `Name`. Selecting a different enemy also selects its stats, weapon and drops. The bundled fighters, frigates and destroyers each have five variants.
 
 Shield recharge and downtime use milliseconds. Set all three shield fields to zero for an unshielded ship. Set `Mechanical` on ships and enemies for mechanical-only abilities. An enemy starts with full `EnergyStorage`. Its passive energy change per second is `EnergyProduction` minus `EnergyConsumption`. Every admitted shot spends `Weapon.EnergyPerShot`.
 
@@ -305,7 +311,7 @@ To use a copied backup, place its complete version folder under `tools/game_data
 
 | Location | Purpose |
 | --- | --- |
-| Podman named volume `designer-data-v12` (prefixed by the Compose project) | SQLite database at `/data/designer.sqlite3` with format marker `12` |
+| Podman named volume `designer-data-v13` (prefixed by the Compose project) | SQLite database at `/data/designer.sqlite3` with format marker `13` |
 | `sMPGWM.Game/assets/game_data` → `/seed` | Read-only initial import source |
 | `tools/game_data_designer/exports` → `/exports` | Exported version folders available on Windows |
 
@@ -315,7 +321,7 @@ Validation covers the imported version 5 schemas, duplicate identifiers, and kno
 
 The designer checks crafting outputs and ingredients, starting cargo duplicates and capacity, equipment stacking, station loadout IDs, trading rates and provided ship polygons. Starting inventories can hold up to 4,096 stacks and must list each item ID once. Keep the `basic`, `advanced` and `superior` station loadouts. Set the trader buy rate at or below the sell rate.
 
-Authoring database format 12 uses a fresh volume seeded with the fighter equipment tiers and high-tech module archetypes. Rebuild and start the designer with `.\tools\game_data_designer\start.ps1 up --build -d --wait`. Earlier volumes stay untouched. Edits and browser drafts remain tied to their original database. A fresh database reserves existing `game_data_v5.<minor>` folder numbers so the first export uses the next available revision after the highest existing one.
+Authoring database format 13 uses a fresh volume seeded with the reusable spawning definitions and station references. Rebuild and start the designer with `.\tools\game_data_designer\start.ps1 up --build -d --wait`. Earlier volumes stay untouched. Edits and browser drafts remain tied to their original database. A fresh database reserves existing `game_data_v5.<minor>` folder numbers so the first export uses the next available revision after the highest existing one.
 
 ## REST operations
 

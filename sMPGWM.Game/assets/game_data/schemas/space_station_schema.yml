@@ -41,13 +41,11 @@ properties:
           minLength: 1
           maxLength: 64
           pattern: ^[A-Za-z][A-Za-z0-9_]*(?![\s\S])
-        SpawnerIds:
-          description: Each entry has its own timer and live ship limit. Repeat an ID to run multiple copies of the same spawner.
-          type: array
-          items:
-            type: string
-            maxLength: 64
-            pattern: ^[A-Za-z][A-Za-z0-9_]*(?![\s\S])
+        SpawningDefinitionId:
+          description: Reference to spawning_definition.yml. Omit for stations that do not launch ships.
+          type: string
+          maxLength: 64
+          pattern: ^[A-Za-z][A-Za-z0-9_]*(?![\s\S])
         TurretIds:
           description: Turret items ordered by the presentation's TurretPoints. Omit or leave empty for an unarmed station.
           type: array

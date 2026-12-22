@@ -34,7 +34,7 @@ function get(value, path) {
 
 export function createForm(container, {
     schema, rootSchema = schema, value, onChange = () => {}, relationOptions = () => null,
-    pathPrefix = [], compact = false, spawnerShip,
+    pathPrefix = [], compact = false,
 }) {
     let data = copy(value === undefined ? defaultValue(schema, rootSchema) : value);
     let destroyed = false;
@@ -217,7 +217,7 @@ export function createForm(container, {
         renderValue(wrapper, resolved, path, label);
     }
 
-    function choiceInput({choices, value, getValue, reference = true, onChange}) {
+    function choiceInput(path, choices, reference) {
         const control = element('select', 'schema-input');
         const placeholder = element('option', '', reference ? 'Choose reference…' : 'Choose value…');
         placeholder.value = '';
@@ -228,7 +228,7 @@ export function createForm(container, {
 
         let missing;
         function refresh() {
-            const current = getValue ? getValue() : value;
+            const current = get(data, path);
             let selected = '';
             choices.forEach((choice, index) => {
                 const item = items[index];
@@ -248,10 +248,10 @@ export function createForm(container, {
             if (control.value !== selected) control.value = selected;
         }
         refresh();
-        if (getValue) liveChoices.push(refresh);
+        if (pathPrefix[0] === 'SpawningDefinitions' && path.at(-1) === 'ShipId') liveChoices.push(refresh);
         control.addEventListener('change', () => {
             const option = choices[Number(control.value)];
-            if (option) onChange(copy(option.value));
+            if (option) assign(path, copy(option.value), true);
         });
         return control;
     }
@@ -278,12 +278,7 @@ export function createForm(container, {
             control.readOnly = true;
             control.title = 'Fixed by the schema';
         } else if (choices) {
-            const ship = pathPrefix[0] === 'AgentSpawners' && label === 'ShipId';
-            control = choiceInput({
-                choices, value: current, reference: relation !== null,
-                getValue: ship ? () => get(data, path) : undefined,
-                onChange: value => assign(path, value, true),
-            });
+            control = choiceInput(path, choices, relation !== null);
         } else if (type === 'boolean') {
             control = element('select', 'schema-input');
             for (const value of [true, false]) {
@@ -326,15 +321,6 @@ export function createForm(container, {
         register(control, path);
         control.addEventListener('blur', () => updateValidation(true));
         wrapper.append(control);
-        if (path.at(-2) === 'SpawnerIds' && current && spawnerShip) {
-            const ship = spawnerShip(current);
-            if (ship) {
-                const picker = choiceInput(ship);
-                picker.id = control.id + '/ShipId';
-                picker.setAttribute('aria-label', `Spawned ship and tier for ${current}`);
-                wrapper.append(labelFor('Spawned ship and tier', path.concat('ShipId')), picker);
-            }
-        }
         if (!compact && resolved.description) wrapper.append(element('p', 'schema-hint', resolved.description));
     }
 
@@ -424,10 +410,6 @@ export function createForm(container, {
             }
             wrapper.append(group);
             return;
-        }
-        if (path.at(-1) === 'SpawnerIds' && spawnerShip && current.length) {
-            const hint = 'Each slot has its own timer and live ship limit. Slots with the same ID share the ship and tier across stations.';
-            wrapper.append(element('p', 'schema-hint', compact ? hint : hint + ' Ship and tier changes go to Drafts when you create the station.'));
         }
         const body = element('div', 'schema-array');
         wrapper.append(body);

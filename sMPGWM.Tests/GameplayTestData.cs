@@ -11,6 +11,7 @@ namespace sMPGWM.Tests;
 internal static class GameplayTestData
 {
     internal const string SupportFighterId = "test_support_fighter";
+    internal const string CappedStationId = "test_capped_station";
 
     private static readonly object DocumentLock = new();
     private static readonly Dictionary<(string File, string Schema), JObject> Documents = new();
@@ -30,6 +31,23 @@ internal static class GameplayTestData
         });
         enemies.Add(support);
         File.WriteAllText(Path.Combine(staging, "assets/game_data/entities/enemies.yml"), document.ToString());
+
+        var spawningDocument = Read("spawning_definition.yml", "spawning_definition.schema.yml");
+        var definitions = (JArray)spawningDocument["SpawningDefinitions"]!;
+        var capped = (JObject)Find(definitions, "pirate_t2").DeepClone();
+        capped["Id"] = "test_capped";
+        capped["MaxSpawned"] = 3;
+        capped["Spawnings"]![0]!["Count"] = 2;
+        definitions.Add(capped);
+        File.WriteAllText(Path.Combine(staging, "assets/game_data/entities/spawning_definition.yml"), spawningDocument.ToString());
+
+        var stationDocument = Read("space_station_definitions.yml", "space_station_schema.yml");
+        var stations = (JArray)stationDocument["SpaceStations"]!;
+        var station = (JObject)Find(stations, "pirate_station_t2").DeepClone();
+        station["Id"] = CappedStationId;
+        station["SpawningDefinitionId"] = "test_capped";
+        stations.Add(station);
+        File.WriteAllText(Path.Combine(staging, "assets/game_data/entities/space_station_definitions.yml"), stationDocument.ToString());
     }
 
     internal static GameplayCatalogues LoadWithProjectileAbility(Action<string, JObject>? edit = null) =>

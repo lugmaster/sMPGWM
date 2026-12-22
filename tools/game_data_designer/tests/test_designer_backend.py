@@ -129,43 +129,40 @@ class DesignerBackendTests(StoreTest):
         for field in ('MetalImpactSoundId', 'ShieldImpactSoundId'):
             self.assertEqual('custom_blast', profile[field])
 
-    def test_pirate_station_preserves_ordered_turrets_and_spawner_references_on_rename(self):
+    def test_pirate_station_preserves_ordered_turrets_and_spawning_references_on_rename(self):
         snapshot = self.store.snapshot()
         station = self.record(snapshot, 'stations', 'pirate_station_t2')
         turret = self.record(snapshot, 'items', station['value']['TurretIds'][0])
         presentation = self.record(snapshot, 'turret_presentations', turret['value']['TurretPresentationId'])
-        spawner = self.record(snapshot, 'agent_spawners', station['value']['SpawnerIds'][0])
-        enemy = self.record(snapshot, 'enemies', spawner['value']['ShipId'])
+        definition = self.record(snapshot, 'spawning_definitions', station['value']['SpawningDefinitionId'])
+        enemy = self.record(snapshot, 'enemies', definition['value']['Spawnings'][0]['ShipId'])
         turret['value']['Id'] = 'defense_laser'
         presentation['value']['Id'] = 'twin_barrel'
-        spawner['value']['Id'] = 'defenders'
+        definition['value']['Id'] = 'defenders'
         enemy['value']['Name'] = 'pirate_fighter'
-        result = self.commit(snapshot, [turret, presentation, spawner, enemy])
+        result = self.commit(snapshot, [turret, presentation, definition, enemy])
         folder = self.exports / result['export']['directory']
 
         def exported(record):
             return at_pointer(parse_yaml((folder / record['document']).read_bytes()), record['pointer'])
 
         self.assertEqual(['defense_laser'] * 4, exported(station)['TurretIds'])
-        self.assertEqual(['defenders', 'pirate_frigates', 'pirate_destroyers'], exported(station)['SpawnerIds'])
-        self.assertEqual('pirate_fighter', exported(spawner)['ShipId'])
+        self.assertEqual('defenders', exported(station)['SpawningDefinitionId'])
+        self.assertEqual('pirate_fighter', exported(definition)['Spawnings'][0]['ShipId'])
         self.assertEqual('twin_barrel', exported(turret)['TurretPresentationId'])
 
-    def test_repeated_station_spawners_keep_each_reference_on_rename_and_export(self):
-        station = self.record(self.store.snapshot(), 'stations', 'pirate_station_t2')
-        station['value']['SpawnerIds'] = ['pirate_fighters', 'pirate_frigates', 'pirate_fighters']
+    def test_shared_spawning_definition_rename_updates_every_station(self):
+        station = self.record(self.store.snapshot(), 'stations', 'pirate_station_t1')
+        station['value']['SpawningDefinitionId'] = 'pirate_t2'
         self.store.update_record(station['id'], station['value'])
         snapshot = self.store.snapshot()
-        spawner = self.record(snapshot, 'agent_spawners', 'pirate_fighters')
-        pointers = [link['pointer'] for link in snapshot['references']
-                    if link['source_id'] == station['id'] and link['target_id'] == spawner['id']]
-        self.assertCountEqual([['SpawnerIds', 0], ['SpawnerIds', 2]], pointers)
-
-        spawner['value']['Id'] = 'defenders'
-        result = self.commit(snapshot, [spawner])
+        definition = self.record(snapshot, 'spawning_definitions', 'pirate_t2')
+        definition['value']['Id'] = 'defenders'
+        result = self.commit(snapshot, [definition])
         path = self.exports / result['export']['directory'] / station['document']
-        exported = at_pointer(parse_yaml(path.read_bytes()), station['pointer'])
-        self.assertEqual(['defenders', 'pirate_frigates', 'defenders'], exported['SpawnerIds'])
+        stations = parse_yaml(path.read_bytes())['SpaceStations']
+        self.assertEqual({'pirate_station_t1': 'defenders', 'pirate_station_t2': 'defenders'},
+                         {row['Id']: row['SpawningDefinitionId'] for row in stations if 'SpawningDefinitionId' in row})
 
     def test_custom_weapon_presentation_creation_rename_and_export(self):
         base = self.record(self.store.snapshot(), 'weapon_presentations', 'smg_standard')

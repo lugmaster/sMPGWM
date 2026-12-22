@@ -267,12 +267,12 @@ public class GameSessionFactoryTests
         Assert.That(world.Entities.Count, Is.EqualTo(enabled ? 7 : 1));
         if (pirate == null) return;
         var slots = world.CaptureStationSpawners();
-        Assert.That(slots, Has.Length.EqualTo(3));
+        Assert.That(slots, Has.Length.EqualTo(1));
         for (var i = 0; i < slots.Length; i++)
         {
-            var spawner = pirate.Definition.Spawners[i];
+            var spawner = pirate.Definition.SpawningDefinition!.Spawnings[i];
             var minimum = spawner.MinimumDistance(world.StationAssets!.Get(pirate.DefinitionIndex).Radius);
-            Assert.That(slots[i].Entities, Has.Length.EqualTo(spawner.MaximumPopulation));
+            Assert.That(slots[i].Entities, Has.Length.EqualTo(spawner.MaxSpawned));
             foreach (var id in slots[i].Entities)
             {
                 var ship = world.Entities[id];

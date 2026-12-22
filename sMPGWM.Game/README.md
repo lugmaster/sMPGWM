@@ -108,7 +108,7 @@ Set `ColliderType` to `provided` and supply a polygon in `ColliderPoints`, or us
 
 ### Space stations
 
-Each entry in [space_station_definitions.yml](assets/game_data/entities/space_station_definitions.yml) selects a `PresentationId` from [space_station_presentations.yml](assets/game_data/entities/space_station_presentations.yml). The four service stations share `standard_station`. Both pirate tiers share `pirate_station`, which has four turret mounts and no docking hubs. T1 leaves the mounts empty. Each presentation defines the texture, generated collider and optional `ExplosionId`. The optional `HubPoints` and `TurretPoints` lists use pixel offsets from the texture center, with positive Y pointing down. Each station can independently specify `SpawnerIds` to launch ships.
+Each entry in [space_station_definitions.yml](assets/game_data/entities/space_station_definitions.yml) selects a `PresentationId` from [space_station_presentations.yml](assets/game_data/entities/space_station_presentations.yml). The four service stations share `standard_station`. Both pirate tiers share `pirate_station`, which has four turret mounts and no docking hubs. T1 leaves the mounts empty. Each presentation defines the texture, generated collider and optional `ExplosionId`. The optional `HubPoints` and `TurretPoints` lists use pixel offsets from the texture center, with positive Y pointing down. To launch ships, set the station’s optional [`SpawningDefinitionId`](#enemy-ships).
 
 The station definition sets `FactionId`. Zero is neutral, matching positive IDs are allied and different positive IDs are hostile. Players belong to faction 1 and both pirate stations and their ships belong to faction 2.
 
@@ -241,7 +241,13 @@ During loading, an offscreen viewport draws the ship, shield, thruster, weapon, 
 
 ### Enemy ships
 
-Each entry in a station’s optional `SpawnerIds` list references [agent_spawners.yml](assets/game_data/entities/agent_spawners.yml). The host runs each slot independently while its station is active. Repeating an ID gives each copy its own timer and live ship limit. With three `pirate_fighters` slots, `pirate_station_t1` launches three fighters after 15 seconds and up to three more after 30 seconds, with a combined limit of six. Destroying the station stops new launches. Existing ships remain in play.
+A station’s optional `SpawningDefinitionId` selects an entry in [spawning_definition.yml](assets/game_data/entities/spawning_definition.yml). Stations that share a definition run their own timers and track their own ships. Omit the field for a station that never launches ships. Only pirate stations use it in the bundled data.
+
+Each entry in `Spawnings` has a unique `SpawningId` within its definition. The host launches up to `Count` ships every `IntervalMs` milliseconds of active station time. The entry’s `MaxSpawned` caps its live ships and must be at least `Count`. The definition’s `MaxSpawned` limits live ships across all entries on a station. It must be at least the number of spawning IDs and may be lower than the sum of their limits.
+
+When several entries are ready, the host fills available slots in YAML order. A blocked entry stays ready until space opens. A partial wave starts a new interval. Destroying the station stops launches and leaves existing ships in play.
+
+For example, `pirate_station_t1` uses `pirate_t1` to launch three fighters every 15 seconds, up to six live fighters. The `pirate_t2` definition allows four live ships in total.
 
 | `pirate_station_t2` ship | Launch interval | Live cap per station | Main weapon | Automatic turrets |
 |---|---:|---:|---|---|
@@ -249,7 +255,7 @@ Each entry in a station’s optional `SpawnerIds` list references [agent_spawner
 | `alien_frigate_t2` | 60 s | 1 | Heavy cannon | 1 plasma |
 | `alien_destroyer_t3` | 90 s | 1 | Guided rocket launcher | 2 laser |
 
-`ShipId` selects an enemy by `Name` in [enemies.yml](assets/game_data/entities/enemies.yml). The ship takes the station’s faction and the configured `SquadId`. `IntervalMs` controls time between launches, `MaximumPopulation` caps live ships per spawner, and `Radius` adds scatter beyond the two hulls. User overrides live at `user://config/gameplay/agent_spawners.yml` and `user://config/ships/enemies.yml`. Players can only request ships from `ship_definitions.yml`.
+`ShipId` selects an enemy and its tier by `Name` in [enemies.yml](assets/game_data/entities/enemies.yml). The ship takes the station’s faction and the configured `SquadId`. `Radius` adds scatter beyond the two hulls. User overrides live at `user://config/gameplay/spawning_definition.yml` and `user://config/ships/enemies.yml`. Players can only request ships from `ship_definitions.yml`.
 
 Each enemy requires an integer `Tier` from 1 to 5. The tier sets the rank icon. Combat stats and drops come directly from the same entry. For tier 1, use `alien_fighter`, `alien_frigate` or `alien_destroyer`. Append `_t2` through `_t5` for higher tiers. All five tiers of each class share the same presentation and weapon mounts.
 

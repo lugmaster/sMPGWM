@@ -96,7 +96,7 @@ public sealed class WorldPopulationTests
         Assert.That(ShipsNear(world, right.Position), Is.EqualTo(2));
         foreach (var ship in world.Entities.Values)
         {
-            Assert.That(ship.Agent!.CaptureState().SquadId, Is.EqualTo(right.Definition.Spawners[0].SquadId));
+            Assert.That(ship.Agent!.CaptureState().SquadId, Is.EqualTo(right.Definition.SpawningDefinition!.Spawnings[0].SquadId));
             Assert.That(ship.ShipRuntime.FactionId, Is.EqualTo(right.Definition.FactionId));
             Assert.That(ship.Definition.Enemy!.Weapon.Presentation.Id, Is.EqualTo("laser_standard"));
         }
@@ -129,7 +129,7 @@ public sealed class WorldPopulationTests
     }
 
     [Test]
-    public void RepeatedFighterSpawnersKeepIndependentCapsTimersAndShipsAcrossRestore()
+    public void FighterWavesRespectLiveLimitAndKeepTheirTimerAcrossRestore()
     {
         using var source = new TestWorldContext();
         using var restored = new TestWorldContext();
@@ -145,25 +145,94 @@ public sealed class WorldPopulationTests
             Assert.That(ship.Definition.Id, Is.EqualTo("alien_fighter"));
 
         var slots = world.CaptureStationSpawners();
-        Assert.That(slots, Has.Length.EqualTo(3));
-        world.Entities[slots[1].Entities[0]].ShipRuntime.SetHealthCurrent(0);
+        Assert.That(slots, Has.Length.EqualTo(1));
+        var dead = slots[0].Entities[0];
+        world.Entities[dead].ShipRuntime.SetHealthCurrent(0);
         world.StepAgentSpawners(1);
+        Assert.That(world.Entities.ContainsKey(dead), Is.False);
+        Assert.That(world.Entities, Has.Count.EqualTo(6));
         world.StepAgentSpawners(5);
         var state = world.CaptureState(3060, 0);
         var resumed = restored.GameWorld;
         resumed.RestoreState(state);
         var loaded = resumed.CaptureStationSpawners();
-        Assert.That(loaded, Has.Length.EqualTo(3));
-        for (var i = 0; i < loaded.Length; i++)
-        {
-            Assert.That(loaded[i].Entities, Has.Length.EqualTo(2));
-            Assert.That(loaded[i].Entities, Is.EqualTo(state.SpaceStations!.Spawners[i].Entities));
-            Assert.That(loaded[i].ElapsedMs, Is.EqualTo(i == 1 ? 5000 : 15000));
-        }
+        Assert.That(loaded, Has.Length.EqualTo(1));
+        Assert.That(loaded[0].Entities, Has.Length.EqualTo(6));
+        Assert.That(loaded[0].Entities, Is.EqualTo(state.SpaceStations!.Spawners[0].Entities));
+        Assert.That(loaded[0].ElapsedMs, Is.EqualTo(5000));
     }
 
     [Test]
-    public void RepeatedSpawnerShipsReplicateAsDistinctEntities()
+    public void SharedLiveLimitAppliesPerStationAndKeepsBlockedLaunchesReadyAcrossRestore()
+    {
+        using var source = new TestWorldContext();
+        using var restored = new TestWorldContext();
+        var world = source.GameWorld;
+        TestWorldContext.InstallPirateStations(world, 2, stationId: GameplayTestData.CappedStationId);
+        world.StepAgentSpawners(60);
+        world.StepAgentSpawners(30);
+        var slots = world.CaptureStationSpawners();
+        Assert.That(world.Entities, Has.Count.EqualTo(6));
+        Assert.That(slots[0].Entities, Has.Length.EqualTo(2));
+        Assert.That(slots[1].Entities, Has.Length.EqualTo(1));
+        Assert.That(slots[2].Entities, Is.Empty);
+        Assert.That(slots[2].ElapsedMs, Is.EqualTo(90000));
+
+        var resumed = restored.GameWorld;
+        resumed.RestoreState(world.CaptureState(5400, 0));
+        resumed.Entities[slots[1].Entities[0]].ShipRuntime.SetHealthCurrent(0);
+        resumed.StepAgentSpawners(0);
+        var loaded = resumed.CaptureStationSpawners();
+        Assert.That(resumed.Entities, Has.Count.EqualTo(6));
+        Assert.That(loaded[1].Entities, Is.Empty);
+        Assert.That(loaded[2].Entities, Has.Length.EqualTo(1));
+        Assert.That(resumed.Entities[loaded[2].Entities[0]].Definition.Id, Is.EqualTo("alien_destroyer_t3"));
+        Assert.That(loaded[4].Entities, Is.EqualTo(slots[4].Entities));
+        Assert.That(loaded[5].Entities, Is.Empty);
+    }
+
+    [Test]
+    public void PartialWaveUsesOnlyTheRemainingStationSlotAndRestartsItsInterval()
+    {
+        using var context = new TestWorldContext();
+        var world = context.GameWorld;
+        TestWorldContext.InstallPirateStations(world, 1, stationId: GameplayTestData.CappedStationId);
+        world.StepAgentSpawners(89);
+        var fighters = world.CaptureStationSpawners()[0];
+        foreach (var id in fighters.Entities) world.Entities[id].ShipRuntime.SetHealthCurrent(0);
+        world.StepAgentSpawners(1);
+        Assert.That(world.Entities, Has.Count.EqualTo(2));
+
+        world.StepAgentSpawners(14);
+        var slots = world.CaptureStationSpawners();
+        Assert.That(world.Entities, Has.Count.EqualTo(3));
+        Assert.That(slots[0].Entities, Has.Length.EqualTo(1));
+        Assert.That(slots[0].ElapsedMs, Is.Zero);
+        world.Entities[slots[2].Entities[0]].ShipRuntime.SetHealthCurrent(0);
+        world.StepAgentSpawners(14);
+        Assert.That(world.Entities, Has.Count.EqualTo(2));
+        world.StepAgentSpawners(1);
+        Assert.That(world.CaptureStationSpawners()[0].Entities, Has.Length.EqualTo(2));
+    }
+
+    [Test]
+    public void RestoreRejectsStationPopulationAboveSharedLimitEvenWhenAllIndividualLimitsFit()
+    {
+        using var source = new TestWorldContext();
+        using var restored = new TestWorldContext();
+        var world = source.GameWorld;
+        TestWorldContext.InstallPirateStations(world, 1, stationId: GameplayTestData.CappedStationId);
+        world.StepAgentSpawners(60);
+        var extra = world.AgentSpawner.Spawn("alien_destroyer_t3", Vector2.Zero, 0, 2);
+        var state = world.CaptureState(3600, 0);
+        var slots = state.SpaceStations!.Spawners;
+        slots[2] = slots[2] with { Entities = [extra.EntityId] };
+        var error = Assert.Throws<ArgumentException>(() => restored.GameWorld.RestoreState(state));
+        Assert.That(error!.Message, Does.Contain("MaxSpawned"));
+    }
+
+    [Test]
+    public void ShipsInOneWaveReplicateAsDistinctEntities()
     {
         using var host = new TestWorldContext();
         using var client = new TestWorldContext(authoritative: false);

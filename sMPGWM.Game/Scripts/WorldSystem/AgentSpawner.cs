@@ -15,8 +15,10 @@ public sealed class AgentSpawner(GameWorld world)
     private static readonly ContextLogger Log = new(nameof(AgentSpawner));
     private readonly List<ShipController> _pool = new();
     private double _elapsed;
+    private int _due;
     public HostileSpawnRequest? Request { get; set; }
     public int MaximumSpawnAmount { get; set; } = 2;
+    internal int WaveSize { get; init; } = 1;
     /// <summary>Time between spawns, in milliseconds.</summary>
     public double SpawnInterval { get; set; } = 15000;
     public float Radius { get; set; } = 100;
@@ -24,7 +26,14 @@ public sealed class AgentSpawner(GameWorld world)
 
     public void Step(double delta, bool enabled = true)
     {
-        if (!world.AuthoritativeItems) return;
+        Advance(delta, enabled);
+        SpawnDue(MaximumSpawnAmount);
+    }
+
+    internal int Advance(double delta, bool enabled)
+    {
+        _due = 0;
+        if (!world.AuthoritativeItems) return 0;
         if (!double.IsFinite(delta) || delta < 0 || MaximumSpawnAmount < 0 ||
             !double.IsFinite(SpawnInterval) || SpawnInterval <= 0 || !float.IsFinite(Radius) || Radius < 0)
             throw new ArgumentOutOfRangeException(nameof(delta));
@@ -36,17 +45,42 @@ public sealed class AgentSpawner(GameWorld world)
             if (ship.ShipRuntime.IsAlive) { active++; continue; }
             world.InactivateEntity(ship);
         }
-        if (!enabled || Request == null) return;
-        _elapsed = Math.Min(SpawnInterval, _elapsed + delta * 1000);
-        if (active >= MaximumSpawnAmount || _elapsed < SpawnInterval) return;
+        if (enabled && Request != null)
+        {
+            _elapsed = Math.Min(SpawnInterval, _elapsed + delta * 1000);
+            if (_elapsed >= SpawnInterval) _due = Math.Min(WaveSize, MaximumSpawnAmount - active);
+        }
+        return active;
+    }
+
+    internal int SpawnDue(int available)
+    {
+        if (_due <= 0 || available <= 0 || Request == null) return 0;
         var reservedPlayerSlots = Math.Max(0, MovementWire.MaxPlayers - world.Players.Count);
-        if (world.Entities.Count >= WorldTopology.MaxEntities - reservedPlayerSlots) return;
+        var amount = Math.Min(Math.Min(_due, available), WorldTopology.MaxEntities - reservedPlayerSlots - world.Entities.Count);
+        if (amount <= 0) return 0;
+        var next = 0;
+        var pooled = _pool.Count;
+        for (var i = 0; i < amount; i++)
+        {
+            ShipController? recycled = null;
+            while (next < pooled)
+            {
+                var ship = _pool[next++];
+                if (!ship.ShipRuntime.IsAlive && ship.Definition.Id == Request.DefinitionId) { recycled = ship; break; }
+            }
+            Launch(Request, recycled);
+        }
+        _due = 0;
+        _elapsed = 0;
+        return amount;
+    }
+
+    private void Launch(HostileSpawnRequest origin, ShipController? recycled)
+    {
         var angle = (float)Random.Shared.NextDouble() * Mathf.Tau;
         var distance = MinimumDistance + Mathf.Sqrt((float)Random.Shared.NextDouble()) * Radius;
-        var request = Request with { Position = Request.Position + Vector2.FromAngle(angle) * distance };
-        ShipController? recycled = null;
-        foreach (var ship in _pool)
-            if (!ship.ShipRuntime.IsAlive && ship.Definition.Name == request.DefinitionId) { recycled = ship; break; }
+        var request = origin with { Position = origin.Position + Vector2.FromAngle(angle) * distance };
         if (recycled == null) _pool.Add(Spawn(request));
         else
         {
@@ -60,7 +94,6 @@ public sealed class AgentSpawner(GameWorld world)
             world.PublishEntity(recycled);
             if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Agent recycled: entity={recycled.EntityId} definition={request.DefinitionId} faction={request.Faction}.");
         }
-        _elapsed = 0;
     }
 
     internal RestoredAgentSpawnerState Capture(long stationId, string spawnerId)
@@ -93,6 +126,7 @@ public sealed class AgentSpawner(GameWorld world)
             if (GodotObject.IsInstanceValid(ship) && !ship.IsQueuedForDeletion())
             { ship.ReleaseResources(); ship.QueueFree(); }
         _pool.Clear();
+        _due = 0;
         _elapsed = 0;
     }
 

@@ -138,18 +138,18 @@ public sealed class ConsumableAbilityTests
     {
         using var context = new ShipItemTestContext();
         new DevelopmentLoadout().Equip(context.PlayerSession.ControlledShip!, context.InventoryController);
-        foreach (var id in new[] { "salvage_drones", "repair_drone", "shield_stabilizing_drone", "disrupter_drone",
-                     "sabotage_drone", "battery_drones", "health_kit", "shield_kit", "energy_kit", "weapon_kit", "mining_kit" })
+        foreach (var definition in GameplayDefinitions.Current.Items.All)
         {
-            var quantity = 0;
+            if (definition is not ConsumableItemDefinition) continue;
+            var fullStacks = 0;
             foreach (var item in context.InventoryController.InventorySnapshot.Slots)
             {
-                if (item?.DefinitionId != id) continue;
+                if (item?.DefinitionId != definition.Id) continue;
                 Assert.That(ItemHotbarPolicy.IsConsumable(item.ItemDefinition), Is.True);
                 Assert.That(item.ItemDefinition.Abilities, Has.Length.EqualTo(1));
-                quantity += item.Count;
+                if (item.Count == definition.StackLimit) fullStacks++;
             }
-            Assert.That(quantity, Is.EqualTo(20), id);
+            Assert.That(fullStacks, Is.GreaterThanOrEqualTo(definition.CanStack ? 2 : 1), definition.Id);
         }
     }
 }

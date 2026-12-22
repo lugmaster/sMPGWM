@@ -12,6 +12,22 @@ public sealed class LoadoutValidationTests
     [OneTimeSetUp]
     public void Load() => _data = GameplayTestData.Load();
 
+    [Test]
+    public void DevelopmentCargoIncludesEveryAvailableItemAndTwoFullStacksOfStackables()
+    {
+        var inventoryId = _data.Loadouts.GetById("development").StartingInventoryId;
+        var quantities = new Dictionary<string, long>(StringComparer.Ordinal);
+        foreach (var entry in _data.StartingInventories.GetById(inventoryId).Items)
+            quantities.Add(entry.ItemId, entry.Quantity);
+
+        foreach (var item in _data.Items.All)
+        {
+            if (item.CategoryId == "turret") continue;
+            var minimum = item.CanStack ? 2L * item.StackLimit : 1L;
+            Assert.That(quantities.GetValueOrDefault(item.Id), Is.GreaterThanOrEqualTo(minimum), item.Id);
+        }
+    }
+
     [TestCase("Starter")]
     [TestCase("Development")]
     public void PackagedDefinitionsRequireTheirConfiguredEngine(string name)

@@ -8,8 +8,8 @@ using static sMPGWM.Scripts.GameplayDataSystem.GameplayDefinitionParser;
 
 namespace sMPGWM.Scripts.WorldSystem;
 
-public sealed record AgentSpawnerDefinition(string Id, ShipDefinition Ship, int SquadId, int MaximumPopulation,
-    double IntervalMs, float Radius) : GameplayDefinition(Id, Id, string.Empty, null)
+public sealed record AgentSpawnerDefinition(string SpawningId, ShipDefinition Ship, int SquadId, int Count,
+    int MaxSpawned, double IntervalMs, float Radius)
 {
     public string ShipId => Ship.Id;
 
@@ -18,16 +18,19 @@ public sealed record AgentSpawnerDefinition(string Id, ShipDefinition Ship, int 
 
     internal static AgentSpawnerDefinition Parse(JToken row, DefinitionSet<ShipDefinition> ships)
     {
-        var shipId = Text(row, "ShipId");
-        if (!ships.TryGetById(shipId, out var ship) || ship.Enemy == null)
-            throw new ArgumentException($"ShipId '{shipId}' must identify an enemy ship.");
+        var id = Text(row, "SpawningId");
+        var ship = RequiredReference(row, "ShipId", ships);
+        if (ship.Enemy == null)
+            throw new ArgumentException($"SpawningId '{id}': ShipId '{ship.Id}' must identify an enemy ship.");
         var squad = (int)row["SquadId"]!;
-        var maximum = (int)row["MaximumPopulation"]!;
+        var count = (int)row["Count"]!;
+        var maximum = (int)row["MaxSpawned"]!;
         var interval = Number(row, "IntervalMs");
         var radius = (float)Number(row, "Radius");
-        if (squad < 0 || maximum is < 1 or > WorldTopology.MaxEntities || interval <= 0 ||
-            !float.IsFinite(radius) || radius < 0)
-            throw new ArgumentException("Invalid agent spawner limits.");
-        return new AgentSpawnerDefinition(Text(row, "Id"), ship, squad, maximum, interval, radius);
+        if (count < 1 || count > maximum || maximum > WorldTopology.MaxEntities)
+            throw new ArgumentException($"SpawningId '{id}': Count must be positive and cannot exceed MaxSpawned ({maximum}).");
+        if (squad < 0 || interval <= 0 || !float.IsFinite(radius) || radius < 0)
+            throw new ArgumentException($"SpawningId '{id}': invalid SquadId, IntervalMs or Radius.");
+        return new AgentSpawnerDefinition(id, ship, squad, count, maximum, interval, radius);
     }
 }

@@ -101,8 +101,8 @@ public sealed class StationBoardingMenuTests
         var quantity = source.Count / 2;
         var account = fixture.Account.Balance;
         var traderBalance = fixture.Trader.Account.Balance;
-        var target = Empty(vendor ? fixture.Vendor : fixture.Cargo, 4);
         Click(cell, shift: true, right: true);
+        var target = Empty(vendor ? fixture.Vendor : fixture.Cargo, 4);
         Click(target);
         fixture.Step();
         var inventorySnapshot = vendor ? fixture.Trader.Inventory.InventorySnapshot : fixture.Context.GameWorld.LocalParticipant!.InventoryController!.InventorySnapshot;
@@ -117,6 +117,22 @@ public sealed class StationBoardingMenuTests
         Assert.That(((ItemCellBinding)target.Binding!).Entity?.Count, Is.EqualTo(quantity), "The split must stay in the selected visual slot.");
         Assert.That(fixture.Account.Balance, Is.EqualTo(account));
         Assert.That(fixture.Trader.Account.Balance, Is.EqualTo(traderBalance));
+    }
+
+    [Test]
+    public void ScrollingBackToASplitStackRestoresItsPreviewAndAllowsCancellation()
+    {
+        using var fixture = new TradingMenuFixture();
+        var source = fixture.CargoCell;
+        var stack = ((ItemCellBinding)source.Binding!).Entity!;
+        Click(source, shift: true, right: true);
+        Assert.That(Empty(fixture.Cargo).Display.Quantity, Is.Null);
+
+        var returned = fixture.CargoCell;
+        Assert.That(returned.Display.Quantity, Is.EqualTo(stack.Count - stack.Count / 2));
+        Click(returned);
+        Assert.That(returned.Display.Quantity, Is.EqualTo(stack.Count));
+        Assert.That(fixture.Network.TradePending, Is.False);
     }
 
     [Test]
@@ -335,11 +351,21 @@ public sealed class StationBoardingMenuTests
         Assert.That(fixture.CargoCell.TooltipText, Does.Contain("does not buy").And.Not.Contain("Sell:"));
     }
 
-    internal static ClickableIcon Empty(InventoryContainer inventory, int skip = 0)
+    internal static ClickableIcon Empty(InventoryContainer inventory, int skip = 0) => FindCell(inventory, null, skip);
+
+    internal static ClickableIcon FindCell(InventoryContainer inventory, string? definitionId, int skip = 0)
     {
-        foreach (var cell in inventory.Cells)
-            if (cell.Binding is ItemCellBinding { Entity: null } && skip-- == 0) return cell;
-        throw new AssertionException("Missing empty inventory slot.");
+        var grid = inventory.GetNode<ItemGrid>("%ItemGrid");
+        for (var index = 0; index < grid.LogicalCount; index++)
+        {
+            if (grid.BindingAt(index) is not ItemCellBinding binding || binding.Entity?.DefinitionId != definitionId) continue;
+            if (skip-- > 0) continue;
+            grid.ScrollToIndex(index);
+            foreach (var cell in grid.Cells)
+                if (cell.Binding is ItemCellBinding current && current == binding) return cell;
+            throw new AssertionException($"Inventory slot {index} did not become visible after scrolling.");
+        }
+        throw new AssertionException($"Missing inventory slot for {definitionId ?? "empty space"}.");
     }
 
     private static StationBoardingMenu CreateMenu(Node? parent = null)
@@ -347,13 +373,6 @@ public sealed class StationBoardingMenuTests
         var menu = GD.Load<PackedScene>("res://scenes/ui/menu/game_overlay_menu/station_boarding_menu.tscn").Instantiate<StationBoardingMenu>();
         (parent ?? ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests")).AddChild(menu);
         return menu;
-    }
-
-    private static ClickableIcon FindOffer(InventoryContainer vendor, int definition)
-    {
-        foreach (var cell in vendor.Cells)
-            if (cell.Binding is ItemCellBinding { Entity: { } item } && item.DefinitionId == GameplayDefinitions.Current.Items.All[definition].Id) return cell;
-        throw new AssertionException("Missing vendor cell.");
     }
 
     private static void Search(InventoryContainer view, string value)
@@ -387,16 +406,8 @@ public sealed class StationBoardingMenuTests
         internal int ResourceIndex => Trader.Catalogue[ResourceSlot];
         internal InventoryContainer Vendor => Menu.Trading.GetNode<InventoryContainer>("%Inventories/StationInventory/InventoryContainer");
         internal InventoryContainer Cargo => Menu.Trading.GetNode<InventoryContainer>("%Inventories/PlayerInventory/InventoryContainer");
-        internal ClickableIcon Offer => FindOffer(Vendor, ResourceIndex);
-        internal ClickableIcon CargoCell
-        {
-            get
-            {
-                foreach (var cell in Cargo.Cells)
-                    if (cell.Binding is ItemCellBinding { Entity: { } entity } && entity.DefinitionId == Resource.Id) return cell;
-                throw new AssertionException("Missing cargo resource.");
-            }
-        }
+        internal ClickableIcon Offer => FindCell(Vendor, Resource.Id);
+        internal ClickableIcon CargoCell => FindCell(Cargo, Resource.Id);
         internal long CargoQuantity
         {
             get

@@ -22,8 +22,8 @@ public static class AsteroidWorldReservations
         {
             var definition = GameplayDefinitions.Current.SpaceStations.All[station.DefinitionIndex];
             var radius = assets.Get(station.DefinitionIndex).Radius;
-            foreach (var spawner in definition.Spawners)
-                result.Add(new(station.Position, spawner.MinimumDistance(radius) + spawner.Radius + spawnMargin, "station agent spawn"));
+            if (definition.SpawningDefinition is { } spawning)
+                result.Add(new(station.Position, spawning.MaximumSpawnDistance(radius) + spawnMargin, "station agent spawn"));
             foreach (var hub in definition.Presentation.HubPoints) radius = Math.Max(radius, hub.Length() + shipRadius);
             result.Add(new(station.Position, radius + (float)catalogue.Generation.StationClearance, "station and hub approaches"));
         }

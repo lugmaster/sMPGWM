@@ -24,12 +24,14 @@ public partial class ItemGrid : ScrollContainer
     // TEST-SUPPORT: INVENTORY-GRID-BINDING-LOOKUP-STATE-1
     // Tests: sMPGWM.Tests.UiSystem.InventoryOpeningTests
     // Tests: sMPGWM.Tests.UiSystem.ItemGridVirtualizationTests
+    // Tests: sMPGWM.Tests.UiSystem.StationBoardingMenuTests
     private Func<int, object?>? _bindingAt;
     private float _rowStride;
     internal IReadOnlyList<ClickableIcon> Cells => _cells;
     // TEST-SUPPORT: INVENTORY-GRID-LOGICAL-COUNT-1
     // Tests: sMPGWM.Tests.UiSystem.InventoryOpeningTests
     // Tests: sMPGWM.Tests.UiSystem.ItemGridVirtualizationTests
+    // Tests: sMPGWM.Tests.UiSystem.StationBoardingMenuTests
     internal int LogicalCount => _logicalCount;
     internal event Action<ClickableIcon>? CellCreated;
     internal event Action? MappingChanging;
@@ -63,6 +65,7 @@ public partial class ItemGrid : ScrollContainer
         // TEST-SUPPORT: INVENTORY-GRID-BINDING-LOOKUP-CAPTURE-1
         // Tests: sMPGWM.Tests.UiSystem.InventoryOpeningTests
         // Tests: sMPGWM.Tests.UiSystem.ItemGridVirtualizationTests
+        // Tests: sMPGWM.Tests.UiSystem.StationBoardingMenuTests
         _bindingAt = index => bindings[index];
         if (_extent == null && bindings.Count <= DenseSlotLimit)
         {
@@ -110,6 +113,7 @@ public partial class ItemGrid : ScrollContainer
     // TEST-SUPPORT: INVENTORY-GRID-BINDING-LOOKUP-1
     // Tests: sMPGWM.Tests.UiSystem.InventoryOpeningTests
     // Tests: sMPGWM.Tests.UiSystem.ItemGridVirtualizationTests
+    // Tests: sMPGWM.Tests.UiSystem.StationBoardingMenuTests
     internal object? BindingAt(int index) => _bindingAt == null || index < 0 || index >= _logicalCount
         ? throw new ArgumentOutOfRangeException(nameof(index)) : _bindingAt(index);
 
@@ -158,6 +162,7 @@ public partial class ItemGrid : ScrollContainer
     // TEST-SUPPORT: INVENTORY-GRID-SCROLL-TO-INDEX-1
     // Tests: sMPGWM.Tests.UiSystem.BoardingInventoryScaleTests
     // Tests: sMPGWM.Tests.UiSystem.ItemGridVirtualizationTests
+    // Tests: sMPGWM.Tests.UiSystem.StationBoardingMenuTests
     internal void ScrollToIndex(int index)
     {
         if (index < 0 || index >= _logicalCount) throw new ArgumentOutOfRangeException(nameof(index));

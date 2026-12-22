@@ -7,7 +7,7 @@ StartingInventories:
   Items: []
 - Id: development
   DisplayName: Development
-  Description: "Development sandbox preset."
+  Description: "All cargo items in every available tier, with at least two full stacks of each stackable item."
   Items:
   - ItemId: pale_cyan_shard
     QualityId: pristine
@@ -217,27 +217,27 @@ StartingInventories:
   - ItemId: psionic_runtime_psionic_drain
     Quantity: 1
   - ItemId: salvage_drones
-    Quantity: 20
+    Quantity: 200
   - ItemId: repair_drone
     Quantity: 20
   - ItemId: shield_stabilizing_drone
-    Quantity: 20
+    Quantity: 200
   - ItemId: disrupter_drone
-    Quantity: 20
+    Quantity: 200
   - ItemId: sabotage_drone
-    Quantity: 20
+    Quantity: 200
   - ItemId: battery_drones
-    Quantity: 20
+    Quantity: 200
   - ItemId: health_kit
-    Quantity: 20
+    Quantity: 200
   - ItemId: shield_kit
-    Quantity: 20
+    Quantity: 200
   - ItemId: energy_kit
-    Quantity: 20
+    Quantity: 200
   - ItemId: weapon_kit
-    Quantity: 20
+    Quantity: 200
   - ItemId: mining_kit
-    Quantity: 20
+    Quantity: 200
   - ItemId: hazardous_rocket_launcher_mk1
     Quantity: 1
   - ItemId: hazardous_rocket_launcher_mk2
@@ -249,85 +249,103 @@ StartingInventories:
   - ItemId: hazardous_rocket_launcher_mk5
     Quantity: 1
   - ItemId: lithium_ore
-    Quantity: 27
+    Quantity: 100
   - ItemId: iron_ore
     Quantity: 1250
   - ItemId: titanium_ore
-    Quantity: 25
+    Quantity: 100
   - ItemId: organic_regolith
-    Quantity: 25
+    Quantity: 100
   - ItemId: uranium_ore
-    Quantity: 25
+    Quantity: 100
   - ItemId: amber_gold_crystal
-    Quantity: 25
+    Quantity: 100
   - ItemId: pitch_violet_crystal
-    Quantity: 25
+    Quantity: 100
   - ItemId: mixed_gases
-    Quantity: 25
+    Quantity: 100
   - ItemId: aluminum_ore
-    Quantity: 25
+    Quantity: 100
   - ItemId: rare_earth_ore
-    Quantity: 25
+    Quantity: 100
   - ItemId: phosphate_rock
-    Quantity: 25
+    Quantity: 100
   - ItemId: copper_ore
-    Quantity: 25
+    Quantity: 100
   - ItemId: quartz_rock
-    Quantity: 25
+    Quantity: 100
   - ItemId: graphite_regolith
-    Quantity: 50
+    Quantity: 100
   - ItemId: pale_cyan_crystal
-    Quantity: 25
+    Quantity: 100
   - ItemId: cyan_white_crystal
-    Quantity: 25
+    Quantity: 100
   - ItemId: emerald_green_crystal
-    Quantity: 25
+    Quantity: 100
   - ItemId: hydrogen
-    Quantity: 25
+    Quantity: 100
   - ItemId: oxygen
-    Quantity: 25
+    Quantity: 100
   - ItemId: nitrogen
-    Quantity: 25
+    Quantity: 100
   - ItemId: helium
-    Quantity: 25
+    Quantity: 100
   - ItemId: water
-    Quantity: 25
+    Quantity: 100
   - ItemId: titanium
-    Quantity: 25
+    Quantity: 100
   - ItemId: lithium
-    Quantity: 25
+    Quantity: 100
   - ItemId: aluminum
-    Quantity: 25
+    Quantity: 100
   - ItemId: steel
-    Quantity: 25
+    Quantity: 100
   - ItemId: uranium
-    Quantity: 25
+    Quantity: 100
   - ItemId: rare_earth_elements
-    Quantity: 25
+    Quantity: 100
   - ItemId: phosphate
-    Quantity: 25
+    Quantity: 100
   - ItemId: organic_soil
-    Quantity: 25
+    Quantity: 100
   - ItemId: copper
-    Quantity: 25
+    Quantity: 100
   - ItemId: silicon
-    Quantity: 25
+    Quantity: 100
   - ItemId: gallium
-    Quantity: 25
+    Quantity: 100
   - ItemId: graphite
-    Quantity: 25
+    Quantity: 100
   - ItemId: graphene
-    Quantity: 25
+    Quantity: 100
   - ItemId: prismalith
-    Quantity: 25
+    Quantity: 100
   - ItemId: luxorite
-    Quantity: 25
+    Quantity: 100
   - ItemId: nyxorite
-    Quantity: 25
+    Quantity: 100
   - ItemId: xenoglass
-    Quantity: 25
+    Quantity: 100
   - ItemId: heliopax
-    Quantity: 25
+    Quantity: 100
+  - ItemId: silicon_conductor
+    Quantity: 10
+  - ItemId: gallium_nitride_conductor
+    Quantity: 10
+  - ItemId: nano_graphite_conductor
+    Quantity: 10
+  - ItemId: quantum_interference_field_generator
+    Quantity: 10
+  - ItemId: quantum_nano_graphite_conductor
+    Quantity: 10
+  - ItemId: steel_chasis
+    Quantity: 10
+  - ItemId: replicator_engine
+    Quantity: 10
+  - ItemId: magnetic_emitter
+    Quantity: 10
+  - ItemId: ion_converter
+    Quantity: 10
   - ItemId: vulcan_mk2
     Quantity: 1
   - ItemId: laser_mk2

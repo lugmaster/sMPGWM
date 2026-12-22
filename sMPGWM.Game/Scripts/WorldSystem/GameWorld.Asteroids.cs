@@ -86,7 +86,7 @@ public partial class GameWorld
             foreach (var ship in _entities.Values) if (ship.Agent != null) existingAgents++;
             var configuredAgents = 0L;
             foreach (var (_, definition, _) in _stationSpawners)
-                configuredAgents += definition.MaximumPopulation;
+                configuredAgents += definition.PopulationLimit;
             var observers = (int)Math.Min(sMPGWM.Scripts.NetworkSystem.WorldTopology.MaxEntities,
                 UniverseStreamingConfig.MaximumPlayers + Math.Max(existingAgents, configuredAgents));
             var demand = AsteroidResidencyDemand.Estimate(layout.Fields, observers, UniverseStreamingConfig.CacheRadius);

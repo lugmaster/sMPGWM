@@ -142,17 +142,14 @@ SpaceStations:
   LandingFine: 100
   UpgradeEquipmentCategoryIds: []
   CraftingRecipeIds: []
-  SpawnerIds:
-  - pirate_fighters
-  - pirate_frigates
-  - pirate_destroyers
+  SpawningDefinitionId: pirate_t2
   TurretIds:
   - laser_turret_mk1
   - laser_turret_mk1
   - laser_turret_mk1
   - laser_turret_mk1
   Name: Pirate Station T2
-  Description: "A pirate outpost armed with four laser turrets. It launches fighters, frigates, and destroyers."
+  Description: "A pirate outpost armed with four laser turrets."
   PresentationId: pirate_station
   Icon: IconsTwo.Lorc.PirateSkull
   Mass: 1000
@@ -171,13 +168,10 @@ SpaceStations:
   LandingFine: 100
   UpgradeEquipmentCategoryIds: []
   CraftingRecipeIds: []
-  SpawnerIds:
-  - pirate_fighters
-  - pirate_fighters
-  - pirate_fighters
+  SpawningDefinitionId: pirate_t1
   TurretIds: []
   Name: Pirate Station T1
-  Description: "An unarmed pirate outpost that launches waves of fighters."
+  Description: "An unarmed pirate outpost."
   PresentationId: pirate_station
   Icon: IconsTwo.Lorc.PirateSkull
   Mass: 1000

@@ -144,95 +144,88 @@ def check_expanded_editor(page):
     expect(page.locator('#draft-count')).to_have_text('0')
 
 
-def check_station_spawner_tiers(page):
+def check_station_spawning_definition(page):
     page.locator('#entity-select').select_option('space_station_definitions.yml')
     page.locator('#fit').click()
     station = page.get_by_role('article', name='stations: Pirate Station T2', exact=True)
-    station.locator('.graph-relation').filter(has_text='pirate_frigates').click()
+    station.get_by_role('button', name='Expand SpawningDefinitionId: pirate_t2').click()
     page.locator('#fit').click()
-    spawner = page.get_by_role('article', name='agent_spawners: pirate_frigates', exact=True)
-    radius = field(spawner, ['AgentSpawners', 1, 'Radius'])
-    ship = field(spawner, ['AgentSpawners', 1, 'ShipId'])
-    radius.fill('125')
-    ship.select_option(label='Tier 4 · alien_frigate_t4')
-    frigate = station.get_by_role('combobox', name='Spawned ship and tier').nth(1)
-    expect(frigate.locator('option:checked')).to_have_text('Tier 4 · alien_frigate_t4')
-    ship.select_option(label='Tier 2 · alien_frigate_t2')
-
-    station.get_by_role('button', name='Expand editor').click()
+    definition = page.get_by_role('article', name='spawning_definitions: pirate_t2', exact=True)
+    prefix = ['SpawningDefinitions', 1]
+    frigate = prefix + ['Spawnings', 1]
+    ship = field(definition, frigate + ['ShipId'])
+    for index, label in enumerate(['Tier 1 · alien_fighter', 'Tier 2 · alien_frigate_t2', 'Tier 3 · alien_destroyer_t3']):
+        expect(field(definition, prefix + ['Spawnings', index, 'ShipId']).locator('option:checked')).to_have_text(label)
+    field(definition, prefix + ['MaxSpawned']).fill('0')
+    expect(page.locator('#commit')).to_be_disabled()
+    field(definition, prefix + ['MaxSpawned']).fill('5')
+    definition.get_by_role('button', name='Expand editor').click()
     dialog = page.locator('#editor-dialog')
-    tiers = dialog.get_by_role('combobox', name='Spawned ship and tier')
-    expect(tiers.locator('option:checked')).to_have_text([
-        'Tier 1 · alien_fighter', 'Tier 2 · alien_frigate_t2', 'Tier 3 · alien_destroyer_t3',
-    ])
     upgraded = 'Tier 5 · alien_frigate_t5'
-    tiers.nth(1).select_option(label=upgraded)
+    field(dialog, frigate + ['ShipId']).select_option(label=upgraded)
+    field(dialog, frigate + ['IntervalMs']).fill('45000')
+    field(dialog, frigate + ['MaxSpawned']).fill('2')
+    field(dialog, frigate + ['Count']).fill('2')
     dialog.get_by_role('button', name='Done', exact=True).click()
     expect(ship.locator('option:checked')).to_have_text(upgraded)
-    expect(radius).to_have_value('125')
     expect(page.locator('#draft-count')).to_have_text('1')
     page.reload()
-    expect(frigate.locator('option:checked')).to_have_text(upgraded)
+    expect(ship.locator('option:checked')).to_have_text(upgraded)
     page.locator('#commit').click()
     expect(page.locator('#draft-count')).to_have_text('0')
-    records = page.request.get('/records?document=agent_spawners.yml').json()
-    saved = next(record['value'] for record in records if record['key'] == 'pirate_frigates')
-    assert saved['ShipId'] == 'alien_frigate_t5' and saved['Radius'] == 125
+    records = page.request.get('/records?document=spawning_definition.yml').json()
+    saved = next(record['value'] for record in records if record['key'] == 'pirate_t2')
+    assert saved['MaxSpawned'] == 5
+    entry = saved['Spawnings'][1]
+    assert entry['ShipId'] == 'alien_frigate_t5' and entry['IntervalMs'] == 45000
+    assert entry['MaxSpawned'] == entry['Count'] == 2
 
 
 def check_station_creation(page):
+    page.locator('#entity-select').select_option('spawning_definition.yml')
+    page.locator('#fit').click()
+    definition = page.get_by_role('article', name='spawning_definitions: pirate_t1', exact=True)
+    definition.get_by_role('button', name='Create from this entry').click()
+    create = page.locator('#create-form')
+    prefix = ['SpawningDefinitions', 0]
+    field(create, prefix + ['Id']).fill('pirate_test')
+    field(create, prefix + ['Spawnings', 0, 'ShipId']).select_option(label='Tier 4 · alien_fighter_t4')
+    page.locator('#create-submit').click()
+    expect(page.locator('#create-dialog')).not_to_be_visible()
+    page.locator('#refresh').click()
+    expect(page.get_by_role('article', name='spawning_definitions: pirate_test', exact=True)).to_be_visible()
+
     page.locator('#entity-select').select_option('space_station_definitions.yml')
     page.locator('#fit').click()
     station = page.get_by_role('article', name='stations: Pirate Station T2', exact=True)
-    create = page.locator('#create-form')
     prefix = ['SpaceStations', 0]
-    fighters = create.get_by_role('combobox', name='Spawned ship and tier for pirate_fighters')
-    upgraded = 'Tier 4 · alien_fighter_t4'
-
+    picker = field(create, prefix + ['SpawningDefinitionId'])
     page.locator('#create-open').click()
-    create.get_by_role('combobox', name='Optional field', exact=True).select_option('SpawnerIds')
+    expect(picker).to_have_count(0)
+    create.get_by_role('combobox', name='Optional field', exact=True).select_option('SpawningDefinitionId')
     create.get_by_role('button', name='Add field', exact=True).click()
-    spawners = create.locator('.schema-field').filter(has=page.locator('label', has_text='SpawnerIds'))
-    spawners.get_by_role('button', name='Add item', exact=True).click()
-    field(create, prefix + ['SpawnerIds', 0]).select_option(label='pirate_fighters')
-    fighters.select_option(label=upgraded)
+    picker.select_option(label='pirate_test')
     page.keyboard.press('Escape')
     expect(page.locator('#draft-count')).to_have_text('0')
 
     station.get_by_role('button', name='Create from this entry').click()
     field(create, prefix + ['Id']).fill('pirate_station_test')
-    expect(fighters.locator('option:checked')).to_have_text('Tier 1 · alien_fighter')
-    fighters.select_option(label='Tier 3 · alien_fighter_t3')
-    create.get_by_role('combobox', name='Spawned ship and tier for pirate_destroyers').select_option(label='Tier 5 · alien_destroyer_t5')
-    field(create, prefix + ['SpawnerIds', 2]).locator('..').get_by_role('button', name='Remove').click()
-    spawners.get_by_role('button', name='Add item', exact=True).click()
-    field(create, prefix + ['SpawnerIds', 2]).select_option(label='pirate_fighters')
-    expect(fighters.locator('option:checked')).to_have_text(['Tier 3 · alien_fighter_t3'] * 2)
-    fighters.last.select_option(label=upgraded)
-    expect(fighters.locator('option:checked')).to_have_text([upgraded] * 2)
+    expect(picker.locator('option:checked')).to_have_text('pirate_t2')
+    picker.select_option(label='pirate_test')
     expect(page.locator('#create-submit')).to_be_enabled()
     page.route('**/records', lambda route: route.fulfill(status=422, json={'detail': 'Station rejected'}), times=1)
     page.locator('#create-submit').click()
     expect(page.locator('#create-errors')).to_have_text('Station rejected')
-    expect(fighters.locator('option:checked')).to_have_text([upgraded] * 2)
-    expect(page.locator('#draft-count')).to_have_text('0')
+    expect(picker.locator('option:checked')).to_have_text('pirate_test')
     page.locator('#create-submit').click()
     expect(page.locator('#create-dialog')).not_to_be_visible()
-    expect(page.locator('#draft-count')).to_have_text('1')
+    expect(page.locator('#draft-count')).to_have_text('0')
     page.locator('#refresh').click()
     copy = page.locator('.graph-node').filter(has=page.locator('.graph-node-identity', has_text='pirate_station_test'))
-    expect(copy.get_by_role('combobox', name='Spawned ship and tier')).to_have_count(3)
-    repeated = copy.get_by_role('combobox', name='Spawned ship and tier for pirate_fighters')
-    expect(repeated.locator('option:checked')).to_have_text([upgraded] * 2)
-    page.locator('#commit').click()
-    expect(page.locator('#draft-count')).to_have_text('0')
-    records = page.request.get('/records?document=agent_spawners.yml').json()
-    ships = {record['key']: record['value']['ShipId'] for record in records}
-    assert ships['pirate_fighters'] == 'alien_fighter_t4'
-    assert ships['pirate_destroyers'] == 'alien_destroyer_t3'
+    expect(copy.get_by_role('button', name='Expand SpawningDefinitionId: pirate_test')).to_be_visible()
     stations = page.request.get('/records?document=space_station_definitions.yml').json()
     saved = next(record['value'] for record in stations if record['key'] == 'pirate_station_test')
-    assert saved['SpawnerIds'] == ['pirate_fighters', 'pirate_frigates', 'pirate_fighters']
+    assert saved['SpawningDefinitionId'] == 'pirate_test'
 
 
 def check_entry_filters(page):
@@ -444,7 +437,7 @@ def check_draft_workflow(page):
     check_expanded_editor(page)
     check_stacking_policy(page)
     check_world_forms(page)
-    check_station_spawner_tiers(page)
+    check_station_spawning_definition(page)
     check_station_creation(page)
     check_entry_filters(page)
     check_hull_creation(page)

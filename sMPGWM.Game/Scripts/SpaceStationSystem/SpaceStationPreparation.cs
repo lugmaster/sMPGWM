@@ -67,12 +67,17 @@ public static class SpaceStationPreparation
                         $"{mount.Id},{mount.TexturePath},{mount.Pivot.X:R},{mount.Pivot.Y:R}"));
                     AddPoints(inputs, key + ":muzzle:", mount.MuzzlePoints);
                 }
-                for (var index = 0; index < definition.Spawners.Count; index++)
+                if (definition.SpawningDefinition is { } spawning)
                 {
-                    var spawner = definition.Spawners[index];
-                    inputs.Add(prefix + ":spawner:" + index.ToString(CultureInfo.InvariantCulture),
-                        string.Create(CultureInfo.InvariantCulture,
-                            $"{spawner.Id},{spawner.ShipId},{spawner.SquadId},{spawner.MaximumPopulation},{spawner.IntervalMs:R},{spawner.Radius:R}"));
+                    inputs.Add(prefix + ":spawning", string.Create(CultureInfo.InvariantCulture,
+                        $"{spawning.Id},{spawning.MaxSpawned}"));
+                    for (var index = 0; index < spawning.Spawnings.Count; index++)
+                    {
+                        var entry = spawning.Spawnings[index];
+                        inputs.Add(prefix + ":spawner:" + index.ToString(CultureInfo.InvariantCulture),
+                            string.Create(CultureInfo.InvariantCulture,
+                                $"{entry.SpawningId},{entry.ShipId},{entry.SquadId},{entry.Count},{entry.MaxSpawned},{entry.IntervalMs:R},{entry.Radius:R}"));
+                    }
                 }
                 inputs.Add(prefix + ":pixels", prepared.PixelChecksum);
                 inputs.Add(prefix + ":dimensions", string.Create(CultureInfo.InvariantCulture, $"{prepared.Size.X}x{prepared.Size.Y}"));

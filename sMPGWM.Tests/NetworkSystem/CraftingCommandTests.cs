@@ -2,6 +2,7 @@ using System.Reflection;
 using sMPGWM.Scripts.CraftingSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.GamePlaySystem;
+using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.SpaceStationSystem;
@@ -110,11 +111,9 @@ public sealed class CraftingCommandTests
     public void HostPlansSubcomponentsOnlyWhenRequestedAndCommitsTheWholeChainOnce()
     {
         using var fixture = new Fixture("manufacturing_station", "replicator_engine_recipe");
-        var world = fixture.Context.GameWorld;
-        var player = world.Players[1];
+        var player = fixture.Context.GameWorld.Players[1];
         var cargo = player.ControlledShip!.InventoryController;
-        Assert.That(world.ItemStore.CreateItems(cargo.ItemContainer, "copper", 2), Is.EqualTo(InventoryResult.Success));
-        Assert.That(world.ItemStore.CreateItems(cargo.ItemContainer, "silicon", 1), Is.EqualTo(InventoryResult.Success));
+        PrepareReplicatorRawMaterials(cargo);
         var balance = player.Account!.Balance;
         var copper = Count(cargo.InventorySnapshot, "copper");
         var silicon = Count(cargo.InventorySnapshot, "silicon");
@@ -186,10 +185,8 @@ public sealed class CraftingCommandTests
     public void CancelSubcomponentCancelsItsEntireRequestedDependencyChain()
     {
         using var fixture = new Fixture("manufacturing_station", "replicator_engine_recipe");
-        var world = fixture.Context.GameWorld;
-        var player = world.Players[1];
-        Assert.That(world.ItemStore.CreateItems(player.InventoryController!.ItemContainer, "copper", 2), Is.EqualTo(InventoryResult.Success));
-        Assert.That(world.ItemStore.CreateItems(player.InventoryController.ItemContainer, "silicon", 1), Is.EqualTo(InventoryResult.Success));
+        var player = fixture.Context.GameWorld.Players[1];
+        PrepareReplicatorRawMaterials(player.ControlledShip!.InventoryController);
         var balance = player.Account!.Balance;
         Assert.That(fixture.Network.RequestCraft(fixture.RecipeIndex, 1, true), Is.True);
         fixture.Step();
@@ -240,7 +237,18 @@ public sealed class CraftingCommandTests
     private static void Deliver(NetworkManager network, Array payload) => typeof(NetworkManager)
         .GetMethod("HandleCrafting", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(network, [1, payload]);
 
-    private static long Count(sMPGWM.Scripts.InventorySystem.InventorySnapshot inventory, string definition)
+    private static void PrepareReplicatorRawMaterials(InventoryController cargo)
+    {
+        var store = cargo.ItemStore;
+        using var removed = new InventoryController(store);
+        foreach (var item in cargo.InventorySnapshot.Slots)
+            if (item?.DefinitionId is "silicon_conductor" or "copper" or "silicon")
+                Assert.That(store.CollectItem(item.Id, removed.ItemContainer), Is.EqualTo(item.Count));
+        Assert.That(store.CreateItems(cargo.ItemContainer, "copper", 2), Is.EqualTo(InventoryResult.Success));
+        Assert.That(store.CreateItems(cargo.ItemContainer, "silicon", 1), Is.EqualTo(InventoryResult.Success));
+    }
+
+    private static long Count(InventorySnapshot inventory, string definition)
     {
         long count = 0;
         foreach (var item in inventory.Slots) if (item?.DefinitionId == definition) count += item.Count;

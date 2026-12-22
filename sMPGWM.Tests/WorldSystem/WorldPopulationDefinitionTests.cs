@@ -1,5 +1,6 @@
 using Godot;
 using Newtonsoft.Json.Linq;
+using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.WorldSystem;
 
 namespace sMPGWM.Tests.WorldSystem;
@@ -36,19 +37,57 @@ public sealed class WorldPopulationDefinitionTests
         Assert.Throws<ArgumentException>(() => new WorldPopulationDefinition(1, [player with { Rotation = float.NaN }]));
     }
 
-    [TestCase("MaximumPopulation", -1)]
+    [TestCase("MaxSpawned", -1)]
+    [TestCase("Count", 0)]
+    [TestCase("Count", 7)]
     [TestCase("IntervalMs", 0)]
     [TestCase("Radius", -1)]
     [TestCase("ShipId", "fighter")]
     [TestCase("ShipId", "unknown")]
-    public void AgentSpawnersRequireValidLimitsAndEnemyShips(string field, object value)
+    public void SpawningsRequireValidLimitsAndEnemyShips(string field, object value)
     {
-        var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
+        var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.Load(edit: (file, document) =>
         {
-            if (file == "agent_spawners.yml")
-                document["AgentSpawners"]![0]![field] = JToken.FromObject(value);
+            if (file == "spawning_definition.yml")
+                document["SpawningDefinitions"]![0]!["Spawnings"]![0]![field] = JToken.FromObject(value);
         }));
-        Assert.That(error!.Message, Does.Contain("agent_spawners.yml"));
+        Assert.That(error!.CatalogueSource, Is.EqualTo(GameplayCatalogueLoader.SpawningDefinitionSource));
+        Assert.That(error.Message, Does.Contain(field));
+    }
+
+    [Test]
+    public void SpawningIdsMustBeUniqueWithinTheirDefinition()
+    {
+        var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != "spawning_definition.yml") return;
+            var entries = document["SpawningDefinitions"]![1]!["Spawnings"]!;
+            entries[1]!["SpawningId"] = entries[0]!["SpawningId"];
+        }));
+        Assert.That(error!.Message, Does.Contain("Duplicate SpawningId").And.Contain("pirate_fighters"));
+    }
+
+    [Test]
+    public void SharedLimitMustCoverEverySpawningId()
+    {
+        var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file == "spawning_definition.yml") document["SpawningDefinitions"]![1]!["MaxSpawned"] = 2;
+        }));
+        Assert.That(error!.Message, Does.Contain("pirate_t2").And.Contain("MaxSpawned"));
+    }
+
+    [TestCase(3, 3)]
+    [TestCase(10, 4)]
+    public void StationPopulationBudgetUsesTheReachableLiveLimit(int maximum, int expected)
+    {
+        var data = GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file == "spawning_definition.yml") document["SpawningDefinitions"]![1]!["MaxSpawned"] = maximum;
+        });
+        var spawning = data.SpawningDefinitions.GetById("pirate_t2");
+        Assert.That(spawning.MaxSpawned, Is.EqualTo(maximum));
+        Assert.That(spawning.PopulationLimit, Is.EqualTo(expected));
     }
 
     [Test]

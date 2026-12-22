@@ -134,7 +134,6 @@ public partial class StationCraftingMenu : VBoxContainer
         _collection.ViewChanging += CancelCarry;
         _cargo.ViewChanging += CancelCarry;
         _collection.CellsRemapping += CancelCarry;
-        _cargo.CellsRemapping += CancelCarry;
         _collection.ViewChanged += RefreshCollectionView;
         _cargo.ViewChanged += RefreshCargoView;
         _recipes.ItemSelected += SelectRecipe;
@@ -876,7 +875,6 @@ public partial class StationCraftingMenu : VBoxContainer
         {
             _cargo.CellCreated -= RegisterCargo;
             _cargo.ViewChanging -= CancelCarry;
-            _cargo.CellsRemapping -= CancelCarry;
             _cargo.ViewChanged -= RefreshCargoView;
             _cargoGrid.GuiInput -= CargoPanelInput;
             _cargo.Unbind();

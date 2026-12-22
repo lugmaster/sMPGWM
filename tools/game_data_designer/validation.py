@@ -137,6 +137,7 @@ def validate_documents(documents: dict, schemas: dict) -> list[str]:
         errors.extend(_sprite_rules(documents))
         errors.extend(ability_errors(documents, entities))
         errors.extend(_enemy_rules(documents, items, limits))
+        errors.extend(_spawning_rules(documents))
         errors.extend(_mass_class_rules(documents))
         errors.extend(_modifier_rules(documents, categories, limits))
         errors.extend(_equipment_rules(documents, entities, items))
@@ -460,6 +461,23 @@ def _enemy_rules(documents, items, limits):
             stacks += (drop['Quantity'] - 1) // limits[item] + 1
         if stacks > 16384:
             errors.append(f"{owner}: Drops exceeds 16384 loot stacks")
+    return errors
+
+
+def _spawning_rules(documents):
+    errors = []
+    for definition in documents.get('spawning_definition.yml', {}).get('SpawningDefinitions', []):
+        owner = f"spawning_definition.yml: {definition['Id']}"
+        if definition['MaxSpawned'] < len(definition['Spawnings']):
+            errors.append(f"{owner}: MaxSpawned must be at least the number of spawning IDs")
+        seen = set()
+        for entry in definition['Spawnings']:
+            key = entry['SpawningId']
+            if key in seen:
+                errors.append(f"{owner}: duplicate SpawningId {key}")
+            seen.add(key)
+            if entry['Count'] > entry['MaxSpawned']:
+                errors.append(f"{owner}: {key}: Count must not exceed MaxSpawned")
     return errors
 
 

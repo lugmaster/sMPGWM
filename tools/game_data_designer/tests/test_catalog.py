@@ -536,11 +536,36 @@ class CatalogTests(unittest.TestCase):
                       'Quantity', 'AttackSpeed', 'SpreadDegrees'):
             self.assertTrue(any(field in error for error in errors), errors)
 
+    def test_spawning_limits_allow_a_shared_cap_and_require_distinct_ids(self):
+        documents = copy.deepcopy(self.documents)
+        definitions = documents['spawning_definition.yml']['SpawningDefinitions']
+        definition = next(row for row in definitions if row['Id'] == 'pirate_t2')
+        entries = definition['Spawnings']
+        definition['MaxSpawned'] = len(entries)
+        self.assertLess(definition['MaxSpawned'], sum(entry['MaxSpawned'] for entry in entries))
+        self.assertEqual([], validate_documents(documents, self.schemas))
+
+        definition['MaxSpawned'] -= 1
+        entries[1]['SpawningId'] = entries[0]['SpawningId']
+        entries[2]['Count'] = entries[2]['MaxSpawned'] + 1
+        errors = validate_documents(documents, self.schemas)
+        for message in ('MaxSpawned must be at least', 'duplicate SpawningId', 'Count must not exceed'):
+            self.assertTrue(any('pirate_t2' in error and message in error for error in errors), errors)
+
+    def test_spawning_references_require_a_definition_and_an_enemy(self):
+        documents = copy.deepcopy(self.documents)
+        station = next(row for row in documents['space_station_definitions.yml']['SpaceStations']
+                       if row['Id'] == 'pirate_station_t1')
+        station['SpawningDefinitionId'] = 'unknown'
+        documents['spawning_definition.yml']['SpawningDefinitions'][0]['Spawnings'][0]['ShipId'] = 'fighter'
+        errors = validate_documents(documents, self.schemas)
+        for message in ('unknown spawning_definitions reference', 'unknown enemies reference'):
+            self.assertTrue(any(message in error for error in errors), errors)
+
     def test_enemy_names_abilities_and_resource_drops_require_unique_keys(self):
         documents = copy.deepcopy(self.documents)
         enemy = documents['enemies.yml']['Enemies'][0]
-        enemy['Name'] = 'fighter'
-        documents['agent_spawners.yml']['AgentSpawners'][0]['ShipId'] = 'fighter'
+        documents['ship_definitions.yml']['Ships'][0]['Name'] = enemy['Name']
         enemy['Abilities'] = [dict(Costs=[], AbilityId='shieldCapacityBoost', CooldownMs=ms) for ms in (10000, 20000)]
         enemy['Drops'] = [dict(ItemId='iron_ore', Quantity=1), dict(ItemId='iron_ore', Quantity=2),
                           dict(ItemId='ion_thruster', Quantity=1)]

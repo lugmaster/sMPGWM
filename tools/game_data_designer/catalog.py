@@ -31,7 +31,7 @@ _ROOT_CATALOGUES = (
     ('ship_presentations', 'ship_presentations.schema', 'ShipPresentations', 'ship_presentations', 'Id'),
     ('ship_definitions', 'ship_schema', 'Ships', 'ships', 'Name'),
     ('enemies', 'enemies.schema', 'Enemies', 'enemies', 'Name'),
-    ('agent_spawners', 'agent_spawners.schema', 'AgentSpawners', 'agent_spawners', 'Id'),
+    ('spawning_definition', 'spawning_definition.schema', 'SpawningDefinitions', 'spawning_definitions', 'Id'),
     ('turret_presentations', 'turret_presentations.schema', 'TurretPresentations', 'turret_presentations', 'Id'),
     ('space_station_presentations', 'space_station_presentations.schema', 'SpaceStationPresentations', 'space_station_presentations', 'Id'),
     ('space_station_definitions', 'space_station_schema', 'SpaceStations', 'stations', 'Id'),
@@ -88,14 +88,13 @@ _GAMEPLAY_ARRAYS = {
     'ModifiedStatIds': 'stats', 'BlockedByConditions': 'conditions',
     'GrantedConditions': 'conditions', 'GrantedConditionsAfterFirstTick': 'conditions',
     'CraftingRecipeIds': 'recipes', 'UpgradeEquipmentCategoryIds': 'equipment_categories',
-    'SpawnerIds': 'agent_spawners', 'TurretIds': 'items',
+    'TurretIds': 'items',
 }
 _WEAPON_SCALARS = {**_GAMEPLAY_SCALARS, 'PresentationId': 'weapon_presentations'}
 _TOOL_SCALARS = {**_GAMEPLAY_SCALARS, 'PresentationId': 'tool_presentations'}
 
 # The same field name can refer to different catalogues within a single row.
 ROW_REFERENCES = {
-    'agent_spawners.yml': {('AgentSpawners', 'ShipId'): 'enemies'},
     'items/turrets.yml': {('Items', 'TurretPresentationId'): 'turret_presentations'},
     'explosion_definitions.yml': {('ExplosionDefinitions', 'SoundId'): 'sound_effects'},
     'weapon_presentations.yml': {
@@ -114,7 +113,10 @@ ROW_REFERENCES = {
     },
     'space_station_presentations.yml': {('SpaceStationPresentations', 'ExplosionId'): 'explosions'},
     'ship_definitions.yml': {('Ships', 'PresentationId'): 'ship_presentations'},
-    'space_station_definitions.yml': {('SpaceStations', 'PresentationId'): 'space_station_presentations'},
+    'space_station_definitions.yml': {
+        ('SpaceStations', 'PresentationId'): 'space_station_presentations',
+        ('SpaceStations', 'SpawningDefinitionId'): 'spawning_definitions',
+    },
     'enemies.yml': {
         ('Enemies', 'PresentationId'): 'ship_presentations',
         ('Enemies', 'Weapon', 'PresentationId'): 'weapon_presentations',
@@ -123,6 +125,8 @@ ROW_REFERENCES = {
 
 
 def gameplay_references(document):
+    if document == 'spawning_definition.yml':
+        return {'ShipId': 'enemies'}, {}
     if document == 'sound_effects.yml':
         return {'ShieldDownId': 'sound_effects', 'ShieldRechargeId': 'sound_effects',
                 'ShieldUpId': 'sound_effects', 'WeaponSystemToggleId': 'sound_effects',

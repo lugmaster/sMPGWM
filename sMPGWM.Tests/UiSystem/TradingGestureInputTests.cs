@@ -33,8 +33,6 @@ internal static class TradingGestureInputTests
             var source = fixture.Offer;
             var target = StationBoardingMenuTests.Empty(fixture.Cargo);
             var purchased = ((ItemCellBinding)source.Binding!).Entity!.Count;
-            fixture.Vendor.GetNode<ScrollContainer>("%ItemGrid").EnsureControlVisible(source);
-            fixture.Cargo.GetNode<ScrollContainer>("%ItemGrid").EnsureControlVisible(target);
             for (var frame = 0; frame < 3; frame++) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
             var origin = source.GetGlobalRect().GetCenter();
             var destination = target.GetGlobalRect().GetCenter();
@@ -54,13 +52,14 @@ internal static class TradingGestureInputTests
             Assert.That(fixture.CargoQuantity, Is.EqualTo(fixture.InitialCargo + purchased));
             Assert.That(fixture.Network.TradePending, Is.False);
 
-            var sold = ((ItemCellBinding)fixture.CargoCell.Binding!).Entity!.Count;
-            fixture.Cargo.GetNode<ScrollContainer>("%ItemGrid").EnsureControlVisible(fixture.CargoCell);
-            fixture.Vendor.GetNode<ScrollContainer>("%ItemGrid").EnsureControlVisible(StationBoardingMenuTests.Empty(fixture.Vendor));
+            var cargo = fixture.CargoCell;
+            var vendor = StationBoardingMenuTests.Empty(fixture.Vendor);
             for (var frame = 0; frame < 3; frame++) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
-            var saleSource = fixture.CargoCell.GetGlobalRect().GetCenter();
-            var saleTarget = StationBoardingMenuTests.Empty(fixture.Vendor).GetGlobalRect().GetCenter();
+            var sold = ((ItemCellBinding)cargo.Binding!).Entity!.Count;
+            var saleSource = cargo.GetGlobalRect().GetCenter();
+            var saleTarget = vendor.GetGlobalRect().GetCenter();
             Motion(viewport, saleSource, saleSource - destination, false);
+            Assert.That(viewport.GuiGetHoveredControl(), Is.SameAs(cargo));
             Button(viewport, saleSource, true);
             Motion(viewport, saleSource + new Vector2(-24, 0), new Vector2(-24, 0), true);
             Assert.That(viewport.GuiIsDragging(), Is.True);

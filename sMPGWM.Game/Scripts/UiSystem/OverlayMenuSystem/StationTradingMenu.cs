@@ -55,8 +55,8 @@ public partial class StationTradingMenu : VBoxContainer
         _playerView.CellCreated += RegisterCargo;
         _stationView.ViewChanging += ViewChanging;
         _playerView.ViewChanging += ViewChanging;
-        _stationView.CellsRemapping += CancelCarry;
-        _playerView.CellsRemapping += CancelCarry;
+        _stationView.CellsRemapping += VendorRemapping;
+        _playerView.CellsRemapping += CargoRemapping;
         _stationView.ViewChanged += RefreshVendorView;
         _playerView.ViewChanged += RefreshPlayerView;
         _stationView.DropValidated = data => CanDrop(true, data);
@@ -252,7 +252,30 @@ public partial class StationTradingMenu : VBoxContainer
 
     private void DecorateVendor(ClickableIcon icon, ItemCellBinding binding) => DecorateItem(icon, binding, true);
     private void DecorateCargo(ClickableIcon icon, ItemCellBinding binding) => DecorateItem(icon, binding, false);
-    private void DecorateItem(ClickableIcon icon, ItemCellBinding binding, bool vendor) => _tradingVisuals.Apply(icon, binding.Entity, vendor);
+    private void VendorRemapping() => CellsRemapping(true);
+    private void CargoRemapping() => CellsRemapping(false);
+
+    private void CellsRemapping(bool vendor)
+    {
+        if (_gestures.SplitVisible) CancelCarry();
+        else if (_carried?.Purchase == vendor) _gestures.Source = null;
+    }
+
+    private void DecorateItem(ClickableIcon icon, ItemCellBinding binding, bool vendor)
+    {
+        _tradingVisuals.Apply(icon, binding.Entity, vendor);
+        if (_carried is { } carry && carry.Purchase == vendor && binding.Entity?.Id == carry.SourceItem)
+            ShowSource(icon, binding.Entity.Count - carry.Quantity);
+    }
+
+    private void ShowSource(ClickableIcon icon, int remaining)
+    {
+        _gestures.Source = icon;
+        icon.DismissTooltip();
+        icon.Modulate = new Color(1f, 0.85f, 0.4f);
+        icon.PreviewQuantity(remaining);
+    }
+
     private int DefinitionIndex(string id) => _tradingVisuals.DefinitionIndex(id);
     private int OfferIndex(int definition) => _tradingVisuals.OfferIndex(definition);
 
@@ -324,9 +347,7 @@ public partial class StationTradingMenu : VBoxContainer
         if (definition < 0) return false;
         _carried = new(definition, quantity ?? item.Count, vendor, account.RuntimeId, account.Revision,
             _inventory.InventorySnapshot.Revision, view.Revision, view.Token, player.ControlGeneration, item.Id, binding.Address);
-        _gestures.Source = icon;
-        icon.DismissTooltip();
-        icon.Modulate = new Color(1f, 0.85f, 0.4f);
+        ShowSource(icon, item.Count - _carried.Quantity);
         _pointer.TrackTarget(UpdateCarryDisplay);
         return true;
     }
@@ -505,8 +526,6 @@ public partial class StationTradingMenu : VBoxContainer
     {
         if (_carried is not { } carry) return;
         var definition = GameplayDefinitions.Current.Items.All[carry.Definition];
-        if (_gestures.Source != null && SourceItem() is { } source)
-            _gestures.Source.PreviewQuantity(source.Count - carry.Quantity);
         var rejection = Rejection();
         var action = carry.Purchase ? "Buy" : "Sell";
         var total = "";
@@ -524,7 +543,7 @@ public partial class StationTradingMenu : VBoxContainer
                 if (item?.DefinitionId == definition.Id) cargo += item.Count;
         _totals.Text = $"{action} {carry.Quantity} x {definition.DisplayName}{total} | In cargo: {cargo}";
         var canDrop = _gestures.TryGetTarget(hovered, out var vendor, out var target) && CanPlace(vendor, target);
-        _pointer.UpdateDisplay(_gestures.Source?.IconTexture, rejection ?? $"{action} {carry.Quantity}: drop in {(carry.Purchase ? "ship cargo" : "trader inventory")}", !_gestures.NativeDrag, canDrop);
+        _pointer.UpdateDisplay(ItemIconResolver.Item(definition), rejection ?? $"{action} {carry.Quantity}: drop in {(carry.Purchase ? "ship cargo" : "trader inventory")}", !_gestures.NativeDrag, canDrop);
     }
 
     private void CancelCarry()
@@ -570,14 +589,14 @@ public partial class StationTradingMenu : VBoxContainer
         if (_stationView != null)
         {
             _stationView.CellCreated -= RegisterVendor; _stationView.ViewChanging -= ViewChanging;
-            _stationView.CellsRemapping -= CancelCarry; _stationView.ViewChanged -= RefreshVendorView;
+            _stationView.CellsRemapping -= VendorRemapping; _stationView.ViewChanged -= RefreshVendorView;
             _stationView.GetNode<ItemGrid>("%ItemGrid").GuiInput -= VendorPanelInput;
             _stationView.DropValidated = null; _stationView.DropRequested = null; _stationView.Unbind();
         }
         if (_playerView != null)
         {
             _playerView.CellCreated -= RegisterCargo; _playerView.ViewChanging -= ViewChanging;
-            _playerView.CellsRemapping -= CancelCarry; _playerView.ViewChanged -= RefreshPlayerView;
+            _playerView.CellsRemapping -= CargoRemapping; _playerView.ViewChanged -= RefreshPlayerView;
             _playerView.GetNode<ItemGrid>("%ItemGrid").GuiInput -= CargoPanelInput;
             _playerView.DropValidated = null; _playerView.DropRequested = null; _playerView.Unbind();
         }

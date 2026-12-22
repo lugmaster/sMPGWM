@@ -20,7 +20,7 @@ public sealed record SpaceStationDefinition : GameplayDefinition
     public double EnergyProduction { get; internal init; }
     public double EnergyConsumption { get; internal init; }
     public double EnergyStorage { get; internal init; }
-    public IReadOnlyList<AgentSpawnerDefinition> Spawners { get; internal init; } = Array.Empty<AgentSpawnerDefinition>();
+    public SpawningDefinition? SpawningDefinition { get; internal init; }
     public IReadOnlyList<WeaponItemDefinition> Turrets { get; internal init; } = Array.Empty<WeaponItemDefinition>();
     public bool HasHubs => Presentation.HubPoints.Count != 0;
     public int FactionId { get; internal init; }

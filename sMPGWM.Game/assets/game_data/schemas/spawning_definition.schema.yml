@@ -1,0 +1,69 @@
+$schema: http://json-schema.org/draft-07/schema#
+title: Station spawning definitions
+Version: '5.0'
+type: object
+additionalProperties: false
+required: [Version, SchemaVersion, SpawningDefinitions]
+properties:
+  Version:
+    type: string
+    pattern: ^5\.[0-9]+(?![\s\S])
+  SchemaVersion:
+    type: string
+    const: '5.0'
+  SpawningDefinitions:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required: [Id, MaxSpawned, Spawnings]
+      properties:
+        Id:
+          type: string
+          maxLength: 64
+          pattern: ^[A-Za-z][A-Za-z0-9_]*(?![\s\S])
+        MaxSpawned:
+          type: integer
+          minimum: 1
+          maximum: 128
+          description: Shared live ship limit per station. Must be at least the number of spawning IDs.
+        Spawnings:
+          type: array
+          minItems: 1
+          maxItems: 128
+          items:
+            type: object
+            additionalProperties: false
+            required: [SpawningId, ShipId, Count, IntervalMs, MaxSpawned, SquadId, Radius]
+            properties:
+              SpawningId:
+                type: string
+                maxLength: 64
+                pattern: ^[A-Za-z][A-Za-z0-9_]*(?![\s\S])
+                description: Unique within this definition. Each ID has an independent timer and live ship limit.
+              ShipId:
+                type: string
+                minLength: 1
+                description: Enemy name in enemies.yml, which determines the ship type and tier.
+              Count:
+                type: integer
+                minimum: 1
+                maximum: 128
+                description: Ships per interval, up to this entry's MaxSpawned and the remaining station capacity.
+              IntervalMs:
+                type: number
+                exclusiveMinimum: 0
+                description: Active station time in milliseconds between waves, including the first wave.
+              MaxSpawned:
+                type: integer
+                minimum: 1
+                maximum: 128
+                description: Live ship limit for this spawning ID on each station. Must be at least Count.
+              SquadId:
+                type: integer
+                minimum: 0
+                maximum: 2147483647
+              Radius:
+                type: number
+                minimum: 0
+                description: Extra radial distance beyond the station and ship hulls where ships can appear.

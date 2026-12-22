@@ -13,13 +13,13 @@ internal static class SpaceStationDefinitionParser
 {
     internal static SpaceStationDefinition Parse(JToken token, Func<string, IconDefinition> resolveIcon,
         DefinitionSet<SpaceStationPresentationDefinition> presentations,
-        DefinitionSet<ItemDefinition>? items = null, DefinitionSet<AgentSpawnerDefinition>? spawners = null)
+        DefinitionSet<ItemDefinition> items, DefinitionSet<SpawningDefinition> spawningDefinitions)
     {
         if (token is not JObject row) throw new ArgumentException("Expected station object.");
         foreach (var property in row.Properties())
             if (property.Name is not ("Id" or "Name" or "Description" or "PresentationId" or "Icon" or
                 "Mass" or "Health" or "HealthRegeneration" or "FactionId" or "ToleratedHits" or "HitResetTime" or "LandingFine" or
-                "EnergyProduction" or "EnergyConsumption" or "EnergyStorage" or "SpawnerIds" or "TurretIds" or
+                "EnergyProduction" or "EnergyConsumption" or "EnergyStorage" or "SpawningDefinitionId" or "TurretIds" or
                 "ShieldCapacity" or "RechargeTime" or "DownTime" or "CraftingRecipeIds" or "UpgradeEquipmentCategoryIds"))
                 throw new ArgumentException("Unknown station field: " + property.Name);
         string Text(string field) => row[field]?.Type == JTokenType.String &&
@@ -71,26 +71,12 @@ internal static class SpaceStationDefinitionParser
             EnergyProduction = Number(row["EnergyProduction"], "EnergyProduction"),
             EnergyConsumption = Number(row["EnergyConsumption"], "EnergyConsumption"),
             EnergyStorage = Number(row["EnergyStorage"], "EnergyStorage"),
-            Spawners = ParseSpawners(row, spawners),
+            SpawningDefinition = GameplayDefinitionParser.OptionalReference(row, "SpawningDefinitionId", spawningDefinitions),
             Turrets = TurretLoadout.Parse(row, presentation.TurretPoints.Count, items),
             ToleratedHits = Integer("ToleratedHits", 0, int.MaxValue - 1),
             HitResetTime = reset,
             LandingFine = Integer("LandingFine", 1),
             UpgradeEquipmentCategoryIds = EquipmentCatalogueLoader.Strings(row, "UpgradeEquipmentCategoryIds")
         };
-    }
-
-    private static IReadOnlyList<AgentSpawnerDefinition> ParseSpawners(JObject row, DefinitionSet<AgentSpawnerDefinition>? spawners)
-    {
-        if (row["SpawnerIds"] is null or JArray { Count: 0 }) return Array.Empty<AgentSpawnerDefinition>();
-        if (row["SpawnerIds"] is not JArray ids) throw new ArgumentException("Invalid station SpawnerIds.");
-        var result = new AgentSpawnerDefinition[ids.Count];
-        for (var i = 0; i < ids.Count; i++)
-        {
-            var id = ids[i].Type == JTokenType.String ? (string?)ids[i] : null;
-            if (string.IsNullOrWhiteSpace(id) || spawners == null || !spawners.TryGetById(id, out result[i]))
-                throw new ArgumentException($"Station '{row["Id"]}' has invalid SpawnerIds[{i}] '{ids[i]}'.");
-        }
-        return Array.AsReadOnly(result);
     }
 }

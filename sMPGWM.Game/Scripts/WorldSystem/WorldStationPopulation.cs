@@ -24,9 +24,7 @@ public static class WorldStationPopulation
         for (var index = 0; index < definitions.Count; index++)
         {
             var hull = assets.Get(index).Radius;
-            radii[index] = hull;
-            foreach (var spawner in definitions[index].Spawners)
-                radii[index] = Math.Max(radii[index], spawner.MinimumDistance(hull) + spawner.Radius);
+            radii[index] = definitions[index].SpawningDefinition?.MaximumSpawnDistance(hull) ?? hull;
         }
         int? fixtureIndex = population?.SpawnStationId is { } id
             ? GameplayDefinitions.Current.SpaceStations.GetIndexById(id) : null;

@@ -82,20 +82,22 @@ test('dependencies and mutually exclusive properties use the actual schema rules
     assert.equal(validateDocument(schema, {StackLimit: 2}).valid, true);
 });
 
-test('spawner choices read enemy tiers from data and keep the reference key through draft renames', async () => {
+test('spawning definitions read enemy tiers from data and keep the reference key through draft renames', async () => {
     const {relationChoices} = await import('../frontend/relations.js');
-    const document = 'agent_spawners.yml';
-    const prefix = ['AgentSpawners', 0];
+    const document = 'spawning_definition.yml';
+    const prefix = ['SpawningDefinitions', 0];
     const snapshot = {
         records: [
             {id: 1, kind: 'enemies', key: 'scout', value: {Name: 'scout', Tier: 4}},
             {id: 2, kind: 'enemies', key: 'raider', value: {Name: 'raider', Tier: 4}},
             {id: 3, kind: 'ships', key: 'player', value: {Name: 'player'}},
         ],
-        reference_rules: [{document, path: ['AgentSpawners', '*', 'ShipId'], target_kind: 'enemies'}],
+        reference_rules: [{document, path: ['**', 'ShipId'], target_kind: 'enemies'}],
     };
     const drafts = new Map();
-    const choices = relationChoices(snapshot, document, prefix, id => drafts.get(id))([...prefix, 'ShipId'], {});
+    const options = relationChoices(snapshot, document, prefix, id => drafts.get(id));
+    const choices = options([...prefix, 'Spawnings', 1, 'ShipId'], {});
+    assert.equal(options([...prefix, 'Spawnings', 1, 'SpawningId'], {}), null);
     assert.deepEqual(choices, [{value: 'scout', label: 'Tier 4 · scout'}, {value: 'raider', label: 'Tier 4 · raider'}]);
     drafts.set(2, {Name: 'corsair', Tier: 3});
     assert.deepEqual(choices[1], {value: 'raider', label: 'Tier 3 · corsair'});

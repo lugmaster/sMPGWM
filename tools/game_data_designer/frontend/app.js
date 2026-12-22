@@ -13,7 +13,6 @@ let busy = false;
 let createFormView;
 let createDocument;
 let createCollection;
-const createShipIds = new Map();
 let storageWarning = false;
 let viewKey;
 
@@ -146,30 +145,12 @@ function editRecord(id, value) {
   updateControls();
 }
 
-function spawnerShip(key, pending) {
-  const record = snapshot.records.find(item => item.kind === 'agent_spawners' && item.key === key);
-  if (!record) return null;
-  const options = relationChoices(snapshot, record.document, record.pointer, draftValue);
-  const value = () => draftValue(record.id) ?? record.value;
-  return {
-    choices: options([...record.pointer, 'ShipId'], value()),
-    getValue: () => pending?.get(record) ?? value().ShipId,
-    onChange(shipId) {
-      if (!pending) return editRecord(record.id, {...value(), ShipId: shipId});
-      if (shipId === value().ShipId) pending.delete(record);
-      else pending.set(record, shipId);
-      createFormView.refreshRelations();
-    },
-  };
-}
-
 function renderFields(container, record) {
   const definition = documentByPath(record.document);
   return createForm(container, {
     schema: recordSchema(record), rootSchema: definition.schema, value: recordValue(record.id),
     pathPrefix: record.pointer, compact: true,
     relationOptions: relationChoices(snapshot, record.document, record.pointer, draftValue),
-    spawnerShip,
     onChange: value => editRecord(record.id, value),
   });
 }
@@ -269,7 +250,6 @@ function validateCreate() {
 function buildCreateForm() {
   createFormView?.destroy();
   createFormView = null;
-  createShipIds.clear();
   $('create-form').replaceChildren();
   $('create-errors').textContent = '';
   createDocument = documentByPath($('create-entity').value);
@@ -284,13 +264,7 @@ function buildCreateForm() {
   createFormView = createForm($('create-form'), {
     schema, rootSchema: createDocument.schema, value: defaultValue(schema, createDocument.schema), pathPrefix: pointer,
     relationOptions: relationChoices(snapshot, createDocument.path, pointer, draftValue),
-    spawnerShip: key => spawnerShip(key, createShipIds),
-    onChange(value) {
-      for (const record of createShipIds.keys()) {
-        if (!value.SpawnerIds?.includes(record.key)) createShipIds.delete(record);
-      }
-      validateCreate();
-    },
+    onChange: validateCreate,
   });
   validateCreate();
 }
@@ -327,15 +301,9 @@ async function submitCreate() {
   setBusy(true);
   try {
     await request('/records', body);
-    for (const [record, shipId] of createShipIds) {
-      persist(() => workspace.edit(record, {...recordValue(record.id), ShipId: shipId}));
-    }
-    if (createShipIds.size) board.render();
     $('create-dialog').close();
     markStale();
-    notify(createShipIds.size
-      ? 'Station created. Refresh the board, then commit drafts to save the spawner changes.'
-      : 'Entry created. Hit Refresh to fetch the latest changes.');
+    notify('Entry created. Hit Refresh to fetch the latest changes.');
   } catch (error) { $('create-errors').textContent = error.message; }
   finally { setBusy(false); }
 }
