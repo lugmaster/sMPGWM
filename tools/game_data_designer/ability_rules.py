@@ -51,6 +51,10 @@ def ability_errors(documents, entities):
     for node, row in rows.items():
         kind, _ = node
         owner = label(node)
+        if kind == 'projectiles':
+            for field, supported in (('Collision', 'FirstTargetShipOrWorld'), ('ExpireWithoutImpact', 'Discard')):
+                if row[field] != supported:
+                    errors.append(f"{owner}: unsupported {field} {row[field]!r}, expected {supported}")
         if kind in ('items', 'enemies', 'projectiles'):
             seen = set()
             for entry in row.get('Abilities', []):

@@ -224,7 +224,10 @@ public partial class GameWorld
                 throw new ArgumentException("Invalid restored projectile presentation.");
             var definition = flight.Definition!;
             if (!GameplayDefinitions.Current.Projectiles.TryGetById(definition.Id, out var configured) ||
-                configured.Flight.Id != definition.Flight.Id || !ReferenceEquals(configured.Abilities, definition.Abilities))
+                configured.Flight.Collision != definition.Flight.Collision ||
+                configured.Flight.ExpireWithoutImpact != definition.Flight.ExpireWithoutImpact ||
+                (configured.Flight.Guidance == null) != (definition.Flight.Guidance == null) ||
+                !ReferenceEquals(configured.Abilities, definition.Abilities))
                 throw new ArgumentException("Invalid restored projectile configuration.");
             if ((flight.Item & ProjectileEvent.AbilityFlag) == 0)
                 maximumItemIdentity = Math.Max(maximumItemIdentity, flight.Item);

@@ -115,8 +115,8 @@ public static class GameplayCatalogueLoader
     private static readonly Catalogue<ConditionDefinition> Conditions = new(
         new("conditions.yml", "condition_schema.yml", "Conditions"),
         r => new(Text(r, "Id"), Text(r, "DisplayName"), Text(r, "Description")));
-    private static readonly CatalogueSource ProjectileSource =
-        new("projectile_definitions.yml", "projectile_schema.yml", "ProjectileDefinitions");
+    private static readonly Catalogue<ProjectileDefinition> Projectiles = new(
+        new("projectile_definitions.yml", "projectile_schema.yml", "ProjectileDefinitions"), ProjectileDefinition.Parse);
     private static readonly Catalogue<DamageSourceDefinition> DamageSources = new(
         new("damage_sources.yml", "damage_source_schema.yml", "DamageSources"),
         DamageSourceDefinition.Parse);
@@ -125,22 +125,18 @@ public static class GameplayCatalogueLoader
         DefinitionSet<ExplosionDefinition> explosions, SoundEffectDefinitions sounds, Func<string, bool> textureAvailable)
     {
         var sources = new DefinitionSet<DamageSourceDefinition>(CatalogueParser.Load(DamageSources, read), DamageSources.Source);
-        var document = read(ProjectileSource);
-        var flightSource = ProjectileSource with { RootKey = "Flights" };
-        var flights = new DefinitionSet<ProjectileFlightDefinition>(
-            CatalogueParser.Parse(document, flightSource, ProjectileFlightDefinition.Parse), flightSource);
-        var projectiles = CatalogueParser.Parse(document, ProjectileSource, row => ProjectileDefinition.Parse(row, flights));
+        var projectiles = CatalogueParser.Load(Projectiles, read);
         var turrets = CatalogueParser.Load(new Catalogue<TurretPresentationDefinition>(TurretPresentationSource,
             row => TurretPresentationDefinition.Parse(row, textureAvailable)), read);
         return new(new PresentationCatalogues(read(PresentationCatalogues.Source), explosions, sounds),
             new DefinitionSet<TurretPresentationDefinition>(turrets, TurretPresentationSource),
-            new DefinitionSet<ProjectileDefinition>(projectiles, ProjectileSource), sources);
+            new DefinitionSet<ProjectileDefinition>(projectiles, Projectiles.Source), sources);
     }
 
     public static IReadOnlyList<CatalogueSource> Sources { get; } = Array.AsReadOnly(new[]
     {
         Abilities.Source, Effects.Source, Behaviours.Source, Targeting.Source, Classifications.Source,
-        Stats.Source, MassClasses.Source, Conditions.Source, ProjectileSource, DamageSources.Source, PresentationCatalogues.Source,
+        Stats.Source, MassClasses.Source, Conditions.Source, Projectiles.Source, DamageSources.Source, PresentationCatalogues.Source,
         SoundEffectDefinitions.Source, ExplosionSource, ShipPresentationSource, SpaceStationPresentationSource, EnemySource,
         SpawningDefinitionSource, TurretPresentationSource,
         EquipmentCatalogueLoader.ModifierSource, EquipmentCatalogueLoader.CategorySource, EquipmentCatalogueLoader.TierSource,

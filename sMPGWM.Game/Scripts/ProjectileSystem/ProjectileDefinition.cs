@@ -10,11 +10,9 @@ public sealed record ProjectileDefinition(string Id, string DisplayName, string 
     ProjectileFlightDefinition Flight, float BlastRadius, AbilitySourceEntry[] Abilities)
     : GameplayDefinition(Id, DisplayName, Description, null)
 {
-    internal static ProjectileDefinition Parse(JToken row, DefinitionSet<ProjectileFlightDefinition> flights)
+    internal static ProjectileDefinition Parse(JToken row)
     {
-        var flightId = Text(row, "FlightId");
-        if (!flights.TryGetById(flightId, out var flight))
-            throw new ArgumentException($"FlightId: unknown reference '{flightId}'.");
+        var flight = ProjectileFlightDefinition.Parse(row);
         var radius = 0f;
         if (row["BlastRadius"] != null)
         {

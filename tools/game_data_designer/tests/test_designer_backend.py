@@ -188,7 +188,7 @@ class DesignerBackendTests(StoreTest):
             document = parse_yaml((folder / record['document']).read_bytes())
             self.assertEqual('blue_smg', at_pointer(document, record['pointer'] + path))
 
-    def test_projectile_edits_and_flight_and_presentation_renames_survive_export(self):
+    def test_projectile_edits_and_presentation_renames_survive_export(self):
         self.store.create_record('effect_definitions.yml', dict(
             Id='launchRocket', DisplayName='Launch Rocket', Description='Launch a rocket.',
             Kind='LaunchProjectile', ProjectileId='hazardous_rocket', PresentationId='rocket_standard'))
@@ -197,13 +197,19 @@ class DesignerBackendTests(StoreTest):
         heavy['value']['Projectile'].update(TexturePath='res://custom/flight.png', Region=[4, 8, 128, 64],
                                             Columns=4, Rows=2, FrameCount=7, FramesPerSecond=24, Offset=[-3, 1])
         heavy['value']['ProjectileShaderPath'] = 'res://custom/glow.gdshader'
-        records = [self.record(snapshot, 'flights', 'unguided'), self.record(snapshot, 'projectiles', 'hazardous_rocket'),
-                   self.record(snapshot, 'weapon_presentations', 'rocket_standard'), self.record(snapshot, 'projectiles', 'standard_rocket')]
+        standard = self.record(snapshot, 'projectiles', 'standard_rocket')
+        hazardous = self.record(snapshot, 'projectiles', 'hazardous_rocket')
+        hazardous['value'].update(Speed=650, MaxLifetimeMs=4000)
+        hazardous['value']['Guidance']['TurnRateDegreesPerSecond'] = 75
+        records = [standard, hazardous, self.record(snapshot, 'weapon_presentations', 'rocket_standard')]
         for record in records:
             record['value']['Id'] = 'custom_' + record['key']
         result = self.commit(snapshot, [heavy, *records])
-        path = self.exports / result['export']['directory'] / 'weapon_presentations.yml'
-        self.assertIn(heavy['value'], parse_yaml(path.read_bytes())['WeaponPresentations'])
+        folder = self.exports / result['export']['directory']
+        self.assertIn(heavy['value'], parse_yaml((folder / heavy['document']).read_bytes())['WeaponPresentations'])
+        projectiles = parse_yaml((folder / standard['document']).read_bytes())['ProjectileDefinitions']
+        self.assertIn(standard['value'], projectiles)
+        self.assertIn(hazardous['value'], projectiles)
 
         snapshot = self.store.snapshot()
         effect = self.record(snapshot, 'effects', 'launchRocket')['value']
@@ -211,7 +217,6 @@ class DesignerBackendTests(StoreTest):
         self.assertEqual(effect['PresentationId'], 'custom_rocket_standard')
         destroyer = self.record(snapshot, 'enemies', 'alien_destroyer')['value']
         self.assertEqual(destroyer['Weapon']['ProjectileId'], 'custom_standard_rocket')
-        self.assertEqual(self.record(snapshot, 'projectiles', 'heavy_canon_standard')['value']['FlightId'], 'custom_unguided')
 
     def test_orb_area_and_behaviour_references_survive_rename_and_export(self):
         snapshot = self.store.snapshot()

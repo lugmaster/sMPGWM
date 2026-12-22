@@ -76,7 +76,9 @@ internal static class GameplayTestData
                     ((JArray)document["ProjectileDefinitions"]!).Add(new JObject
                     {
                         ["Id"] = "shockwave", ["DisplayName"] = "Shockwave", ["Description"] = "Disrupt on impact.",
-                        ["FlightId"] = "unguided", ["BlastRadius"] = 200,
+                        ["Speed"] = 800, ["MaxLifetimeMs"] = 5000,
+                        ["Collision"] = "FirstTargetShipOrWorld", ["ExpireWithoutImpact"] = "Discard",
+                        ["BlastRadius"] = 200,
                         ["Abilities"] = new JArray(new JObject
                         {
                             ["AbilityId"] = "disrupted", ["CooldownMs"] = 0, ["Costs"] = new JArray()

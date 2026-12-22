@@ -105,6 +105,16 @@ class CatalogTests(unittest.TestCase):
             Kind='LaunchProjectile', ProjectileId='hazardous_rocket', PresentationId='rocket_standard'))
         return documents
 
+    def test_unsupported_projectile_modes_identify_the_projectile_and_field(self):
+        documents = copy.deepcopy(self.documents)
+        projectiles = documents['projectile_definitions.yml']['ProjectileDefinitions']
+        rocket = next(row for row in projectiles if row['Id'] == 'standard_rocket')
+        rocket.update(Collision='Piercing', ExpireWithoutImpact='Detonate')
+        errors = validate_documents(documents, self.schemas)
+        for field in ('Collision', 'ExpireWithoutImpact'):
+            self.assertTrue(any('standard_rocket' in error and field in error and rocket[field] in error
+                                for error in errors), errors)
+
     def test_cycle_across_projectile_ability_and_expiry_hook_reports_owners(self):
         documents = self.with_projectile_ability()
         projectiles = documents['projectile_definitions.yml']['ProjectileDefinitions']

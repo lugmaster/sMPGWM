@@ -1,15 +1,13 @@
 using System;
 using Newtonsoft.Json.Linq;
-using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.NetworkSystem;
 using static sMPGWM.Scripts.GameplayDataSystem.GameplayDefinitionParser;
 
 namespace sMPGWM.Scripts.ProjectileSystem;
 
-public sealed record ProjectileFlightDefinition(string Id, double Speed, double MaxLifetimeMs,
+public sealed record ProjectileFlightDefinition(double Speed, double MaxLifetimeMs,
     ProjectileCollision Collision, ProjectileExpiration ExpireWithoutImpact, ProjectileGuidance? Guidance)
-    : GameplayDefinition(Id, Id, "", null)
 {
     internal double DurationTicks => MaxLifetimeMs / 1000 * SimulationTiming.StepsPerSecond;
     internal bool IsValid
@@ -34,9 +32,19 @@ public sealed record ProjectileFlightDefinition(string Id, double Speed, double 
                 throw new ArgumentException("Guidance requires a positive turn rate and a break angle in (0, 180].");
             guidance = new(rate, angle);
         }
-        var flight = new ProjectileFlightDefinition(Text(row, "Id"), Number(row, "Speed"), Number(row, "MaxLifetimeMs"),
-            EnumValue<ProjectileCollision>(row, "Collision"), EnumValue<ProjectileExpiration>(row, "ExpireWithoutImpact"), guidance);
+        var flight = new ProjectileFlightDefinition(Number(row, "Speed"), Number(row, "MaxLifetimeMs"),
+            RequireImplemented(row, nameof(Collision), ProjectileCollision.FirstTargetShipOrWorld),
+            RequireImplemented(row, nameof(ExpireWithoutImpact), ProjectileExpiration.Discard), guidance);
         if (!flight.IsValid) throw new ArgumentException("Speed or MaxLifetimeMs exceeds the supported flight range.");
         return flight;
+    }
+
+    private static T RequireImplemented<T>(JToken row, string field, T supported) where T : struct, Enum
+    {
+        var value = Text(row, field);
+        if (value != supported.ToString())
+            throw new NotImplementedException(
+                $"Projectile '{row["Id"]}' uses {field} '{value}'. Only '{supported}' is implemented.");
+        return supported;
     }
 }

@@ -15,7 +15,7 @@ documents = {str(path.relative_to(root).as_posix()): yaml.safe_load(path.read_te
              for path in [root / "ship_definitions.yml", root / "loadouts/loadouts.yml",
                           root / "projectile_definitions.yml", root / "mass_classes.yml", *root.glob("items/*.yml")]}
 records = [{"kind": r.kind, "id": i, "value": value_at(documents[r.document], r.pointer)}
-           for i, r in enumerate(describe_entities(documents)) if r.kind in ("ships", "items", "loadouts", "projectiles", "flights")]
+           for i, r in enumerate(describe_entities(documents)) if r.kind in ("ships", "items", "loadouts", "projectiles")]
 records.append({"kind": "settings", "id": "document:mass_classes.yml", "document": "mass_classes.yml",
                 "value": documents["mass_classes.yml"]})
 print(json.dumps(records))
@@ -216,6 +216,7 @@ test('only hitscan weapons have a range and projectile weapons use flight time',
   const equipment = data.loadouts.get('starter').value.Equipment;
   const primary = equipment.find(entry => entry.Slot === 'weapon_1');
   primary.ItemId = 'plasma_mk1';
+  data.items.get('plasma_mk1').value.Range = 1000;
   const plasma = preview(data).equipment.find(entry => entry.slot === 'weapon_1');
   assert.equal(plasma.item.Range, 1000);
   assert.equal(plasma.weapon.maxLifetimeMs, undefined);
@@ -228,6 +229,18 @@ test('only hitscan weapons have a range and projectile weapons use flight time',
     assert.equal(item.Range, undefined);
     assert.equal(weapon.maxLifetimeMs, lifetime);
   }
+});
+
+test('a renamed projectile draft changes flight time only for weapons that fire it', () => {
+  const {id, value} = saved.projectiles.get('standard_rocket');
+  const drafts = new Map([[id, {value: {...value, Id: 'custom_rocket', MaxLifetimeMs: 1250}}]]);
+  const data = statCatalogue(structuredClone(records), drafts);
+  const slot = data.loadouts.get('starter').value.Equipment.find(entry => entry.Slot === 'weapon_1');
+  const weapon = () => preview(data).equipment.find(entry => entry.slot === 'weapon_1').weapon;
+  slot.ItemId = 'rocket_launcher_mk1';
+  assert.equal(weapon().maxLifetimeMs, 1250);
+  slot.ItemId = 'hazardous_rocket_launcher_mk1';
+  assert.equal(weapon().maxLifetimeMs, saved.projectiles.get('hazardous_rocket').value.MaxLifetimeMs);
 });
 
 test('lasers and consumable types share tool capacity', () => {

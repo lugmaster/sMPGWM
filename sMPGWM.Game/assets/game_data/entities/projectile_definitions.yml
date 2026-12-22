@@ -1,12 +1,17 @@
 Version: "5.10"
 SchemaVersion: "5.0"
-Flights:
-- Id: unguided
+ProjectileDefinitions:
+- Id: heavy_canon_standard
+  DisplayName: Heavy Cannon Round
+  Description: "A heavy physical projectile fired by Hercules weapons."
   Speed: 800
   MaxLifetimeMs: 5000
   Collision: FirstTargetShipOrWorld
   ExpireWithoutImpact: Discard
-- Id: guided_rocket
+  Abilities: []
+- Id: standard_rocket
+  DisplayName: Standard Rocket
+  Description: "Explodes on first contact."
   Speed: 750
   MaxLifetimeMs: 3000
   Collision: FirstTargetShipOrWorld
@@ -14,22 +19,18 @@ Flights:
   Guidance:
     TurnRateDegreesPerSecond: 90
     BreakAngleDegrees: 60
-ProjectileDefinitions:
-- Id: heavy_canon_standard
-  DisplayName: Heavy Cannon Round
-  Description: "A heavy physical projectile fired by Hercules weapons."
-  FlightId: unguided
-  Abilities: []
-- Id: standard_rocket
-  DisplayName: Standard Rocket
-  Description: "Explodes on first contact."
-  FlightId: guided_rocket
   BlastRadius: 100
   Abilities: []
 - Id: hazardous_rocket
   DisplayName: Hazardous Rocket
   Description: "Infects hostile ships caught in the blast."
-  FlightId: guided_rocket
+  Speed: 750
+  MaxLifetimeMs: 3000
+  Collision: FirstTargetShipOrWorld
+  ExpireWithoutImpact: Discard
+  Guidance:
+    TurnRateDegreesPerSecond: 90
+    BreakAngleDegrees: 60
   BlastRadius: 100
   Abilities:
   - AbilityId: infection
