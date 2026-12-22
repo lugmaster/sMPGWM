@@ -16,6 +16,16 @@ public sealed class StarterCombatBalanceTests
     [OneTimeSetUp]
     public void LoadCatalogue() => _data = GameplayTestData.Load();
 
+    [Test]
+    public void FighterEngagesInsideLaserRangeButOutsideVulcanRange()
+    {
+        var fighter = _data.Ships.GetById("alien_fighter").Enemy!;
+        var vulcan = (WeaponItemDefinition)_data.Items.GetById("vulcan_mk1");
+        var laser = (WeaponItemDefinition)_data.Items.GetById("laser_mk1");
+        Assert.That(vulcan.Range, Is.GreaterThan(fighter.Weapon.Range).And.LessThan(fighter.EngagementRange));
+        Assert.That(laser.Range, Is.GreaterThan(fighter.EngagementRange).And.LessThan(fighter.RetreatRange));
+    }
+
     [TestCase(180)]
     [TestCase(260)]
     [TestCase(340)]

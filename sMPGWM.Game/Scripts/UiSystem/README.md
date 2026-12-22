@@ -50,7 +50,17 @@ In `config.cfg`, the `[ranges]` section controls two independent hostile range i
 - `enemy_engagement` draws an amber circle around each enemy ship at the distance where it can first engage a visible player.
 - `enemy_weapons` draws red firing ranges for hostile ships and stations, with each turret centered on its mount.
 
-In `enemies.yml`, each ship acquires a visible player within `engage_range` and returns to patrol beyond `retreat_range` if no other target is available. Both distances are in pixels, with `0 < engage_range < retreat_range`. Bundled enemies engage at 700 px and retreat beyond 800 px, matching their primary weapon range. Editing either distance leaves `Weapon.Range` unchanged.
+The starter Vulcan reaches 1,000 px. The bundled enemy ships use the following distances in pixels across all five tiers.
+
+| Ship | Primary weapon (red) | Engage (amber) | Break off pursuit |
+| --- | ---: | ---: | ---: |
+| Fighter | 750 | 1,188 | 1,625 |
+| Frigate | 1,000 | 1,313 | 1,813 |
+| Destroyer | 1,375 | 1,688 | 2,250 |
+
+Frigate plasma turrets reach 1,000 px. The laser turrets on destroyers and pirate stations reach 1,500 px. Each mount selects its own target.
+
+In `enemies.yml`, each ship acquires a visible player within `engage_range` and keeps tracking its current target up to `retreat_range`. A damaging hit can draw pursuit from beyond the amber circle. For `damage_alert_ms` after the latest hit (3,000 ms by default), the attacker remains eligible even beyond the normal pursuit distance. Cloaking breaks the lock. The ship chooses the nearest eligible player and returns to patrol when it loses its last target.
 
 The scanner marks a lowered shield as `(off)` while showing its stored charge. Hits reach the hull until the ship raises its shield.
 

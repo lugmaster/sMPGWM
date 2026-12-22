@@ -132,7 +132,8 @@ public sealed class TurretSimulationTests
         target.ShipRuntime.SetFaction(0);
         weapons.Step(2, _ => true);
         target.ShipRuntime.SetFaction(1);
-        target.GlobalPosition = station.Position + Vector2.Right * 1250;
+        var range = (float)station.Definition.Turrets[0].Range;
+        target.GlobalPosition = station.Position + Vector2.Right * (range + 50);
         weapons.Step(3, _ => true);
         target.GlobalPosition = station.Position + Vector2.Right * 500;
         world.AuthoritativeItems = false;
@@ -160,11 +161,12 @@ public sealed class TurretSimulationTests
         var station = world.SpaceStations[0];
         var near = world.SpawnHostileShip("alien_fighter", station.Position + Vector2.Up * 300, 0, 1);
         var pivot = station.Position + station.Definition.Presentation.TurretPoints[0];
-        Assert.That(MountedTurrets.TryAim(world, pivot, 2, 1200, false, out var selected), Is.True);
+        var range = station.Definition.Turrets[0].Range;
+        Assert.That(MountedTurrets.TryAim(world, pivot, 2, range, false, out var selected), Is.True);
         Assert.That(selected, Is.EqualTo(near.GlobalPosition));
         near.ShipRuntime.StartCloak("cloak", 1, 40, 0, 0, null);
         Assert.That(near.ShipRuntime.IsCloaked, Is.True);
-        Assert.That(MountedTurrets.TryAim(world, pivot, 2, 1200, false, out selected), Is.True);
+        Assert.That(MountedTurrets.TryAim(world, pivot, 2, range, false, out selected), Is.True);
         Assert.That(selected, Is.EqualTo(target.GlobalPosition));
     }
 

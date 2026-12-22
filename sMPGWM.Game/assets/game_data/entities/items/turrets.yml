@@ -15,7 +15,7 @@ Items:
   DamageSource: laser
   Damage: 6
   AttackSpeed: 5
-  Range: 1200
+  Range: 1500
   EnergyConsumption: 5
   Supply:
     Mode: Energy
@@ -34,7 +34,7 @@ Items:
   DamageSource: plasma
   Damage: 15
   AttackSpeed: 4
-  Range: 800
+  Range: 1000
   EnergyConsumption: 5
   Supply:
     Mode: Energy

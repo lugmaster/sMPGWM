@@ -217,7 +217,7 @@ test('only hitscan weapons have a range and projectile weapons use flight time',
   const primary = equipment.find(entry => entry.Slot === 'weapon_1');
   primary.ItemId = 'plasma_mk1';
   const plasma = preview(data).equipment.find(entry => entry.slot === 'weapon_1');
-  assert.equal(plasma.item.Range, 800);
+  assert.equal(plasma.item.Range, 1000);
   assert.equal(plasma.weapon.maxLifetimeMs, undefined);
   equipment.push({Slot: 'hightech_slot_1', ItemId: 'heavy_weapon_upgrade'});
   primary.ItemId = 'rocket_launcher_mk1';

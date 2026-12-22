@@ -19,7 +19,7 @@ Items:
   - Neutral
   - Enemy
   PresentationId: plasma_standard
-  Range: 800
+  Range: 1000
   Supply:
     Mode: Energy
     EnergyPerShot: 5
@@ -41,7 +41,7 @@ Items:
   - Neutral
   - Enemy
   PresentationId: plasma_standard
-  Range: 800
+  Range: 1000
   Supply:
     Mode: Energy
     EnergyPerShot: 5
@@ -63,7 +63,7 @@ Items:
   - Neutral
   - Enemy
   PresentationId: plasma_standard
-  Range: 800
+  Range: 1000
   Supply:
     Mode: Energy
     EnergyPerShot: 5
@@ -85,7 +85,7 @@ Items:
   - Neutral
   - Enemy
   PresentationId: plasma_standard
-  Range: 800
+  Range: 1000
   Supply:
     Mode: Energy
     EnergyPerShot: 5
@@ -107,7 +107,7 @@ Items:
   - Neutral
   - Enemy
   PresentationId: plasma_standard
-  Range: 800
+  Range: 1000
   Supply:
     Mode: Energy
     EnergyPerShot: 5

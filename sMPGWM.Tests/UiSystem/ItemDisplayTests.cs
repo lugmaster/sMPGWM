@@ -39,7 +39,7 @@ public class ItemDisplayTests
         Assert.That(ammunitionLines, Does.Contain("Mass: 3").And.Contain("Supply: Ammunition")
             .And.Contain("AmmoCapacity: 60").And.Contain("ReloadDuration: 1500 ms")
             .And.Contain("Damage: 2.8").And.Contain("SpreadDegrees: 0 degrees")
-            .And.Contain("EnergyConsumption: 5 /s").And.Contain("Range: 800"));
+            .And.Contain("EnergyConsumption: 5 /s").And.Contain("Range: 1000"));
         Assert.That(ammunition.Tooltip, Does.Not.Contain("EnergyPerShot:"));
         Assert.That(ammunitionLines, Does.Contain("Targets: Allied, Neutral, Enemy"));
         Assert.That(ammunition.Tooltip, Does.Not.Contain("Area affects:"));

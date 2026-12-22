@@ -13,7 +13,7 @@ internal static class ProjectileBlast
     internal static bool Apply(GameWorld world, Vector2 center, float radius, string shooterId, int factionId,
         TargetCategories targets, TargetCategories affectedTargets,
         ShipController? directShip, long directStationId, DamageRequest damage, long tick,
-        Span<ShipController> recipients, out int survivors, long attackerAccountId = 0)
+        Span<ShipController> recipients, out int survivors, long attackerAccountId = 0, Guid shooterInstanceId = default)
     {
         survivors = 0;
         if (!world.AuthoritativeItems) return false;
@@ -58,7 +58,7 @@ internal static class ProjectileBlast
             var runtime = ship.ShipRuntime;
             if (damage.Damage > 0)
             {
-                var result = runtime.ResolveDamage(damage, tick);
+                var result = runtime.ResolveDamage(damage, tick, attackerInstance: shooterInstanceId);
                 if (ReferenceEquals(ship, directShip)) shieldContact = result.ShieldContact;
             }
             if (runtime.IsAlive) recipients[survivors++] = ship;

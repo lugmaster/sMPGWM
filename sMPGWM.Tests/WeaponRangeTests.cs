@@ -22,7 +22,7 @@ public sealed class WeaponRangeTests
         ship.ShipPresentation.Present(center, 0);
         var ranges = new WeaponRange[WeaponRange.Capacity];
         Assert.That(WeaponRange.Write(ship, ranges), Is.EqualTo(2));
-        Assert.That(ranges[0], Is.EqualTo(new WeaponRange(center, 800)));
+        Assert.That(ranges[0], Is.EqualTo(new WeaponRange(center, 1000)));
         Assert.That(ranges[1], Is.EqualTo(new WeaponRange(center, 4000)));
 
         var equipment = ship.EquipmentController;
@@ -35,7 +35,7 @@ public sealed class WeaponRangeTests
         ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, slot, "vulcan_mk2");
         equipment.ApplyWeaponGroupDefinition(["weapon_1", "weapon_2"], ["weapon_2"]);
         Assert.That(WeaponRange.Write(ship, ranges), Is.EqualTo(1));
-        Assert.That(ranges[0].Radius, Is.EqualTo(800));
+        Assert.That(ranges[0].Radius, Is.EqualTo(1000));
 
         Assert.That(ship.ShipRuntime.TryToggleWeaponSystems(1), Is.True);
         Assert.That(WeaponRange.Write(ship, ranges), Is.Zero);

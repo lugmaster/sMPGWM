@@ -654,7 +654,8 @@ public static class StationUiRenderingTests
             viewport.AddChild(world);
             TestWorldContext.InstallPirateStations(world, 1);
             var station = world.SpaceStations[0];
-            var position = station.Position - Vector2.Right * 1100;
+            // Keep the station's turret arcs clear of the sampled player weapon arc.
+            var position = station.Position - Vector2.Right * 1350;
             world.BindLocalPeer(1);
             world.ApproveSpawn(1, PlayerStartupData.Create());
             var ship = world.LocalParticipant!.ControlledShip!;
@@ -721,12 +722,14 @@ public static class StationUiRenderingTests
             {
                 await DrawFrame(tree);
                 using var image = viewport.GetTexture().GetImage();
-                Assert.That(HasArc(position, 800), Is.EqualTo(weapons), "Player weapon");
+                Assert.That(HasArc(position, 1000), Is.EqualTo(weapons), "Player weapon");
                 Assert.That(HasArc(position, (float)sensors.Range), Is.EqualTo(radar), "Player radar");
-                Assert.That(HasArc(hostile.DisplayedPosition, 800), Is.EqualTo(enemyShip), "Hostile ship");
+                Assert.That(HasArc(hostile.DisplayedPosition, (float)hostile.Definition.Enemy!.Weapon.Range),
+                    Is.EqualTo(enemyShip), "Hostile ship");
                 Assert.That(HasArc(hostile.DisplayedPosition, hostile.Definition.Enemy!.EngagementRange),
                     Is.EqualTo(enemyEngagement), "Hostile engagement");
-                Assert.That(HasArc(station.Position, 1200), Is.EqualTo(enemyStation), "Hostile station");
+                Assert.That(HasArc(station.Position, (float)station.Definition.Turrets[0].Range),
+                    Is.EqualTo(enemyStation), "Hostile station");
 
                 bool HasArc(Vector2 origin, float range)
                 {

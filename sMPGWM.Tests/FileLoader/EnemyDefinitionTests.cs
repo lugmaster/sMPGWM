@@ -25,8 +25,6 @@ public sealed class EnemyDefinitionTests
             Assert.That(ship.Presentation.ColliderPoints, Has.Count.EqualTo(35));
             Assert.That(ship.Presentation.WeaponFixturePoints, Has.Count.EqualTo(2));
             Assert.That(enemy.Tier, Is.EqualTo(1));
-            Assert.That(enemy.EngagementRange, Is.EqualTo(700));
-            Assert.That(enemy.RetreatRange, Is.EqualTo(enemy.Weapon.Range));
             Assert.That(enemy.Stats.HealthCapacity, Is.EqualTo(source.Value<double>("Health")));
             Assert.That(enemy.Stats.Armor, Is.EqualTo(source.Value<double>("Armor")));
             Assert.That(ship.Mass, Is.EqualTo(source.Value<double>("Mass")));
@@ -43,10 +41,26 @@ public sealed class EnemyDefinitionTests
             Assert.That(enemy.Abilities, Has.Count.EqualTo(((JArray)source["Abilities"]!).Count));
             Assert.That(enemy.Drops, Is.EqualTo(new[] { new EnemyDrop("iron_ore", 1) }));
             Assert.That(enemy.Weapon, Is.EqualTo(new EnemyWeaponDefinition(WeaponDeliveryType.HitScan,
-                EnemyWeaponSupplyMode.Energy, data.WeaponPresentations.GetById("laser_standard"), "laser", 1.42, 15, 800, 0)
+                EnemyWeaponSupplyMode.Energy, data.WeaponPresentations.GetById("laser_standard"), "laser", 1.42, 15, 750, 0)
                 { EnergyPerShot = 2, Targets = TargetCategories.Enemy }));
             Assert.That(ship.Mechanical, Is.True);
         });
+    }
+
+    [TestCase("alien_fighter", 750, 1188, 1625)]
+    [TestCase("alien_frigate", 1000, 1313, 1813)]
+    [TestCase("alien_destroyer", 1375, 1688, 2250)]
+    public void AlienCombatRangesAreConsistentAcrossTiers(string id, int weapon, int engage, int retreat)
+    {
+        var ships = GameplayTestData.Load().Ships;
+        for (var tier = 1; tier <= 5; tier++)
+        {
+            var shipId = tier == 1 ? id : $"{id}_t{tier}";
+            var enemy = ships.GetById(shipId).Enemy!;
+            Assert.That(enemy.Weapon.Range, Is.EqualTo(weapon), shipId);
+            Assert.That(enemy.EngagementRange, Is.EqualTo(engage), shipId);
+            Assert.That(enemy.RetreatRange, Is.EqualTo(retreat), shipId);
+        }
     }
 
     [TestCase("alien_fighter")]
@@ -148,8 +162,8 @@ public sealed class EnemyDefinitionTests
         var enemy = data.Ships.GetById("alien_fighter").Enemy!;
         Assert.That(enemy.EngagementRange, Is.EqualTo(520.5f));
         Assert.That(enemy.RetreatRange, Is.EqualTo(1000));
-        Assert.That(enemy.Weapon.Range, Is.EqualTo(800));
-        Assert.That(data.Ships.GetById("alien_fighter_t2").Enemy!.RetreatRange, Is.EqualTo(800));
+        Assert.That(enemy.Weapon.Range, Is.EqualTo(750));
+        Assert.That(data.Ships.GetById("alien_fighter_t2").Enemy!.RetreatRange, Is.EqualTo(1625));
     }
 
     [Test]
@@ -159,8 +173,8 @@ public sealed class EnemyDefinitionTests
         Reject(row => row.Remove("retreat_range"), "missing retreat range");
         Reject(row => row["engage_range"] = 0, "zero engagement range");
         Reject(row => row["retreat_range"] = -1, "negative retreat range");
-        Reject(row => row["retreat_range"] = 700, "coincident thresholds");
-        Reject(row => row["engage_range"] = 900, "inverted thresholds");
+        Reject(row => row["retreat_range"] = row.Value<double>("engage_range"), "coincident thresholds");
+        Reject(row => row["engage_range"] = row.Value<double>("retreat_range") + 1, "inverted thresholds");
     }
 
     [Test]

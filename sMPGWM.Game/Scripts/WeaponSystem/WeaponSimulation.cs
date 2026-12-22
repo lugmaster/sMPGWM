@@ -113,7 +113,7 @@ public sealed class WeaponSimulation : IDisposable
                 var damage = pending.StationId > 0
                     ? _world.DamageSpaceStation(pending.StationId, pending.Damage,
                         tick * GamePlaySystem.SimulationTiming.DeltaSeconds, pending.AttackerAccountId)
-                    : pending.Target?.ShipRuntime.ResolveDamage(pending.Damage, tick) ?? default;
+                    : pending.Target?.ShipRuntime.ResolveDamage(pending.Damage, tick, attackerInstance: pending.ShooterInstanceId) ?? default;
                 shieldContact = damage.ShieldContact;
             }
             if (!shieldContact) impact = default;
@@ -131,7 +131,7 @@ public sealed class WeaponSimulation : IDisposable
         var projectile = hit.Projectile!;
         var shieldContact = ProjectileBlast.Apply(_world, hit.Shot.Endpoint, projectile.BlastRadius, hit.ShooterId!,
             hit.FactionId, hit.Targets, hit.AffectedTargets, hit.Target, hit.StationId, hit.Damage, tick, _recipients, out var count,
-            hit.AttackerAccountId);
+            hit.AttackerAccountId, hit.ShooterInstanceId);
         if (count == 0) return shieldContact;
         var targets = _recipients.AsSpan(0, count);
         // First contact retires the flight. Its entries each receive exactly one activation.
@@ -251,7 +251,7 @@ public sealed class WeaponSimulation : IDisposable
             if (!ship.ShipRuntime.CommitShotAdmission(admission)) continue;
             QueueHitscan(binding, EntityIndex!(ship.EntityId), ship.ControllingPlayer?.ControlGeneration ?? 0,
                 muzzle, origin, contact, target != null && targets.Allows(ship.ShipRuntime, target.ShipRuntime) ? target : null,
-                attackerAccountId);
+                attackerAccountId, ship.ShipInstanceId);
         }
     }
 
@@ -285,7 +285,7 @@ public sealed class WeaponSimulation : IDisposable
             var contact = _query.Cast(origin, origin + direction * (float)binding.Range);
             var owner = ship == null ? -station!.Id : EntityIndex!(ship.EntityId);
             QueueHitscan(binding, AcceptedShot.TurretEntity - i, owner, muzzle, origin, contact, contact.Target,
-                ship?.ControllingPlayer?.Account?.RuntimeId ?? 0);
+                ship?.ControllingPlayer?.Account?.RuntimeId ?? 0, ship?.ShipInstanceId ?? Guid.Empty);
         }
     }
 
@@ -301,13 +301,14 @@ public sealed class WeaponSimulation : IDisposable
     }
 
     private void QueueHitscan(in ShipWeaponController.Binding binding, int entity, long generation, int muzzle,
-        Vector2 origin, in HitscanContact contact, ShipController? target, long attackerAccountId)
+        Vector2 origin, in HitscanContact contact, ShipController? target, long attackerAccountId, Guid shooterInstanceId)
     {
         if (_hitCount == _hits.Length) Array.Resize(ref _hits, checked(_hits.Length * 2));
         AcceptedCount++;
         _hits[_hitCount++] = new(new(_session, _tick, binding.Id, entity, generation, binding.State.Sequence,
             binding.Profile, muzzle, origin, contact.Position, contact.Normal, contact.Hit, false),
-            target, contact.StationInstanceId, binding.Values.DamageRequest, AttackerAccountId: attackerAccountId);
+            target, contact.StationInstanceId, binding.Values.DamageRequest, ShooterInstanceId: shooterInstanceId,
+            AttackerAccountId: attackerAccountId);
     }
 
     public static float Spread(ulong item, long sequence, double degrees)

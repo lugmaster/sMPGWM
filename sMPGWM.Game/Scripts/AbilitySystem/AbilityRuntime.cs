@@ -14,6 +14,9 @@ public sealed class AbilityRuntime : IDisposable
     private GameWorld? _world;
     private int _depth;
     internal void Bind(GameWorld world) => _world = world;
+    internal Guid CasterInstance(string? casterId) =>
+        casterId != null && _world is { AuthoritativeItems: true } && _world.Entities.TryGetValue(casterId, out var caster)
+            ? caster.ShipInstanceId : Guid.Empty;
     internal long NextIdentity() => checked(++_nextInstance);
     public GameplayCatalogues GameplayCatalogues { get; }
     internal event Action<ConsumableUse>? ConsumableUsed;

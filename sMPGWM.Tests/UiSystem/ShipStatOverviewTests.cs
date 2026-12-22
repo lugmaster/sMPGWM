@@ -227,7 +227,7 @@ public sealed class ShipStatOverviewTests
         Assert.That(view.Tooltip(shield), Does.Contain("Base   125%").And.Contain("Pale-Cyan Shard")
             .And.Contain("+2%").And.Contain("+5%").And.Contain("Total   132%"));
         Assert.That(view.Rows[Find(view, "hull_damage", plasma)].Value, Is.EqualTo("75%"));
-        Assert.That(view.Rows[Find(view, "range", plasma)].Value, Is.EqualTo("800"));
+        Assert.That(view.Rows[Find(view, "range", plasma)].Value, Is.EqualTo("1000"));
         Assert.That(view.Rows[Find(view, "dps", plasma)].Value, Is.EqualTo("95"));
     }
 

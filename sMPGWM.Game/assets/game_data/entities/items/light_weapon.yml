@@ -18,7 +18,7 @@ Items:
   DamageSource: physical
   Damage: 2.8
   AttackSpeed: 15
-  Range: 800
+  Range: 1000
   SpreadDegrees: 0
   EnergyConsumption: 5
   Supply:
@@ -42,7 +42,7 @@ Items:
   DamageSource: laser
   Damage: 6
   AttackSpeed: 5
-  Range: 1200
+  Range: 1500
   EnergyConsumption: 5
   Supply:
     Mode: Energy
@@ -64,7 +64,7 @@ Items:
   DamageSource: laser
   Damage: 8
   AttackSpeed: 6
-  Range: 1200
+  Range: 1500
   EnergyConsumption: 25
   Supply:
     Mode: Energy
@@ -86,7 +86,7 @@ Items:
   DamageSource: physical
   Damage: 3.5
   AttackSpeed: 20
-  Range: 800
+  Range: 1000
   SpreadDegrees: 0
   EnergyConsumption: 25
   Supply:
@@ -110,7 +110,7 @@ Items:
   DamageSource: laser
   Damage: 10
   AttackSpeed: 7
-  Range: 1200
+  Range: 1500
   EnergyConsumption: 45
   Supply:
     Mode: Energy
@@ -132,7 +132,7 @@ Items:
   DamageSource: physical
   Damage: 4
   AttackSpeed: 22
-  Range: 800
+  Range: 1000
   SpreadDegrees: 0
   EnergyConsumption: 45
   Supply:
@@ -156,7 +156,7 @@ Items:
   DamageSource: laser
   Damage: 12
   AttackSpeed: 8
-  Range: 1300
+  Range: 1625
   EnergyConsumption: 65
   Supply:
     Mode: Energy
@@ -178,7 +178,7 @@ Items:
   DamageSource: physical
   Damage: 4.5
   AttackSpeed: 24
-  Range: 850
+  Range: 1063
   SpreadDegrees: 0
   EnergyConsumption: 65
   Supply:
@@ -202,7 +202,7 @@ Items:
   DamageSource: laser
   Damage: 14
   AttackSpeed: 9
-  Range: 1400
+  Range: 1750
   EnergyConsumption: 85
   Supply:
     Mode: Energy
@@ -224,7 +224,7 @@ Items:
   DamageSource: physical
   Damage: 5
   AttackSpeed: 26
-  Range: 900
+  Range: 1125
   SpreadDegrees: 0
   EnergyConsumption: 85
   Supply:
@@ -248,7 +248,7 @@ Items:
   DamageSource: laser
   Damage: 16
   AttackSpeed: 4
-  Range: 1200
+  Range: 1500
   EnergyConsumption: 45
   Supply:
     Mode: Energy

@@ -1,10 +1,13 @@
 using Godot;
 using sMPGWM.Scripts.AbilitySystem;
+using sMPGWM.Scripts.CombatSystem;
 using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.MovementSystem;
+using sMPGWM.Scripts.ProjectileSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.WorldSystem;
@@ -15,9 +18,11 @@ namespace sMPGWM.Tests.ShipSystem;
 [Category("Godot")]
 public class EnemySpawningTests
 {
-    [TestCase("alien_fighter", 700, 800)]
-    [TestCase(GameplayTestData.SupportFighterId, 500, 950)]
-    public void EnemyAcquiresAndDisengagesAtItsConfiguredDistances(string id, int engage, int retreat)
+    [TestCase("alien_fighter")]
+    [TestCase("alien_frigate")]
+    [TestCase("alien_destroyer")]
+    [TestCase(GameplayTestData.SupportFighterId)]
+    public void EnemyAcquiresFiresAndDisengagesAtItsConfiguredDistances(string id)
     {
         using var host = new TestWorldContext();
         using var abilities = new AbilityRuntime(GameplayTestData.Load());
@@ -25,7 +30,11 @@ public class EnemySpawningTests
         world.ApproveSpawn(1, new("fighter"));
         var target = world.Players[1].ControlledShip!;
         var enemy = world.AgentSpawner.Spawn(id, Vector2.Zero, 0, 2);
-        var range = (float)enemy.Definition.Enemy!.Weapon.Range;
+        var definition = enemy.Definition.Enemy!;
+        var range = (float)definition.Weapon.Range;
+        var engage = definition.EngagementRange;
+        var retreat = definition.RetreatRange;
+        var delay = Math.Max(GameConfig.EnemyReactionTicks, GameConfig.EnemyAimDelayTicks);
         enemy.GlobalPosition = new Vector2(240, 0);
         var tick = 0;
         void StepAt(float distance)
@@ -35,15 +44,21 @@ public class EnemySpawningTests
         }
 
         StepAt(engage + 1);
-        tick += GameConfig.EnemyAimDelayTicks;
+        tick += delay;
         StepAt(engage + 1);
         Assert.That(enemy.ShipRuntime.ShieldProtectionAvailable, Is.False);
         Assert.That(enemy.ShipInputState.FireMask, Is.Zero);
         StepAt(engage);
-        tick += GameConfig.EnemyAimDelayTicks;
+        tick += delay;
+        StepAt(range + 1);
+        Assert.That(enemy.ShipRuntime.ShieldProtectionAvailable, Is.True);
+        Assert.That(enemy.ShipInputState.FireMask, Is.Zero);
         StepAt(range);
         Assert.That(enemy.ShipRuntime.ShieldProtectionAvailable, Is.True);
         Assert.That(enemy.ShipInputState.FireMask, Is.EqualTo(1));
+        Assert.That(enemy.ShipInputState.Brake, Is.False);
+        StepAt(range * .75f);
+        Assert.That(enemy.ShipInputState.Brake, Is.True);
         StepAt(retreat);
         Assert.That(enemy.ShipRuntime.ShieldProtectionAvailable, Is.True);
         Assert.That(enemy.ShipInputState.FireMask, Is.EqualTo(retreat > range ? 0 : 1));
@@ -56,6 +71,69 @@ public class EnemySpawningTests
         StepAt(engage);
         Assert.That(enemy.ShipRuntime.ShieldProtectionAvailable, Is.False);
         Assert.That(enemy.ShipInputState.HasAim, Is.False);
+    }
+
+    [Test]
+    public void BlastDamageBeyondRetreatTracksOnlyTheAttackerAndRefreshesUntilExpiryAcrossRestoration()
+    {
+        using var host = new TestWorldContext();
+        using var resumed = new TestWorldContext();
+        using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
+        var world = host.GameWorld;
+        world.ApproveSpawn(1, new("fighter"));
+        world.ApproveSpawn(2, new("fighter"));
+        var shooter = world.Players[1].ControlledShip!;
+        shooter.GlobalPosition = new(2000, 0);
+        world.Players[2].ControlledShip!.GlobalPosition = new(0, 1300);
+        var enemy = world.AgentSpawner.Spawn("alien_fighter", Vector2.Zero, 0, 2);
+        const int hit = 100;
+        ProjectileBlast.Apply(world, new(40, 0), 100, shooter.EntityId, shooter.ShipRuntime.FactionId,
+            TargetCategories.Enemy, TargetCategories.Enemy, null, 0, DamageRequest.Neutral(5), hit,
+            new ShipController[3], out var survivors, shooterInstanceId: shooter.ShipInstanceId);
+        Assert.That(survivors, Is.EqualTo(1));
+        resumed.GameWorld.RestoreState(world.CaptureState(hit, 0));
+        var restored = resumed.GameWorld.Entities[enemy.EntityId];
+        var agent = restored.Agent!;
+        agent.Step(resumed.GameWorld, abilities, hit + 1);
+        Assert.That(agent.CaptureState().TargetInstance, Is.EqualTo(shooter.ShipInstanceId));
+        var reaction = hit + GameConfig.EnemyReactionTicks;
+        agent.Step(resumed.GameWorld, abilities, reaction);
+        Assert.That(restored.ShipRuntime.ShieldProtectionAvailable, Is.True);
+        Assert.That(restored.ShipInputState.FireMask, Is.Zero);
+        var secondHit = reaction + 1;
+        var result = restored.ShipRuntime.ResolveDamage(DamageRequest.Neutral(1), secondHit, attackerInstance: shooter.ShipInstanceId);
+        Assert.That(result.ShieldDamage, Is.Positive);
+        var expiry = secondHit + GameConfig.EnemyDamageAlertTicks;
+        agent.Step(resumed.GameWorld, abilities, expiry - 1);
+        Assert.That(restored.ShipRuntime.ShieldProtectionAvailable, Is.True);
+        agent.Step(resumed.GameWorld, abilities, expiry);
+        Assert.That(restored.ShipRuntime.ShieldProtectionAvailable, Is.False);
+        Assert.That(agent.CaptureState().TargetInstance, Is.EqualTo(Guid.Empty));
+    }
+
+    [Test]
+    public void DamageAbilityAlertsTheEnemyButCannotRevealACloakedAttacker()
+    {
+        using var host = new TestWorldContext(new StartLoadout());
+        var world = host.GameWorld;
+        var data = GameplayDefinitions.Current;
+        using var abilities = new AbilityRuntime(data);
+        abilities.Bind(world);
+        world.ApproveSpawn(1, new("fighter"));
+        var shooter = world.Players[1].ControlledShip!;
+        shooter.GlobalPosition = new(2000, 0);
+        var enemy = world.AgentSpawner.Spawn("alien_frigate", Vector2.Zero, 0, 2);
+        var effect = data.Effects.GetById("physicalExplosionDamage");
+        abilities.Execute(enemy.ShipRuntime, effect, 0, 1, shooter.EntityId, shooter.ShipRuntime.FactionId);
+        enemy.Agent!.Step(world, abilities, 0);
+        Assert.That(enemy.Agent.CaptureState().TargetInstance, Is.EqualTo(shooter.ShipInstanceId));
+        shooter.ShipRuntime.StartCloak("cloak", 1, 40, 360, 1, null);
+        Assert.That(shooter.ShipRuntime.IsCloaked, Is.True);
+        enemy.Agent.Step(world, abilities, 1);
+        Assert.That(enemy.Agent.CaptureState().TargetInstance, Is.EqualTo(Guid.Empty));
+        shooter.ShipRuntime.Decloak(2);
+        enemy.Agent.Step(world, abilities, 2);
+        Assert.That(enemy.Agent.CaptureState().TargetInstance, Is.EqualTo(Guid.Empty));
     }
 
     [Test]
@@ -135,6 +213,7 @@ public class EnemySpawningTests
 
     [TestCase("reaction_time_ms")]
     [TestCase("aim_delay_ms")]
+    [TestCase("damage_alert_ms")]
     public void EnemyDelaysMustBeBoundedNumbers(string key)
     {
         var config = ConfigLoader.Instance;
@@ -188,7 +267,7 @@ public class EnemySpawningTests
         Assert.That(enemy.ShipInputState.FireMask, Is.Zero);
         Assert.That(enemy.ShipRuntime.ResolveDamage(10).ShieldDamage, Is.EqualTo(10));
         Publish(true);
-        first.GlobalPosition = second.GlobalPosition = new(900, 0);
+        first.GlobalPosition = second.GlobalPosition = new(enemy.Definition.Enemy!.RetreatRange + 1, 0);
         enemy.Agent.Step(world, abilities, ++tick);
         Publish(false);
         first.GlobalPosition = new(400, 0);

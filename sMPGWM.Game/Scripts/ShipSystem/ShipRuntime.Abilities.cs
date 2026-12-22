@@ -116,7 +116,8 @@ public sealed partial class ShipRuntime
             var interaction = runtime.GameplayCatalogues.DamageSources.GetById(damage.DamageSourceId)
                 .Interaction(ItemSystem.WeaponDeliveryType.HitScan);
             ResolveDamage(new CombatSystem.DamageRequest(damage.Amount, interaction.ShieldDamageMultiplier,
-                interaction.HullDamageMultiplier, interaction.ArmorPenetrationPercent), tick, publish: false);
+                interaction.HullDamageMultiplier, interaction.ArmorPenetrationPercent), tick, publish: false,
+                attackerInstance: runtime.CasterInstance(casterId));
             return AbilityActivationResult.Accepted;
         }
         if (effect is RestoreResourceEffect restore)

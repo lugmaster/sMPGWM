@@ -29,6 +29,7 @@ public static class GameConfig
     public static long CloakDamageGraceTicks { get; private set; } = SimulationTiming.MillisecondsToTicks(1500);
     internal static int EnemyReactionTicks { get; private set; } = (int)SimulationTiming.MillisecondsToTicks(150);
     internal static int EnemyAimDelayTicks { get; private set; } = (int)SimulationTiming.MillisecondsToTicks(250);
+    internal static int EnemyDamageAlertTicks { get; private set; } = 3 * SimulationTiming.StepsPerSecond;
     public static int ShieldOutlinePadding { get; private set; } = 10;
     public static long WeaponIdleReloadDelayTicks { get; private set; } = 2 * SimulationTiming.StepsPerSecond;
     public static long WeaponReactivationCooldownTicks { get; private set; } = SimulationTiming.StepsPerSecond;
@@ -72,6 +73,7 @@ public static class GameConfig
             CloakDamageGraceTicks = ParseCloakDamageGrace(GetConfigValue("cloak", "damage_grace_ms").AsDouble());
             EnemyReactionTicks = EnemyDelay("reaction_time_ms");
             EnemyAimDelayTicks = EnemyDelay("aim_delay_ms");
+            EnemyDamageAlertTicks = EnemyDelay("damage_alert_ms");
             var padding = GetConfigValue("shield", "outline_padding_px");
             if (padding.VariantType != Variant.Type.Int || padding.AsInt64() is < 0 or > 32)
                 throw new InvalidOperationException("[shield] outline_padding_px must be an integer within 0..32.");

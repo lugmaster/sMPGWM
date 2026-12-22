@@ -150,7 +150,7 @@ public sealed class WeaponSimulationTests
             Assert.That(shots.Count, Is.EqualTo(3));
             Assert.That(shots[2].Item, Is.EqualTo(plasma.Id.Value));
             Assert.That(shots[2].Hit, Is.False);
-            Assert.That(shots[2].Endpoint.DistanceTo(shots[2].Origin), Is.EqualTo(800).Within(.01));
+            Assert.That(shots[2].Endpoint.DistanceTo(shots[2].Origin), Is.EqualTo(1000).Within(.01));
             Assert.That(ship.ShipRuntime.Energy.Current, Is.EqualTo(energy - 10));
         }
         finally
@@ -1400,6 +1400,53 @@ public sealed class WeaponSimulationTests
             Assert.That(shots[1].Hit, Is.True);
         }
         finally { world.Clear(); world.Free(); PhysicsServer2D.FreeRid(shape); }
+    }
+
+    [Test]
+    public void LongRangeLaserOpensOnHullAndDrawsTheFighterIntoPursuit()
+    {
+        using var context = new TestWorldContext(new DevelopmentLoadout());
+        var world = context.GameWorld;
+        world.ApproveSpawn(1, PlayerStartupData.Create());
+        var shooter = world.Players[1].ControlledShip!;
+        FitLaser(shooter);
+        shooter.Teleport(new(10000, 10000), 0, Vector2.Zero);
+        var enemy = world.AgentSpawner.Spawn("alien_fighter", shooter.GlobalPosition + Vector2.Right * 1400, 0, 2);
+        using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = new WeaponSimulation(world, abilities);
+        Configure(weapons, _ => { });
+        var shape = PhysicsServer2D.CircleShapeCreate();
+        try
+        {
+            PhysicsServer2D.ShapeSetData(shape, 30f);
+            PhysicsServer2D.BodySetMode(enemy.GetRid(), PhysicsServer2D.BodyMode.Static);
+            PhysicsServer2D.BodyAddShape(enemy.GetRid(), shape);
+            PhysicsServer2D.BodySetState(enemy.GetRid(), PhysicsServer2D.BodyState.Transform, enemy.GlobalTransform);
+            const int hit = 10;
+            var agent = enemy.Agent!;
+            agent.Step(world, abilities, hit);
+            Assert.That(agent.CaptureState().TargetInstance, Is.EqualTo(Guid.Empty));
+            shooter.SetInput(new(Vector2.Zero, 0, false, false, false, false, 2, shooter.EquipmentController.Revision));
+            weapons.Step(hit, _ => true);
+            var runtime = enemy.ShipRuntime;
+            Assert.That(runtime.Health.Current, Is.LessThan(runtime.Health.Capacity));
+            Assert.That(runtime.Shield.Current, Is.EqualTo(runtime.Shield.Capacity));
+
+            var reaction = hit + GameConfig.EnemyReactionTicks;
+            agent.Step(world, abilities, hit + 1);
+            agent.Step(world, abilities, reaction - 1);
+            Assert.That(runtime.ShieldProtectionAvailable, Is.False);
+            agent.Step(world, abilities, reaction);
+            Assert.That(runtime.ShieldProtectionAvailable, Is.True);
+            Assert.That(enemy.ShipInputState.Direction, Is.EqualTo(Vector2.Left));
+            Assert.That(enemy.ShipInputState.FireMask, Is.Zero);
+            agent.Step(world, abilities, hit + GameConfig.EnemyDamageAlertTicks);
+            Assert.That(runtime.ShieldProtectionAvailable, Is.True, "Normal pursuit continues inside retreat range.");
+            shooter.GlobalPosition -= Vector2.Right * 300;
+            agent.Step(world, abilities, hit + GameConfig.EnemyDamageAlertTicks + 1);
+            Assert.That(runtime.ShieldProtectionAvailable, Is.False);
+        }
+        finally { PhysicsServer2D.FreeRid(shape); }
     }
 
     [TestCase(-1)]

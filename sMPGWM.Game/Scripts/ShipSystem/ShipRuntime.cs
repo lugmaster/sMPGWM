@@ -59,6 +59,7 @@ public sealed partial class ShipRuntime : IDisposable
     public bool IsAlive => !_disposed && !_conditions.Contains("dead");
     public long Revision { get; private set; } = 1;
     internal long LastHitRevision { get; private set; }
+    internal event Action<Guid, long>? Attacked;
     public event Action? Changed;
 
     public ShipRuntime()
@@ -454,7 +455,7 @@ public sealed partial class ShipRuntime : IDisposable
 
     public DamageResult ResolveDamage(DamageRequest request) => ResolveDamage(request, AuthoritativeTick);
 
-    internal DamageResult ResolveDamage(DamageRequest request, long tick, bool publish = true)
+    internal DamageResult ResolveDamage(DamageRequest request, long tick, bool publish = true, Guid attackerInstance = default)
     {
         if (!request.IsValid) throw new ArgumentOutOfRangeException(nameof(request));
         if (StationProtectionAvailable) return new(0, 0, true, false);
@@ -488,7 +489,11 @@ public sealed partial class ShipRuntime : IDisposable
             RefreshPower();
         }
         Revision = revision;
-        if (absorbed > 0 || healthDamage > 0) LastHitRevision = revision;
+        if (absorbed > 0 || healthDamage > 0)
+        {
+            LastHitRevision = revision;
+            if (!dies && attackerInstance != Guid.Empty) Attacked?.Invoke(attackerInstance, tick);
+        }
         if (publish) PublishChanges();
         return new(absorbed, healthDamage, protectedByShield, dies);
     }
@@ -748,6 +753,7 @@ public sealed partial class ShipRuntime : IDisposable
         ShipEffectState.Clear();
         _conditions.Clear();
         _abilityCooldowns.Clear();
+        Attacked = null;
         Changed = null;
     }
 
