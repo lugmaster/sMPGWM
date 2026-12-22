@@ -45,14 +45,15 @@ The Game tab in both settings menus controls two local range indicators. Save ap
 - **Weapon range** draws a grey circle for each distinct range in the player's primary and secondary fire groups while weapons are online. Projectile range uses speed and flight time.
 - **Radar scanner range** draws a blue circle around the local ship in flight and on the navigation map while the scanner is powered. The boundary can lie outside the camera view. Zoom out in flight or zoom in on the ship on the map to see it.
 
-In `config.cfg`, the `[ranges]` section controls two independent hostile range indicators in flight. Set each to `"off"`, `"selected_only"` for the selected hostile, or `"all"` for every visible hostile.
+In `config.cfg`, the `[ranges]` section controls three independent hostile range indicators in flight. Set each to `"off"`, `"selected_only"` for the selected hostile, or `"all"` for every visible hostile.
 
 - `enemy_engagement` draws an amber circle around each enemy ship at the distance where it can first engage a visible player.
+- `enemy_retreat` draws a violet circle around each enemy ship at its normal pursuit limit.
 - `enemy_weapons` draws red firing ranges for hostile ships and stations, with each turret centered on its mount.
 
 The starter Vulcan reaches 1,000 px. The bundled enemy ships use the following distances in pixels across all five tiers.
 
-| Ship | Primary weapon (red) | Engage (amber) | Break off pursuit |
+| Ship | Primary weapon (red) | Engage (amber) | Retreat (violet) |
 | --- | ---: | ---: | ---: |
 | Fighter | 750 | 1,188 | 1,625 |
 | Frigate | 1,000 | 1,313 | 1,813 |
@@ -60,7 +61,9 @@ The starter Vulcan reaches 1,000 px. The bundled enemy ships use the following d
 
 Frigate plasma turrets reach 1,000 px. The laser turrets on destroyers and pirate stations reach 1,500 px. Each mount selects its own target.
 
-In `enemies.yml`, each ship acquires a visible player within `engage_range` and keeps tracking its current target up to `retreat_range`. A damaging hit can draw pursuit from beyond the amber circle. For `damage_alert_ms` after the latest hit (3,000 ms by default), the attacker remains eligible even beyond the normal pursuit distance. Cloaking breaks the lock. The ship chooses the nearest eligible player and returns to patrol when it loses its last target.
+Each ship detects visible players within `engage_range` and tracks its current target up to `retreat_range`. Squadmates share detections, so a player can draw pursuit from outside an individual ship's circles. Each enemy chooses the closest player the squad can see and keeps that target until the squad loses sight of it. The enemy then chooses the closest remaining player or returns to patrol.
+
+Taking damage from another visible player redirects the ship that was hit. For `damage_alert_ms` after the latest hit (3,000 ms by default), the ship can detect its attacker even beyond the violet circle. Cloaking breaks the lock.
 
 The scanner marks a lowered shield as `(off)` while showing its stored charge. Hits reach the hull until the ship raises its shield.
 
@@ -68,7 +71,13 @@ The `[enemies]` section controls two delays in milliseconds. Both start at detec
 
 ## Flight camera
 
-Scroll down over the game world to zoom out from 100% to 70%. Scroll up to return to 100%. Each wheel notch changes zoom by five percentage points. The camera stays centered on the ship. Scrolling over interactive UI or while targeting an ability leaves the camera zoom unchanged.
+Scroll over the game world to zoom in or out by five percentage points per notch. The default zoom is 68%, with a range of 50% to 100%. Scrolling over interactive UI or while targeting an ability leaves the camera zoom unchanged.
+
+Hold **Rotate Ship** (right mouse by default) to look ahead toward the cursor. Otherwise, the camera follows the direction of the ship's fixed guns. Strafing and reversing leave the view unchanged. The camera holds its last vertical position through near-horizontal aim and ignores reversals shorter than 100 ms. If you reverse aim mid-pan, the camera slows smoothly before changing direction.
+
+In the `[camera]` section of `config.cfg`, `vertical_look_ahead_percent = 64` gives you 64% of the screen height ahead of the ship at any zoom. Set it to `50` for a centered view.
+
+Increase `vertical_look_ahead_smoothing_seconds` to slow the pan without changing its distance. At the default `0.28`, the camera covers about 95% of the distance in 1.8 seconds. Set it to `0` to skip easing after the 100 ms direction hold.
 
 ## Ship targeting and cursors
 

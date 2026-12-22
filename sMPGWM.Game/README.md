@@ -261,6 +261,8 @@ For example, `pirate_station_t1` uses `pirate_t1` to launch three fighters every
 
 `ShipId` selects an enemy and its tier by `Name` in [enemies.yml](assets/game_data/entities/enemies.yml). The ship takes the station’s faction and the configured `SquadId`. `Radius` adds scatter beyond the two hulls. User overrides live at `user://config/gameplay/spawning_definition.yml` and `user://config/ships/enemies.yml`. Players can only request ships from `ship_definitions.yml`.
 
+Ships launched by the same station with the same positive `SquadId` share player sightings and can support each other. Set `SquadId` to 0 for an independent ship. Each member picks the closest player its squad detects and keeps pursuing while any member can track that player. A hit from a different visible player redirects only the ship that took damage. Cloaking breaks pursuit.
+
 Each enemy requires an integer `Tier` from 1 to 5. The tier sets the rank icon. Combat stats and drops come directly from the same entry. For tier 1, use `alien_fighter`, `alien_frigate` or `alien_destroyer`. Append `_t2` through `_t5` for higher tiers. All five tiers of each class share the same presentation and weapon mounts.
 
 Each enemy defines its own health, armor, mass, movement and shield values. The game adds turret mass to `Mass` before applying the mass class factors for turning, acceleration and braking. The T2 station’s tier 1 fighter turns at 9.6 radians per second, its tier 2 frigate at 6 and its tier 3 destroyer at 2.72.
@@ -275,6 +277,8 @@ Each enemy has one built-in weapon that alternates between the fixture points in
 | `Energy` | Omit both magazine fields or set them to zero | The weapon can fire without reloading while it has enough charge. |
 
 Hostile fighters fire 15 laser pulses per second at 2 energy each. Damage per pulse rises from 1.42 at tier 1 to 5.6 at tier 5. A tier 1 fighter has 50 shield points and takes 3000 ms to recharge fully. Fighters at tiers 2 through 5 regenerate about 33 shield points per second. Shield recharge and downtime use milliseconds.
+
+Alien fighter top speeds are 535, 585, 635, 685 and 735 px/s from tier 1 to 5. Each can catch a player using a standard engine of the same tier at cruise speed. Sustained afterburner lets the player pull away. Only fighters use `BrakeRelativeToTarget` to account for a fleeing target's speed when braking.
 
 Fighters wait 250 ms before firing at a new target. They aim at the position they saw 15 physics steps ago, giving players time to strafe out of the line of fire. Losing or switching targets resets this delay. Fighters immediately stop tracking cloaked ships and ignore their radar blips.
 
@@ -403,7 +407,11 @@ The host validates transfers, equipped consumable types and beam toggles. Each p
 
 ### MovementSystem
 
-Use the mouse wheel during flight to zoom in or out. The `[camera]` section of [config.cfg](config/config.cfg) sets the local flight camera's starting zoom and limits. Lower `min_zoom` (default `0.5`) for a wider view or raise `max_zoom` (default `1.0`) for a closer view. Set `default_zoom` (default `1.0`) within those limits, including either endpoint. All three values must be positive and finite. These settings leave the star map unchanged.
+Use the mouse wheel during flight to zoom in or out. The `[camera]` section of [config.cfg](config/config.cfg) controls the local flight camera. Lower `min_zoom` (default `0.5`) for a wider view or raise `max_zoom` (default `1.0`) for a closer view. Set `default_zoom` (default `0.68`) within those limits, including either endpoint. All three zoom values must be positive and finite. These settings leave the star map unchanged.
+
+The camera eases vertically toward your aim, even while you fly in the opposite direction. With `vertical_look_ahead_percent = 64`, the ship settles 64% of the way down the screen when you aim up and 36% when you aim down. Set this percentage to `50` to disable look-ahead. It must be at least `50` and below `100`.
+
+Increase `vertical_look_ahead_smoothing_seconds` for a slower pan. The default `0.28` covers about 95% of the distance in 1.8 seconds. Values from `0` to `60` are valid. At `0`, the view moves immediately once you hold the new direction for 100 ms.
 
 **Ownership:** Each ship owns its position, rotation, velocity, and movement configuration. Its controlling player supplies movement input. The host determines authoritative movement; clients predict their own ship's movement and display synchronized movement for other players. The local player owns their camera and input settings.
 

@@ -30,6 +30,7 @@ public partial class PlayerController : Node
     private bool _shutdown;
     private ShipController? _ship;
     private Camera2D _camera = null!;
+    private VerticalCameraLookAhead _lookAhead;
     private Node _world = null!;
     private bool _respawnViewSuspended;
     private bool _audio2DEnabled;
@@ -120,6 +121,7 @@ public partial class PlayerController : Node
         if (next == null)
         {
             var lastView = _camera.GetScreenCenterPosition();
+            _camera.Offset = Vector2.Zero;
             _camera.Reparent(_world);
             _camera.GlobalPosition = lastView;
             _camera.ResetSmoothing();
@@ -155,11 +157,22 @@ public partial class PlayerController : Node
     {
         if (_shutdown || _ship == null || !_authorityReady || !IsMultiplayerAuthority() || !_camera.Enabled) return;
         _camera.Zoom = ClampedZoom(_camera.Zoom.X + steps * CameraZoomStep);
+        ApplyCameraOffset();
     }
+
+    private void ApplyCameraOffset()
+    {
+        var height = _camera.GetViewportRect().Size.Y / _camera.Zoom.Y;
+        var offset = new Vector2(0, _lookAhead.Blend * GameConfig.CameraVerticalOffsetFraction * height);
+        if (_camera.Offset != offset) _camera.Offset = offset;
+    }
+
     private void PresentCamera(Vector2 position) => _camera.GlobalPosition = position;
     private void SnapCamera()
     {
         if (_ship == null) return;
+        _lookAhead = default;
+        _camera.Offset = Vector2.Zero;
         _camera.ResetSmoothing();
         _camera.ForceUpdateScroll();
     }
@@ -177,6 +190,7 @@ public partial class PlayerController : Node
             _weaponsEnabled = _ship.ShipRuntime.WeaponSystemsEnabled;
             _canvas.ShowGameplayFeedback(_weaponsEnabled ? "Weapon systems activated" : "Weapon systems deactivated");
         }
+        var cameraAim = Vector2.Zero;
         if (InputController.IsGameplayInputAvailable && PlayerInputPolicy.IsContextAvailable(InputContext.Flight))
         {
             if (InputController.TargetNearestEnemySwitchJustReleased) ShipSensorController?.HandleSelection(false, true);
@@ -186,18 +200,20 @@ public partial class PlayerController : Node
             if (InputController.ToggleWeaponSystemsJustPressed) WeaponSystemsToggleRequested?.Invoke();
             var cursor = _ship.GetGlobalMousePosition();
             var aim = cursor - _ship.GlobalPosition;
+            var hasAim = InputController.RotateShipButtonPressed && aim.LengthSquared() > 0;
             var fire = (byte)((InputController.PrimaryFirePressed ? 1 : 0) | (InputController.SecondaryFirePressed ? 2 : 0));
             if (fire != 0 && (!_weaponsEnabled || ShipSensorController?.IsProtectedAt(cursor) == true)) fire = 0;
             var selection = fire != 0 ? ShipSensorController?.SelectedTarget : null;
             var selectedFaction = selection?.Ship?.ShipRuntime.FactionId ?? selection?.Station?.Definition.FactionId;
             if (selectedFaction.HasValue && !_ship.ShipRuntime.AllowedWeaponTargets().Allows(
                     _ship.ShipRuntime.FactionId, selectedFaction.Value, false)) selection = null;
-            _ship.SetInput(new(InputController.Direction, aim.Angle(), InputController.RotateShipButtonPressed && aim.LengthSquared() > 0,
+            _ship.SetInput(new(InputController.Direction, aim.Angle(), hasAim,
                 InputController.AfterBurnerPressed, InputController.Braking, InputController.AutoBreakingEnabled,
                 fire, _ship.EquipmentController.Revision)
                 {
                     WeaponTarget = selection?.Ship is { } target ? entityIndex(target.EntityId) : -selection?.Station?.Id ?? 0
                 });
+            cameraAim = hasAim ? aim : _ship.GlobalTransform.X;
         }
         else
         {
@@ -205,6 +221,11 @@ public partial class PlayerController : Node
             _ship.ClearInput();
         }
 
+        if (_camera.Enabled)
+        {
+            _lookAhead.Step(cameraAim.Normalized().Y);
+            ApplyCameraOffset();
+        }
     }
     public void UsePredictionCamera(bool enabled) => _camera.PositionSmoothingEnabled = !enabled;
     public override void _PhysicsProcess(double delta)

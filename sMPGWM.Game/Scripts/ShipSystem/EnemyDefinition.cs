@@ -9,6 +9,7 @@ public sealed record EnemyDefinition(int Tier, ResolvedShipStats Stats, IReadOnl
 {
     public required float EngagementRange { get; init; }
     public required float RetreatRange { get; init; }
+    public bool BrakeRelativeToTarget { get; init; }
 
     internal bool TryGetAbility(string id, out AbilitySourceEntry ability)
     {

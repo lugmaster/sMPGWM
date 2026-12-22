@@ -73,6 +73,154 @@ public class EnemySpawningTests
         Assert.That(enemy.ShipInputState.HasAim, Is.False);
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void SquadTracksThroughItsLastLivingObserverRegardlessOfStepOrder(bool observerFirst)
+    {
+        using var host = new TestWorldContext();
+        using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
+        var world = host.GameWorld;
+        world.ApproveSpawn(1, new("fighter"));
+        var player = world.Players[1].ControlledShip!;
+        var observer = world.AgentSpawner.Spawn(new HostileSpawnRequest("alien_destroyer", Vector2.Zero, 0, 2) { SquadId = 7 });
+        var distant = new HostileSpawnRequest("alien_fighter", new(-2000, 0), 0, 2);
+        var wing = world.AgentSpawner.Spawn(distant with { SquadId = 7 });
+        var other = world.AgentSpawner.Spawn(distant with { SquadId = 8 });
+        var solo = world.AgentSpawner.Spawn(distant);
+        var ranges = observer.Definition.Enemy!;
+
+        void Check(float distance, int tick, bool tracking)
+        {
+            player.GlobalPosition = new(distance, 0);
+            if (observerFirst) observer.Agent!.Step(world, abilities, tick);
+            wing.Agent!.Step(world, abilities, tick);
+            if (!observerFirst) observer.Agent!.Step(world, abilities, tick);
+            other.Agent!.Step(world, abilities, tick);
+            solo.Agent!.Step(world, abilities, tick);
+            Assert.That(wing.Agent.CaptureState().TargetInstance, Is.EqualTo(tracking ? player.ShipInstanceId : Guid.Empty));
+            Assert.That(wing.ShipInputState.FireMask, Is.Zero);
+            Assert.That(other.Agent.CaptureState().TargetInstance, Is.EqualTo(Guid.Empty));
+            Assert.That(solo.Agent.CaptureState().TargetInstance, Is.EqualTo(Guid.Empty));
+        }
+
+        Check(ranges.EngagementRange + 1, 0, false);
+        Check(ranges.EngagementRange, 1, true);
+        var reaction = 1 + GameConfig.EnemyReactionTicks;
+        Check(ranges.RetreatRange, reaction, true);
+        Assert.That(wing.ShipRuntime.ShieldProtectionAvailable, Is.True);
+        Assert.That(wing.ShipInputState.Direction, Is.EqualTo(Vector2.Right));
+        Check(ranges.RetreatRange + 1, reaction + 1, false);
+        Check(ranges.EngagementRange, reaction + 2, true);
+        observer.ShipRuntime.SetHealthCurrent(0);
+        Check(ranges.EngagementRange, reaction + 3, false);
+    }
+
+    [Test]
+    public void SquadMembersChooseTheirOwnClosestPlayerAndOnlyTheShipHitTurnsToTheAttacker()
+    {
+        using var host = new TestWorldContext(new StartLoadout());
+        using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
+        var world = host.GameWorld;
+        world.ApproveSpawn(1, new("fighter"));
+        world.ApproveSpawn(2, new("fighter"));
+        var left = world.Players[1].ControlledShip!;
+        var right = world.Players[2].ControlledShip!;
+        left.GlobalPosition = new(-400, 0);
+        right.GlobalPosition = new(400, 0);
+        var request = new HostileSpawnRequest("alien_fighter", new(-100, 0), 0, 2) { SquadId = 3 };
+        var first = world.AgentSpawner.Spawn(request);
+        var second = world.AgentSpawner.Spawn(request with { Position = new(-200, 0) });
+        var third = world.AgentSpawner.Spawn(request with { Position = new(200, 0) });
+        void Step(int tick)
+        {
+            first.Agent!.Step(world, abilities, tick);
+            second.Agent!.Step(world, abilities, tick);
+            third.Agent!.Step(world, abilities, tick);
+        }
+
+        Step(0);
+        Assert.That(first.Agent!.CaptureState().TargetInstance, Is.EqualTo(left.ShipInstanceId));
+        Assert.That(second.Agent!.CaptureState().TargetInstance, Is.EqualTo(left.ShipInstanceId));
+        Assert.That(third.Agent!.CaptureState().TargetInstance, Is.EqualTo(right.ShipInstanceId));
+        right.GlobalPosition = new(3000, 0);
+        var hit = GameConfig.EnemyReactionTicks;
+        Step(hit);
+        Assert.That(third.Agent.CaptureState().TargetInstance, Is.EqualTo(left.ShipInstanceId));
+        first.ShipRuntime.ResolveDamage(DamageRequest.Neutral(5), hit, attackerInstance: right.ShipInstanceId);
+        first.ShipRuntime.ResolveDamage(DamageRequest.Neutral(5), hit, attackerInstance: left.ShipInstanceId);
+        Step(hit + 1);
+        Assert.That(first.Agent.CaptureState().TargetInstance, Is.EqualTo(right.ShipInstanceId));
+        Assert.That(second.Agent.CaptureState().TargetInstance, Is.EqualTo(left.ShipInstanceId));
+        Assert.That(third.Agent.CaptureState().TargetInstance, Is.EqualTo(left.ShipInstanceId));
+        left.ShipRuntime.StartCloak("cloak", hit + 2, 40, 360, 1, null);
+        Assert.That(left.ShipRuntime.IsCloaked, Is.True);
+        Step(hit + 2);
+        Assert.That(second.Agent.CaptureState().TargetInstance, Is.EqualTo(right.ShipInstanceId));
+        right.ShipRuntime.StartCloak("cloak", hit + 3, 40, 360, 1, null);
+        Assert.That(right.ShipRuntime.IsCloaked, Is.True);
+        Step(hit + 3);
+        Assert.That(first.Agent.CaptureState().TargetInstance, Is.EqualTo(Guid.Empty));
+        Assert.That(second.Agent.CaptureState().TargetInstance, Is.EqualTo(Guid.Empty));
+        Assert.That(third.Agent.CaptureState().TargetInstance, Is.EqualTo(Guid.Empty));
+    }
+
+    [Test]
+    public void SquadAndSoloDetectionReuseTheirBuffersAtPlayerCapacity()
+    {
+        using var host = new TestWorldContext();
+        var world = host.GameWorld;
+        for (var peer = 1; peer <= MovementWire.MaxPlayers; peer++)
+        {
+            world.ApproveSpawn(peer, new("fighter"));
+            world.Players[peer].ControlledShip!.GlobalPosition = new(100 * peer, 0);
+        }
+        var request = new HostileSpawnRequest("alien_fighter", Vector2.Zero, 0, 2);
+        var solo = world.AgentSpawner.Spawn(request).Agent!;
+        var scout = world.AgentSpawner.Spawn(request with { SquadId = 7 }).Agent!;
+        var wing = world.AgentSpawner.Spawn(request with { SquadId = 7, Position = new(-3000, 0) }).Agent!;
+        var squads = world.SquadMembershipIndex;
+        int Count(int tick) => squads.GetDetectedPlayers(world, solo, tick).Length +
+            squads.GetDetectedPlayers(world, scout, tick).Length + squads.GetDetectedPlayers(world, wing, tick).Length;
+
+        for (var tick = 0; tick < 100; tick++) Count(tick);
+        var count = 0;
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var tick = 100; tick < 1100; tick++) count += Count(tick);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.That(count, Is.EqualTo(3000 * MovementWire.MaxPlayers));
+        Assert.That(allocated, Is.Zero);
+    }
+
+    [Test]
+    public void IdleObserverSharesDistantHitForTheFullAlertWhileChoosingTheCloserPlayer()
+    {
+        using var host = new TestWorldContext();
+        using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
+        var world = host.GameWorld;
+        world.ApproveSpawn(1, new("fighter"));
+        world.ApproveSpawn(2, new("fighter"));
+        var close = world.Players[1].ControlledShip!;
+        var attacker = world.Players[2].ControlledShip!;
+        close.GlobalPosition = new(100, 0);
+        attacker.GlobalPosition = new(5000, 0);
+        var request = new HostileSpawnRequest("alien_fighter", Vector2.Zero, 0, 2) { SquadId = 7 };
+        var observer = world.AgentSpawner.Spawn(request);
+        var wing = world.AgentSpawner.Spawn(request with { Position = new(3100, 0) });
+        observer.ShipRuntime.ResolveDamage(DamageRequest.Neutral(10), 0, attackerInstance: attacker.ShipInstanceId);
+
+        void Check(int tick, ShipController expected)
+        {
+            observer.Agent!.Step(world, abilities, tick);
+            wing.Agent!.Step(world, abilities, tick);
+            Assert.That(observer.Agent.CaptureState().TargetInstance, Is.EqualTo(close.ShipInstanceId));
+            Assert.That(wing.Agent.CaptureState().TargetInstance, Is.EqualTo(expected.ShipInstanceId));
+        }
+
+        Check(0, attacker);
+        Check(GameConfig.EnemyDamageAlertTicks - 1, attacker);
+        Check(GameConfig.EnemyDamageAlertTicks, close);
+    }
+
     [Test]
     public void BlastDamageBeyondRetreatTracksOnlyTheAttackerAndRefreshesUntilExpiryAcrossRestoration()
     {
@@ -264,9 +412,19 @@ public class EnemySpawningTests
         Assert.That(replica.ShipPresentation.Shield.Visible, Is.True);
         second.GlobalPosition = new(0, 200);
         enemy.Agent.Step(world, abilities, ++tick);
+        Assert.That(enemy.Agent.CaptureState().TargetInstance, Is.EqualTo(first.ShipInstanceId));
+        Assert.That(enemy.ShipInputState.FireMask, Is.EqualTo(1));
+        second.GlobalPosition = new(0, 600);
+        var damage = enemy.ShipRuntime.ResolveDamage(DamageRequest.Neutral(10), tick, attackerInstance: second.ShipInstanceId);
+        Assert.That(damage.ShieldDamage, Is.EqualTo(10));
+        enemy.Agent.Step(world, abilities, ++tick);
+        Assert.That(enemy.Agent.CaptureState().TargetInstance, Is.EqualTo(second.ShipInstanceId));
+        Assert.That(enemy.ShipInputState.AimAngle, Is.EqualTo(Mathf.Pi / 2));
         Assert.That(enemy.ShipInputState.FireMask, Is.Zero);
-        Assert.That(enemy.ShipRuntime.ResolveDamage(10).ShieldDamage, Is.EqualTo(10));
         Publish(true);
+        tick += GameConfig.EnemyDamageAlertTicks;
+        enemy.Agent.Step(world, abilities, tick);
+        Assert.That(enemy.Agent.CaptureState().TargetInstance, Is.EqualTo(second.ShipInstanceId));
         first.GlobalPosition = second.GlobalPosition = new(enemy.Definition.Enemy!.RetreatRange + 1, 0);
         enemy.Agent.Step(world, abilities, ++tick);
         Publish(false);

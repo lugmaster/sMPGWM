@@ -60,6 +60,7 @@ public sealed class EnemyDefinitionTests
             Assert.That(enemy.Weapon.Range, Is.EqualTo(weapon), shipId);
             Assert.That(enemy.EngagementRange, Is.EqualTo(engage), shipId);
             Assert.That(enemy.RetreatRange, Is.EqualTo(retreat), shipId);
+            Assert.That(enemy.BrakeRelativeToTarget, Is.EqualTo(id == "alien_fighter"), shipId);
         }
     }
 

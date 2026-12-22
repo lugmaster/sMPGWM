@@ -26,6 +26,8 @@ public static class GameConfig
     public static float MinCameraZoom { get; private set; } = .5f;
     public static float DefaultCameraZoom { get; private set; } = 1f;
     public static float MaxCameraZoom { get; private set; } = 1f;
+    public static float CameraVerticalOffsetFraction { get; private set; } = .08f;
+    internal static float CameraVerticalLookAheadWeight { get; private set; } = LookAheadWeight(.28);
     public static long CloakDamageGraceTicks { get; private set; } = SimulationTiming.MillisecondsToTicks(1500);
     internal static int EnemyReactionTicks { get; private set; } = (int)SimulationTiming.MillisecondsToTicks(150);
     internal static int EnemyAimDelayTicks { get; private set; } = (int)SimulationTiming.MillisecondsToTicks(250);
@@ -70,6 +72,8 @@ public static class GameConfig
             if (!double.IsFinite(RespawnInterval) || RespawnInterval <= 0 || RespawnInterval > 86400000)
                 throw new InvalidOperationException("respawn_interval must be greater than 0 and at most 86400000 milliseconds.");
             (MinCameraZoom, DefaultCameraZoom, MaxCameraZoom) = ReadCameraZoom();
+            CameraVerticalOffsetFraction = ReadCameraVerticalOffsetFraction();
+            CameraVerticalLookAheadWeight = ReadCameraVerticalLookAheadWeight();
             CloakDamageGraceTicks = ParseCloakDamageGrace(GetConfigValue("cloak", "damage_grace_ms").AsDouble());
             EnemyReactionTicks = EnemyDelay("reaction_time_ms");
             EnemyAimDelayTicks = EnemyDelay("aim_delay_ms");
@@ -165,6 +169,27 @@ public static class GameConfig
             throw new InvalidOperationException("[camera] default_zoom must be between min_zoom and max_zoom (inclusive).");
         return (minimum, initial, maximum);
     }
+
+    internal static float ReadCameraVerticalOffsetFraction()
+    {
+        using var value = GetConfigValue("camera", "vertical_look_ahead_percent");
+        var percent = value.VariantType is Variant.Type.Float or Variant.Type.Int ? value.AsDouble() : double.NaN;
+        if (!double.IsFinite(percent) || percent is < 50 or >= 100)
+            throw new InvalidOperationException("[camera] vertical_look_ahead_percent must be at least 50 and below 100.");
+        return (float)((percent - 50) / 100);
+    }
+
+    internal static float ReadCameraVerticalLookAheadWeight()
+    {
+        using var value = GetConfigValue("camera", "vertical_look_ahead_smoothing_seconds");
+        var seconds = value.VariantType is Variant.Type.Float or Variant.Type.Int ? value.AsDouble() : double.NaN;
+        if (!double.IsFinite(seconds) || seconds is < 0 or > 60)
+            throw new InvalidOperationException("[camera] vertical_look_ahead_smoothing_seconds must be within 0..60.");
+        return LookAheadWeight(seconds);
+    }
+
+    private static float LookAheadWeight(double seconds) =>
+        seconds == 0 ? 1f : (float)(1 - Math.Exp(-SimulationTiming.DeltaSeconds / seconds));
 
     private static float CameraZoom(string key)
     {

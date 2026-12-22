@@ -1,7 +1,10 @@
 using Godot;
+using sMPGWM.Scripts.AbilitySystem;
+using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.MovementSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.LoadoutSystem;
+using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.StatSystem;
 using sMPGWM.Scripts.WorldSystem;
 using sMPGWM.Tests.Support;
@@ -9,6 +12,53 @@ using sMPGWM.Tests.Support;
 namespace sMPGWM.Tests.MovementSystem;
 public class EquipmentMovementTests
 {
+    [TestCase(1)]
+    [TestCase(2)]
+    [TestCase(3)]
+    [TestCase(4)]
+    [TestCase(5)]
+    [Category("Godot")]
+    public void AlienFighterCatchesSameTierCruiseButLosesAfterburner(int tier)
+    {
+        using var context = new TestWorldContext();
+        using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
+        var world = context.GameWorld;
+        world.ApproveSpawn(1, PlayerStartupData.Create());
+        var player = world.Players[1].ControlledShip!;
+        var equipment = player.EquipmentController;
+        foreach (var item in GameplayDefinitions.Current.Items.All)
+            if (item.Tier == tier && item.CategoryId is "engine" or "reactor")
+                ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, equipment.FindSlot(item.CategoryId), item.Id);
+
+        var id = tier == 1 ? "alien_fighter" : $"alien_fighter_t{tier}";
+        var fighter = world.AgentSpawner.Spawn(id, Vector2.Zero, 0, 2);
+        var enemy = fighter.Definition.Enemy!;
+        var engine = player.MovementConfiguration;
+        Assert.That(fighter.MovementConfiguration.Speed, Is.GreaterThan(engine.Speed).And.LessThan(engine.AfterBurnerSpeed));
+        player.Restore(Vector2.Right * enemy.EngagementRange, 0, Vector2.Right * engine.Speed,
+            new(Vector2.Right, 0, false, false, false, true));
+
+        var tick = 0;
+        Fly();
+        Assert.That(fighter.ShipInputState.FireMask, Is.EqualTo(1));
+        player.SetInput(player.ShipInputState with { Afterburner = true });
+        Fly();
+        Assert.That(player.GlobalPosition.DistanceTo(fighter.GlobalPosition), Is.GreaterThan(enemy.RetreatRange));
+        Assert.That(fighter.Agent!.CaptureState().TargetInstance, Is.EqualTo(Guid.Empty));
+
+        void Fly()
+        {
+            for (var i = 0; i < 30 * SimulationTiming.StepsPerSecond; i++)
+            {
+                var step = new SimulationStep(++tick);
+                fighter.Agent!.Step(world, abilities, tick);
+                player.AdvanceResources(step);
+                player.Simulate(step);
+                fighter.Simulate(step);
+            }
+        }
+    }
+
     [Test, Category("Godot")]
     public void LighterBatteryRestoresHeavyHandlingWithBothToolsMounted()
     {
@@ -66,7 +116,7 @@ public class EquipmentMovementTests
                 new() { Speed = 350, RotationSpeed = 32, Mass = sample.Mass, HasEngine = true, OperatingPermission = true });
             ship.Restore(new Vector2(10000, 10000), 0, new Vector2(300, 0),
                 new(Vector2.Zero, 1, true, false, false, true));
-            Assert.That(ship.BrakingDistance, Is.EqualTo(269.14028f / sample.Braking).Within(.001f));
+            Assert.That(ship.ComputeBrakingDistance(), Is.EqualTo(269.14028f / sample.Braking).Within(.001f));
 
             ship.Simulate(1d / 60);
 

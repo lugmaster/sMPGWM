@@ -77,12 +77,14 @@ public class CompatibilityTests
 
     [Test, Category("Godot")]
     [NonParallelizable]
-    public void CameraZoomAndShieldPaddingAreLocalAndWeaponDelayStillAffectsCompatibility()
+    public void CameraSettingsAndShieldPaddingAreLocalAndWeaponDelayStillAffectsCompatibility()
     {
         var loader = ConfigLoader.Instance;
         using var minZoom = loader.GetValue("camera", "min_zoom");
         using var defaultZoom = loader.GetValue("camera", "default_zoom");
         using var maxZoom = loader.GetValue("camera", "max_zoom");
+        using var lookAhead = loader.GetValue("camera", "vertical_look_ahead_percent");
+        using var smoothing = loader.GetValue("camera", "vertical_look_ahead_smoothing_seconds");
         using var padding = loader.GetValue("shield", "outline_padding_px");
         using var delay = loader.GetValue("weapons", "idle_reload_delay_ms");
         var before = ChecksumGenerator.Compute(loader.CaptureValues());
@@ -91,6 +93,8 @@ public class CompatibilityTests
             loader.SetValue("camera", "min_zoom", minZoom.AsSingle() * .5f);
             loader.SetValue("camera", "default_zoom", defaultZoom.AsSingle() * .75f);
             loader.SetValue("camera", "max_zoom", maxZoom.AsSingle() * 2);
+            loader.SetValue("camera", "vertical_look_ahead_percent", lookAhead.AsDouble() == 50 ? 58 : 50);
+            loader.SetValue("camera", "vertical_look_ahead_smoothing_seconds", smoothing.AsDouble() == 0 ? .28 : 0);
             loader.SetValue("shield", "outline_padding_px", padding.AsInt32() == 0 ? 1 : 0);
             Assert.That(ChecksumGenerator.Compute(loader.CaptureValues()), Is.EqualTo(before));
             loader.SetValue("weapons", "idle_reload_delay_ms", delay.AsDouble() == 1000 ? 2000 : 1000);
@@ -101,6 +105,8 @@ public class CompatibilityTests
             loader.SetValue("camera", "min_zoom", minZoom);
             loader.SetValue("camera", "default_zoom", defaultZoom);
             loader.SetValue("camera", "max_zoom", maxZoom);
+            loader.SetValue("camera", "vertical_look_ahead_percent", lookAhead);
+            loader.SetValue("camera", "vertical_look_ahead_smoothing_seconds", smoothing);
             loader.SetValue("shield", "outline_padding_px", padding);
             loader.SetValue("weapons", "idle_reload_delay_ms", delay);
         }

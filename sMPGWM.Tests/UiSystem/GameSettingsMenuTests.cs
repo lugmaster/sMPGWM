@@ -16,23 +16,30 @@ public sealed class GameSettingsMenuTests
         var config = ConfigLoader.Instance;
         using var weapons = config.GetValue("ranges", "enemy_weapons");
         using var engagement = config.GetValue("ranges", "enemy_engagement");
+        using var retreat = config.GetValue("ranges", "enemy_retreat");
         var checksum = ChecksumGenerator.Compute(config.CaptureValues());
         try
         {
             config.SetValue("ranges", "enemy_weapons", "selected_only");
             config.SetValue("ranges", "enemy_engagement", "off");
+            config.SetValue("ranges", "enemy_retreat", "selected_only");
             var draft = new RangeSettings(!saved.ShowPlayerWeaponRange, !saved.ShowPlayerRadarRange);
             Assert.That(draft.Save(), Is.EqualTo(Error.Ok));
             using var file = new ConfigFile();
             Assert.That(file.Load(FilePaths.UserConfigPath), Is.EqualTo(Error.Ok));
             Assert.That(file.GetValue("ranges", "enemy_weapons").AsString(), Is.EqualTo("selected_only"));
             Assert.That(file.GetValue("ranges", "enemy_engagement").AsString(), Is.EqualTo("off"));
+            Assert.That(file.GetValue("ranges", "enemy_retreat").AsString(), Is.EqualTo("selected_only"));
             config.SetValue("ranges", "player", file.GetValue("ranges", "player"));
             RangeSettings.Load(config);
             Assert.That(RangeSettings.Current, Is.EqualTo(draft));
             Assert.That(RangeSettings.EnemyWeapons, Is.EqualTo(EnemyRangeMode.SelectedOnly));
             Assert.That(RangeSettings.EnemyEngagement, Is.EqualTo(EnemyRangeMode.Off));
+            Assert.That(RangeSettings.EnemyRetreat, Is.EqualTo(EnemyRangeMode.SelectedOnly));
             Assert.That(ChecksumGenerator.Compute(config.CaptureValues()), Is.EqualTo(checksum));
+            config.SetValue("ranges", "enemy_retreat", "unknown");
+            Assert.Throws<InvalidOperationException>(() => RangeSettings.Load(config));
+            config.SetValue("ranges", "enemy_retreat", "all");
             config.SetValue("ranges", "enemy_engagement", "unknown");
             Assert.Throws<InvalidOperationException>(() => RangeSettings.Load(config));
             config.SetValue("ranges", "enemy_engagement", "all");
@@ -43,6 +50,7 @@ public sealed class GameSettingsMenuTests
         {
             config.SetValue("ranges", "enemy_weapons", weapons);
             config.SetValue("ranges", "enemy_engagement", engagement);
+            config.SetValue("ranges", "enemy_retreat", retreat);
             Assert.That(saved.Save(), Is.EqualTo(Error.Ok));
             RangeSettings.Load(config);
         }

@@ -135,8 +135,13 @@ public partial class TargetBracketControl : Control
         var relation = observer.ShipRuntime.RelationTo(ship.ShipRuntime);
         if (relation == ShipRelation.Hostile)
         {
-            if (ShowRange(RangeSettings.EnemyEngagement, selected) && ship.Definition.Enemy is { } enemy)
-                DrawRange(ship.DisplayedPosition, enemy.EngagementRange, worldToHud, viewport, SensorPalette.HostileEngagementRange);
+            if (ship.Definition.Enemy is { } enemy)
+            {
+                if (ShowRange(RangeSettings.EnemyEngagement, selected))
+                    DrawRange(ship.DisplayedPosition, enemy.EngagementRange, worldToHud, viewport, SensorPalette.HostileEngagementRange);
+                if (ShowRange(RangeSettings.EnemyRetreat, selected))
+                    DrawRange(ship.DisplayedPosition, enemy.RetreatRange, worldToHud, viewport, SensorPalette.HostileRetreatRange);
+            }
             if (ShowRange(RangeSettings.EnemyWeapons, selected))
                 DrawWeaponRanges(WeaponRange.Write(ship, _weaponRanges), worldToHud, viewport, SensorPalette.HostileRange);
         }

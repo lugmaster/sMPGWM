@@ -10,6 +10,7 @@ internal static class SensorPalette
     internal static readonly Color RadarRange = new(.35f, .75f, 1, .7f);
     internal static readonly Color HostileRange = new(ShipRelationPalette.Hostile, .5f);
     internal static readonly Color HostileEngagementRange = new(1, .7f, .15f, .65f);
+    internal static readonly Color HostileRetreatRange = new(.75f, .45f, 1, .65f);
     internal static readonly Color Station = new(.1f, .85f, .95f);
     internal static Color StationColor(int observerFaction, int stationFaction) =>
         ShipRuntime.RelationBetween(observerFaction, stationFaction) == ShipRelation.Hostile

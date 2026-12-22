@@ -114,7 +114,8 @@ public sealed class AgentSpawner(GameWorld world)
         foreach (var id in state.Entities)
         {
             if (!assigned.Add(id) || !ships.TryGetValue(id, out var ship) || ship.Agent == null ||
-                ship.Definition.Id != Request!.DefinitionId)
+                ship.Definition.Id != Request!.DefinitionId || ship.Agent.StationId != Request.StationId ||
+                ship.Agent.SquadId != Request.SquadId)
                 throw new ArgumentException("Invalid restored station agent.");
             _pool.Add(ship);
         }
@@ -149,7 +150,7 @@ public sealed class AgentSpawner(GameWorld world)
         if (world.Entities.Count >= WorldTopology.MaxEntities) throw new InvalidOperationException("World entity capacity reached.");
         var definition = GetDefinition(request.DefinitionId);
         var agent = new HostileShipAgent(new HostileShipAgentState(request.Position,
-            request.Position + new Vector2(240, 0), 0) { SquadId = request.SquadId });
+            request.Position + new Vector2(240, 0), 0) { SquadId = request.SquadId, StationId = request.StationId });
         ShipController? ship = null;
         try
         {

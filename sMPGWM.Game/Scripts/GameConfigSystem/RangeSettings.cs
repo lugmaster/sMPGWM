@@ -12,6 +12,7 @@ internal readonly record struct RangeSettings(bool ShowPlayerWeaponRange, bool S
     internal static RangeSettings Current { get; private set; }
     internal static EnemyRangeMode EnemyWeapons { get; private set; }
     internal static EnemyRangeMode EnemyEngagement { get; private set; }
+    internal static EnemyRangeMode EnemyRetreat { get; private set; }
 
     internal static void Load(ConfigLoader config)
     {
@@ -19,6 +20,7 @@ internal readonly record struct RangeSettings(bool ShowPlayerWeaponRange, bool S
         Current = ReadPlayer(config.GetValue(ConfigSection, PlayerKey));
         EnemyWeapons = ReadMode("enemy_weapons");
         EnemyEngagement = ReadMode("enemy_engagement");
+        EnemyRetreat = ReadMode("enemy_retreat");
 
         EnemyRangeMode ReadMode(string key) => config.GetValue(ConfigSection, key).AsString() switch
         {

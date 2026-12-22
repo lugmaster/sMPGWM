@@ -41,7 +41,7 @@ public sealed class AgentAbilityController
             if (!targetCompanions || agent.SquadId == 0) continue;
             ShipController? companion = null;
             var nearest = float.PositiveInfinity;
-            foreach (var member in world.SquadMembershipIndex.GetMembers(agent.SquadId))
+            foreach (var member in world.SquadMembershipIndex.GetMembers(agent.SquadId, agent.StationId))
             {
                 if (member.ControlledShip is not { } candidate || ReferenceEquals(candidate, _ship) ||
                     !ReferenceEquals(candidate.Agent, member) ||

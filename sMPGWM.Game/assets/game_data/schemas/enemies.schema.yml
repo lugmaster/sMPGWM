@@ -106,6 +106,10 @@ properties:
           type: number
           minimum: 0
           maximum: 3.4028234663852886e+38
+        BrakeRelativeToTarget:
+          description: Account for the target's speed away from the ship when braking in combat.
+          type: boolean
+          default: false
         RotationSpeed:
           description: Base turn rate in radians per second before mass is applied.
           type: number

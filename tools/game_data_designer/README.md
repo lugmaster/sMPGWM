@@ -119,7 +119,7 @@ Add one entry to `Spawnings` for each group of enemies.
 
 - Give each entry a unique `SpawningId` within the definition. Choose the enemy and tier with `ShipId`.
 - Set `Count` to the number of ships to launch every `IntervalMs` milliseconds of active time. The first launch waits one interval.
-- Set the entry's `MaxSpawned` to its live ship limit. It must be at least `Count`. Use `SquadId` to group ships and `Radius` for the scatter distance beyond the station and ship hulls.
+- Set the entry's `MaxSpawned` to its live ship limit. It must be at least `Count`. Ships with the same positive `SquadId` at a station share sightings and squad support across waves. Set `SquadId` to 0 for independent ships. Use `Radius` for the scatter distance beyond the station and ship hulls.
 
 The definition's `MaxSpawned` limits the total number of live ships from one station. It must be at least the number of entries in `Spawnings` and can be lower than the sum of their individual limits. Each launch fills only the available slots.
 
@@ -265,9 +265,11 @@ Set `Tier` to an integer from 1 to 5. Tier 1 has no icon. Tiers 2 through 4 show
 
 Set stats separately for each enemy. The `ShipId` picker in a spawning definition shows each enemy's `Tier` and `Name`. Selecting a different enemy also selects its stats, weapon and drops. The bundled fighters, frigates and destroyers each have five variants.
 
-Set `engage_range` and `retreat_range` in pixels on each enemy. A visible player entering the first distance attracts the ship. The second distance limits pursuit of the current target. Use positive values with `retreat_range` greater than `engage_range`. Set `Weapon.Range` independently. The ship starts braking to stop at 75% of that range, accounting for its stopping distance.
+Set `engage_range` and `retreat_range` in pixels on each enemy. The first distance controls detection and the second controls tracking of the current target. Use positive values with `retreat_range` greater than `engage_range`. Each enemy picks the closest player its squad detects. It keeps that target until the squad loses sight of the player or a different visible player damages the ship. Set `Weapon.Range` independently. The ship starts braking to stop at 75% of that range, accounting for its stopping distance.
 
 The starter Vulcan reaches 1,000 px. Fighters fire at 750 px, frigates at 1,000 px and destroyers at 1,375 px. All three detect approaching players before their primary weapons can fire.
+
+Enable `BrakeRelativeToTarget` to delay braking when a target is flying away. Only the bundled alien fighters use it. At each tier their top speed is 35 px/s above the player's cruise speed and 40 px/s below afterburner speed with a standard engine of the same tier. Equipment upgrades can change that gap.
 
 The `enemyStandby` condition keeps shields lowered and automatic turrets idle on patrol and during the reaction delay. Configure the reaction and aiming delays in the `[enemies]` section of `config.cfg`. Its `damage_alert_ms` setting gives the latest visible attacker a temporary exception to both distance limits after dealing hull or shield damage. Set it to zero to disable the exception. Weapon ranges still apply.
 

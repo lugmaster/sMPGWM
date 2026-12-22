@@ -13,7 +13,7 @@ public sealed class HostileShipAgent : IDisposable
 {
     private readonly Queue<(long Tick, Vector2 Position)> _observations = new(GameConfig.EnemyAimDelayTicks);
     private Guid _targetInstance;
-    private (Guid Attacker, long Tick)? _damageAlert;
+    private (Guid Attacker, long Tick, bool Redirect)? _damageAlert;
     private long? _detectionTick;
     private Vector2? _aimPosition;
     private AgentAbilityController? _abilities;
@@ -24,6 +24,7 @@ public sealed class HostileShipAgent : IDisposable
     public ShipController? ControlledShip { get; private set; }
     internal ProjectileTarget GuidanceTarget { get; private set; }
     public int SquadId { get; private set; }
+    internal long StationId { get; }
     internal event Action<HostileShipAgent>? BindingChanged;
 
     public HostileShipAgent(Vector2 origin)
@@ -35,8 +36,8 @@ public sealed class HostileShipAgent : IDisposable
         var tracking = state.TargetInstance != Guid.Empty;
         var aimDelay = GameConfig.EnemyAimDelayTicks;
         if (!state.Origin.IsFinite() || !state.Destination.IsFinite() || state.Waypoint is < 0 or > 3 || state.SquadId < 0 ||
-            state.DetectionTick < 0 || state.DetectionTick.HasValue != tracking ||
-            state.DamageAlert is { } alert && (alert.Attacker == Guid.Empty || alert.Tick < 0) ||
+            state.StationId < 0 || state.DetectionTick < 0 || state.DetectionTick.HasValue != tracking ||
+            state.DamageAlert is { } alert && (alert.Attacker == Guid.Empty || alert.Tick < 0 || alert.Redirect && !tracking) ||
             state.Observations.Length > aimDelay || (state.Observations.Length > 0) != (tracking && aimDelay > 0) ||
             state.AimPosition is { } aim && (!tracking || !aim.IsFinite()) ||
             tracking && aimDelay == 0 && !state.AimPosition.HasValue)
@@ -57,11 +58,12 @@ public sealed class HostileShipAgent : IDisposable
             previousTick = observation.Tick;
         }
         SquadId = state.SquadId;
+        StationId = state.StationId;
     }
 
     public HostileShipAgentState CaptureState() => new(_origin, _destination, _waypoint)
     {
-        SquadId = SquadId, TargetInstance = _targetInstance, DetectionTick = _detectionTick,
+        SquadId = SquadId, StationId = StationId, TargetInstance = _targetInstance, DetectionTick = _detectionTick,
         DamageAlert = _damageAlert, AimPosition = _aimPosition, Observations = _observations.ToArray()
     };
 
@@ -121,33 +123,61 @@ public sealed class HostileShipAgent : IDisposable
         StepInput(world, supporting, tick);
     }
 
-    private void OnAttacked(Guid attacker, long tick) => _damageAlert = (attacker, tick);
+    private void OnAttacked(Guid attacker, long tick)
+    {
+        if (attacker == _targetInstance && _damageAlert is { Redirect: true }) return;
+        _damageAlert = (attacker, tick, _targetInstance != Guid.Empty && attacker != _targetInstance);
+    }
+
+    internal bool Detects(ShipController candidate, long tick)
+    {
+        if (ControlledShip is not { } ship || !ship.ShipRuntime.IsAlive) return false;
+        var enemy = ship.Definition.Enemy!;
+        if (!enemy.Weapon.Targets.Allows(ship.ShipRuntime, candidate.ShipRuntime)) return false;
+        if (_damageAlert is { } alert && candidate.ShipInstanceId == alert.Attacker &&
+            tick - alert.Tick < GameConfig.EnemyDamageAlertTicks) return true;
+        var limit = candidate.ShipInstanceId == _targetInstance ? enemy.RetreatRange : enemy.EngagementRange;
+        return candidate.GlobalPosition.DistanceSquaredTo(ship.GlobalPosition) <= limit * limit;
+    }
+
+    private ShipController? SelectTarget(GameWorld world, ShipController ship, Vector2 position, long tick)
+    {
+        var detected = world.SquadMembershipIndex.GetDetectedPlayers(world, this, tick);
+        var alert = _damageAlert;
+        _damageAlert = null;
+        ShipController? current = null, closest = null;
+        var nearest = float.PositiveInfinity;
+        foreach (var candidate in detected)
+        {
+            if (!ship.Definition.Enemy!.Weapon.Targets.Allows(ship.ShipRuntime, candidate.ShipRuntime)) continue;
+            if (alert is { } hit && candidate.ShipInstanceId == hit.Attacker)
+            {
+                // A hit redirects once, but the sighting stays available to the squad until expiry.
+                if (tick - hit.Tick < GameConfig.EnemyDamageAlertTicks)
+                    _damageAlert = (hit.Attacker, hit.Tick, false);
+                if (hit.Redirect) return candidate;
+            }
+            if (candidate.ShipInstanceId == _targetInstance)
+            {
+                if (!alert.HasValue) return candidate;
+                current = candidate;
+            }
+            var distance = candidate.GlobalPosition.DistanceSquaredTo(position);
+            if (distance >= nearest) continue;
+            nearest = distance;
+            closest = candidate;
+        }
+        return current ?? closest;
+    }
 
     private void StepInput(GameWorld world, bool supporting, long tick)
     {
         if (_disposed || !world.AuthoritativeItems || ControlledShip is not { } ship || !ship.ShipRuntime.IsAlive) return;
-        ShipController? target = null;
         var enemy = ship.Definition.Enemy!;
         var weapon = enemy.Weapon;
         var range = (float)weapon.Range;
         var position = ship.GlobalPosition;
-        var nearest = float.PositiveInfinity;
-        var attackerVisible = false;
-        foreach (var player in world.Participants)
-        {
-            var candidate = player.ControlledShip;
-            if (candidate == null || !candidate.ShipRuntime.IsAlive || candidate.ShipRuntime.IsCloaked ||
-                !weapon.Targets.Allows(ship.ShipRuntime, candidate.ShipRuntime)) continue;
-            var retaliating = _damageAlert is { } alert && candidate.ShipInstanceId == alert.Attacker &&
-                tick - alert.Tick < GameConfig.EnemyDamageAlertTicks;
-            attackerVisible |= retaliating;
-            var distance = candidate.GlobalPosition.DistanceSquaredTo(position);
-            var limit = candidate.ShipInstanceId == _targetInstance ? enemy.RetreatRange : enemy.EngagementRange;
-            if (distance >= nearest || !retaliating && distance > limit * limit) continue;
-            nearest = distance;
-            target = candidate;
-        }
-        if (!attackerVisible) _damageAlert = null;
+        var target = SelectTarget(world, ship, position, tick);
         if (target == null && position.DistanceSquaredTo(_destination) < 60f * 60f)
         {
             _waypoint = (_waypoint + 1) % 4;
@@ -161,7 +191,9 @@ public sealed class HostileShipAgent : IDisposable
         var hasAim = target == null || inCombat;
         var aim = hasAim ? (tracked - position).Angle() : ship.GlobalRotation;
         var distanceToGoal = offset.Length();
-        var brake = distanceToGoal <= ship.BrakingDistance + (inCombat ? range * .75f : 30);
+        var recedingSpeed = inCombat && enemy.BrakeRelativeToTarget && distanceToGoal > 0
+            ? Mathf.Max(0, target!.Velocity.Dot(offset) / distanceToGoal) : 0;
+        var brake = distanceToGoal <= ship.ComputeBrakingDistance(recedingSpeed) + (inCombat ? range * .75f : 30);
         var desired = brake ? Vector2.Zero : offset.Normalized();
         var steered = MovementSystem.ShipLocalAvoidance.Steer(world, ship, desired);
         brake = brake && steered.LengthSquared() <= .01f;

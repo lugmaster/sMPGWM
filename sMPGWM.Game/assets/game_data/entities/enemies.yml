@@ -10,7 +10,8 @@ Enemies:
   Health: 75
   Armor: 3
   Mass: 200
-  Speed: 450
+  Speed: 535
+  BrakeRelativeToTarget: true
   RotationSpeed: 32
   Acceleration: 1.3
   ShieldCapacity: 50
@@ -45,9 +46,10 @@ Enemies:
   Health: 100
   Armor: 5
   Mass: 200
-  Speed: 465
+  Speed: 585
+  BrakeRelativeToTarget: true
   RotationSpeed: 33
-  Acceleration: 1.35
+  Acceleration: 1.6
   ShieldCapacity: 65
   RechargeTime: 1950
   DownTime: 2000
@@ -80,9 +82,10 @@ Enemies:
   Health: 130
   Armor: 7
   Mass: 200
-  Speed: 480
+  Speed: 635
+  BrakeRelativeToTarget: true
   RotationSpeed: 34
-  Acceleration: 1.4
+  Acceleration: 1.9
   ShieldCapacity: 85
   RechargeTime: 2550
   DownTime: 2000
@@ -115,9 +118,10 @@ Enemies:
   Health: 165
   Armor: 9
   Mass: 200
-  Speed: 495
+  Speed: 685
+  BrakeRelativeToTarget: true
   RotationSpeed: 35
-  Acceleration: 1.45
+  Acceleration: 2.2
   ShieldCapacity: 110
   RechargeTime: 3300
   DownTime: 2000
@@ -150,9 +154,10 @@ Enemies:
   Health: 210
   Armor: 12
   Mass: 200
-  Speed: 510
+  Speed: 735
+  BrakeRelativeToTarget: true
   RotationSpeed: 36
-  Acceleration: 1.5
+  Acceleration: 2.5
   ShieldCapacity: 140
   RechargeTime: 4200
   DownTime: 2000

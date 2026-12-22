@@ -35,7 +35,7 @@ public partial class GameWorld
             pools[i] = new AgentSpawner(this)
             {
                 Request = new HostileSpawnRequest(definition.ShipId, station.Position, 0, station.Definition.FactionId)
-                    { SquadId = definition.SquadId },
+                    { SquadId = definition.SquadId, StationId = station.Id },
                 WaveSize = definition.Count,
                 MaximumSpawnAmount = definition.MaxSpawned,
                 SpawnInterval = definition.IntervalMs,

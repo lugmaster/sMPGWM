@@ -21,6 +21,128 @@ namespace sMPGWM.Tests.GamePlaySystem;
 [Category("Godot")]
 public class LocalCameraTests
 {
+    [TestCase(false, 50, .28, .65)]
+    [TestCase(false, 64, .28, .65)]
+    [TestCase(true, 60, .14, .96)]
+    [TestCase(true, 60, 0, 1)]
+    public void VerticalLookAheadFollowsAimAgainstMotionAtAnyZoom(bool prediction, int percent, double smoothing, double firstSecond)
+    {
+        var focused = InputController.IsWindowFocused;
+        var focus = typeof(InputController).GetProperty(nameof(InputController.IsWindowFocused))!;
+        var loader = ConfigLoader.Instance;
+        using var previous = loader.GetValue("camera", "vertical_look_ahead_percent");
+        using var previousSmoothing = loader.GetValue("camera", "vertical_look_ahead_smoothing_seconds");
+        try
+        {
+            loader.SetValue("camera", "vertical_look_ahead_percent", percent);
+            loader.SetValue("camera", "vertical_look_ahead_smoothing_seconds", smoothing);
+            GameConfig.Load();
+            using var context = new TestSessionContext();
+            context.GameWorld.EnrollPlayer(1, "test:camera-aim");
+            context.GameWorld.ApproveSpawn(1, PlayerStartupData.Create());
+            context.UiCanvas.GetNode<Control>("Root/Hudlayer").Hide();
+            var player = context.GameSession.PlayerController;
+            var ship = player.PlayerSession!.ControlledShip!;
+            var camera = ship.GetNode<Camera2D>("LocalCamera");
+            var view = camera.GetViewportRect();
+            void Sample(int steps)
+            {
+                for (var i = 0; i < steps; i++)
+                    player.SampleMovementInput(context.GameSession.NetworkManager.GetNetworkEntityIndex);
+                camera.ForceUpdateScroll();
+            }
+            float ShipScreenY() => (ship.GetCanvasTransform() * ship.GlobalPosition).Y / view.Size.Y;
+
+            focus.SetValue(null, true);
+            player.SetSessionActive(true);
+            player.UsePredictionCamera(prediction);
+            ship.Teleport(new Vector2(100, 200), Mathf.Pi / 2, Vector2.Down * 100);
+            var point = new Vector2(view.GetCenter().X, 1);
+            using var motion = new InputEventMouseMotion { Position = point, GlobalPosition = point };
+            Input.ParseInputEvent(motion);
+            Input.FlushBufferedEvents();
+            Sample(1);
+            Input.ActionPress("RotateShip");
+            Sample(SimulationTiming.StepsPerSecond);
+            Assert.That(ShipScreenY(), Is.EqualTo(.5 + (percent / 100d - .5) * firstSecond).Within(.001));
+            Sample(3 * SimulationTiming.StepsPerSecond);
+            Assert.That(ship.ShipInputState.HasAim, Is.True);
+            Assert.That(Mathf.Sin(ship.ShipInputState.AimAngle), Is.LessThan(-.2f));
+            Assert.That(camera.Offset.X, Is.Zero);
+            Assert.That(ShipScreenY(), Is.EqualTo(percent / 100f).Within(.001f));
+
+            using var wheel = new InputEventMouseButton { ButtonIndex = MouseButton.WheelDown, Pressed = true, Factor = 30 };
+            player.InputController._UnhandledInput(wheel);
+            Assert.That(camera.Zoom.Y, Is.EqualTo(GameConfig.MinCameraZoom));
+            Assert.That(ShipScreenY(), Is.EqualTo(percent / 100f).Within(.001f));
+
+            Input.ActionRelease("RotateShip");
+            ship.Velocity = Vector2.Up * 100;
+            Sample(5);
+            player.PlayerInputPolicy.SetHasBlockingWindow(true);
+            Sample(1);
+            player.PlayerInputPolicy.SetHasBlockingWindow(false);
+            Sample(5);
+            Assert.That(ShipScreenY(), Is.EqualTo(percent / 100f).Within(.001f));
+            Sample(4 * SimulationTiming.StepsPerSecond);
+            Assert.That(ShipScreenY(), Is.EqualTo(1 - percent / 100f).Within(.001f));
+            ship.Teleport(new Vector2(500, 300), 0, Vector2.Zero);
+            Sample(1);
+            Assert.That(camera.Offset, Is.EqualTo(Vector2.Zero));
+        }
+        finally
+        {
+            Input.ActionRelease("RotateShip");
+            focus.SetValue(null, focused);
+            loader.SetValue("camera", "vertical_look_ahead_percent", previous);
+            loader.SetValue("camera", "vertical_look_ahead_smoothing_seconds", previousSmoothing);
+            GameConfig.Load();
+        }
+    }
+
+    [Test]
+    public void VerticalLookAheadSmoothingAcceptsZeroAndRejectsInvalidDurations()
+    {
+        const string key = "vertical_look_ahead_smoothing_seconds";
+        var loader = ConfigLoader.Instance;
+        using var previous = loader.GetValue("camera", key);
+        try
+        {
+            loader.SetValue("camera", key, 0);
+            Assert.That(GameConfig.ReadCameraVerticalLookAheadWeight(), Is.EqualTo(1));
+            loader.SetValue("camera", key, 60);
+            Assert.That(GameConfig.ReadCameraVerticalLookAheadWeight(), Is.Positive.And.LessThan(1));
+            foreach (var invalid in new Variant[] { -.01, 61, double.NaN, double.PositiveInfinity, "0.28", true })
+            {
+                loader.SetValue("camera", key, invalid);
+                Assert.That(() => GameConfig.ReadCameraVerticalLookAheadWeight(),
+                    Throws.InvalidOperationException.With.Message.Contains(key));
+            }
+        }
+        finally { loader.SetValue("camera", key, previous); }
+    }
+
+    [Test]
+    public void VerticalLookAheadAcceptsCenteredAndFractionalPercentagesAndRejectsInvalidSettings()
+    {
+        var loader = ConfigLoader.Instance;
+        using var previous = loader.GetValue("camera", "vertical_look_ahead_percent");
+        try
+        {
+            loader.SetValue("camera", "vertical_look_ahead_percent", 50);
+            Assert.That(GameConfig.ReadCameraVerticalOffsetFraction(), Is.Zero);
+            loader.SetValue("camera", "vertical_look_ahead_percent", 57.5);
+            Assert.That(GameConfig.ReadCameraVerticalOffsetFraction(), Is.EqualTo(.075f));
+            foreach (var invalid in new Variant[] { 49, 100, double.NaN, double.PositiveInfinity, "58" })
+            {
+                loader.SetValue("camera", "vertical_look_ahead_percent", invalid);
+                Assert.That(() => GameConfig.ReadCameraVerticalOffsetFraction(),
+                    Throws.InvalidOperationException.With.Message.Contains("vertical_look_ahead_percent"));
+            }
+        }
+        finally { loader.SetValue("camera", "vertical_look_ahead_percent", previous); }
+    }
+
     [TestCase(.7f, 1f, 1f)]
     [TestCase(.5f, 1.5f, .85f)]
     [TestCase(.6f, .9f, .9f)]
@@ -153,8 +275,11 @@ public class LocalCameraTests
             ship.ShipPresentation.Snap();
             Assert.That(camera.GlobalPosition, Is.EqualTo(ship.GlobalPosition));
 
+            camera.Offset = new Vector2(0, -10);
             var lastView = camera.GetScreenCenterPosition();
             participant.AssignShip(null);
+            Assert.That(camera.Offset, Is.EqualTo(Vector2.Zero));
+            Assert.That(camera.GetScreenCenterPosition().DistanceTo(lastView), Is.LessThan(0.01f));
             ship.ShipPresentation.Present(Vector2.Zero, 0);
             Assert.That(camera.GlobalPosition.DistanceTo(lastView), Is.LessThan(0.01f));
             ship.Free();

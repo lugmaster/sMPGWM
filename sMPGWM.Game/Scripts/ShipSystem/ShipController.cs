@@ -124,7 +124,8 @@ public partial class ShipController : CharacterBody2D
 
     public MovementConfiguration MovementConfiguration { get; private set; }
     public bool MovementEnabled => MovementConfiguration.OperatingPermission;
-    internal float BrakingDistance => MovementPhysics.ComputeBrakeDistance(Velocity.Length(), _brakingFactor);
+    internal float ComputeBrakingDistance(float recedingSpeed = 0) =>
+        MovementPhysics.ComputeBrakeDistance(Velocity.Length() - recedingSpeed, _brakingFactor);
     public long MovementConfigurationRevision { get; private set; }
 
     public void RefreshMovementConfiguration()

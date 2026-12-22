@@ -108,6 +108,36 @@ public sealed class WorldPopulationTests
     }
 
     [Test]
+    public void StationsReusingASquadIdKeepSeparateSightingsAfterRestore()
+    {
+        using var source = new TestWorldContext();
+        using var restored = new TestWorldContext();
+        using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
+        var world = source.GameWorld;
+        TestWorldContext.InstallPirateStations(world, 2, stationId: "pirate_station_t1");
+        world.StepAgentSpawners(15);
+        world.ApproveSpawn(1, new("fighter"));
+        var groups = world.CaptureStationSpawners();
+        foreach (var ship in world.Entities.Values)
+            if (ship.Agent != null) ship.GlobalPosition = new(4000, 0);
+        world.Entities[groups[0].Entities[0]].GlobalPosition = new(400, 0);
+        world.Players[1].ControlledShip!.GlobalPosition = Vector2.Zero;
+
+        var resumed = restored.GameWorld;
+        resumed.RestoreState(world.CaptureState(0, 0));
+        var player = resumed.Players[1].ControlledShip!;
+        for (var i = 0; i < groups.Length; i++)
+        {
+            foreach (var id in groups[i].Entities)
+            {
+                var agent = resumed.Entities[id].Agent!;
+                agent.Step(resumed, abilities, 1);
+                Assert.That(agent.CaptureState().TargetInstance, Is.EqualTo(i == 0 ? player.ShipInstanceId : Guid.Empty));
+            }
+        }
+    }
+
+    [Test]
     public void PirateStationAddsOneFrigateAtSixtySecondsAndOneDestroyerAtNinety()
     {
         using var context = new TestWorldContext();

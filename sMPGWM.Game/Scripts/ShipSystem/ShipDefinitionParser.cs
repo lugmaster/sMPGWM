@@ -38,6 +38,7 @@ internal static class ShipDefinitionParser
             {
                 "Name" or "Description" or "PresentationId" or "Health" or "Mass" or "Mechanical" or "TurretIds" => true,
                 "StatModifiers" => !enemy,
+                "BrakeRelativeToTarget" => enemy && property.Value.Type == JTokenType.Boolean,
                 "Tier" or "engage_range" or "retreat_range" or "Speed" or "RotationSpeed" or "Acceleration" or "Armor" or "ShieldCapacity" or
                     "RechargeTime" or "DownTime" or "Weapon" or "Drops" or "Abilities" or "EnergyConsumption" or "EnergyStorage" or "EnergyProduction" => enemy,
                 _ => false
@@ -131,7 +132,8 @@ internal static class ShipDefinitionParser
             List(drops, drop => new EnemyDrop(Text(drop, "ItemId"), (int)drop["Quantity"]!)), attack)
         {
             EngagementRange = engagementRange,
-            RetreatRange = retreatRange
+            RetreatRange = retreatRange,
+            BrakeRelativeToTarget = (bool?)row["BrakeRelativeToTarget"] ?? false
         };
     }
 }
