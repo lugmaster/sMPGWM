@@ -32,6 +32,44 @@ class DesignerBackendTests(StoreTest):
             self.assertEqual(at_pointer(records[relation["source_id"]]["value"], relation["pointer"]),
                              key)
 
+    def test_snapshot_covers_bundled_data_and_exports_only_enemy_energy_edits(self):
+        snapshot = self.store.snapshot()
+        source = SEED / 'entities'
+        bundled = {path.relative_to(source).as_posix(): parse_yaml(path.read_bytes())
+                   for path in source.rglob('*') if path.suffix in ('.yml', '.yaml')}
+        documents = {document['path']: document for document in snapshot['documents']}
+        self.assertEqual(bundled.keys(), documents.keys())
+        records = {(record['document'], tuple(record['pointer'])): record['value']
+                   for record in snapshot['records']}
+        for path, data in bundled.items():
+            with self.subTest(path=path):
+                self.assertEqual(data, documents[path]['value'])
+                if (path, ()) in records:
+                    self.assertEqual(data, records[path, ()])
+                    continue
+                properties = documents[path]['schema']['properties']
+                collections = [entry['pointer'] for entry in documents[path]['collections']]
+                for key, value in data.items():
+                    if key == 'Version' or (key in ('SchemaVersion', 'Format') and 'const' in properties[key]):
+                        continue
+                    if [key] in collections:
+                        for index, row in enumerate(value):
+                            self.assertEqual(row, records[path, (key, index)])
+                    else:
+                        self.assertEqual(value, records[path, (key,)])
+
+        enemy = self.record(snapshot, 'enemies', 'alien_fighter')
+        expected = at_pointer(bundled['enemies.yml'], enemy['pointer'])
+        for field in ('EnergyRegenerationPerSecond', 'EnergyStorage'):
+            expected[field] += 0.25
+            enemy['value'][field] = expected[field]
+        export = self.commit(snapshot, [enemy])['export']
+        folder = self.exports / export['directory']
+        self.assertEqual(len(bundled), export['file_count'])
+        for path, data in bundled.items():
+            with self.subTest(export=path):
+                self.assertEqual(dict(data, Version=export['version']), parse_yaml((folder / path).read_bytes()))
+
     def test_asteroid_generation_and_field_edits_export_together(self):
         snapshot = self.store.snapshot()
         generation = self.record(snapshot, 'settings', 'Generation')

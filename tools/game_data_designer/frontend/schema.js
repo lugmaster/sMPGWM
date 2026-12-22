@@ -1,6 +1,6 @@
 import Ajv from './vendor/ajv7.js';
 
-const ajv = new Ajv({allErrors: true, strict: false, validateFormats: false, unicodeRegExp: false});
+const ajv = new Ajv({allErrors: true, verbose: true, strict: false, strictNumbers: true, validateFormats: false, unicodeRegExp: false});
 const validators = new Map();
 const clone = value => value === undefined ? undefined : structuredClone(value);
 
@@ -22,11 +22,26 @@ export function validateDocument(schema, value, rootSchema = schema) {
         const validate = compiled(schema, rootSchema);
         const valid = validate(value);
         const errors = [];
-        for (const error of validate.errors ?? []) {
+        const issues = validate.errors ?? [];
+        const branches = [];
+        for (const issue of issues) {
+            if (issue.keyword === 'oneOf' && !issue.params.passingSchemas) {
+                const index = variantIndex(issue.schema, issue.data, rootSchema);
+                branches.push({path: issue.instancePath, prefix: issue.schemaPath + '/', index});
+            }
+        }
+        for (const error of issues) {
+            if (branches.some(({path, prefix, index}) =>
+                (error.instancePath === path || error.instancePath.startsWith(path + '/')) &&
+                error.schemaPath.startsWith(prefix) && !error.schemaPath.startsWith(prefix + index + '/'))) continue;
+            if (error.schemaPath.includes('/contains/')) continue;
             let path = error.instancePath;
             if (error.keyword === 'required') path += '/' + error.params.missingProperty;
             if (error.keyword === 'additionalProperties') path += '/' + error.params.additionalProperty;
-            errors.push({path, message: error.message ?? 'Invalid value'});
+            const message = error.keyword === 'contains'
+                ? `Must include an entry matching ${variantLabel(error.schema, rootSchema, 0)}`
+                : error.message ?? 'Invalid value';
+            errors.push({path, message});
         }
         return {valid, errors};
     } catch (error) {
@@ -57,6 +72,7 @@ export function mergeSchemas(left, right) {
     if (left === true) return right;
     if (right === true) return left;
     const result = {...left, ...right};
+    if (left.not && right.not) result.not = {anyOf: [left.not, right.not]};
     if (left.properties || right.properties) {
         result.properties = {...left.properties};
         for (const [key, schema] of Object.entries(right.properties ?? {})) {
@@ -85,6 +101,10 @@ export function effectiveSchema(schema, value, rootSchema = schema) {
         if (branch) result = mergeSchemas(result, effectiveSchema(branch, value, rootSchema));
     }
     return result;
+}
+
+export function allowsProperty(schema, value, name, rootSchema) {
+    return !schema.not || !validateDocument(schema.not, {...value, [name]: null}, rootSchema).valid;
 }
 
 export function variantIndex(variants, value, rootSchema) {
@@ -156,7 +176,8 @@ export function defaultValue(schema, rootSchema = schema, depth = 0) {
     if (type === 'object' || effective.properties) {
         const result = {};
         for (let pass = 0; pass < 3; pass++) {
-            const current = effectiveSchema(source, result, rootSchema);
+            // Initialize discriminators before testing conditions that match absent properties.
+            const current = pass === 0 ? source : effectiveSchema(source, result, rootSchema);
             const required = new Set(current.required ?? []);
             for (const [key, value] of Object.entries(current.properties ?? {})) {
                 if ((required.has(key) || Object.hasOwn(resolveSchema(value, rootSchema), 'const')) && !Object.hasOwn(result, key)) {
@@ -175,7 +196,7 @@ export function defaultValue(schema, rootSchema = schema, depth = 0) {
     }
     if (type === 'boolean') return false;
     if (type === 'integer' || type === 'number') {
-        let value = effective.minimum ?? 0;
+        let value = Math.max(0, effective.minimum ?? 0);
         if (effective.exclusiveMinimum !== undefined && value <= effective.exclusiveMinimum) {
             value = type === 'integer' ? Math.floor(effective.exclusiveMinimum) + 1 : effective.exclusiveMinimum + Math.max(0.01, Math.abs(effective.exclusiveMinimum) * 0.01);
         }

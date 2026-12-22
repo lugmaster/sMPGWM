@@ -1,4 +1,4 @@
-Version: "5.18"
+Version: "5.23"
 SchemaVersion: "5.0"
 AbilityDefinitions:
 - Id: salvageDrones

@@ -1,10 +1,10 @@
-Version: "5.18"
+Version: "5.23"
 SchemaVersion: "5.0"
 Enemies:
 - Name: alien_fighter
   Tier: 1
   engage_range: 500
-  retreat_range: 650
+  retreat_range: 700
   Description: "An agile hostile fighter with a rapid-fire laser."
   PresentationId: alien_fighter
   Health: 65
@@ -13,13 +13,13 @@ Enemies:
   Speed: 450
   RotationSpeed: 32
   Acceleration: 1.2
-  ShieldCapacity: 60
-  ShieldRegenerationPerSecond: 4
+  ShieldCapacity: 55
+  ShieldRegenerationPerSecond: 3
   EnergyPerShieldPoint: 1
   DownTime: 3000
   Mechanical: true
-  EnergyRegenerationPerSecond: 40
-  EnergyStorage: 20
+  EnergyRegenerationPerSecond: 7
+  EnergyStorage: 15
   Abilities: []
   Weapon:
     DeliveryType: HitScan
@@ -31,7 +31,7 @@ Enemies:
     Damage: 1.5
     AttackSpeed: 15
     EnergyPerShot: 2
-    Range: 600
+    Range: 650
     SpreadDegrees: 0
   Drops:
   - ItemId: iron_ore

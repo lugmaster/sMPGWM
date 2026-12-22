@@ -1,4 +1,4 @@
-Version: "5.18"
+Version: "5.23"
 SchemaVersion: "5.0"
 Loadouts:
 - Id: starter
@@ -48,8 +48,6 @@ Loadouts:
     ItemId: basic_radar_scanner
   - Slot: tool_fixture
     ItemId: basic_tool_fixture
-  - Slot: hightech_slot_1
-    ItemId: heavy_weapon_upgrade
   - Slot: weapon_1
     ItemId: vulcan_mk1
   PrimaryWeapons:

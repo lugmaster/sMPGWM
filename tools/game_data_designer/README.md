@@ -32,7 +32,7 @@ Use **All tiers** to select a tier in any file whose entries have a `Tier` field
 
 Expand a relationship to show its target below the parent. Products and materials also show **Produced by** links, so a crafting recipe can be followed through required materials and their recipes to resources. Repeated entries share a draft. Cyclic branches stop at a link back to the earlier occurrence.
 
-Choose **Expand** in a node header for a larger editor. Fields use the available screen height and arrange themselves in columns on wider screens. **Done** or **Escape** returns to the same board view. Edits stay in the same local draft until you commit or discard them.
+Choose **Expand** in a node header for a larger editor. Each entry shows its scalar fields before nested objects and lists. Use **Filter fields** to search the current entry by YAML key or field label, including nested fields. For example, open `enemies`, expand `alien_fighter` and type `energy` to see `EnergyRegenerationPerSecond`, `EnergyStorage` and the energy costs. Clearing the filter brings back the full form. **Done** or **Escape** returns to the same board view. Edits stay in the same local draft until you commit or discard them.
 
 **Create entry** opens a schema-driven form. Required fields, enums, numeric bounds, nested values, and variants come from the YAML schemas. References use dropdowns. Submit saves the entry to SQLite immediately but does not export or refresh the board. Hit **Refresh** to fetch it. Settings-only documents, such as universe settings, are edited through their existing node.
 
@@ -435,6 +435,6 @@ node --test tools/game_data_designer/tests/*.mjs
 
 The ship stat tests use Python with PyYAML to read the bundled definitions. Set `PYTHON` to the interpreter path if needed. The C# test `DesignerShipStatsTests` checks the same `tests/ship_stats_expected.json` against the runtime. When gameplay values change, run the C# test, review the new file it reports in its work directory, update the fixture, and rerun both suites.
 
-For a browser check, install the application requirements, Playwright and its Chromium browser, then run `python -m tools.game_data_designer.tests.browser_smoke` from the repository root. This checks editing, conditional fields, draft conflicts, export and restore against an isolated database on a local ephemeral port. Set `DESIGNER_SEED` to use an alternate game data directory.
+For a browser check, install the application requirements, Playwright and its Chromium browser, then run `python -m tools.game_data_designer.tests.browser_smoke` from the repository root. This opens every entity file, checks rendered values and controls against the imported schemas, then exercises editing, conditional fields, draft conflicts, export and restore against an isolated database on a local ephemeral port. Set `DESIGNER_SEED` to use an alternate game data directory.
 
 The Compose provider is [Docker Compose v5.8.1](https://github.com/docker/compose/releases/tag/v5.8.1), used through [Podman's Compose integration](https://docs.podman.io/en/latest/markdown/podman-compose.1.html). The application itself runs entirely in the container.

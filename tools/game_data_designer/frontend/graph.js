@@ -372,7 +372,7 @@ export class NodeBoard {
             expand.title = 'Expand editor';
             expand.setAttribute('aria-label', 'Expand editor');
             expand.setAttribute('aria-haspopup', 'dialog');
-            expand.addEventListener('click', () => this.options.onExpandEditor(result.node.record, body));
+            expand.addEventListener('click', () => this.options.onExpandEditor(result.node.record, body, result.form));
             actions.append(expand);
         }
         if (this.options.onCreateFrom && this.options.canCreateFrom?.(node.record)) {

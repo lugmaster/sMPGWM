@@ -1,7 +1,7 @@
 import {DraftWorkspace} from './drafts.js';
 import {createForm, defaultValue, schemaAtPointer, validateDocument} from './forms.js';
 import {NodeBoard} from './graph.js';
-import {relationChoices} from './relations.js';
+import {relationChoices, valueAt} from './relations.js';
 import {renderStatBrowser} from './stat-browser.js';
 
 const $ = id => document.getElementById(id);
@@ -67,11 +67,31 @@ function recordSchema(record) { return schemaAtPointer(documentByPath(record.doc
 function invalidDrafts() {
   const result = new Map();
   if (!workspace) return result;
+  const collections = new Map();
   for (const draft of workspace.drafts.values()) {
     const record = recordById(draft.id);
     if (!record) continue;
-    const validation = validateDocument(recordSchema(record), draft.value, documentByPath(record.document).schema);
+    const definition = documentByPath(record.document);
+    const validation = validateDocument(recordSchema(record), draft.value, definition.schema);
     if (!validation.valid) result.set(String(record.id), validation.errors);
+    const index = record.pointer.at(-1);
+    if (typeof index !== 'number') continue;
+    const pointer = record.pointer.slice(0, -1);
+    const {items, ...rules} = schemaAtPointer(definition.schema, pointer);
+    if (!rules.contains && !rules.uniqueItems) continue;
+    const key = [record.document, ...pointer].join('/');
+    if (!collections.has(key)) collections.set(key, {
+      rules, schema: definition.schema, values: valueAt(definition.value, pointer).slice(), ids: [],
+    });
+    const collection = collections.get(key);
+    collection.values[index] = draft.value;
+    collection.ids.push(String(record.id));
+  }
+  for (const {rules, schema, values, ids} of collections.values()) {
+    const validation = validateDocument(rules, values, schema);
+    if (!validation.valid) {
+      for (const id of ids) if (!result.has(id)) result.set(id, validation.errors);
+    }
   }
   return result;
 }
@@ -155,8 +175,13 @@ function renderFields(container, record) {
   });
 }
 
-function expandEditor(record, fields) {
+function expandEditor(record, fields, form) {
   const dialog = $('editor-dialog');
+  const filter = $('field-filter');
+  filter.oninput = () => {
+    form.filterFields(filter.value);
+    fields.scrollTop = 0;
+  };
   $('editor-kind').textContent = record.kind.replaceAll('_', ' ');
   $('editor-title').textContent = record.key;
   const scrollTop = fields.scrollTop;
@@ -169,6 +194,9 @@ function expandEditor(record, fields) {
   fields.replaceWith(spacer);
   dialog.append(fields);
   dialog.addEventListener('close', () => {
+    filter.oninput = null;
+    filter.value = '';
+    form.filterFields('');
     spacer.replaceWith(fields);
     fields.scrollTop = scrollTop;
   }, {once: true});
@@ -239,6 +267,10 @@ function validateCreate() {
   const result = createFormView.validate();
   const value = createFormView.getValue();
   const errors = [...result.errors];
+  const {maxItems} = schemaAtPointer(createDocument.schema, createCollection.pointer);
+  if (valueAt(createDocument.value, createCollection.pointer).length >= maxItems) {
+    errors.unshift({path: createCollection.pointer.join('/'), message: `The schema allows at most ${maxItems} entries.`});
+  }
   if (snapshot.records.some(record => record.kind === createCollection.kind && record.key === value?.[createCollection.key_field])) {
     errors.push({path: createCollection.key_field, message: 'This identifier already exists.'});
   }

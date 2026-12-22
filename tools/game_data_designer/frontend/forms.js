@@ -1,5 +1,5 @@
 import {
-    defaultValue, effectiveSchema, fieldType, mergeSchemas, resolveSchema,
+    allowsProperty, defaultValue, effectiveSchema, fieldType, mergeSchemas, resolveSchema,
     schemaAtPointer, validateDocument, variantIndex, variantLabel,
 } from './schema.js';
 import {syncWeaponGroups, weaponGroups} from './equipment.js';
@@ -50,10 +50,50 @@ export function createForm(container, {
     const instanceId = `schema-form-${++formSequence}`;
     const host = element('div', `schema-form${compact ? ' schema-form--compact' : ''}`);
     const fields = element('div', 'schema-form-fields');
+    let filter = '';
+    const empty = element('p', 'schema-empty', 'No matching fields. Clear the filter to see all fields.');
+    empty.hidden = true;
     const errorBox = element('div', 'schema-errors');
     errorBox.setAttribute('role', 'status');
-    host.append(fields, errorBox);
+    host.append(fields, empty, errorBox);
     container.replaceChildren(host);
+
+    function filterFields(query) {
+        if (!query && !filter) return;
+        const normalize = text => text.toLowerCase().replace(/[\s_/-]+/g, '');
+        filter = normalize(query);
+        let matched = false;
+        for (const row of fields.querySelectorAll('.schema-add-row')) {
+            const select = row.querySelector('select');
+            if (!select) {
+                row.hidden = Boolean(filter);
+                continue;
+            }
+            let first;
+            for (const option of select.options) {
+                option.hidden = !normalize(option.value).includes(filter);
+                if (!option.hidden) first ??= option;
+            }
+            row.hidden = !first;
+            if (first) {
+                matched = true;
+                if (select.selectedOptions[0]?.hidden) select.value = first.value;
+            }
+        }
+        // Visit children first so matching nested fields keep their parent sections.
+        const labels = fields.querySelectorAll('.schema-label');
+        for (let i = labels.length - 1; i >= 0; i--) {
+            const label = labels[i];
+            const field = label.closest('.schema-field');
+            const path = label.htmlFor.slice(instanceId.length);
+            field.hidden = Boolean(filter) && !normalize(path).includes(filter)
+                && !normalize(label.textContent).includes(filter)
+                && !field.querySelector('.schema-field:not([hidden]), .schema-add-row:not([hidden])');
+            if (!field.hidden) matched = true;
+        }
+        empty.hidden = !filter || matched;
+        fields.hidden = !empty.hidden;
+    }
 
     function assign(path, replacement, rerender = false) {
         if (path.length === 0) data = replacement;
@@ -111,6 +151,31 @@ export function createForm(container, {
         render();
         updateValidation(false);
         onChange(copy(data));
+    }
+
+    function watchCondition(control, path) {
+        if (path.length !== 1) return;
+        const key = path[0];
+        for (const rule of [schema, ...schema.allOf ?? []]) {
+            if (!rule.if?.properties?.[key]) continue;
+            const initial = validateDocument(rule.if, data, rootSchema).valid;
+            control.addEventListener('change', () => {
+                if (initial === validateDocument(rule.if, data, rootSchema).valid) return;
+                const active = effectiveSchema(schema, data, rootSchema);
+                for (const name of Object.keys(data)) {
+                    if (!allowsProperty(active, {}, name, rootSchema)) {
+                        delete data[name];
+                        continue;
+                    }
+                    const field = resolveSchema(active.properties[name], rootSchema);
+                    if (Object.hasOwn(field, 'const') || field.type === 'null' ||
+                        (data[name] === null && field.type === 'string')) {
+                        data[name] = defaultValue(field, rootSchema);
+                    }
+                }
+                assign([], data, true);
+            });
+        }
     }
 
     function updateValidation(reveal) {
@@ -320,9 +385,20 @@ export function createForm(container, {
             control = element('input', 'schema-input');
             control.type = 'number';
             control.step = resolved.multipleOf ?? (type === 'integer' ? '1' : 'any');
-            if (resolved.minimum !== undefined) control.min = String(resolved.minimum);
-            if (resolved.maximum !== undefined) control.max = String(resolved.maximum);
-            if (type === 'integer') control.max = String(Math.min(resolved.maximum ?? Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER));
+            const integer = type === 'integer';
+            const min = Math.max(resolved.minimum ?? -Infinity, resolved.exclusiveMinimum ?? -Infinity);
+            const max = Math.min(resolved.maximum ?? Infinity, resolved.exclusiveMaximum ?? Infinity);
+            if (integer) {
+                control.min = String(Math.max(Number.MIN_SAFE_INTEGER,
+                    min === resolved.exclusiveMinimum ? Math.floor(min) + 1 : Math.ceil(min)));
+                control.max = String(Math.min(Number.MAX_SAFE_INTEGER,
+                    max === resolved.exclusiveMaximum ? Math.ceil(max) - 1 : Math.floor(max)));
+            } else {
+                if (Number.isFinite(min)) control.min = String(min);
+                if (Number.isFinite(max)) control.max = String(max);
+                if (min === resolved.exclusiveMinimum) control.title = `Must be greater than ${min}`;
+                if (max === resolved.exclusiveMaximum) control.title += ` Must be less than ${max}`;
+            }
             control.value = current === undefined || current === null ? '' : String(current);
             control.addEventListener('input', () => {
                 const number = control.valueAsNumber;
@@ -337,15 +413,8 @@ export function createForm(container, {
             if (resolved.minLength !== undefined) control.minLength = resolved.minLength;
             if (resolved.maxLength !== undefined) control.maxLength = resolved.maxLength;
             control.addEventListener('input', () => assign(path, control.value));
-            if (pathPrefix[0] === 'Types' && path[0] === 'Id' && schema.properties?.ResourceItemId) {
-                control.addEventListener('change', () => {
-                    const {ResourceItemId, ResourceAmount} = effectiveSchema(schema, data, rootSchema).properties;
-                    if ((ResourceItemId.type === 'null') === (data.ResourceItemId === null)) return;
-                    if (ResourceAmount.const) data.ResourceAmount = copy(ResourceAmount.const);
-                    assign(['ResourceItemId'], defaultValue(ResourceItemId, rootSchema), true);
-                });
-            }
         }
+        if (control.tagName === 'INPUT' && !control.readOnly) watchCondition(control, path);
         register(control, path);
         control.addEventListener('blur', () => updateValidation(true));
         wrapper.append(control);
@@ -363,9 +432,12 @@ export function createForm(container, {
         const properties = resolved.properties ?? {};
         const required = new Set(resolved.required ?? []);
         const hideMagazine = enemyWeapon && current === data.Weapon && current.SupplyMode === 'Energy';
-        const hideRange = weaponItem && current === data && current.DeliveryType === 'Projectile';
         const names = [...Object.keys(properties).filter(key => Object.hasOwn(current, key) || required.has(key))];
         for (const key of Object.keys(current)) if (!names.includes(key)) names.push(key);
+        if (!path.length) {
+            const nested = key => current[key] != null && typeof current[key] === 'object';
+            names.sort((a, b) => nested(a) - nested(b));
+        }
         for (const key of names) {
             if (hideMagazine && magazineFields.includes(key)) continue;
             const field = resolved.const && Object.hasOwn(resolved.const, key) ? {const: resolved.const[key]}
@@ -373,12 +445,8 @@ export function createForm(container, {
             renderNode(body, field, path.concat(key), key, required.has(key), !required.has(key));
         }
         const missing = Object.keys(properties).filter(key => !Object.hasOwn(current, key) && !required.has(key)
-            && !(key === 'MaxStacks' && path.at(-1) === 'StackingPolicy' && current.Mode !== 'IndependentStacks')
-            && !(hideRange && key === 'Range')
+            && allowsProperty(resolved, current, key, rootSchema)
             && !(hideMagazine && magazineFields.includes(key))
-            && !(current.EngineMode === 'simple' && complexEngineFields.includes(key))
-            && !(current.CategoryId === 'kit' && targetFields.includes(key))
-            && !(current.DeliveryType === 'HitScan' && (key === 'ProjectileId' || key === 'AffectedTargets'))
             && relationOptions(pathPrefix.concat(path, key), data)?.length !== 0);
         if (missing.length) {
             const row = element('div', 'schema-add-row');
@@ -477,12 +545,14 @@ export function createForm(container, {
         const resolved = effectiveSchema(schema, data, rootSchema);
         if (fieldType(resolved, data) === 'object' && !resolved.oneOf && !resolved.anyOf) renderObject(fields, resolved, []);
         else renderNode(fields, schema, [], 'Value');
+        if (filter) filterFields(filter);
     }
 
     render();
     updateValidation(false);
     return {
         getValue: () => copy(data),
+        filterFields,
         refreshRelations() { for (const refresh of liveChoices) refresh(); },
         validate: () => updateValidation(true),
         setValue(next) { data = copy(next); render(); updateValidation(false); },

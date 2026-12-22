@@ -1,4 +1,4 @@
-Version: "5.18"
+Version: "5.23"
 SchemaVersion: "5.0"
 Items:
 - Id: vulcan_mk1
@@ -18,7 +18,7 @@ Items:
   DamageSource: kinetic
   Damage: 2.8
   AttackSpeed: 15
-  Range: 610
+  Range: 655
   SpreadDegrees: 6
   EnergyConsumption: 5
   Supply:

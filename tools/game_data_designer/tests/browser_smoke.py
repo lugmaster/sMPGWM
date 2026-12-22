@@ -16,6 +16,68 @@ def field(container, pointer):
     return container.locator("[data-path='" + json.dumps(pointer, separators=(',', ':')) + "']")
 
 
+def check_enemy_energy(page):
+    page.locator('#entity-select').select_option('enemies.yml')
+    node = page.get_by_role('article', name='enemies: alien_fighter', exact=True)
+    prefix = ['Enemies', 0]
+    energy = {'EnergyRegenerationPerSecond': '40', 'EnergyStorage': '20'}
+    for key, value in energy.items():
+        control = field(node, prefix + [key])
+        expect(control).to_have_value(value)
+        expect(control).to_be_editable()
+        assert control.bounding_box()['y'] < node.locator('label[for$="/Weapon"]').bounding_box()['y']
+
+    node.get_by_role('button', name='Expand editor').click()
+    editor = page.locator('#editor-dialog')
+    search = editor.get_by_role('searchbox', name='Filter fields')
+    search.fill('turrets')
+    expect(editor.get_by_role('combobox', name='Optional field')).to_have_value('Turrets')
+    search.fill('energy')
+    expect(editor.get_by_role('button', name='Add field')).to_have_count(0)
+    expect(field(editor, prefix + ['Health'])).to_be_hidden()
+    expect(field(editor, prefix + ['Weapon', 'EnergyPerShot'])).to_be_visible()
+    for key in energy:
+        control = field(editor, prefix + [key])
+        expect(control).to_be_in_viewport()
+        control.fill('-1')
+        control.blur()
+        expect(control).to_have_attribute('aria-invalid', 'true')
+        expect(page.locator('#commit')).to_be_disabled()
+        control.fill('0')
+        expect(page.locator('#commit')).to_be_enabled()
+        control.fill('12.5')
+    editor.get_by_role('button', name='Done').click()
+    expect(field(node, prefix + ['Health'])).to_be_visible()
+    node.get_by_role('button', name='Create from this entry').click()
+    create = page.locator('#create-form')
+    for key in energy:
+        expect(field(create, prefix + [key])).to_have_value('12.5')
+    page.keyboard.press('Escape')
+    for key, value in energy.items():
+        field(node, prefix + [key]).fill(value)
+    expect(page.locator('#draft-count')).to_have_text('0')
+
+    page.locator('#create-open').click()
+    for key in energy:
+        expect(field(create, prefix + [key])).to_be_editable()
+    expect(field(create, prefix + ['Weapon', 'ProjectileId'])).to_have_count(0)
+    capacity = field(create, prefix + ['ShieldCapacity'])
+    regen = field(create, prefix + ['ShieldRegenerationPerSecond'])
+    expect(regen).not_to_be_editable()
+    capacity.fill('60')
+    capacity.blur()
+    expect(regen).to_have_attribute('aria-invalid', 'true')
+    for key in ('ShieldRegenerationPerSecond', 'EnergyPerShieldPoint', 'DownTime'):
+        field(create, prefix + [key]).fill('2')
+    expect(regen).not_to_have_attribute('aria-invalid', 'true')
+    capacity.fill('0')
+    capacity.blur()
+    for key in ('ShieldRegenerationPerSecond', 'EnergyPerShieldPoint', 'DownTime'):
+        expect(field(create, prefix + [key])).to_have_value('0')
+        expect(field(create, prefix + [key])).not_to_be_editable()
+    page.keyboard.press('Escape')
+
+
 def check_stacking_policy(page):
     page.locator('#entity-select').select_option('ability_definitions.yml')
     board = page.locator('#board')
@@ -52,6 +114,10 @@ def check_world_forms(page):
     expect(page.locator('#commit')).to_be_enabled()
     layers.fill(original)
     expect(page.locator('#draft-count')).to_have_text('0')
+    page.locator('#create-open').click()
+    expect(page.locator('#create-errors')).to_contain_text('at most 2 entries')
+    expect(page.locator('#create-submit')).to_be_disabled()
+    page.keyboard.press('Escape')
 
     resources = page.request.get('/records?document=items/resources.yml').json()
     options = [f"{record['value']['DisplayName']} ({record['key']})" for record in resources]
@@ -62,6 +128,19 @@ def check_world_forms(page):
     expect(field(plain, ['Types', 0, 'ResourceAmount', 'Min'])).not_to_be_editable()
     picker = field(board, ['Types', 1, 'ResourceItemId'])
     expect(picker.locator('option:enabled')).to_have_text(options)
+
+    plain_id = field(plain, ['Types', 0, 'Id'])
+    plain_id.fill('another_type')
+    plain_id.blur()
+    field(board, ['Types', 0, 'ResourceItemId']).select_option(label=options[0])
+    expect(plain.locator('.schema-form')).to_have_attribute('data-valid', 'true')
+    expect(page.locator('#commit')).to_be_disabled()
+    page.locator('#drafts-open').click()
+    expect(page.locator('.invalid-summary')).to_contain_text('Id: plain')
+    page.keyboard.press('Escape')
+    plain_id.fill('plain')
+    plain_id.blur()
+    expect(page.locator('#draft-count')).to_have_text('0')
 
     plain.get_by_role('button', name='Create from this entry').click()
     create = page.locator('#create-form')
@@ -479,6 +558,8 @@ def check_stat_browser(page):
 def check_draft_workflow(page):
     page.goto('/')
     expect(page.locator('#entity-select')).to_be_enabled()
+    page.evaluate(Path(__file__).with_name('check_entity_forms.js').read_text(encoding='utf-8'))
+    check_enemy_energy(page)
     check_engine_forms(page)
     page.locator('#entity-select').select_option('ship_definitions.yml')
     assert page.request.post('/exports', data={}).status == 201

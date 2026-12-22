@@ -4,7 +4,7 @@ import test from 'node:test';
 import {defaultValue, schemaAtPointer, validateDocument} from '../frontend/forms.js';
 import {relationChoices} from '../frontend/relations.js';
 import {syncWeaponGroups} from '../frontend/equipment.js';
-import {effectiveSchema, variantIndex} from '../frontend/schema.js';
+import {allowsProperty, effectiveSchema, variantIndex} from '../frontend/schema.js';
 
 const recipeSchema = {
     type: 'object', additionalProperties: false, required: ['Recipes'],
@@ -52,13 +52,44 @@ test('conditional requirements are applied when selecting a discriminator', () =
     assert.ok(effectiveSchema(schema, {ColliderType: 'provided'}).required.includes('Points'));
 });
 
+test('creation evaluates conditions with initialized fields and finite numeric defaults', () => {
+    const schema = {
+        type: 'object', required: ['DeliveryType', 'Offset'],
+        properties: {
+            DeliveryType: {enum: ['HitScan', 'Projectile']}, ProjectileId: {type: 'string'},
+            Offset: {type: 'number', minimum: -Number.MAX_VALUE, maximum: Number.MAX_VALUE},
+        },
+        if: {properties: {DeliveryType: {const: 'Projectile'}}},
+        then: {required: ['ProjectileId']}, else: {not: {required: ['ProjectileId']}},
+    };
+    assert.deepEqual(defaultValue(schema), {DeliveryType: 'HitScan', Offset: 0});
+    for (const type of ['integer', 'number']) {
+        for (const value of [Infinity, -Infinity, NaN]) assert.equal(validateDocument({type}, value).valid, false);
+    }
+});
+
+test('optional fields respect simultaneous unconditional and conditional exclusions', () => {
+    const schema = {
+        not: {required: ['CanStack', 'StackLimit']},
+        if: {properties: {DeliveryType: {const: 'HitScan'}}},
+        then: {not: {anyOf: [{required: ['ProjectileId']}, {required: ['AffectedTargets']}]}},
+    };
+    const item = {DeliveryType: 'HitScan', CanStack: false};
+    const active = effectiveSchema(schema, item);
+    for (const key of ['StackLimit', 'ProjectileId', 'AffectedTargets'])
+        assert.equal(allowsProperty(active, item, key), false);
+    assert.equal(allowsProperty(active, item, 'Icon'), true);
+});
+
 test('variants remain selected while their required fields are incomplete', () => {
     const variants = [
         {type: 'object', required: ['Kind', 'Value'], properties: {Kind: {enum: ['Flat']}, Value: {type: 'number', minimum: 0}}},
         {type: 'object', required: ['Kind', 'Fraction'], properties: {Kind: {enum: ['Fraction']}, Fraction: {type: 'number', minimum: 0, maximum: 1}}},
     ];
     assert.equal(variantIndex(variants, {Kind: 'Fraction'}, {}), 1);
-    assert.equal(validateDocument({oneOf: variants}, {Kind: 'Fraction', Fraction: 2}).valid, false);
+    const invalid = validateDocument({oneOf: variants}, {Kind: 'Fraction', Fraction: 2});
+    assert.equal(invalid.valid, false);
+    assert.deepEqual(invalid.errors.map(error => error.path), ['/Fraction', '']);
     assert.equal(validateDocument({oneOf: variants}, {Kind: 'Fraction', Fraction: 0.5}).valid, true);
 });
 
