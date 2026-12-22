@@ -295,7 +295,7 @@ public sealed class InventoryOpeningTests
             foreach (var cell in ship.Cells)
                 if (cell.Binding is ItemCellBinding { Entity: { } entity })
                 {
-                    Assert.That(entity.DefinitionId, Is.EqualTo("iron_hull"));
+                    Assert.That(entity.DefinitionId, Is.EqualTo("steel_hull"));
                     equipped++;
                 }
             Assert.That(equipped, Is.EqualTo(1));
@@ -394,7 +394,7 @@ public sealed class InventoryOpeningTests
         var temporary = inventory.ItemStore.CreateContainer(1);
         try
         {
-            Assert.That(inventory.ItemStore.CreateItems(temporary, "iron_hull", 1), Is.EqualTo(InventoryResult.Success));
+            Assert.That(inventory.ItemStore.CreateItems(temporary, "steel_hull", 1), Is.EqualTo(InventoryResult.Success));
             var slot = -1;
             for (var index = 0; index < equipment.Definitions.Count; index++)
                 if (equipment.Definitions[index].AcceptedCategory == "hull") slot = index;

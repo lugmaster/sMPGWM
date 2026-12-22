@@ -19,6 +19,7 @@ properties:
       - DisplayName
       - Description
       - CategoryId
+      - Archetype
       - EnergyConsumption
       - Mass
       - Tier
@@ -31,6 +32,9 @@ properties:
           pattern: \S
         CategoryId:
           const: hightech_slot
+        Archetype:
+          type: string
+          pattern: \S
         Description:
           type: string
           pattern: \S

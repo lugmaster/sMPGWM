@@ -25,8 +25,8 @@ public sealed class AsteroidCatalogueTests
     public void CurrentCataloguesHaveExpectedMembershipAndShapes()
     {
         var catalogue = AsteroidCatalogueLoader.Load(Read, ImageSize);
-        Assert.That(catalogue.Appearances.Count, Is.EqualTo(208));
-        Assert.That(catalogue.Families.Count, Is.EqualTo(16));
+        Assert.That(catalogue.Appearances.Count, Is.EqualTo(280));
+        Assert.That(catalogue.Families.Count, Is.EqualTo(34));
         Assert.That(catalogue.Fields.Count, Is.EqualTo(2));
         var counts = new int[4];
         var rotations = 0;
@@ -42,18 +42,24 @@ public sealed class AsteroidCatalogueTests
                 Assert.That(packed.Y, Is.InRange(0, appearance.Rect.Size.Y / 64 - 1));
             }
         }
-        Assert.That(counts, Is.EqualTo(new[] { 0, 128, 48, 32 }));
+        Assert.That(counts, Is.EqualTo(new[] { 0, 200, 48, 32 }));
         Assert.That(rotations, Is.EqualTo(14));
         foreach (var field in catalogue.Fields)
+        {
+            var available = new HashSet<string>();
             foreach (var selected in field.Families)
             {
                 var family = catalogue.Families[selected.FamilyIndex];
+                available.Add(family.TypeId);
                 Assert.That(family.AtlasId, Is.EqualTo(field.AtlasId));
                 Assert.That(family.ArchetypeId, Is.EqualTo(field.ArchetypeId));
-                Assert.That(family.AppearanceIndices.Count, Is.EqualTo(13));
+                Assert.That(family.AppearanceIndices.Count, Is.AnyOf(4, 13));
                 foreach (var index in family.AppearanceIndices)
                     Assert.That(catalogue.Appearances[index].TypeId, Is.EqualTo(family.TypeId));
             }
+            foreach (var type in catalogue.Types.All)
+                Assert.That(available, Does.Contain(type.Id), field.Id);
+        }
     }
 
     [Test]

@@ -28,8 +28,8 @@ class CatalogTests(unittest.TestCase):
             self.assertEqual(reference.target_key, value_at(self.documents[reference.document], reference.pointer))
 
     def test_mass_classes_require_unique_ids_and_increasing_thresholds_from_zero(self):
-        for index, field, value in ((0, 'MinMass', 1), (2, 'MinMass', 450), (2, 'MinMass', 500.000001),
-                                    (1, 'Id', 'light'), (0, 'AccelerationFactor', 0), (0, 'RotationFactor', 1.01),
+        for index, field, value in ((0, 'MinMass', 1), (2, 'MinMass', 450), (2, 'MinMass', 460.000001),
+                                    (2, 'Id', 'light'), (0, 'AccelerationFactor', 0), (0, 'RotationFactor', 1.01),
                                     (0, 'BrakingFactor', 1e-50)):
             with self.subTest(index=index, field=field, value=value):
                 document = copy.deepcopy(self.documents['mass_classes.yml'])
@@ -42,14 +42,41 @@ class CatalogTests(unittest.TestCase):
         starter, dev = documents['loadouts/loadouts.yml']['Loadouts']
         dev['Equipment'].append({'Slot': 'hightech_slot_2', 'ItemId': 'heavy_weapon_upgrade'})
         starter['Equipment'].append({'Slot': 'hightech_slot_1', 'ItemId': 'pale_cyan_shard'})
-        starter['Equipment'].extend([{'Slot': 'weapon_2', 'ItemId': 'hercules_mk1'},
-                                     {'Slot': 'tool_1', 'ItemId': 'mining_laser_mk1'}])
+        next(entry for entry in starter['Equipment'] if entry['Slot'] == 'weapon_2')['ItemId'] = 'hercules_mk1'
+        starter['Equipment'].append({'Slot': 'tool_1', 'ItemId': 'mining_laser_mk1'})
         starter['SelectedAbilities'] = [{'Kind': 'Consumable', 'Key': 'repair_drone', 'AbilityId': 'raiseHealth'}]
         documents['items/tool_fixture.yml']['Items'][0]['ToolSlots'] = 1
         errors = validate_documents(documents, self.schemas)
         for expected in ('duplicate high-tech module', 'does not fit weapon_2', 'insufficient tool slots',
                          'pale_cyan_shard does not fit hightech_slot_1'):
             self.assertTrue(any(expected in error for error in errors), errors)
+
+    def test_hightech_modules_cannot_repeat_an_archetype_across_tiers(self):
+        documents = copy.deepcopy(self.documents)
+        starter = documents['loadouts/loadouts.yml']['Loadouts'][0]
+        starter['Equipment'].extend([{'Slot': 'hightech_slot_1', 'ItemId': 'armor_reinforcement'},
+                                     {'Slot': 'hightech_slot_2', 'ItemId': 'armor_reinforcement_mk2'}])
+        errors = validate_documents(documents, self.schemas)
+        self.assertTrue(any('duplicate high-tech module' in error for error in errors), errors)
+
+    def test_hull_sizes_share_the_hull_slot(self):
+        documents = copy.deepcopy(self.documents)
+        starter = documents['loadouts/loadouts.yml']['Loadouts'][0]
+        slot = next(entry for entry in starter['Equipment'] if entry['Slot'] == 'hull')
+        hulls = documents['items/hull.yml']['Items']
+        for category in ('light_hull', 'medium_hull', 'heavy_hull'):
+            with self.subTest(category=category):
+                slot['ItemId'] = next(item['Id'] for item in hulls if item['CategoryId'] == category)
+                self.assertEqual([], validate_documents(documents, self.schemas))
+        slot['ItemId'] = 'ion_thruster'
+        self.assertTrue(any('does not fit hull' in error for error in validate_documents(documents, self.schemas)))
+
+    def test_runtimes_have_a_dedicated_inventory_tab(self):
+        documents = copy.deepcopy(self.documents)
+        categories = documents['items/item_category_definitions.yml']['Categories']
+        next(c for c in categories if c['Id'] == 'psionic_runtime')['TabCategoryId'] = 'modules'
+        errors = validate_documents(documents, self.schemas)
+        self.assertTrue(any('psionic_runtime' in error and 'runtimes' in error for error in errors), errors)
 
     def test_runtime_slots_reject_invalid_loadouts_and_duplicate_skills(self):
         documents = copy.deepcopy(self.documents)

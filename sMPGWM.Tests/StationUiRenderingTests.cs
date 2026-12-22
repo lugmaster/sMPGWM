@@ -159,14 +159,18 @@ public static class StationUiRenderingTests
             foreach (var id in ids)
                 items[index++] = new ItemEntity(ItemEntityId.Create(), data.Items.GetById(id), 1);
         }
-        AddItems("hercules_mk1", "hercules_mk2", "hercules_mk3", "hercules_mk4", "hercules_mk5", "plasma_mk3", "laser_mk2",
+        AddItems("laser_mk1", "vulcan_mk1", "plasma_mk1", "rocket_launcher_mk1", "hercules_mk1",
+            "hercules_mk2", "hercules_mk3", "hercules_mk4", "hercules_mk5", "hazardous_rocket_launcher_mk3",
             "mining_laser_mk1", "repairing_laser_mk1", "health_kit", "repair_drone", "psionic_runtime_purge");
         var systems = index;
         AddItems("ion_thruster", "neutron_reactor", "lithium_graphite_battery", "basic_radar_scanner", "basic_tool_fixture");
         var hightech = index;
         AddItems("cloaking_device", "shield_blocker", "psionic_amplifier");
         var neutral = index;
-        AddItems("steel_hull", "electromagnetic_deflector", "hydrogen");
+        AddItems("aluminum_hull", "steel_alloy_hull", "steel_hull", "electromagnetic_deflector",
+            "lithium_hull", "lithium_alloy_hull", "titanium_hull", "plasma_field_deflector");
+        var material = index;
+        AddItems("hydrogen");
         items[index++] = new ItemEntity(ItemEntityId.Create(), data.Items.GetById("iron_ore"), 25);
         var ingredients = index;
         foreach (var upgrade in upgrades)
@@ -203,6 +207,11 @@ public static class StationUiRenderingTests
         var appearance = ItemCellAppearance.For(upgraded!);
         Assert.That(Pixel(20, 0).ToHtml(), Is.EqualTo(appearance.Frame.ToHtml()));
         Assert.That(Pixel(20, 2).ToHtml(), Is.EqualTo(appearance.InnerFrame.ToHtml()));
+        var materialPosition = (Vector2I)view.Cells[material].GlobalPosition;
+        var materialBorder = image.GetPixel(materialPosition.X + 20, materialPosition.Y);
+        Assert.That(materialBorder.ToHtml(false), Is.EqualTo("e6e6e6"));
+        Assert.That(materialBorder, Is.Not.EqualTo(ItemCellAppearance.For(items[1]!).Frame));
+        Assert.That(ItemCellAppearance.For(items[material + 1]!).Frame.A, Is.Zero);
         for (var i = 0; i < upgrades.Length; i++)
         {
             var ingredient = ItemCellAppearance.For(items[ingredients + i]!);
@@ -368,6 +377,7 @@ public static class StationUiRenderingTests
             }
 
             Assert.That(sort.GetItemText((int)InventorySort.TypeAndTier), Is.EqualTo("Type and Tier"));
+            Assert.That(sort.Selected, Is.EqualTo((int)InventorySort.TypeAndTier));
             sort.ShowPopup();
             await CheckLayout("Sort dropdown open");
             Assert.That(sort.GetPopup().Visible, Is.True);
@@ -376,6 +386,7 @@ public static class StationUiRenderingTests
             for (var i = 1; i < tabs.TabCount; i++)
                 if (tabs.GetTabMetadata(i).AsString() == "weapons") tabs.CurrentTab = i;
             await CheckLayout("Weapons tab");
+            Capture(viewport, "inventory-weapons", (Rect2I)inventory.GetGlobalRect());
             filter.ShowPopup();
             await CheckLayout("Weapon filter open");
             Assert.That(filter.GetPopup().Visible, Is.True);

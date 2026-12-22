@@ -42,8 +42,8 @@ internal static class LoadoutDefinitionValidator
             }
             if (item is HightechItemDefinition hightech)
             {
-                if (module == item.Id) throw new ArgumentException($"{loadout.DisplayName} loadout: duplicate high-tech module '{item.Id}'.");
-                module = item.Id;
+                if (module == hightech.Archetype) throw new ArgumentException($"{loadout.DisplayName} loadout: duplicate high-tech module '{item.Id}'.");
+                module = hightech.Archetype;
                 upgraded |= hightech.HeavyWeaponUpgrade;
             }
             if (item is ToolFixtureItemDefinition fixture) toolCapacity = fixture.ToolSlots;

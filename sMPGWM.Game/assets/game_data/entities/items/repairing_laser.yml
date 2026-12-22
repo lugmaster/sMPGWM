@@ -19,3 +19,75 @@ Items:
   EnergyConsumption: 5
   EnergyPerSec: 2
   PulseInterval: 0.5
+- Id: repairing_laser_mk2
+  DisplayName: Repairing Laser Mk2
+  Tier: 2
+  CategoryId: repairing_lasers
+  Description: "Repairs damaged ships with a continuous beam while their shields are down."
+  Mass: 10
+  Archetype: RepairingLaser
+  DeliveryType: HitScan
+  Targets:
+  - Allied
+  - Neutral
+  - Enemy
+  PresentationId: shader
+  Repaired: 8
+  Range: 350
+  EnergyConsumption: 5
+  EnergyPerSec: 2
+  PulseInterval: 0.5
+- Id: repairing_laser_mk3
+  DisplayName: Repairing Laser Mk3
+  Tier: 3
+  CategoryId: repairing_lasers
+  Description: "Repairs damaged ships with a continuous beam while their shields are down."
+  Mass: 10
+  Archetype: RepairingLaser
+  DeliveryType: HitScan
+  Targets:
+  - Allied
+  - Neutral
+  - Enemy
+  PresentationId: shader
+  Repaired: 10
+  Range: 400
+  EnergyConsumption: 5
+  EnergyPerSec: 2
+  PulseInterval: 0.5
+- Id: repairing_laser_mk4
+  DisplayName: Repairing Laser Mk4
+  Tier: 4
+  CategoryId: repairing_lasers
+  Description: "Repairs damaged ships with a continuous beam while their shields are down."
+  Mass: 10
+  Archetype: RepairingLaser
+  DeliveryType: HitScan
+  Targets:
+  - Allied
+  - Neutral
+  - Enemy
+  PresentationId: shader
+  Repaired: 12
+  Range: 450
+  EnergyConsumption: 5
+  EnergyPerSec: 2
+  PulseInterval: 0.5
+- Id: repairing_laser_mk5
+  DisplayName: Repairing Laser Mk5
+  Tier: 5
+  CategoryId: repairing_lasers
+  Description: "Repairs damaged ships with a continuous beam while their shields are down."
+  Mass: 9
+  Archetype: RepairingLaser
+  DeliveryType: HitScan
+  Targets:
+  - Allied
+  - Neutral
+  - Enemy
+  PresentationId: shader
+  Repaired: 14
+  Range: 500
+  EnergyConsumption: 5
+  EnergyPerSec: 2
+  PulseInterval: 0.5

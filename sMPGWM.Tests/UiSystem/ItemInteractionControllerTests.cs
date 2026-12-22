@@ -60,7 +60,7 @@ public class ItemInteractionControllerTests
         var ship = GameplayDefinitions.Current.Ships.GetById("fighter");
         using var runtime = new ShipRuntime(ship);
         _equipment.PrepareShipChange = slots => runtime.PrepareEquipmentChange(ship, _equipment, slots, true);
-        Seed(("advanced_tool_fixture", 1), ("mining_laser_mk1", 1), ("repairing_laser_mk1", 1), ("basic_tool_fixture", 1));
+        Seed(("advanced_tool_fixture", 1), ("mining_laser_mk1", 1), ("repairing_laser_mk1", 1), ("graphene_tool_fixture", 1));
         Click(Bag(0));
         Click(Slot("tool_fixture"));
         Click(Bag(1));
@@ -77,7 +77,7 @@ public class ItemInteractionControllerTests
             Is.EqualTo(TransferResult.Success));
         Assert.That(projected, Is.Not.Null);
         Assert.That(ItemDisplayFormatter.FormatMassChange(runtime.ResolvedShipStats.Mass, projected!.Value),
-            Is.EqualTo("Mass 523.6 (Medium) → 512.6 (Medium)"));
+            Is.EqualTo("Mass 512.6 (Medium) → 508.2 (Medium)"));
         Assert.That(_inventory.InventorySnapshot, Is.SameAs(inventory));
         Assert.That(_equipment.EquipmentSnapshot, Is.SameAs(equipment));
         Click(target);

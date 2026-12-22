@@ -28,6 +28,8 @@ After rebuilding the container, reload the browser tab normally. At startup the 
 
 An **entity** in this UI is a YAML data file. Select one to show its entries horizontally across the board. Drag the grid or middle-drag to pan, use the mouse wheel over the grid to zoom, or use the toolbar. Fields and relationships scroll inside long nodes; Ctrl+wheel zooms over a node. Keyboard controls on the board are arrow keys to pan, `+`/`-` to zoom, and `0` to reset.
 
+Use **All tiers** to select a tier in any file whose entries have a `Tier` field. **All subtypes** lets you select a hull weight, weapon or turret archetype, or consumable type. Combine both filters to narrow the board and use **Clear filters** to see the whole file again. The designer remembers the selection for each file. Filters include local edits and apply only to the top row. Hidden drafts are still included in **Commit drafts**.
+
 Expand a relationship to show its target below the parent. Products and materials also show **Produced by** links, so a crafting recipe can be followed through required materials and their recipes to resources. Repeated entries share a draft. Cyclic branches stop at a link back to the earlier occurrence.
 
 Choose **Expand** in a node header for a larger editor. Fields use the available screen height and arrange themselves in columns on wider screens. **Done** or **Escape** returns to the same board view. Edits stay in the same local draft until you commit or discard them.
@@ -42,11 +44,26 @@ The browser shows mass and energy by slot, battery endurance, movement factors, 
 
 Armor shows the rating followed by its damage reduction in parentheses. Expand Armor to compare the current reduction with the result of adding 10 points. For example, 15 armor reduces damage by 13.04%, and 25 armor reduces it by 20%.
 
+In `items/hull.yml`, choose `light_hull`, `medium_hull` or `heavy_hull` for `CategoryId`. All three fit the same `hull` slot and share its upgrade options. The ship's movement depends on total mass, so set each hull's `Mass` and `Armor` independently.
+
 Energy scenarios estimate all equipped weapons firing at their sustained rate or all tools active, independently of assigned fire groups. The game activates one fixture at a time. Battery times use the full capacity and average energy flow. They do not predict whether the battery can cover each individual shot.
 
 ## Configure mass classes
 
-Open `mass_classes` to edit the ordered list. Give each entry a unique `Id`. Start the first `MinMass` at zero and increase it for every subsequent entry. The game adds the ship’s mass and all equipped items, then selects the last class whose `MinMass` is at or below that total. The bundled fighter starts at 453 with the starter loadout. It enters `medium` at exactly 500.
+Open `mass_classes` to edit the ordered list. Give each entry a unique `Id`. Start the first `MinMass` at zero and increase it for every subsequent entry. The game adds the ship’s mass and all equipped items, then selects the last class whose `MinMass` is at or below that total. Cargo adds no mass.
+
+The bundled thresholds are `very_light` at 0, `light` at 460, `medium` at 500, `heavy` at 540 and `very_heavy` at 580. In the Stat Browser, `fighter_m` has 232 base mass. Both bundled presets fall in `heavy`, with 548 total mass for `starter` and 560 for `development`.
+
+To check the balance of `fighter_m`, equip the same tier of engine, shield generator, reactor, battery, radar scanner, tool fixture, mining laser and repairing laser. Fill both weapon mounts and match the hull, weapons and any modules to that tier. The ranges below cover every allowed weapon pair. Light weapons weigh 3, medium weapons weigh 5 and heavy weapons weigh 7 at every tier.
+
+| Hull | High-tech modules | Tiers 1–4 | Tier 5 |
+| --- | --- | --- | --- |
+| Light | None | `light` (486–496) | `very_light` (453–455) |
+| Medium | None | `medium` (526–536) | `light` (493–495) |
+| Heavy | None | `heavy` (566–576) | `medium` (533–535) |
+| Heavy | Armor Reinforcement + Heavy Weapon Upgrade | `very_heavy` (606–620) | `heavy` (573–579) |
+
+The two high-tech modules together add 40 mass at every tier. Removing the scanner and both tools while keeping the tool fixture preserves the classes shown above.
 
 Set each factor above zero and at most one. `RotationFactor` scales turning speed. `AccelerationFactor` scales normal and afterburner acceleration. `BrakingFactor` scales the full braking rate, including speed-dependent drag. Both top speeds stay unchanged.
 
@@ -192,7 +209,7 @@ A drone's categories override the shared ability's categories. Range, visibility
 
 Consumables require a ship target. They cannot place areas, teleport or cloak. A drone cannot grant the caster-only `ShieldBlock` effect. A kit cannot target a wreck, aim a projectile or trigger an area effect.
 
-For a reusable skill, create an item in `items/psionic_runtime.yml` with category `psionic_runtime`, one skill, a positive cooldown and a positive energy cost. Leave inventory stacking disabled for this item. Set `RuntimeSlots.Count` on equipment to 1–3 and `RuntimeSlots.CategoryId` to `psionic_runtime`. The bundled `psionic_amplifier` has three positions. A loadout equipment entry can use `RuntimeIds: [null, psionic_runtime_infection, null]` to preinstall Infection in the second position. Use **Empty slot** to keep an unused position. Duplicate skills are invalid even when runtime IDs differ. Select the skill using the equipment slot key in `SelectedAbilities`.
+For a reusable skill, create an item in `items/psionic_runtime.yml` with category `psionic_runtime`, one skill, a positive cooldown and a positive energy cost. This category has its own `runtimes` inventory tab and cannot stack. Set `RuntimeSlots.Count` on equipment to 1–3 and `RuntimeSlots.CategoryId` to `psionic_runtime`. The bundled `psionic_amplifier` has three positions. A loadout equipment entry can use `RuntimeIds: [null, psionic_runtime_infection, null]` to preinstall Infection in the second position. Use **Empty slot** to keep an unused position. Duplicate skills are invalid even when runtime IDs differ. Select the skill using the equipment slot key in `SelectedAbilities`.
 
 Purge uses `Selector.FromPsionicRuntime` to remove only behaviours triggered by a psionic runtime. Orbs, areas, projectiles and behaviour hooks inherit the source of the cast. This works automatically for new runtimes. If a ship has Infection stacks from a runtime and a rocket launcher, Purge leaves the launcher stacks intact. `AllowEmpty` lets the cast spend energy and start its cooldown even when nothing matches. To change eligible ships, edit only the `Targets` list for `purge` in `ability_definitions.yml`.
 
@@ -247,6 +264,12 @@ Use self or squad support abilities in the enemy's `Abilities` list. Each abilit
 
 Add a resource and quantity to `Drops` for each stackable resource type the ship should leave on death. Use each resource once. The game splits quantities by stack limit, with up to 16,384 total stacks. Leave the list empty for no loot. Player ships and their equipment presets remain in `ship_definitions` and `loadouts/loadouts`.
 
+## Configure crafting outputs
+
+Set `Output` and its matching `CategoryId` in `crafting/crafting_recipe_definitions`. For a recipe that produces more than one item, use **Add field** to add `AdditionalOutputs`. Enter a distinct `ItemId` and a positive `Quantity` for each output. Keep outputs separate from `RequiredComponents`.
+
+The refinery's `water_electrolysis_recipe` consumes one water and produces one hydrogen and one oxygen. Both items link back to electrolysis under **Produced by**. Players must select a multi-output recipe directly. Automatic crafting uses single-output recipes, avoiding a loop between electrolysis and water synthesis.
+
 ## Configure equipment upgrades
 
 1. In `space_station_definitions`, expand a station's `UpgradeEquipmentCategoryIds` list and add the equipment categories it can upgrade. The Armory uses `weapon`, which includes all weapon item categories linked to it by `EquipmentCategoryId`. Every station needs this list. Leave it empty to disable upgrading. Crafting recipes are configured separately.
@@ -278,7 +301,7 @@ To use a copied backup, place its complete version folder under `tools/game_data
 
 | Location | Purpose |
 | --- | --- |
-| Podman named volume `designer-data-v10` (prefixed by the Compose project) | SQLite database at `/data/designer.sqlite3` with format marker `10` |
+| Podman named volume `designer-data-v12` (prefixed by the Compose project) | SQLite database at `/data/designer.sqlite3` with format marker `12` |
 | `sMPGWM.Game/assets/game_data` → `/seed` | Read-only initial import source |
 | `tools/game_data_designer/exports` → `/exports` | Exported version folders available on Windows |
 
@@ -288,7 +311,7 @@ Validation covers the imported version 5 schemas, duplicate identifiers, and kno
 
 The designer checks crafting outputs and ingredients, starting cargo duplicates and capacity, equipment stacking, station loadout IDs, trading rates and provided ship polygons. Starting inventories can hold up to 4,096 stacks and must list each item ID once. Keep the `basic`, `advanced` and `superior` station loadouts. Set the trader buy rate at or below the sell rate.
 
-Authoring database format 10 uses a fresh volume seeded with the station schema that allows repeated spawner IDs. Rebuild and start the designer with `.\tools\game_data_designer\start.ps1 up --build -d --wait`. Earlier volumes stay untouched. Edits and browser drafts remain tied to their original database. A fresh database reserves existing `game_data_v5.<minor>` folder numbers so the first export uses the next available revision after the highest existing one.
+Authoring database format 12 uses a fresh volume seeded with the fighter equipment tiers and high-tech module archetypes. Rebuild and start the designer with `.\tools\game_data_designer\start.ps1 up --build -d --wait`. Earlier volumes stay untouched. Edits and browser drafts remain tied to their original database. A fresh database reserves existing `game_data_v5.<minor>` folder numbers so the first export uses the next available revision after the highest existing one.
 
 ## REST operations
 

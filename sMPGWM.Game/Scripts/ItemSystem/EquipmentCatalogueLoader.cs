@@ -122,9 +122,6 @@ internal static class EquipmentCatalogueLoader
         {
             foreach (var category in data.ItemCategories.All)
             {
-                if ((category.Id is "drone" or "kit") != (category.TabCategoryId == "consumable") ||
-                    category.Id == "psionic_runtime" && category.TabCategoryId != "modules")
-                    throw new ArgumentException($"Category '{category.Id}' has incompatible TabCategoryId '{category.TabCategoryId}'.");
                 if (ItemDefinitionParser.IsEquipmentCategory(category.Id) != (category.EquipmentCategoryId != null))
                     throw new ArgumentException($"Category '{category.Id}' must declare EquipmentCategoryId exactly when it is equipment.");
                 if (category.EquipmentCategoryId is { } id && !data.EquipmentCategories.TryGetById(id, out _))

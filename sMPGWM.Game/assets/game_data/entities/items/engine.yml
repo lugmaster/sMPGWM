@@ -24,4 +24,40 @@ Items:
   RotationSpeed: 37
   Acceleration: 1.5
   AfterBurnerAcceleration: 2.1
-  Mass: 110
+  Mass: 90
+- Id: plasma_thruster
+  DisplayName: Plasma Thruster
+  Tier: 3
+  CategoryId: engine
+  Description: "A plasma jet gives the ship faster acceleration and tighter turns."
+  EnergyConsumption: 16
+  Speed: 550
+  AfterBurnerSpeed: 625
+  RotationSpeed: 44
+  Acceleration: 1.8
+  AfterBurnerAcceleration: 2.5
+  Mass: 90
+- Id: magnetoplasma_thruster
+  DisplayName: Magnetoplasma Thruster
+  Tier: 4
+  CategoryId: engine
+  Description: "Magnetic nozzles steer the exhaust for rapid changes in heading."
+  EnergyConsumption: 16
+  Speed: 600
+  AfterBurnerSpeed: 675
+  RotationSpeed: 51
+  Acceleration: 2.1
+  AfterBurnerAcceleration: 2.9
+  Mass: 90
+- Id: antimatter_thruster
+  DisplayName: Antimatter Thruster
+  Tier: 5
+  CategoryId: engine
+  Description: "A lightweight drive that uses antimatter to produce high thrust."
+  EnergyConsumption: 16
+  Speed: 650
+  AfterBurnerSpeed: 725
+  RotationSpeed: 58
+  Acceleration: 2.4
+  AfterBurnerAcceleration: 3.3
+  Mass: 75

@@ -21,9 +21,12 @@ Loadouts:
     ItemId: basic_tool_fixture
   - Slot: weapon_1
     ItemId: vulcan_mk1
+  - Slot: weapon_2
+    ItemId: laser_mk1
   PrimaryWeapons:
   - weapon_1
-  SecondaryWeapons: []
+  SecondaryWeapons:
+  - weapon_2
   SelectedAbilities: []
 - Id: development
   StartingCurrency: 10000

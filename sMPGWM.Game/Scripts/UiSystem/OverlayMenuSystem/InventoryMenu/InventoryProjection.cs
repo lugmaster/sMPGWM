@@ -68,9 +68,14 @@ internal static class InventoryProjection
     {
         var a = left.Entity.ItemDefinition;
         var b = right.Entity.ItemDefinition;
-        if (a.CategoryId != b.CategoryId && (sort is InventorySort.Type or InventorySort.TypeAndTier ||
-            weapons && sort != InventorySort.Tier))
+        var byType = sort is InventorySort.Type or InventorySort.TypeAndTier;
+        if (a.CategoryId != b.CategoryId && (byType || weapons && sort != InventorySort.Tier))
             return CompareTypes(a.CategoryId, b.CategoryId);
+        if (byType && a is WeaponItemDefinition leftWeapon && b is WeaponItemDefinition rightWeapon)
+        {
+            var archetype = StringComparer.OrdinalIgnoreCase.Compare(leftWeapon.Archetype, rightWeapon.Archetype);
+            if (archetype != 0) return archetype;
+        }
         if (sort is InventorySort.Tier or InventorySort.TypeAndTier)
         {
             var tier = ItemCellAppearance.Tier(right.Entity).CompareTo(ItemCellAppearance.Tier(left.Entity));

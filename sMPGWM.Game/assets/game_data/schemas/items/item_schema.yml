@@ -164,7 +164,7 @@ definitions:
         type: string
         pattern: \S
       CategoryId:
-        const: hull
+        enum: [light_hull, medium_hull, heavy_hull]
       Description:
         type: string
         pattern: \S
@@ -1338,6 +1338,7 @@ definitions:
     - DisplayName
     - Description
     - CategoryId
+    - Archetype
     - EnergyConsumption
     - Mass
     - Tier
@@ -1350,6 +1351,9 @@ definitions:
         pattern: \S
       CategoryId:
         const: hightech_slot
+      Archetype:
+        type: string
+        pattern: \S
       Description:
         type: string
         pattern: \S

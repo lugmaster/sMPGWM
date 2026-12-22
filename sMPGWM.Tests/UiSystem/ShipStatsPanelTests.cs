@@ -18,7 +18,7 @@ public sealed class ShipStatsPanelTests
     public void StatsTabReusesCellsAndRefreshesTheTooltipAcrossEffectAndVisibilityChanges()
     {
         var definitions = GameplayDefinitions.Current;
-        var ship = new ShipController { Definition = definitions.Ships.GetById("fighter") };
+        var ship = new ShipController { Definition = definitions.Ships.GetById("fighter_m") };
         var tabs = GD.Load<PackedScene>("res://scenes/ui/base/equipment_container.tscn").Instantiate<EquipmentContainer>();
         try
         {
@@ -60,8 +60,9 @@ public sealed class ShipStatsPanelTests
             var shipStats = CheckSection(0, "Ship", "health", "speed", "acceleration", "rotation_speed", "mass", "radar_range",
                 "mass_class", "next_mass_class", "mass_to_next_class");
             Assert.That(shipStats.GetChild(5).GetNode<Label>("Content/Value").Text, Is.EqualTo("0"));
-            Assert.That(shipStats.GetChild<ShipStatEntry>(6).GetTooltip(), Does.Contain("Light").And.Contain("Medium starts at 500"));
-            Assert.That(shipStats.GetChild(8).GetNode<Label>("Content/Value").Text, Is.EqualTo("47"));
+            Assert.That(shipStats.GetChild(6).GetNode<Label>("Content/Value").Text, Is.EqualTo("Heavy"));
+            Assert.That(shipStats.GetChild<ShipStatEntry>(6).GetTooltip(), Does.Contain("Very Heavy starts at 580"));
+            Assert.That(shipStats.GetChild(8).GetNode<Label>("Content/Value").Text, Is.EqualTo("32"));
             var defense = CheckSection(1, "Defense", "armor", "shield", "shield_recharge_time", "shield_down_time");
             var energy = CheckSection(2, "Energy", "energy_storage", "energy_production", "energy_consumption");
             var consumption = energy.GetChild<ShipStatEntry>(2).GetTooltip();

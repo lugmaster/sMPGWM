@@ -88,6 +88,7 @@ public sealed class WeaponCapacityTests
         using var equipment = new EquipmentController(inventory.ItemStore);
         Assert.That(Equip(inventory, equipment, Add(inventory, "heavy_weapon_upgrade"), "hightech_slot_1"), Is.EqualTo(TransferResult.Success));
         Assert.That(Equip(inventory, equipment, Add(inventory, "heavy_weapon_upgrade"), "hightech_slot_2"), Is.EqualTo(TransferResult.IncompatiblePlacement));
+        Assert.That(Equip(inventory, equipment, Add(inventory, "heavy_weapon_upgrade_mk2"), "hightech_slot_2"), Is.EqualTo(TransferResult.IncompatiblePlacement));
         Assert.That(Equip(inventory, equipment, Add(inventory, "cloaking_device"), "hightech_slot_2"), Is.EqualTo(TransferResult.Success));
         Assert.That(Equip(inventory, equipment, Add(inventory, "hercules_mk1"), "weapon_2"), Is.EqualTo(TransferResult.Success));
         var storage = inventory.ItemStore.CreateContainer(1);

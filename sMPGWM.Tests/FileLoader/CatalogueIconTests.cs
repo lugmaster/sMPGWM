@@ -9,6 +9,27 @@ namespace sMPGWM.Tests.FileLoader;
 public sealed class CatalogueIconTests
 {
     [Test]
+    public void InventoryEquipmentIconsDistinguishWeaponTypesHullSizesAndShields()
+    {
+        var icons = new Dictionary<string, Godot.Texture2D>();
+        foreach (var item in GameplayDefinitions.Current.Items.All)
+        {
+            var group = item switch
+            {
+                WeaponItemDefinition weapon when weapon.CategoryId != "turret" => weapon.Archetype,
+                HullItemDefinition or ShieldGeneratorItemDefinition => item.CategoryId,
+                _ => null
+            };
+            if (group == null) continue;
+            var icon = item.Icon!.IconTexture;
+            if (!icons.TryAdd(group, icon)) Assert.That(icon, Is.SameAs(icons[group]), item.Id);
+        }
+        Assert.That(icons.Keys, Is.EquivalentTo(new[] { "Laser", "SMG", "Plasma", "RocketLauncher", "Canon",
+            "light_hull", "medium_hull", "heavy_hull", "shield_generator" }));
+        Assert.That(icons.Values, Is.Unique);
+    }
+
+    [Test]
     public void PackagedYamlIconsResolveThroughCompleteCatalogueAssembly()
     {
         var documents = new Dictionary<string, JObject>();

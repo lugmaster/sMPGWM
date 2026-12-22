@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using sMPGWM.Scripts.ItemSystem;
 
 namespace sMPGWM.Scripts.EquipmentSystem;
 
@@ -8,9 +9,11 @@ public sealed record EquipmentSlotDefinition(string Key, string DisplayName, str
     public bool IsWeaponSlot => AcceptedCategory == "weapon" || WeaponSlotPolicy.IsWeaponCategory(AcceptedCategory);
     public bool IsToolSlot => ToolSlotPolicy.IsToolCategory(AcceptedCategory);
     public bool IsFixtureSlot => IsWeaponSlot || IsToolSlot;
+    internal string ComponentCategory => HullItemDefinition.IsHullCategory(AcceptedCategory) ? "hull" : AcceptedCategory;
     public bool Accepts(string categoryId) => AcceptedCategory switch
     {
         "weapon" => WeaponSlotPolicy.IsWeaponCategory(categoryId),
+        "hull" => HullItemDefinition.IsHullCategory(categoryId),
         _ => AcceptedCategory == categoryId
     };
 

@@ -22,7 +22,7 @@ public static class ItemDefinitionParser
     private static readonly string[] ReactorFields = ["EnergyProduction"];
     private static readonly string[] BatteryFields = ["EnergyStorage", "EnergyConsumption"];
     private static readonly string[] RadarScannerFields = ["Range", "EnergyConsumption"];
-    private static readonly string[] HightechFields = ["EnergyConsumption", "ArmorFlat", "ArmorFraction",
+    private static readonly string[] HightechFields = ["Archetype", "EnergyConsumption", "ArmorFlat", "ArmorFraction",
         "EnergyStorageFlat", "EnergyStorageFraction", "EnergyProductionFlat", "EnergyProductionFraction", "HeavyWeaponUpgrade"];
     private static readonly string[] ToolFixtureFields = ["ToolSlots"];
     private static readonly string[] ConsumableFields = ["EffectColor"];
@@ -127,10 +127,11 @@ public static class ItemDefinitionParser
                 RotationSpeed = BoundedNumber(row, "RotationSpeed", float.MaxValue), Acceleration = BoundedNumber(row, "Acceleration", float.MaxValue),
                 AfterBurnerAcceleration = BoundedNumber(row, "AfterBurnerAcceleration", float.MaxValue), EnergyConsumption = Number(row, "EnergyConsumption")
             },
-            "hull" => new HullItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
-            {
-                Mass = mass, Armor = Number(row, "Armor")
-            },
+            _ when HullItemDefinition.IsHullCategory(categoryId) =>
+                new HullItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
+                {
+                    Mass = mass, Armor = Number(row, "Armor")
+                },
             "shield_generator" => new ShieldGeneratorItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             {
                 Mass = mass, ShieldCapacity = Number(row, "ShieldCapacity"), RechargeTime = Number(row, "RechargeTime", positive: true),
@@ -150,6 +151,7 @@ public static class ItemDefinitionParser
             },
             "hightech_slot" => new HightechItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             {
+                Archetype = RequiredString(row, "Archetype"),
                 Mass = mass, EnergyConsumption = Number(row, "EnergyConsumption"),
                 ArmorFlat = OptionalNumber(row, "ArmorFlat"), ArmorFraction = OptionalNumber(row, "ArmorFraction"),
                 EnergyStorageFlat = OptionalNumber(row, "EnergyStorageFlat"), EnergyStorageFraction = OptionalNumber(row, "EnergyStorageFraction"),
@@ -241,15 +243,15 @@ public static class ItemDefinitionParser
         }
     }
 
-    internal static bool IsEquipmentCategory(string categoryId) => categoryId is
-        "engine" or "hull" or "shield_generator" or "reactor" or "battery" or "radar_scanner" or
+    internal static bool IsEquipmentCategory(string categoryId) => HullItemDefinition.IsHullCategory(categoryId) || categoryId is
+        "engine" or "shield_generator" or "reactor" or "battery" or "radar_scanner" or
         "hightech_slot" or "tool_fixture" or "mining_lasers" or "repairing_lasers" or
         "light_weapon" or "medium_weapon" or "heavy_weapon";
 
     private static string[] FieldsFor(string categoryId) => categoryId switch
     {
         "engine" => EngineFields,
-        "hull" => HullFields,
+        _ when HullItemDefinition.IsHullCategory(categoryId) => HullFields,
         "shield_generator" => ShieldFields,
         "reactor" => ReactorFields,
         "battery" => BatteryFields,

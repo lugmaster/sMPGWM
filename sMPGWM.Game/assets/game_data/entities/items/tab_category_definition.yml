@@ -4,7 +4,7 @@ Tabs:
 - Id: modules
   DisplayName: Modules
   Icon: IconsOne.Travel.SpaceshipJetShooter
-  Description: "Show engines, reactors, batteries, radar scanners, high-tech modules, runtimes and tool fixtures."
+  Description: "Show engines, reactors, batteries, radar scanners, high-tech modules and tool fixtures."
 - Id: defense
   DisplayName: Defense
   Icon: IconsTwo.Delapouite.ArmorUpgrade
@@ -21,7 +21,15 @@ Tabs:
   DisplayName: Consumables
   Icon: IconsOne.Alchemy.PotionVialBottleHeartHealthLifeFull
   Description: "Show drones and kits."
+- Id: runtimes
+  DisplayName: Runtimes
+  Icon: IconsTwo.Lorc.Brainstorm
+  Description: "Show psionic runtimes for the psionic amplifier."
 - Id: crafting
   DisplayName: Crafting
   Icon: IconsOne.Alchemy.Arsenic
-  Description: "Show resources and materials."
+  Description: "Show resources, materials and products."
+- Id: upgrades
+  DisplayName: Shards and Stardust
+  Icon: IconsTwo.Lorc.FloatingCrystal
+  Description: "Show shards and stardust for equipment upgrades."

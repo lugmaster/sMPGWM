@@ -36,11 +36,11 @@ public sealed class InitialPlayerStateTests
                 Assert.That(equipment.Slots[ship.EquipmentController.FindSlot("tool_fixture")]!.DefinitionId,
                     Is.EqualTo(development ? "advanced_tool_fixture" : "basic_tool_fixture"));
                 Assert.That(equipment.MaxWeaponSlots, Is.EqualTo(2));
-                Assert.That(equipment.UsedWeaponSlots, Is.EqualTo(development ? 2 : 1));
-                Assert.That(equipment.FreeWeaponSlots, Is.EqualTo(development ? 0 : 1));
+                Assert.That(equipment.UsedWeaponSlots, Is.EqualTo(2));
+                Assert.That(equipment.FreeWeaponSlots, Is.Zero);
                 Assert.That(equipment.Slots[ship.EquipmentController.FindSlot("weapon_1")]!.DefinitionId, Is.EqualTo(development ? "vulcan_mk2" : "vulcan_mk1"));
                 Assert.That(equipment.Slots[ship.EquipmentController.FindSlot("weapon_2")]?.DefinitionId,
-                    Is.EqualTo(development ? "hercules_mk1" : null));
+                    Is.EqualTo(development ? "hercules_mk1" : "laser_mk1"));
                 Assert.That(equipment.Slots[ship.EquipmentController.FindSlot("hightech_slot_1")]?.DefinitionId,
                     Is.EqualTo(development ? "heavy_weapon_upgrade" : null));
                 ship.ShipRuntime.SetShieldCurrent(37);
@@ -125,16 +125,16 @@ public sealed class InitialPlayerStateTests
             Assert.That(ship.ShipRuntime.Energy.Current, Is.Zero);
             Assert.That(owner.InventoryController!.InventorySnapshot.Occupied, Is.Empty);
             Assert.That(ship.EquipmentController.EquipmentSnapshot.MaxWeaponSlots, Is.EqualTo(2));
-            Assert.That(ship.EquipmentController.EquipmentSnapshot.UsedWeaponSlots, Is.EqualTo(1));
-            Assert.That(ship.EquipmentController.EquipmentSnapshot.FreeWeaponSlots, Is.EqualTo(1));
+            Assert.That(ship.EquipmentController.EquipmentSnapshot.UsedWeaponSlots, Is.EqualTo(2));
+            Assert.That(ship.EquipmentController.EquipmentSnapshot.FreeWeaponSlots, Is.Zero);
             Assert.That(ship.EquipmentController.EquipmentSnapshot.Slots[ship.EquipmentController.FindSlot("tool_fixture")]!.DefinitionId, Is.EqualTo("basic_tool_fixture"));
             Assert.That(ship.EquipmentController.EquipmentSnapshot.Slots[ship.EquipmentController.FindSlot("weapon_1")]!.ItemDefinition.CategoryId, Is.EqualTo("light_weapon"));
-            for (var weapon = 2; weapon <= 2; weapon++)
-                Assert.That(ship.EquipmentController.EquipmentSnapshot.Slots[ship.EquipmentController.FindSlot("weapon_" + weapon)], Is.Null);
+            Assert.That(ship.EquipmentController.EquipmentSnapshot.Slots[ship.EquipmentController.FindSlot("weapon_2")]!.DefinitionId,
+                Is.EqualTo("laser_mk1"));
             for (var index = 0; index < ship.EquipmentController.Definitions.Count; index++)
                 if (ship.EquipmentController.Definitions[index].AcceptedCategory is "radar_scanner" or "hightech_slot" or "mining_lasers" or "repairing_lasers")
                     Assert.That(ship.EquipmentController.EquipmentSnapshot.Slots[index], Is.Null);
-                else if (!ship.EquipmentController.Definitions[index].IsWeaponSlot)
+                else
                     Assert.That(ship.EquipmentController.EquipmentSnapshot.Slots[index], Is.Not.Null);
             using var transfers = new InventoryEquipmentTransferService(owner.InventoryController, ship.EquipmentController);
             using var abilities = new AbilityRuntime(GameplayDefinitions.Current);

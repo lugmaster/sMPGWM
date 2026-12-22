@@ -1,17 +1,108 @@
 Version: "5.6"
 SchemaVersion: "5.0"
 Items:
+- Id: aluminum_hull
+  DisplayName: Aluminum Hull
+  Tier: 1
+  CategoryId: light_hull
+  Description: "A thin aluminum skin keeps the frame light."
+  Armor: 4
+  Mass: 30
+- Id: lithium_hull
+  DisplayName: Lithium Hull
+  Tier: 2
+  CategoryId: light_hull
+  Description: "Lithium stiffens the aluminum skin while reducing its mass."
+  Armor: 6
+  Mass: 26
+- Id: graphene_hull
+  DisplayName: Graphene Hull
+  Tier: 3
+  CategoryId: light_hull
+  Description: "Graphene mesh reinforces a lightweight lithium frame."
+  Armor: 8
+  Mass: 26
+- Id: xenoglass_hull
+  DisplayName: Xenoglass Hull
+  Tier: 4
+  CategoryId: light_hull
+  Description: "Thin xenoglass panels sit on a flexible graphene backing."
+  Armor: 10
+  Mass: 26
+- Id: luxorite_weave_hull
+  DisplayName: Luxorite Weave Hull
+  Tier: 5
+  CategoryId: light_hull
+  Description: "Luxorite fibers woven through graphene brace a thin xenoglass shell."
+  Armor: 12
+  Mass: 25
+- Id: steel_alloy_hull
+  DisplayName: Steel Alloy Hull
+  Tier: 1
+  CategoryId: medium_hull
+  Description: "Steel ribs support aluminum panels to save mass over solid steel."
+  Armor: 7
+  Mass: 70
+- Id: lithium_alloy_hull
+  DisplayName: Lithium Alloy Hull
+  Tier: 2
+  CategoryId: medium_hull
+  Description: "A titanium frame carries lightweight lithium alloy plates."
+  Armor: 10
+  Mass: 66
+- Id: titanium_alloy_hull
+  DisplayName: Titanium Alloy Hull
+  Tier: 3
+  CategoryId: medium_hull
+  Description: "Graphene reinforcement allows thinner titanium alloy panels."
+  Armor: 14
+  Mass: 66
+- Id: prismalith_alloy_hull
+  DisplayName: Prismalith Alloy Hull
+  Tier: 4
+  CategoryId: medium_hull
+  Description: "Prismalith crystals reinforce the titanium alloy at high-stress joints."
+  Armor: 17
+  Mass: 66
+- Id: nyxorite_alloy_hull
+  DisplayName: Nyxorite Alloy Hull
+  Tier: 5
+  CategoryId: medium_hull
+  Description: "Nyxorite strengthens the alloy around a hollow prismalith lattice."
+  Armor: 20
+  Mass: 65
 - Id: steel_hull
   DisplayName: Steel Hull
   Tier: 1
-  CategoryId: hull
-  Description: "An iron hull. Not the most durable Hull, but is does its job."
+  CategoryId: heavy_hull
+  Description: "Thick steel plates provide dependable protection at the cost of mass."
   Armor: 10
-  Mass: 50
+  Mass: 110
 - Id: titanium_hull
   DisplayName: Titanium Hull
   Tier: 2
-  CategoryId: hull
-  Description: "A titanium hull. More durable and than iron the hull."
+  CategoryId: heavy_hull
+  Description: "Titanium plates over a steel frame improve protection and reduce mass."
   Armor: 15
-  Mass: 40
+  Mass: 106
+- Id: laminated_titanium_hull
+  DisplayName: Laminated Titanium Hull
+  Tier: 3
+  CategoryId: heavy_hull
+  Description: "Layers of titanium and graphene spread impacts across the hull."
+  Armor: 20
+  Mass: 106
+- Id: nyxorite_hull
+  DisplayName: Nyxorite Hull
+  Tier: 4
+  CategoryId: heavy_hull
+  Description: "Interlocking nyxorite plates cover a reinforced titanium frame."
+  Armor: 25
+  Mass: 106
+- Id: heliopax_composite_hull
+  DisplayName: Heliopax Composite Hull
+  Tier: 5
+  CategoryId: heavy_hull
+  Description: "A heliopax core binds layers of nyxorite and titanium into a dense shell."
+  Armor: 30
+  Mass: 105

@@ -14,4 +14,25 @@ Items:
   Description: "Provides nine shared positions for lasers and consumables."
   CategoryId: tool_fixture
   ToolSlots: 9
-  Mass: 20
+  Mass: 15
+- Id: compact_tool_fixture
+  DisplayName: Compact Tool Fixture
+  Tier: 3
+  Description: "A compact frame with nine shared positions for lasers and consumables."
+  CategoryId: tool_fixture
+  ToolSlots: 9
+  Mass: 14
+- Id: graphene_tool_fixture
+  DisplayName: Graphene Tool Fixture
+  Tier: 4
+  Description: "Graphene supports reduce the mass of this nine-slot fixture for lasers and consumables."
+  CategoryId: tool_fixture
+  ToolSlots: 9
+  Mass: 13
+- Id: nanolattice_tool_fixture
+  DisplayName: Nanolattice Tool Fixture
+  Tier: 5
+  Description: "A lightweight lattice holds nine lasers or consumables in any combination."
+  CategoryId: tool_fixture
+  ToolSlots: 9
+  Mass: 12

@@ -22,6 +22,18 @@ class RuntimeRuleTests(StoreTest):
                          'required component ion_thruster', 'oxygen_recipe: resources cannot be crafted'):
             self.assertTrue(any(expected in error for error in errors), errors)
 
+    def test_additional_outputs_must_be_distinct_craftable_items_outside_the_inputs(self):
+        path = 'crafting/crafting_recipe_definitions.yml'
+        document = self.store.get_document(path)
+        recipe = next(r for r in document['CraftingRecipeDefinitions'] if r['Id'] == 'water_electrolysis_recipe')
+        for item, expected in (('hydrogen', 'duplicate output hydrogen'), ('water', 'output item cannot be'),
+                               ('iron_ore', 'resources cannot be crafted'), ('laser_turret_mk1', 'mounted turrets'),
+                               ('unknown_byproduct', 'unknown items reference')):
+            with self.subTest(item=item):
+                recipe['AdditionalOutputs'][0]['ItemId'] = item
+                errors = self.store.validate_document(path, document)['errors']
+                self.assertTrue(any(expected in error for error in errors), errors)
+
     def test_duplicate_starting_inventory_item_rejected_even_with_different_quality(self):
         path = 'loadouts/starting_inventories.yml'
         document = self.store.get_document(path)

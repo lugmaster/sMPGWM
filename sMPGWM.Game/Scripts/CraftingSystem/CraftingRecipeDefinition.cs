@@ -9,10 +9,13 @@ public sealed record CraftingRecipeDefinition : GameplayDefinition
 {
     public string CategoryId { get; }
     public CraftingComponentDefinition Output { get; }
+    public IReadOnlyList<CraftingComponentDefinition> AdditionalOutputs { get; }
+    public bool IsMultiOutput => AdditionalOutputs.Count != 0;
     public IReadOnlyList<CraftingComponentDefinition> RequiredComponents { get; }
     public double ProductionTime { get; }
     public long CraftingFee { get; }
     public ItemDefinition OutputDefinition { get; private set; } = null!;
+    public IReadOnlyList<ItemDefinition> AdditionalOutputDefinitions { get; private set; } = Array.Empty<ItemDefinition>();
     public ItemCategoryDefinition OutputCategory { get; private set; } = null!;
     public IReadOnlyList<ItemDefinition> ComponentDefinitions { get; private set; } = Array.Empty<ItemDefinition>();
 
@@ -20,18 +23,27 @@ public sealed record CraftingRecipeDefinition : GameplayDefinition
     {
         OutputDefinition = items.GetById(Output.ItemId);
         OutputCategory = categories.GetById(OutputDefinition.CategoryId);
-        var components = new ItemDefinition[RequiredComponents.Count];
-        for (var index = 0; index < components.Length; index++) components[index] = items.GetById(RequiredComponents[index].ItemId);
-        ComponentDefinitions = Array.AsReadOnly(components);
+        ComponentDefinitions = Resolve(RequiredComponents);
+        if (IsMultiOutput) AdditionalOutputDefinitions = Resolve(AdditionalOutputs);
+
+        IReadOnlyList<ItemDefinition> Resolve(IReadOnlyList<CraftingComponentDefinition> components)
+        {
+            var definitions = new ItemDefinition[components.Count];
+            for (var index = 0; index < definitions.Length; index++) definitions[index] = items.GetById(components[index].ItemId);
+            return Array.AsReadOnly(definitions);
+        }
     }
 
     internal CraftingRecipeDefinition(string id, string displayName, string description, string categoryId,
         CraftingComponentDefinition output, CraftingComponentDefinition[] requiredComponents,
-        double productionTime, long craftingFee)
+        double productionTime, long craftingFee, CraftingComponentDefinition[]? additionalOutputs = null)
         : base(id, displayName, description, null)
     {
         CategoryId = categoryId;
         Output = output;
+        AdditionalOutputs = additionalOutputs is { Length: > 0 }
+            ? Array.AsReadOnly((CraftingComponentDefinition[])additionalOutputs.Clone())
+            : Array.Empty<CraftingComponentDefinition>();
         RequiredComponents = Array.AsReadOnly((CraftingComponentDefinition[])requiredComponents.Clone());
         ProductionTime = productionTime;
         CraftingFee = craftingFee;

@@ -49,6 +49,35 @@ CraftingRecipeDefinitions:
   RequiredComponents:
   - ItemId: mixed_gases
     Quantity: 1
+- Id: water_recipe
+  DisplayName: Water Recipe
+  Description: "Combine hydrogen and oxygen to produce water."
+  CategoryId: material
+  ProductionTime: 0.8
+  CraftingFee: 4
+  Output:
+    ItemId: water
+    Quantity: 1
+  RequiredComponents:
+  - ItemId: hydrogen
+    Quantity: 1
+  - ItemId: oxygen
+    Quantity: 1
+- Id: water_electrolysis_recipe
+  DisplayName: Water Electrolysis
+  Description: "Split each unit of water into one unit of hydrogen and one unit of oxygen."
+  CategoryId: material
+  ProductionTime: 0.8
+  CraftingFee: 4
+  Output:
+    ItemId: hydrogen
+    Quantity: 1
+  AdditionalOutputs:
+  - ItemId: oxygen
+    Quantity: 1
+  RequiredComponents:
+  - ItemId: water
+    Quantity: 1
 - Id: titanium_recipe
   DisplayName: Titanium Recipe
   Description: "Craft Titanium."
@@ -97,7 +126,7 @@ CraftingRecipeDefinitions:
   RequiredComponents:
   - ItemId: iron_ore
     Quantity: 1
-  - ItemId: graphite_raw
+  - ItemId: graphite
     Quantity: 1
 - Id: uranium_recipe
   DisplayName: Uranium Recipe
@@ -231,14 +260,14 @@ CraftingRecipeDefinitions:
   RequiredComponents:
   - ItemId: cyan_white_crystal
     Quantity: 1
-- Id: nyxonite_recipe
-  DisplayName: Nyxonite Recipe
-  Description: "Craft Nyxonite."
+- Id: nyxorite_recipe
+  DisplayName: Nyxorite Recipe
+  Description: "Craft Nyxorite."
   CategoryId: material
   ProductionTime: 1.6
   CraftingFee: 15
   Output:
-    ItemId: nyxonite
+    ItemId: nyxorite
     Quantity: 1
   RequiredComponents:
   - ItemId: pitch_violet_crystal
@@ -280,6 +309,66 @@ CraftingRecipeDefinitions:
   - ItemId: copper
     Quantity: 1
   - ItemId: silicon
+    Quantity: 1
+- Id: gallium_nitride_conductor_recipe
+  DisplayName: Gallium Nitride Conductor Recipe
+  Description: "Build a Gallium Nitride Conductor."
+  CategoryId: product
+  ProductionTime: 2
+  CraftingFee: 24
+  Output:
+    ItemId: gallium_nitride_conductor
+    Quantity: 1
+  RequiredComponents:
+  - ItemId: silicon
+    Quantity: 1
+  - ItemId: gallium
+    Quantity: 1
+  - ItemId: nitrogen
+    Quantity: 1
+- Id: nano_graphite_conductor_recipe
+  DisplayName: Nano Graphite Conductor Recipe
+  Description: "Build a Nano Graphite Conductor."
+  CategoryId: product
+  ProductionTime: 2.8
+  CraftingFee: 40
+  Output:
+    ItemId: nano_graphite_conductor
+    Quantity: 1
+  RequiredComponents:
+  - ItemId: graphene
+    Quantity: 1
+  - ItemId: prismalith
+    Quantity: 1
+  - ItemId: rare_earth_elements
+    Quantity: 1
+- Id: quantum_interference_field_generator_recipe
+  DisplayName: Quantum Interference Field Generator Recipe
+  Description: "Build a Quantum Interference Field Generator."
+  CategoryId: product
+  ProductionTime: 3.6
+  CraftingFee: 60
+  Output:
+    ItemId: quantum_interference_field_generator
+    Quantity: 1
+  RequiredComponents:
+  - ItemId: nano_graphite_conductor
+    Quantity: 1
+  - ItemId: nyxorite
+    Quantity: 1
+  - ItemId: luxorite
+    Quantity: 1
+- Id: quantum_nano_graphite_conductor_recipe
+  DisplayName: Quantum Nano Graphite Conductor Recipe
+  Description: "Build a Quantum Nano Graphite Conductor."
+  CategoryId: product
+  ProductionTime: 4
+  CraftingFee: 80
+  Output:
+    ItemId: quantum_nano_graphite_conductor
+    Quantity: 1
+  RequiredComponents:
+  - ItemId: quantum_interference_field_generator
     Quantity: 1
 - Id: steel_chasis_recipe
   DisplayName: Steel Chasis Recipe
@@ -389,3 +478,223 @@ CraftingRecipeDefinitions:
     Quantity: 1
   - ItemId: replicator_engine
     Quantity: 1
+- Id: aluminum_hull_recipe
+  DisplayName: Aluminum Hull Recipe
+  Description: "Build an Aluminum Hull."
+  CategoryId: light_hull
+  ProductionTime: 4
+  CraftingFee: 80
+  Output:
+    ItemId: aluminum_hull
+    Quantity: 1
+  RequiredComponents:
+  - ItemId: aluminum
+    Quantity: 2
+- Id: lithium_hull_recipe
+  DisplayName: Lithium Hull Recipe
+  Description: "Build a Lithium Hull."
+  CategoryId: light_hull
+  ProductionTime: 5
+  CraftingFee: 100
+  Output:
+    ItemId: lithium_hull
+    Quantity: 1
+  RequiredComponents:
+  - ItemId: aluminum
+    Quantity: 2
+  - ItemId: lithium
+    Quantity: 1
+- Id: graphene_hull_recipe
+  DisplayName: Graphene Hull Recipe
+  Description: "Build a Graphene Hull."
+  CategoryId: light_hull
+  ProductionTime: 6
+  CraftingFee: 150
+  Output:
+    ItemId: graphene_hull
+    Quantity: 1
+  RequiredComponents:
+  - ItemId: lithium
+    Quantity: 2
+  - ItemId: graphene
+    Quantity: 2
+- Id: xenoglass_hull_recipe
+  DisplayName: Xenoglass Hull Recipe
+  Description: "Build a Xenoglass Hull."
+  CategoryId: light_hull
+  ProductionTime: 8
+  CraftingFee: 225
+  Output:
+    ItemId: xenoglass_hull
+    Quantity: 1
+  RequiredComponents:
+  - ItemId: lithium
+    Quantity: 2
+  - ItemId: graphene
+    Quantity: 2
+  - ItemId: xenoglass
+    Quantity: 1
+- Id: luxorite_weave_hull_recipe
+  DisplayName: Luxorite Weave Hull Recipe
+  Description: "Build a Luxorite Weave Hull."
+  CategoryId: light_hull
+  ProductionTime: 10
+  CraftingFee: 325
+  Output:
+    ItemId: luxorite_weave_hull
+    Quantity: 1
+  RequiredComponents:
+  - ItemId: graphene
+    Quantity: 3
+  - ItemId: xenoglass
+    Quantity: 2
+  - ItemId: luxorite
+    Quantity: 2
+- Id: steel_alloy_hull_recipe
+  DisplayName: Steel Alloy Hull Recipe
+  Description: "Build a Steel Alloy Hull."
+  CategoryId: medium_hull
+  ProductionTime: 4
+  CraftingFee: 80
+  Output:
+    ItemId: steel_alloy_hull
+    Quantity: 1
+  RequiredComponents:
+  - ItemId: steel
+    Quantity: 2
+  - ItemId: aluminum
+    Quantity: 1
+- Id: lithium_alloy_hull_recipe
+  DisplayName: Lithium Alloy Hull Recipe
+  Description: "Build a Lithium Alloy Hull."
+  CategoryId: medium_hull
+  ProductionTime: 5
+  CraftingFee: 100
+  Output:
+    ItemId: lithium_alloy_hull
+    Quantity: 1
+  RequiredComponents:
+  - ItemId: titanium
+    Quantity: 2
+  - ItemId: lithium
+    Quantity: 2
+- Id: titanium_alloy_hull_recipe
+  DisplayName: Titanium Alloy Hull Recipe
+  Description: "Build a Titanium Alloy Hull."
+  CategoryId: medium_hull
+  ProductionTime: 6
+  CraftingFee: 150
+  Output:
+    ItemId: titanium_alloy_hull
+    Quantity: 1
+  RequiredComponents:
+  - ItemId: titanium
+    Quantity: 3
+  - ItemId: aluminum
+    Quantity: 1
+  - ItemId: graphene
+    Quantity: 1
+- Id: prismalith_alloy_hull_recipe
+  DisplayName: Prismalith Alloy Hull Recipe
+  Description: "Build a Prismalith Alloy Hull."
+  CategoryId: medium_hull
+  ProductionTime: 8
+  CraftingFee: 225
+  Output:
+    ItemId: prismalith_alloy_hull
+    Quantity: 1
+  RequiredComponents:
+  - ItemId: titanium
+    Quantity: 3
+  - ItemId: graphene
+    Quantity: 2
+  - ItemId: prismalith
+    Quantity: 1
+- Id: nyxorite_alloy_hull_recipe
+  DisplayName: Nyxorite Alloy Hull Recipe
+  Description: "Build a Nyxorite Alloy Hull."
+  CategoryId: medium_hull
+  ProductionTime: 10
+  CraftingFee: 325
+  Output:
+    ItemId: nyxorite_alloy_hull
+    Quantity: 1
+  RequiredComponents:
+  - ItemId: titanium
+    Quantity: 3
+  - ItemId: prismalith
+    Quantity: 3
+  - ItemId: nyxorite
+    Quantity: 2
+- Id: steel_hull_recipe
+  DisplayName: Steel Hull Recipe
+  Description: "Build a Steel Hull."
+  CategoryId: heavy_hull
+  ProductionTime: 4
+  CraftingFee: 80
+  Output:
+    ItemId: steel_hull
+    Quantity: 1
+  RequiredComponents:
+  - ItemId: steel
+    Quantity: 5
+- Id: titanium_hull_recipe
+  DisplayName: Titanium Hull Recipe
+  Description: "Build a Titanium Hull."
+  CategoryId: heavy_hull
+  ProductionTime: 5
+  CraftingFee: 100
+  Output:
+    ItemId: titanium_hull
+    Quantity: 1
+  RequiredComponents:
+  - ItemId: steel
+    Quantity: 2
+  - ItemId: titanium
+    Quantity: 3
+- Id: laminated_titanium_hull_recipe
+  DisplayName: Laminated Titanium Hull Recipe
+  Description: "Build a Laminated Titanium Hull."
+  CategoryId: heavy_hull
+  ProductionTime: 6
+  CraftingFee: 150
+  Output:
+    ItemId: laminated_titanium_hull
+    Quantity: 1
+  RequiredComponents:
+  - ItemId: titanium
+    Quantity: 4
+  - ItemId: graphene
+    Quantity: 2
+- Id: nyxorite_hull_recipe
+  DisplayName: Nyxorite Hull Recipe
+  Description: "Build a Nyxorite Hull."
+  CategoryId: heavy_hull
+  ProductionTime: 8
+  CraftingFee: 225
+  Output:
+    ItemId: nyxorite_hull
+    Quantity: 1
+  RequiredComponents:
+  - ItemId: titanium
+    Quantity: 4
+  - ItemId: graphene
+    Quantity: 2
+  - ItemId: nyxorite
+    Quantity: 2
+- Id: heliopax_composite_hull_recipe
+  DisplayName: Heliopax Composite Hull Recipe
+  Description: "Build a Heliopax Composite Hull."
+  CategoryId: heavy_hull
+  ProductionTime: 10
+  CraftingFee: 325
+  Output:
+    ItemId: heliopax_composite_hull
+    Quantity: 1
+  RequiredComponents:
+  - ItemId: titanium
+    Quantity: 4
+  - ItemId: nyxorite
+    Quantity: 3
+  - ItemId: heliopax
+    Quantity: 3

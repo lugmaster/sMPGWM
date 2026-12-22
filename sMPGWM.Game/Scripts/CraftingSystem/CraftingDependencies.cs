@@ -15,12 +15,13 @@ public sealed class CraftingDependencies
         foreach (var index in allowedIndices)
         {
             var recipe = recipes[index];
+            if (recipe.IsMultiOutput) continue;
             if (!_producers.TryAdd(recipe.Output.ItemId, index))
                 throw new ArgumentException($"Crafting recipes '{recipes[_producers[recipe.Output.ItemId]].Id}' and '{recipe.Id}' " +
                     $"both produce '{recipe.Output.ItemId}' at this station; automatic crafting requires one producer per item.");
         }
         var visited = new byte[recipes.Count];
-        foreach (var index in allowedIndices) Visit(index, visited);
+        foreach (var index in _producers.Values) Visit(index, visited);
     }
 
     public int GetRecipeIndex(string itemId) => _producers.GetValueOrDefault(itemId, -1);

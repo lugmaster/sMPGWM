@@ -48,6 +48,21 @@ class StoreTests(StoreTest):
         self.assertEqual(self.record("items", "renamed_thruster")["id"], item["id"])
         self.assertEqual(self.store.get_document("loadouts/loadouts.yml"), loadouts)
 
+    def test_oxygen_rename_updates_electrolysis_and_water_synthesis(self):
+        oxygen = self.record("items", "oxygen")
+        self.store.update_record(oxygen["id"], dict(oxygen["value"], Id="renamed_oxygen"))
+        split = self.record("recipes", "water_electrolysis_recipe")["value"]
+        synthesis = self.record("recipes", "water_recipe")["value"]
+        self.assertEqual(split["AdditionalOutputs"], [{"ItemId": "renamed_oxygen", "Quantity": 1}])
+        self.assertIn({"ItemId": "renamed_oxygen", "Quantity": 1}, synthesis["RequiredComponents"])
+
+    def test_upgrade_tab_rename_follows_shards_and_stardust(self):
+        tab = self.record("tabs", "upgrades")
+        self.store.update_record(tab["id"], dict(tab["value"], Id="upgrade_ingredients"))
+        categories = self.store.get_document("items/item_category_definitions.yml")["Categories"]
+        linked = {row["Id"] for row in categories if row.get("TabCategoryId") == "upgrade_ingredients"}
+        self.assertEqual(linked, {"shard", "stardust"})
+
     def test_rename_celestial_type_updates_world_references(self):
         record = self.record("celestials", "dark_celestial")
         resources = self.record("celestial_resources", "dark")

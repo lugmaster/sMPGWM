@@ -26,8 +26,8 @@ public sealed class HightechStatTests
                 InstalledShipConfiguration.FromEquipment(equipment));
         }
 
-        Set(3, "armore_reinforcement");
-        Assert.That(ship.ResolvedShipStats.Mass, Is.EqualTo(100));
+        Set(3, "armor_reinforcement");
+        Assert.That(ship.ResolvedShipStats.Mass, Is.EqualTo(46));
         Assert.That(ship.EnergyConsumption, Is.Zero);
         Set(4, "energy_balancer");
         Assert.That(ship.EnergyConsumption, Is.EqualTo(5));
@@ -35,7 +35,7 @@ public sealed class HightechStatTests
         Assert.That(ship.ResolvedShipStats.EnergyProduction, Is.Zero);
         Assert.That(ship.Energy.Capacity, Is.Zero);
         Set(4, "psionic_amplifier");
-        Set(0, "iron_hull");
+        Set(0, "steel_hull");
         Set(1, "neutron_reactor");
         Set(2, "lithium_graphite_battery");
         ship.InitializeResources();
@@ -50,7 +50,7 @@ public sealed class HightechStatTests
         Assert.That(ship.Energy.Capacity, Is.EqualTo(132).Within(1e-8));
         Assert.That(ship.ResolvedShipStats.EnergyProduction, Is.EqualTo(258.5).Within(1e-8));
         Assert.That(ship.EnergyConsumption, Is.EqualTo(30));
-        Assert.That(ship.ResolvedShipStats.Mass, Is.EqualTo(240));
+        Assert.That(ship.ResolvedShipStats.Mass, Is.EqualTo(246));
         for (var tick = 2; tick < 60; tick++) ship.AdvanceResources(tick);
         Assert.That(ship.Energy.Current, Is.GreaterThan(100));
         Set(4, "heavy_weapon_upgrade");

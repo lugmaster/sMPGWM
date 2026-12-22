@@ -3,7 +3,7 @@ SchemaVersion: "5.0"
 Items:
 - Id: mixed_gases
   DisplayName: Mixed Gases
-  Description: "Mixed Gases for crafting."
+  Description: "Sold by trading stations in systems with gas worlds. Refine into hydrogen, oxygen, nitrogen or helium."
   CategoryId: resource
   BaseValue: 12
   StackLimit: 50
@@ -36,13 +36,6 @@ Items:
   BaseValue: 20
   StackLimit: 25
   Mass: 15
-- Id: graphite_raw
-  DisplayName: Graphite
-  Description: "Graphite for crafting."
-  CategoryId: resource
-  BaseValue: 15
-  StackLimit: 75
-  Mass: 5
 - Id: uranium_ore
   DisplayName: Uranium Ore
   Description: "Uranium Ore for crafting."

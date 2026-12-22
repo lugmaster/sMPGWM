@@ -3,12 +3,14 @@ SchemaVersion: "5.0"
 Items:
 - Id: hydrogen
   DisplayName: Hydrogen
+  Icon: IconsTwo.Lorc.Molecule
   Description: "Hydrogen for crafting."
   CategoryId: material
   StackLimit: 50
   Mass: 10
 - Id: oxygen
   DisplayName: Oxygen
+  Icon: IconsTwo.Lorc.Bubbles
   Description: "Oxygen for crafting."
   CategoryId: material
   StackLimit: 50
@@ -25,6 +27,13 @@ Items:
   CategoryId: material
   StackLimit: 50
   Mass: 10
+- Id: water
+  DisplayName: Water
+  Icon: IconsTwo.Sbed.WaterDrop
+  Description: "Purified water. A refinery can split it back into hydrogen and oxygen."
+  CategoryId: material
+  StackLimit: 50
+  Mass: 20
 - Id: titanium
   DisplayName: Titanium
   Description: "Titanium for crafting."
@@ -115,9 +124,9 @@ Items:
   CategoryId: material
   StackLimit: 50
   Mass: 10
-- Id: nyxonite
-  DisplayName: Nyxonite
-  Description: "Nyxonite for crafting."
+- Id: nyxorite
+  DisplayName: Nyxorite
+  Description: "Nyxorite for crafting."
   CategoryId: material
   StackLimit: 50
   Mass: 10

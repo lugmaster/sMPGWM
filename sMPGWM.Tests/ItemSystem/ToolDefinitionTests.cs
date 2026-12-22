@@ -44,7 +44,7 @@ public sealed class ToolDefinitionTests
         }
         Assert.That(data.ItemCategories.GetById("resource").TabCategoryId, Is.EqualTo("crafting"));
         Assert.That(data.ItemCategories.GetById("drone").TabCategoryId, Is.EqualTo("consumable"));
-        Assert.That(data.ItemCategories.GetById("psionic_runtime").TabCategoryId, Is.EqualTo("modules"));
+        Assert.That(data.ItemCategories.GetById("psionic_runtime").TabCategoryId, Is.EqualTo("runtimes"));
     }
 
     [Test]
@@ -59,7 +59,7 @@ public sealed class ToolDefinitionTests
     }
 
     [TestCase("drone", "modules")]
-    [TestCase("psionic_runtime", "tools")]
+    [TestCase("psionic_runtime", "modules")]
     public void RuntimeAndConsumableTabsRequireTheCorrectCategory(string id, string tab)
     {
         var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.Load(edit: (file, document) =>

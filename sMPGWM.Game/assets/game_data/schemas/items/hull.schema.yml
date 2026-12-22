@@ -34,7 +34,7 @@ properties:
           type: string
           pattern: \S
         CategoryId:
-          const: hull
+          enum: [light_hull, medium_hull, heavy_hull]
         Description:
           type: string
           pattern: \S

@@ -3,7 +3,36 @@ SchemaVersion: "5.0"
 Items:
 - Id: silicon_conductor
   DisplayName: Silicon Conductor
-  Description: "A Silicon Conductor to use in advanced Systems,Weaponry and tools."
+  Description: "Copper traces carry signals across a silicon substrate."
+  Icon: IconsTwo.Delapouite.Cpu
+  CategoryId: product
+  StackLimit: 5
+  Mass: 1
+- Id: gallium_nitride_conductor
+  DisplayName: Gallium Nitride Conductor
+  Description: "A silicon substrate with a gallium nitride layer for high-power circuits."
+  Icon: IconsTwo.Lorc.Microchip
+  CategoryId: product
+  StackLimit: 5
+  Mass: 1
+- Id: nano_graphite_conductor
+  DisplayName: Nano Graphite Conductor
+  Description: "Prismalith and rare earth elements stabilize a network of graphene traces."
+  Icon: IconsTwo.Lorc.Processor
+  CategoryId: product
+  StackLimit: 5
+  Mass: 1
+- Id: quantum_interference_field_generator
+  DisplayName: Quantum Interference Field Generator
+  Description: "Nyxorite and luxorite crystals focus a field around a nano graphite conductor."
+  Icon: IconsTwo.Lorc.Resonance
+  CategoryId: product
+  StackLimit: 5
+  Mass: 1
+- Id: quantum_nano_graphite_conductor
+  DisplayName: Quantum Nano Graphite Conductor
+  Description: "A nano graphite conductor stabilized by its own quantum interference field."
+  Icon: IconsTwo.Lorc.Orbital
   CategoryId: product
   StackLimit: 5
   Mass: 1

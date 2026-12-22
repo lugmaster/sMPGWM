@@ -15,11 +15,20 @@ public class InventoryProjectionTests
 
     [TestCase("tools", "mining_laser_mk1,repairing_laser_mk1")]
     [TestCase("modules", "basic_tool_fixture,cloaking_device,heavy_weapon_upgrade")]
-    public void ToolAndModuleTabsUseAuthoredCategoryMapping(string tabId, string expectedIds)
+    [TestCase("runtimes", "psionic_runtime_purge,psionic_runtime_infection")]
+    [TestCase("defense", "aluminum_hull,steel_alloy_hull,steel_hull,electromagnetic_deflector")]
+    [TestCase("crafting", "iron_ore,water,silicon_conductor")]
+    [TestCase("upgrades", "pale_cyan_shard,red_stardust")]
+    public void InventoryTabsUseAuthoredCategoryMapping(string tabId, string expectedIds)
     {
         using var inventory = new InventoryController();
-        foreach (var id in new[] { "mining_laser_mk1", "repairing_laser_mk1", "basic_tool_fixture", "cloaking_device", "heavy_weapon_upgrade", "vulcan_mk1" })
+        foreach (var id in new[] { "mining_laser_mk1", "repairing_laser_mk1", "basic_tool_fixture", "cloaking_device",
+                     "heavy_weapon_upgrade", "vulcan_mk1", "psionic_runtime_purge", "psionic_runtime_infection",
+                     "aluminum_hull", "steel_alloy_hull", "steel_hull", "electromagnetic_deflector",
+                     "iron_ore", "water", "silicon_conductor" })
             Assert.That(inventory.ItemStore.CreateItems(inventory.ItemContainer, id, 1), Is.EqualTo(InventoryResult.Success));
+        inventory.ItemStore.CreateItems(inventory.ItemContainer, "pale_cyan_shard", 1, "ordinary");
+        inventory.ItemStore.CreateItems(inventory.ItemContainer, "red_stardust", 1, "pure");
         var state = new InventoryViewState();
         var tabs = GameplayDefinitions.Current.ItemTabs.All;
         for (var index = 0; index < tabs.Count; index++)
@@ -78,7 +87,7 @@ public class InventoryProjectionTests
         using var inventory = new InventoryController();
         inventory.ItemStore.CreateItems(inventory.ItemContainer, "ion_thruster", 1);
         inventory.ItemStore.CreateItems(inventory.ItemContainer, "impuls_thruster", 2);
-        inventory.ItemStore.CreateItems(inventory.ItemContainer, "iron_hull", 2);
+        inventory.ItemStore.CreateItems(inventory.ItemContainer, "steel_hull", 2);
         var before = inventory.InventorySnapshot;
         var state = new InventoryViewState { SelectedSort = (InventorySort)sort };
         var expected = new ItemEntity[before.Occupied.Count];
@@ -100,13 +109,13 @@ public class InventoryProjectionTests
         Assert.That(inventory.InventorySnapshot, Is.SameAs(before));
     }
 
-    [TestCase((int)InventorySort.Type, "ion_thruster,iron_hull,steel_hull,laser_mk1,laser_mk3,hercules_mk5,iron_ore")]
-    [TestCase((int)InventorySort.Tier, "hercules_mk5,laser_mk3,steel_hull,ion_thruster,iron_hull,laser_mk1,iron_ore")]
-    [TestCase((int)InventorySort.TypeAndTier, "ion_thruster,steel_hull,iron_hull,laser_mk3,laser_mk1,hercules_mk5,iron_ore")]
+    [TestCase((int)InventorySort.Type, "ion_thruster,steel_hull,titanium_hull,laser_mk1,laser_mk3,hercules_mk5,iron_ore")]
+    [TestCase((int)InventorySort.Tier, "hercules_mk5,laser_mk3,titanium_hull,ion_thruster,laser_mk1,steel_hull,iron_ore")]
+    [TestCase((int)InventorySort.TypeAndTier, "ion_thruster,titanium_hull,steel_hull,laser_mk3,laser_mk1,hercules_mk5,iron_ore")]
     public void SortingGroupsByCatalogueTypeAndRanksHigherTiersFirst(int sort, string expected)
     {
         using var inventory = new InventoryController();
-        foreach (var id in new[] { "iron_ore", "laser_mk1", "iron_hull", "ion_thruster", "hercules_mk5", "steel_hull", "laser_mk3" })
+        foreach (var id in new[] { "iron_ore", "laser_mk1", "steel_hull", "ion_thruster", "hercules_mk5", "titanium_hull", "laser_mk3" })
             Assert.That(inventory.ItemStore.CreateItems(inventory.ItemContainer, id, 1), Is.EqualTo(InventoryResult.Success));
         var snapshot = inventory.InventorySnapshot;
         var state = new InventoryViewState();
@@ -122,6 +131,65 @@ public class InventoryProjectionTests
         }
         Assert.That(cells[ids.Length].Entity, Is.Null);
         Assert.That(inventory.InventorySnapshot, Is.SameAs(snapshot));
+    }
+
+    [Test]
+    public void WeaponArchetypesStayTogetherAcrossTiersInAllAndWeapons()
+    {
+        using var inventory = new InventoryController();
+        foreach (var id in new[] { "vulcan_mk5", "laser_mk1", "hazardous_rocket_launcher_mk2", "plasma_mk1",
+                     "prototype_laser_mk3", "hercules_mk5", "vulcan_mk1", "rocket_launcher_mk2", "laser_mk3" })
+            Assert.That(inventory.ItemStore.CreateItems(inventory.ItemContainer, id, 1), Is.EqualTo(InventoryResult.Success));
+
+        var state = new InventoryViewState();
+        var weapons = GameplayDefinitions.Current.ItemTabs.GetIndexById("weapons") + 1;
+        foreach (var tab in new[] { 0, weapons })
+        {
+            state.SelectedTab = tab;
+            var cells = InventoryProjection.Create(inventory.InventorySnapshot, state);
+            string[] expected = ["laser_mk3", "prototype_laser_mk3", "laser_mk1", "vulcan_mk5", "vulcan_mk1",
+                "plasma_mk1", "hazardous_rocket_launcher_mk2", "rocket_launcher_mk2", "hercules_mk5"];
+            for (var index = 0; index < expected.Length; index++)
+                Assert.That(cells[index].Entity?.DefinitionId, Is.EqualTo(expected[index]));
+        }
+    }
+
+    [Test]
+    public void TypeAndTierIsTheDefaultForAllAndForCategoryViews()
+    {
+        var state = new InventoryViewState();
+        Assert.That(state.SelectedSort, Is.EqualTo(InventorySort.TypeAndTier));
+        state.SelectedSort = InventorySort.NameDescending;
+        state.SelectedTab = 1;
+        Assert.That(state.SelectedSort, Is.EqualTo(InventorySort.TypeAndTier));
+    }
+
+    [TestCase((int)InventorySort.Type, false)]
+    [TestCase((int)InventorySort.TypeAndTier, false)]
+    [TestCase((int)InventorySort.Type, true)]
+    [TestCase((int)InventorySort.TypeAndTier, true)]
+    public void NewMaterialCannotJumpAheadOfOresWhenAluminumOreRunsOut(int sort, bool craftingTab)
+    {
+        var data = GameplayDefinitions.Current;
+        var state = new InventoryViewState { SelectedTab = craftingTab ? data.ItemTabs.GetIndexById("crafting") + 1 : 0 };
+        state.SelectedSort = (InventorySort)sort;
+        ItemEntity Stack(string id) => new(ItemEntityId.Create(), data.Items.GetById(id), 1);
+        ItemEntity?[] slots = [Stack("water"), Stack("iron_ore"), Stack("aluminum_ore"), Stack("copper_ore"), Stack("graphite")];
+        void Check(int revision, params string[] expected)
+        {
+            var cells = InventoryProjection.Create(new InventorySnapshot(revision, slots), state);
+            for (var i = 0; i < expected.Length; i++)
+            {
+                Assert.That(cells[i].Entity?.DefinitionId, Is.EqualTo(expected[i]));
+                Assert.That(cells[i].Entity, Is.SameAs(slots[cells[i].Address]));
+            }
+        }
+
+        Check(1, "aluminum_ore", "copper_ore", "iron_ore", "graphite", "water");
+        slots[2] = null;
+        Check(2, "copper_ore", "iron_ore", "graphite", "water");
+        slots[2] = Stack("aluminum");
+        Check(3, "copper_ore", "iron_ore", "aluminum", "graphite", "water");
     }
 
     [Test]

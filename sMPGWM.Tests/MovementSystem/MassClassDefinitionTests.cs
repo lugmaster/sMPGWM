@@ -8,8 +8,11 @@ public sealed class MassClassDefinitionTests
     public void BoundariesUseTheSamePrecisionAsMovementSnapshots()
     {
         var classes = GameplayTestData.Load().MassClasses;
-        var light = classes.Resolve(0, out var medium);
-        Assert.That(light.Id, Is.EqualTo("light"));
+        var veryLight = classes.Resolve(0, out var light);
+        Assert.That(veryLight.Id, Is.EqualTo("very_light"));
+        Assert.That(classes.Resolve(float.BitDecrement(460)), Is.SameAs(veryLight));
+        Assert.That(classes.Resolve(460, out var medium), Is.SameAs(light));
+        Assert.That(light!.Id, Is.EqualTo("light"));
         Assert.That(classes.Resolve(float.BitDecrement(500)), Is.SameAs(light));
         Assert.That(classes.Resolve(500, out var heavy), Is.SameAs(medium));
         Assert.That(classes.Resolve(float.BitDecrement(540)), Is.SameAs(medium));
@@ -46,12 +49,12 @@ public sealed class MassClassDefinitionTests
     public void InvalidThresholdsAndFactorsIdentifyTheSourceFile()
     {
         Reject(0, "MinMass", 1);
-        Reject(2, "MinMass", 499);
-        Reject(2, "MinMass", 500.000001); // Collides with 500 at snapshot precision.
+        Reject(3, "MinMass", 499);
+        Reject(3, "MinMass", 500.000001); // Collides with 500 at snapshot precision.
         Reject(1, "RotationFactor", 0);
         Reject(1, "AccelerationFactor", 1.01);
         Reject(1, "BrakingFactor", 1e-50);
-        Reject(1, "Id", "light");
+        Reject(1, "Id", "very_light");
 
         static void Reject(int index, string field, object value)
         {

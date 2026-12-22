@@ -29,8 +29,8 @@ internal sealed class InventoryViewState
             return null;
         }
     }
-    internal InventorySort AllSort { get; set; }
-    internal InventorySort CategorySort { get; set; }
+    internal InventorySort AllSort { get; set; } = InventorySort.TypeAndTier;
+    internal InventorySort CategorySort { get; set; } = InventorySort.TypeAndTier;
     internal InventorySort SelectedSort
     {
         get => SelectedTab == 0 ? AllSort : CategorySort;
@@ -59,12 +59,13 @@ internal sealed class InventoryViewState
     {
         if (ReferenceEquals(_reconciled, snapshot) && !SortRequested) return;
         if (SortRequested) ClearPendingPlacement();
-        var initial = Layout.Count == 0;
+        var placement = TakeConfirmedPlacement(snapshot);
+        if (placement != null) AllSort = InventorySort.Custom;
         _reconciled = snapshot;
-        if ((initial || SortRequested) && AllSort != InventorySort.Custom)
+        if (AllSort != InventorySort.Custom)
         {
             _sorted.Clear();
-            foreach (var entry in snapshot.Occupied) _sorted.Add(entry);
+            _sorted.AddRange(snapshot.Occupied);
             _sorted.Sort(CompareEntries);
             Layout.Clear();
             foreach (var entry in _sorted) Layout.Add(entry.Entity.Id);
@@ -75,6 +76,7 @@ internal sealed class InventoryViewState
             _ids.Clear();
             _known.Clear();
             foreach (var entry in snapshot.Occupied) _ids.Add(entry.Entity.Id);
+            if (Layout.Count > snapshot.Capacity) Layout.RemoveRange(snapshot.Capacity, Layout.Count - snapshot.Capacity);
             for (var index = 0; index < Layout.Count; index++)
                 if (Layout[index] is { } id)
                 {
@@ -82,7 +84,6 @@ internal sealed class InventoryViewState
                     else Layout[index] = null;
                 }
             while (Layout.Count < snapshot.Capacity) Layout.Add(null);
-            if (Layout.Count > snapshot.Capacity) Layout.RemoveRange(snapshot.Capacity, Layout.Count - snapshot.Capacity);
             var empty = 0;
             foreach (var entry in snapshot.Occupied)
                 if (_known.Add(entry.Entity.Id))
@@ -90,29 +91,23 @@ internal sealed class InventoryViewState
                     while (Layout[empty].HasValue) empty++;
                     Layout[empty++] = entry.Entity.Id;
                 }
+            if (placement != null) Place(snapshot.Slots[placement.Address]!.Id, placement.VisualSlot);
         }
         SortRequested = false;
-        ApplyPendingPlacement(snapshot);
     }
 
-    private void ApplyPendingPlacement(InventorySnapshot snapshot)
+    private PendingPlacement? TakeConfirmedPlacement(InventorySnapshot snapshot)
     {
-        if (_pendingPlacement is not { } pending || snapshot.Revision == pending.Before.Revision) return;
+        if (_pendingPlacement is not { } pending || snapshot.Revision == pending.Before.Revision) return null;
         _pendingPlacement = null;
         if (!CanArrange || snapshot.Revision != pending.Before.Revision + 1 ||
-            pending.Address >= snapshot.Capacity || pending.VisualSlot >= Layout.Count ||
+            pending.Address >= snapshot.Capacity || pending.VisualSlot >= snapshot.Capacity ||
             snapshot.Slots[pending.Address] is not { } placed || placed.DefinitionId != pending.DefinitionId ||
-            placed.Count != pending.Quantity) return;
-        if (pending.ExpectedId is { } expected)
-        {
-            if (placed.Id != expected) return;
-        }
-        else
-        {
-            foreach (var item in pending.Before.Slots)
-                if (item?.Id == placed.Id) return;
-        }
-        Place(placed.Id, pending.VisualSlot);
+            placed.Count != pending.Quantity) return null;
+        if (pending.ExpectedId is { } expected) return placed.Id == expected ? pending : null;
+        foreach (var item in pending.Before.Slots)
+            if (item?.Id == placed.Id) return null;
+        return pending;
     }
 
     internal sealed class PendingPlacement(InventorySnapshot before, int address, int visualSlot,

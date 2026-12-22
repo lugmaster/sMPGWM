@@ -62,7 +62,7 @@ public sealed class LoadoutCatalogueTests
     }
 
     [TestCase("unknown_slot", "ion_thruster", "unknown slot")]
-    [TestCase("engine", "iron_hull", "does not fit")]
+    [TestCase("engine", "steel_hull", "does not fit")]
     public void InvalidEquipmentFailsDuringCatalogueAssembly(string slot, string item, string message)
     {
         var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
@@ -84,14 +84,17 @@ public sealed class LoadoutCatalogueTests
             {
                 if (file != "loadouts.yml") return;
                 var equipment = (JArray)document["Loadouts"]![0]!["Equipment"]!;
-                equipment.Add(duplicate ? equipment[0].DeepClone() : new JObject
-                    { ["Slot"] = "weapon_2", ["ItemId"] = "hercules_mk1" });
+                if (duplicate) equipment.Add(equipment[0].DeepClone());
+                else
+                    foreach (var entry in equipment)
+                        if ((string?)entry["Slot"] == "weapon_2") entry["ItemId"] = "hercules_mk1";
             }));
             Assert.That(error!.Message, Does.Contain(duplicate ? "duplicate slot" : "does not fit mount"));
         }
     }
 
     [TestCase("hightech_slot_2", "heavy_weapon_upgrade", "duplicate high-tech module")]
+    [TestCase("hightech_slot_2", "heavy_weapon_upgrade_mk2", "duplicate high-tech module")]
     [TestCase("tool_1", "repairing_laser_mk1", "does not fit")]
     public void InvalidMountAndModuleCombinationsFailDuringLoad(string slot, string item, string reason)
     {

@@ -27,7 +27,7 @@ Celestials:
   Resources:
   - cyan_white_crystal
   - emerald_green_crystal
-  - graphite_raw
+  - graphite_regolith
   - lithium_ore
   - pale_cyan_crystal
   - phosphate_rock
@@ -37,12 +37,12 @@ Celestials:
 - GameType: gas
   Resources:
   - cyan_white_crystal
-  - graphite_raw
   - graphite_regolith
+  - mixed_gases
   - pitch_violet_crystal
 - GameType: rock
   Resources:
-  - graphite_raw
+  - graphite_regolith
   - lithium_ore
   - quartz_rock
   - rare_earth_ore

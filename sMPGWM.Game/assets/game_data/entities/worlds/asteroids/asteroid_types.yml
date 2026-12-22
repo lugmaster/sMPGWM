@@ -20,9 +20,9 @@ Types:
   Hardness:
     Min: 200
     Max: 300
-- Id: ore_coal
-  ResourceItemId: graphite_raw
-  DisplayName: Coal Asteroid
+- Id: ore_copper
+  ResourceItemId: copper_ore
+  DisplayName: Copper Asteroid
   ResourceAmount:
     Min: 50
     Max: 150
@@ -38,6 +38,51 @@ Types:
   Hardness:
     Min: 200
     Max: 300
+- Id: ore_lithium
+  ResourceItemId: lithium_ore
+  DisplayName: Lithium Asteroid
+  ResourceAmount:
+    Min: 50
+    Max: 150
+  Hardness:
+    Min: 200
+    Max: 300
+- Id: ore_aluminum
+  ResourceItemId: aluminum_ore
+  DisplayName: Aluminum Asteroid
+  ResourceAmount:
+    Min: 50
+    Max: 150
+  Hardness:
+    Min: 200
+    Max: 300
+- Id: ore_uranium
+  ResourceItemId: uranium_ore
+  DisplayName: Uranium Asteroid
+  ResourceAmount:
+    Min: 50
+    Max: 150
+  Hardness:
+    Min: 200
+    Max: 300
+- Id: ore_rare_earth
+  ResourceItemId: rare_earth_ore
+  DisplayName: Rare Earth Asteroid
+  ResourceAmount:
+    Min: 50
+    Max: 150
+  Hardness:
+    Min: 200
+    Max: 300
+- Id: ore_graphite
+  ResourceItemId: graphite_regolith
+  DisplayName: Graphite Asteroid
+  ResourceAmount:
+    Min: 50
+    Max: 150
+  Hardness:
+    Min: 200
+    Max: 300
 - Id: ore_organic
   ResourceItemId: organic_regolith
   DisplayName: Organic Asteroid
@@ -47,27 +92,63 @@ Types:
   Hardness:
     Min: 200
     Max: 300
-- Id: crystal_uranium
-  ResourceItemId: uranium_ore
-  DisplayName: Uranium Crystal Asteroid
+- Id: crystal_pale_cyan
+  ResourceItemId: pale_cyan_crystal
+  DisplayName: Pale-Cyan Crystal Asteroid
   ResourceAmount:
     Min: 50
     Max: 150
   Hardness:
     Min: 200
     Max: 300
-- Id: crystal_red
-  ResourceItemId: amber_gold_crystal
-  DisplayName: Red Crystal Asteroid
+- Id: crystal_cyan_white
+  ResourceItemId: cyan_white_crystal
+  DisplayName: Cyan-White Crystal Asteroid
   ResourceAmount:
     Min: 50
     Max: 150
   Hardness:
     Min: 200
     Max: 300
-- Id: crystal_purple
+- Id: crystal_pitch_violet
   ResourceItemId: pitch_violet_crystal
-  DisplayName: Purple Crystal Asteroid
+  DisplayName: Pitch-Violet Crystal Asteroid
+  ResourceAmount:
+    Min: 50
+    Max: 150
+  Hardness:
+    Min: 200
+    Max: 300
+- Id: crystal_emerald_green
+  ResourceItemId: emerald_green_crystal
+  DisplayName: Emerald-Green Crystal Asteroid
+  ResourceAmount:
+    Min: 50
+    Max: 150
+  Hardness:
+    Min: 200
+    Max: 300
+- Id: crystal_amber_gold
+  ResourceItemId: amber_gold_crystal
+  DisplayName: Amber-Gold Crystal Asteroid
+  ResourceAmount:
+    Min: 50
+    Max: 150
+  Hardness:
+    Min: 200
+    Max: 300
+- Id: rock_phosphate
+  ResourceItemId: phosphate_rock
+  DisplayName: Phosphate Asteroid
+  ResourceAmount:
+    Min: 50
+    Max: 150
+  Hardness:
+    Min: 200
+    Max: 300
+- Id: rock_quartz
+  ResourceItemId: quartz_rock
+  DisplayName: Quartz Asteroid
   ResourceAmount:
     Min: 50
     Max: 150

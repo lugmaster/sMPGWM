@@ -15,6 +15,9 @@ from .catalog import (
 from .ability_rules import ability_errors
 
 
+_HULL_CATEGORIES = {'light_hull', 'medium_hull', 'heavy_hull'}
+
+
 def _finite_number(checker, value):
     return (type(value) is int and abs(value) <= sys.float_info.max) or (type(value) is float and math.isfinite(value))
 
@@ -202,14 +205,19 @@ def _crafting_rules(documents, items):
     errors = []
     for recipe in documents.get('crafting/crafting_recipe_definitions.yml', {}).get('CraftingRecipeDefinitions', []):
         owner = f"crafting/crafting_recipe_definitions.yml: {recipe['Id']}"
-        output_id = recipe['Output']['ItemId']
-        category = items[output_id]['CategoryId']
-        if category == 'turret':
-            errors.append(f'{owner}: mounted turrets cannot be used in crafting')
-        if category == 'resource':
-            errors.append(f'{owner}: resources cannot be crafted')
-        if category != recipe['CategoryId']:
+        if items[recipe['Output']['ItemId']]['CategoryId'] != recipe['CategoryId']:
             errors.append(f'{owner}: CategoryId must match the output item category')
+        outputs = set()
+        for output in (recipe['Output'], *recipe.get('AdditionalOutputs', [])):
+            key = output['ItemId']
+            category = items[key]['CategoryId']
+            if category == 'turret':
+                errors.append(f'{owner}: mounted turrets cannot be used in crafting')
+            elif category == 'resource':
+                errors.append(f'{owner}: resources cannot be crafted')
+            if key in outputs:
+                errors.append(f'{owner}: duplicate output {key}')
+            outputs.add(key)
         if recipe['ProductionTime'] * 60.0 >= 2 ** 63:
             errors.append(f'{owner}: ProductionTime exceeds the supported tick duration')
         ingredients = set()
@@ -223,7 +231,7 @@ def _crafting_rules(documents, items):
             if key in ingredients:
                 errors.append(f'{owner}: duplicate required component {key}')
             ingredients.add(key)
-            if key == output_id:
+            if key in outputs:
                 errors.append(f'{owner}: output item cannot be a required component')
     return errors
 
@@ -248,8 +256,8 @@ def _equipment_rules(documents, entities, items):
         key, tab = category['Id'], category.get('TabCategoryId')
         if (key in ('drone', 'kit')) != (tab == 'consumable'):
             errors.append(f'items/item_category_definitions.yml: {key}: only drone and kit belong in consumable')
-        if key == 'psionic_runtime' and (tab != 'modules' or category.get('CanStack') or 'StackLimit' in category):
-            errors.append(f'items/item_category_definitions.yml: {key}: runtimes require modules and cannot stack')
+        if key == 'psionic_runtime' and (tab != 'runtimes' or category.get('CanStack') or 'StackLimit' in category):
+            errors.append(f'items/item_category_definitions.yml: {key}: runtimes require the runtimes tab and cannot stack')
 
     for (kind, key), entity in entities.items():
         if kind not in ('stations', 'ships', 'enemies'):
@@ -267,7 +275,7 @@ def _equipment_rules(documents, entities, items):
             if items[turret]['CategoryId'] != 'turret':
                 errors.append(f'{entity.document}: {key}: {turret} is not a turret')
 
-    slots = {'engine', 'hull', 'shield_generator', 'reactor', 'battery', 'radar_scanner', 'tool_fixture'}
+    slots = {'engine', 'shield_generator', 'reactor', 'battery', 'radar_scanner', 'tool_fixture'}
     special = {'tool_1': 'mining_lasers', 'tool_2': 'repairing_lasers',
                'hightech_slot_1': 'hightech_slot', 'hightech_slot_2': 'hightech_slot'}
     for loadout in documents.get('loadouts/loadouts.yml', {}).get('Loadouts', []):
@@ -295,7 +303,7 @@ def _equipment_rules(documents, entities, items):
                     errors.append(f"{owner}: {item['Id']} duplicate ability {skill} from {runtime_id}")
                 abilities.add(skill)
         first, second = equipment.get('hightech_slot_1'), equipment.get('hightech_slot_2')
-        if first and first == second:
+        if first and second and first.get('Archetype') == second.get('Archetype'):
             errors.append(f"{owner}: duplicate high-tech module {first['Id']}")
         upgraded = any(item and item.get('HeavyWeaponUpgrade') for item in (first, second))
         for slot, item in equipment.items():
@@ -304,6 +312,8 @@ def _equipment_rules(documents, entities, items):
                 fits = category in ('light_weapon', 'medium_weapon')
             elif slot == 'weapon_2':
                 fits = category == 'light_weapon' or upgraded and category in ('medium_weapon', 'heavy_weapon')
+            elif slot == 'hull':
+                fits = category in _HULL_CATEGORIES
             else:
                 fits = category == (slot if slot in slots else special.get(slot))
             if not fits:
@@ -433,7 +443,7 @@ def _enemy_rules(documents, items, limits):
 def _modifier_rules(documents, categories, limits):
     errors = []
     modifiers = {row['Id']: row for row in documents.get('modifier_definitions.yml', {}).get('ModifierDefinitions', [])}
-    equipment_category_ids = {'engine', 'hull', 'shield_generator', 'reactor', 'battery', 'radar_scanner',
+    equipment_category_ids = {'engine', *_HULL_CATEGORIES, 'shield_generator', 'reactor', 'battery', 'radar_scanner',
                               'hightech_slot', 'tool_fixture', 'light_weapon', 'medium_weapon', 'heavy_weapon',
                               'mining_lasers', 'repairing_lasers'}
     for category in categories.values():

@@ -6,6 +6,7 @@ public sealed record HightechItemDefinition(string id, string displayName, strin
     bool canStack, int stackLimit, IconDefinition icon)
     : ItemDefinition(id, displayName, categoryName, description, canStack, stackLimit, icon)
 {
+    public required string Archetype { get; init; }
     public required double EnergyConsumption { get; init; }
     public double ArmorFlat { get; init; }
     public double ArmorFraction { get; init; }

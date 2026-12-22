@@ -45,12 +45,21 @@ Fields:
   Families:
   - TypeId: plain
   - TypeId: ore_iron
-  - TypeId: ore_coal
+  - TypeId: ore_copper
   - TypeId: ore_titanium
+  - TypeId: ore_lithium
+  - TypeId: ore_aluminum
+  - TypeId: ore_uranium
+  - TypeId: ore_rare_earth
+  - TypeId: ore_graphite
   - TypeId: ore_organic
-  - TypeId: crystal_uranium
-  - TypeId: crystal_red
-  - TypeId: crystal_purple
+  - TypeId: crystal_pale_cyan
+  - TypeId: crystal_cyan_white
+  - TypeId: crystal_pitch_violet
+  - TypeId: crystal_emerald_green
+  - TypeId: crystal_amber_gold
+  - TypeId: rock_phosphate
+  - TypeId: rock_quartz
 - Id: open_space
   AtlasId: asteroid_atlas_01
   ArchetypeId: green_b
@@ -62,9 +71,18 @@ Fields:
   Families:
   - TypeId: plain
   - TypeId: ore_iron
-  - TypeId: ore_coal
+  - TypeId: ore_copper
   - TypeId: ore_titanium
+  - TypeId: ore_lithium
+  - TypeId: ore_aluminum
+  - TypeId: ore_uranium
+  - TypeId: ore_rare_earth
+  - TypeId: ore_graphite
   - TypeId: ore_organic
-  - TypeId: crystal_uranium
-  - TypeId: crystal_red
-  - TypeId: crystal_purple
+  - TypeId: crystal_pale_cyan
+  - TypeId: crystal_cyan_white
+  - TypeId: crystal_pitch_violet
+  - TypeId: crystal_emerald_green
+  - TypeId: crystal_amber_gold
+  - TypeId: rock_phosphate
+  - TypeId: rock_quartz

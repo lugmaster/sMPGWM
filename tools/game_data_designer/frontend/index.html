@@ -17,7 +17,13 @@
     <div class="header-actions"><span id="version-label" class="version-label">Connecting…</span><button id="export-current" disabled>Export current state</button><button id="restore-open" disabled>Restore export</button><button id="drafts-open" disabled>Drafts <span id="draft-count" class="count">0</span></button><button id="commit" class="primary" disabled>Commit drafts</button></div>
   </header>
   <section class="toolbar" aria-label="Node browser controls">
-    <div class="entity-control"><label for="entity-select">Entity</label><select id="entity-select" disabled></select><span id="entry-count" class="muted"></span></div>
+    <div class="entity-control">
+      <label for="entity-select">Entity</label><select id="entity-select" disabled></select>
+      <select id="tier-filter" aria-label="Tier" hidden></select>
+      <select id="subtype-filter" aria-label="Subtype" hidden></select>
+      <button id="clear-filters" hidden>Clear filters</button>
+      <span id="entry-count" class="muted" role="status"></span>
+    </div>
     <div class="toolbar-actions"><button id="stats-open" disabled>Stat Browser</button><button id="create-open" disabled>Create entry</button><button id="refresh" disabled>Refresh</button><span class="tool-divider"></span><button id="zoom-out" aria-label="Zoom out">−</button><output id="zoom-label">100%</output><button id="zoom-in" aria-label="Zoom in">+</button><button id="fit">Fit board</button><button id="reset">Reset view</button></div>
   </section>
   <div id="board-notice" class="board-notice" role="status" hidden></div>

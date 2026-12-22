@@ -73,6 +73,42 @@ public sealed class TraderPopulationTests
     }
 
     [Test]
+    [Category("Godot")]
+    public void GasPlanetTraderSellsAndReplenishesMixedGasesFromBundledResources()
+    {
+        var definitions = GameplayDefinitions.Current;
+        var preset = UniversePreset.LoadDefault();
+        var gas = Array.FindIndex(preset.Celestials, body => body.GameType == "gas");
+        Assert.That(gas, Is.GreaterThanOrEqualTo(0));
+        var manifest = new UniverseManifest(preset.Seed, preset.Identity, Vector2.One * 10000, Vector2.Zero, 1,
+            [Body(1, 0, UniverseBodyRole.Planet, gas)], [new(0, 0, Vector2.Zero, 1000, UniverseSystemSize.Small)],
+            preset.Celestials) { Resources = preset.Resources };
+        var station = new SpaceStationInstance(1, definitions.SpaceStations.GetIndexById("trading_station"), 1,
+            Vector2.Zero, definitions.SpaceStations.GetById("trading_station"), 0);
+        var store = new ItemStore();
+        var trader = TraderPopulationService.Populate(store, manifest, [station], definitions,
+            balance => new CurrencyAccount(1, balance), 0)[0];
+        using var inventory = trader.Inventory;
+        var resource = definitions.Items.GetIndexById("mixed_gases");
+        var offer = trader.FindResource(resource);
+        Assert.That(offer, Is.GreaterThanOrEqualTo(0));
+        Assert.That(trader.Stock[offer], Is.EqualTo(trader.RestockTarget));
+
+        var source = default(ItemEntityId);
+        foreach (var entry in inventory.InventorySnapshot.Occupied)
+            if (entry.Entity.DefinitionId == "mixed_gases") { source = entry.Entity.Id; break; }
+        var trading = new TradingService(store, definitions.TradingPolicy);
+        var player = new CurrencyAccount(2, 1000);
+        var cargo = store.CreateContainer(1);
+        Assert.That(trading.Execute(player, cargo, trader, resource, source, 1, true,
+            player.Revision, cargo.Revision, trader.Revision), Is.EqualTo(TradeResult.Success));
+        Assert.That(cargo.Entities[0]!.DefinitionId, Is.EqualTo("mixed_gases"));
+        Assert.That(trader.Stock[offer], Is.EqualTo(trader.RestockTarget - 1));
+        Assert.That(trading.Replenish(trader, trader.NextReplenishmentTick), Is.True);
+        Assert.That(trader.Stock[offer], Is.EqualTo(trader.RestockTarget));
+    }
+
+    [Test]
     public void ResourceMappingToEquipmentFailsRatherThanCreatingAnOffer()
     {
         var definitions = GameplayTestData.Load();

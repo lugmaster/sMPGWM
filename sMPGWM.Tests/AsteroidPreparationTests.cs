@@ -49,8 +49,8 @@ public sealed class AsteroidPreparationTests
         Assert.That(warmSteps, Does.Not.Contain("Asteroid appearances: generating and validating colliders"));
         Assert.That(warmSteps[^1], Is.EqualTo("Asteroid appearances: calculating catalogue compatibility checksum"));
         Assert.That(cold.Metrics.CacheHits, Is.Zero);
-        Assert.That(progress, Is.EqualTo(208));
-        Assert.That(warm.Metrics.CacheHits, Is.EqualTo(208));
+        Assert.That(progress, Is.EqualTo(cold.Definitions.Appearances.Count));
+        Assert.That(warm.Metrics.CacheHits, Is.EqualTo(cold.Definitions.Appearances.Count));
         Assert.That(warm.Checksum, Is.EqualTo(cold.Checksum));
     }
 

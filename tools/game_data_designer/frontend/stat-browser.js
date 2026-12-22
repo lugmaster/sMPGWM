@@ -1,4 +1,4 @@
-import {armorReduction, previewShip, statCatalogue} from './ship-stats.js';
+import {armorReduction, hullSizes, previewShip, statCatalogue} from './ship-stats.js';
 
 const $ = id => document.getElementById(id);
 const numbers = new Intl.NumberFormat('en', {maximumFractionDigits: 5});
@@ -114,7 +114,8 @@ function renderEquipment(container, result) {
   appendRow(body, ['ship', ship.Name, format(ship.Mass), percent(stats.Mass ? ship.Mass / stats.Mass : 0),
     format(stats.EnergyProduction ? ship.StatModifiers.EnergyProduction : null, '/s'), dashed, dashed]);
   for (const {slot, item, share, active} of equipment) {
-    appendRow(body, [slot, item.DisplayName, format(item.Mass), percent(share), format(item.EnergyProduction, '/s'),
+    const source = slot === 'hull' ? `${item.DisplayName} (${hullSizes[item.CategoryId]})` : item.DisplayName;
+    appendRow(body, [slot, source, format(item.Mass), percent(share), format(item.EnergyProduction, '/s'),
       format(item.EnergyConsumption, '/s'), format(active, '/s')]);
   }
   const weapons = equipment.filter(entry => entry.weapon);

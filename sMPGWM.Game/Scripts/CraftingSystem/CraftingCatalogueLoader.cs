@@ -22,15 +22,18 @@ internal static class CraftingCatalogueLoader
                 return recipe;
             }), read), Source);
 
-    private static CraftingRecipeDefinition Parse(JToken row)
+    private static CraftingRecipeDefinition Parse(JToken row) =>
+        new((string)row["Id"]!, (string)row["DisplayName"]!, (string)row["Description"]!,
+            (string)row["CategoryId"]!, ParseComponent(row["Output"]!), ParseComponents((JArray)row["RequiredComponents"]!),
+            (double)row["ProductionTime"]!, (long)row["CraftingFee"]!,
+            row["AdditionalOutputs"] is { } outputs ? ParseComponents((JArray)outputs) : null);
+
+    private static CraftingComponentDefinition[] ParseComponents(JArray rows)
     {
-        var rows = (JArray)row["RequiredComponents"]!;
         var components = new CraftingComponentDefinition[rows.Count];
         for (var i = 0; i < components.Length; i++)
             components[i] = ParseComponent(rows[i]);
-        return new CraftingRecipeDefinition((string)row["Id"]!, (string)row["DisplayName"]!, (string)row["Description"]!,
-            (string)row["CategoryId"]!, ParseComponent(row["Output"]!), components,
-            (double)row["ProductionTime"]!, (long)row["CraftingFee"]!);
+        return components;
     }
 
     private static CraftingComponentDefinition ParseComponent(JToken row) =>

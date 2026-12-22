@@ -77,12 +77,14 @@ public partial class InventoryContainer : VBoxContainer
             popup.AddSeparator("Sort by", 101);
             for (var sort = 0; sort < SortLabels.Length; sort++)
                 popup.AddRadioCheckItem(SortLabels[sort], WeaponSortStart + sort);
+            SetSortTooltips(popup, WeaponSortStart);
             GetNode<Control>("FilterToolbar").AddChild(_weaponFilter);
         }
         _weaponFilter.GetPopup().IdPressed += OnWeaponFilterChanged;
         _sort.Clear();
         foreach (var label in SortLabels) _sort.AddItem(label);
         _sort.AddItem("Custom");
+        SetSortTooltips(_sort.GetPopup(), 0);
         _sort.AllowReselect = true;
         _weaponFilter.CustomMinimumSize = _sort.GetCombinedMinimumSize();
         _search.Text = state.SearchText;
@@ -91,6 +93,14 @@ public partial class InventoryContainer : VBoxContainer
         _search.TextChanged += OnSearchChanged;
         _tabs.TabChanged += OnTabChanged;
         _sort.ItemSelected += OnSortChanged;
+    }
+
+    private static void SetSortTooltips(PopupMenu popup, int firstId)
+    {
+        popup.SetItemTooltip(popup.GetItemIndex(firstId + (int)InventorySort.Type),
+            "Group by item type and weapon archetype, then sort names A–Z.");
+        popup.SetItemTooltip(popup.GetItemIndex(firstId + (int)InventorySort.TypeAndTier),
+            "Group by item type and weapon archetype. Show highest tiers first, then names A–Z.");
     }
 
     internal void Unbind()
@@ -120,16 +130,16 @@ public partial class InventoryContainer : VBoxContainer
         Func<Task> yield, Action<ClickableIcon, ItemCellBinding>? render = null)
     {
         if (!ReferenceEquals(_viewState, state)) Bind(state);
-        RefreshFilterControls();
         var cells = InventoryProjection.Create(snapshot, state);
+        RefreshFilterControls();
         await _grid.PrepareAsync(cells, render ?? ((icon, binding) => visuals.Apply(icon, binding.Entity)), yield);
     }
 
     internal void Render(InventorySnapshot snapshot, ItemVisuals visuals,
         Action<ClickableIcon, ItemCellBinding>? render = null)
     {
-        RefreshFilterControls();
         var cells = InventoryProjection.Create(snapshot, _viewState);
+        RefreshFilterControls();
         _grid.Render(cells, render ?? ((icon, binding) => visuals.Apply(icon, binding.Entity)));
     }
 

@@ -163,18 +163,20 @@ public class SpaceStationDefinitionTests
         Assert.Throws<ArgumentException>(() => SpaceStationPresentationDefinition.Parse(PresentationRow(), _ => false, GameplayTestData.LoadExplosions()));
     }
 
-    [TestCase("refinery_station", "material", 22)]
-    [TestCase("manufacturing_station", "product", 5)]
-    [TestCase("armory_station", "light_weapon", 2)]
-    public void BundledStationRecipesMatchItsCategory(string stationId, string categoryId, int count)
+    [TestCase("refinery_station", 24, "material")]
+    [TestCase("manufacturing_station", 24, "product", "light_hull", "medium_hull", "heavy_hull")]
+    [TestCase("armory_station", 2, "light_weapon")]
+    public void BundledStationRecipesMatchTheirCategories(string stationId, int count, params string[] categories)
     {
         var data = GameplayTestData.Load();
         var station = data.SpaceStations.GetById(stationId);
         var recipeIds = new HashSet<string>(station.CraftingRecipeIds, StringComparer.Ordinal);
         Assert.That(station.CraftingRecipeIds, Has.Count.EqualTo(count));
-        Assert.That(recipeIds, Has.Count.EqualTo(count));
+        Assert.That(recipeIds, Has.Count.EqualTo(station.CraftingRecipeIds.Count));
+        var actual = new HashSet<string>();
         foreach (var id in recipeIds)
-            Assert.That(data.CraftingRecipes.GetById(id).CategoryId, Is.EqualTo(categoryId), id);
+            actual.Add(data.CraftingRecipes.GetById(id).CategoryId);
+        Assert.That(actual, Is.EquivalentTo(categories));
         Assert.That(data.SpaceStations.GetById("trading_station").CraftingRecipeIds, Is.Empty);
     }
 

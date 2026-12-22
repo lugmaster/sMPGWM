@@ -56,6 +56,12 @@ public sealed class StationCraftingMenuTests
                 fixture.Crafting.GetNode<TabBar>("%Tabs").CurrentTab = 1;
                 await AssertFits(fixture.Menu);
                 StationUiRenderingTests.Capture(viewport, "collection");
+                fixture.Crafting.GetNode<TabBar>("%Tabs").CurrentTab = 0;
+                fixture.Give("water", 3);
+                fixture.Select("water_electrolysis_recipe");
+                fixture.Crafting.GetNode<HSlider>("%AmountSlider").Value = 2;
+                await AssertFits(fixture.Menu);
+                StationUiRenderingTests.Capture(viewport, "electrolysis");
             }
             {
                 using var fixture = new Fixture(center, "manufacturing_station");
@@ -77,6 +83,12 @@ public sealed class StationCraftingMenuTests
                     Is.GreaterThanOrEqualTo(fixture.Cancel.GetGlobalRect().End.Y));
                 Assert.That(checkbox.GetGlobalRect().End.Y,
                     Is.LessThanOrEqualTo(fixture.Crafting.GetNode<HSlider>("%AmountSlider").GetGlobalRect().Position.Y));
+                foreach (var material in new[] { "graphene", "prismalith", "rare_earth_elements", "nyxorite", "luxorite" })
+                    fixture.Give(material, 2);
+                fixture.Select("quantum_nano_graphite_conductor_recipe");
+                checkbox.ButtonPressed = true;
+                await AssertFits(fixture.Menu);
+                StationUiRenderingTests.Capture(viewport, "conductors");
             }
             {
                 using var fixture = new Fixture(center, "armory_station");
@@ -160,7 +172,7 @@ public sealed class StationCraftingMenuTests
         Assert.That(hydrogen.IsSelectable(0), Is.True);
         Assert.That(hydrogen.GetCustomColor(0), Is.EqualTo(Colors.Gray));
         for (var entry = hydrogen.GetNext(); entry != null; entry = entry.GetNext())
-            Assert.That(entry.Visible, Is.False);
+            Assert.That(entry.Visible, Is.EqualTo(entry.GetText(0) == "Water Electrolysis"));
         hydrogen.Select(0);
         Assert.That(fixture.Craft.Disabled, Is.True);
         var input = fixture.Crafting.GetNode<HFlowContainer>("%InputComponents").GetChild<IconWithLabel>(0);
@@ -175,11 +187,42 @@ public sealed class StationCraftingMenuTests
         search.EmitSignal(LineEdit.SignalName.TextChanged, search.Text);
         Assert.That(group.Visible, Is.True);
         for (var entry = hydrogen; entry != null; entry = entry.GetNext()) Assert.That(entry.Visible, Is.True);
-        var output = fixture.Crafting.GetNode<VBoxContainer>("%Output").GetChild<IconWithLabel>(1);
+        var output = fixture.Crafting.GetNode<HFlowContainer>("%OutputComponents").GetChild<IconWithLabel>(0);
         fixture.Select("oxygen_recipe");
         Assert.That(output.TooltipText, Does.Contain(GameplayDefinitions.Current.Items.GetById("oxygen").DisplayName));
         hydrogen.Select(0);
         Assert.That(output.TooltipText, Does.Contain(GameplayDefinitions.Current.Items.GetById("hydrogen").DisplayName));
+        Assert.That(fixture.Context.Failures, Is.Empty);
+    }
+
+    [Test]
+    public void ElectrolysisDisplaysBothGasesAndTheirQueuedQuantities()
+    {
+        using var fixture = new Fixture();
+        fixture.ClearCargo();
+        fixture.Give("water", 3);
+        var entry = fixture.Select("water_electrolysis_recipe");
+        var search = fixture.Crafting.GetNode<LineEdit>("%RecipeSearch");
+        search.Text = "oxygen";
+        search.EmitSignal(LineEdit.SignalName.TextChanged, search.Text);
+        Assert.That(entry.Visible, Is.True);
+        Assert.That(fixture.Crafting.GetNode<Label>("%ItemName").Text, Is.EqualTo("Water Electrolysis"));
+        Assert.That(fixture.Crafting.GetNode<CheckBox>("%CraftSubcomponents").Visible, Is.False);
+        fixture.Crafting.GetNode<HSlider>("%AmountSlider").Value = 2;
+        var outputs = fixture.Crafting.GetNode<HFlowContainer>("%OutputComponents");
+        var hydrogen = outputs.GetChild<IconWithLabel>(0);
+        var oxygen = outputs.GetChild<IconWithLabel>(1);
+        Assert.That(hydrogen.TooltipText, Does.Contain("Hydrogen"));
+        Assert.That(oxygen.TooltipText, Does.Contain("Oxygen"));
+        Assert.That(oxygen.Visible, Is.True);
+        Assert.That(hydrogen.GetNode<Label>("Value").Text, Is.EqualTo("x2"));
+        Assert.That(oxygen.GetNode<Label>("Value").Text, Is.EqualTo("x2"));
+        fixture.Craft.EmitSignal(Button.SignalName.Pressed);
+        fixture.Step();
+        var queued = fixture.Crafting.GetNode<HBoxContainer>("%QueueItems").GetChild<IconWithLabel>(0);
+        Assert.That(queued.TooltipText, Does.Contain("Hydrogen x2").And.Contain("Oxygen x2"));
+        fixture.Select("oxygen_recipe");
+        Assert.That(oxygen.Visible, Is.False);
         Assert.That(fixture.Context.Failures, Is.Empty);
     }
 

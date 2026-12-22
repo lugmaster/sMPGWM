@@ -74,6 +74,7 @@ public class EquipmentTransferTests
                 ItemCellAddress.Equipment(slot.Key), null, inventory.Revision, equipment.Revision);
             var accepted = slot.Key switch
             {
+                "hull" => category.Id is "light_hull" or "medium_hull" or "heavy_hull",
                 "weapon_1" => category.Id is "light_weapon" or "medium_weapon",
                 "weapon_2" => category.Id == "light_weapon",
                 "tool_1" or "tool_2" => false,
@@ -109,13 +110,15 @@ public class EquipmentTransferTests
         Assert.Throws<NotSupportedException>(() => ((IList<ItemEntity?>)_equipmentImpl.EquipmentSnapshot.Slots)[0] = null);
     }
 
-    [TestCase("radar_scanner")]
-    public void SensorCategoriesAllowOnlyOneSlot(string category)
+    [TestCase("radar_scanner", "radar_scanner")]
+    [TestCase("light_hull", "heavy_hull")]
+    [TestCase("hull", "medium_hull")]
+    public void SingleComponentsAllowOnlyOneSlot(string first, string second)
     {
         Assert.Throws<ArgumentException>(() => new EquipmentController(new ItemStore(), new[]
         {
-            new EquipmentSlotDefinition("first", "First", category),
-            new EquipmentSlotDefinition("second", "Second", category)
+            new EquipmentSlotDefinition("first", "First", first),
+            new EquipmentSlotDefinition("second", "Second", second)
         }));
     }
 
@@ -129,7 +132,7 @@ public class EquipmentTransferTests
                   "SchemaVersion": "5.0",
                   "Categories": [
                     { "Id": "engine", "DisplayName": "Component", "Description": "Engine category", "TabCategoryId": "engine", "EquipmentCategoryId": "engine" },
-                    { "Id": "hull", "DisplayName": "Component", "Description": "Hull category", "TabCategoryId": "hull", "EquipmentCategoryId": "hull" }
+                    { "Id": "heavy_hull", "DisplayName": "Component", "Description": "Hull category", "TabCategoryId": "defense", "EquipmentCategoryId": "hull" }
                   ]
                 }
                 """), _ => null!);
@@ -157,7 +160,7 @@ public class EquipmentTransferTests
                       "Id": "custom_hull",
                       "Description": "Custom hull",
                       "DisplayName": "Hull",
-                      "CategoryId": "hull",
+                      "CategoryId": "heavy_hull",
                       "Tier": 1,
                       "Mass": 1,
                       "Armor": 1
@@ -177,7 +180,7 @@ public class EquipmentTransferTests
     [Test]
     public void EquipmentSwap_ValidatesReversePlacementAndPreservesIdentity()
     {
-        Seed((0, "vulcan_mk1", 1), (1, "vulcan_mk1", 1), (2, "hercules_mk1", 1), (3, "iron_hull", 1));
+        Seed((0, "vulcan_mk1", 1), (1, "vulcan_mk1", 1), (2, "hercules_mk1", 1), (3, "steel_hull", 1));
         Move(ItemCellAddress.Inventory(0), ItemCellAddress.Equipment("weapon_1"));
         Move(ItemCellAddress.Inventory(1), ItemCellAddress.Equipment("weapon_2"));
         Assert.That(Move(ItemCellAddress.Inventory(2), ItemCellAddress.Equipment("weapon_1")), Is.EqualTo(TransferResult.IncompatiblePlacement));
@@ -319,7 +322,7 @@ public class EquipmentTransferTests
         Assert.That(Move(ItemCellAddress.Inventory(1), ItemCellAddress.Equipment("engine")), Is.EqualTo(TransferResult.Success));
         Assert.That(_equipmentImpl.EquipmentSnapshot.Slots[0], Is.SameAs(replacement));
         Assert.That(_inventoryImpl.InventorySnapshot.Slots[1], Is.SameAs(before));
-        _inventoryImpl.ItemStore.CreateItems(_inventoryImpl.ItemContainer, "iron_hull", 1);
+        _inventoryImpl.ItemStore.CreateItems(_inventoryImpl.ItemContainer, "steel_hull", 1);
         var inventoryBefore = _inventoryImpl.InventorySnapshot;
         Assert.That(_transfers.Transfer(stale), Is.EqualTo(TransferResult.StaleRevision));
         Assert.That(_transfers.Transfer(stale with { InventoryRevision = _inventoryImpl.Revision, SourceEntity = before!.Id }),
@@ -354,7 +357,7 @@ public class EquipmentTransferTests
     {
         _inventoryImpl.ItemStore.CreateItems(_inventoryImpl.ItemContainer, "ion_thruster", _inventoryImpl.Capacity);
         Move(ItemCellAddress.Inventory(0), ItemCellAddress.Equipment("engine"));
-        _inventoryImpl.ItemStore.CreateItems(_inventoryImpl.ItemContainer, "iron_hull", 1);
+        _inventoryImpl.ItemStore.CreateItems(_inventoryImpl.ItemContainer, "steel_hull", 1);
         var inventoryBefore = _inventoryImpl.InventorySnapshot;
         var equipmentBefore = _equipmentImpl.EquipmentSnapshot;
         Assert.That(inventoryBefore.EmptyAddresses, Is.Empty);

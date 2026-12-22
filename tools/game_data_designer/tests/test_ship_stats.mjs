@@ -66,7 +66,7 @@ test('preview includes ship, loadout and item drafts without changing saved valu
   }
   edit('fighter', {StatModifiers: {Speed: 123, ShieldCapacity: 25}, Mass: 10});
   edit('ion_thruster', {Id: 'draft_engine', Speed: 102, Mass: 20});
-  edit('starter', {Equipment: [{Slot: 'engine', ItemId: 'ion_thruster'}], PrimaryWeapons: []});
+  edit('starter', {Equipment: [{Slot: 'engine', ItemId: 'ion_thruster'}], PrimaryWeapons: [], SecondaryWeapons: []});
   const result = preview(statCatalogue(records, drafts));
   assert.equal(result.stats.Speed, 225);
   assert.equal(result.equipment[0].item.Id, 'draft_engine');
@@ -74,7 +74,7 @@ test('preview includes ship, loadout and item drafts without changing saved valu
   assert.equal(result.stats.Mass, 30);
   assert.equal(result.stats.ShieldCapacity, 0);
   assert.equal(result.rows.find(row => row.name === 'Shield capacity').total, null);
-  assert.equal(result.movement.massClass.Id, 'light');
+  assert.equal(result.movement.massClass.Id, 'very_light');
   assert.equal(preview().stats.Speed, 500);
 });
 
@@ -86,7 +86,9 @@ test('mass thresholds are inclusive at movement precision, with constant handlin
     ship.Mass = mass - equipped;
     return preview(data).movement;
   };
-  for (const [minimum, current, previous] of [[500, 'medium', 'light'], [540, 'heavy', 'medium'], [580, 'very_heavy', 'heavy']]) {
+  for (const [minimum, current, previous] of [
+    [460, 'light', 'very_light'], [500, 'medium', 'light'], [540, 'heavy', 'medium'], [580, 'very_heavy', 'heavy'],
+  ]) {
     assert.equal(movement(minimum - .001).massClass.Id, previous);
     assert.equal(movement(minimum - .001).nextClass.MinMass, minimum);
     assert.equal(movement(minimum).massClass.Id, current);
@@ -96,9 +98,43 @@ test('mass thresholds are inclusive at movement precision, with constant handlin
   assert.equal(movement(1000).nextClass, undefined);
 });
 
+test('fighter_m builds keep their mass class through tier 4 and drop one class at tier 5', () => {
+  const data = structuredClone(saved);
+  const loadout = data.loadouts.get('starter').value;
+  const items = [...data.items.values()].map(record => record.value);
+  for (let tier = 1; tier <= 5; tier++) {
+    function item(category, select = () => true) {
+      const matches = items.filter(i => i.Tier === tier && i.CategoryId === category && select(i));
+      assert.equal(matches.length, 1, `Tier ${tier} ${category}`);
+      return matches[0].Id;
+    }
+    const core = {
+      engine: item('engine'), shield_generator: item('shield_generator'), reactor: item('reactor'),
+      battery: item('battery'), radar_scanner: item('radar_scanner'), tool_fixture: item('tool_fixture'),
+      tool_1: item('mining_lasers'), tool_2: item('repairing_lasers'), weapon_1: 'plasma_mk' + tier,
+    };
+    for (const [hull, upgraded, standardClass, tier5Class] of [
+      ['light_hull', false, 'light', 'very_light'],
+      ['medium_hull', false, 'medium', 'light'],
+      ['heavy_hull', false, 'heavy', 'medium'],
+      ['heavy_hull', true, 'very_heavy', 'heavy'],
+    ]) {
+      const gear = {...core, hull: item(hull), weapon_2: (upgraded ? 'hercules_mk' : 'vulcan_mk') + tier};
+      if (upgraded) {
+        gear.hightech_slot_1 = item('hightech_slot', i => i.Archetype === 'ArmorReinforcement');
+        gear.hightech_slot_2 = item('hightech_slot', i => i.Archetype === 'HeavyWeaponUpgrade');
+      }
+      loadout.Equipment = Object.entries(gear).map(([Slot, ItemId]) => ({Slot, ItemId}));
+      const {movement, stats} = previewShip(data, 'fighter_m', 'starter');
+      assert.equal(movement.massClass.Id, tier === 5 ? tier5Class : standardClass,
+        `Tier ${tier} ${hull} with ${gear.weapon_2} weighs ${stats.Mass}`);
+    }
+  }
+});
+
 test('mass class drafts scale turning, both accelerations and the full brake rate without changing engine stats', () => {
   const {id, value} = saved.settings.get('mass_classes.yml');
-  const custom = {Id: 'custom', MinMass: 453, RotationFactor: .5, AccelerationFactor: .25, BrakingFactor: .75};
+  const custom = {Id: 'custom', MinMass: preview().stats.Mass, RotationFactor: .5, AccelerationFactor: .25, BrakingFactor: .75};
   const drafts = new Map([[id, {value: {...value, MassClasses: [value.MassClasses[0], custom]}}]]);
   const result = preview(statCatalogue(records, drafts));
   assert.deepEqual(result.stats, preview().stats);
@@ -109,7 +145,7 @@ test('mass class drafts scale turning, both accelerations and the full brake rat
   assert.equal(effective('Acceleration'), Math.fround(1.3 / 4));
   assert.equal(effective('Afterburner acceleration'), Math.fround(1.8 / 4));
   assert.equal(effective('Braking rate at top speed'), Math.fround(Math.fround(.05 + .005 * 500) * .75));
-  assert.equal(preview().movement.massClass.Id, 'light');
+  assert.equal(preview().movement.massClass.Id, 'medium');
   custom.MinMass = 0;
   assert.throws(() => preview(statCatalogue(records, drafts)), /MinMass/);
   assert.throws(() => preview(statCatalogue(records, drafts, new Map([[id, []]]))), /Invalid draft/);
@@ -128,7 +164,7 @@ test('energy budget distinguishes firing demand, boost and battery exhaustion', 
   assert.equal(firing.extra, laserDemand);
   assert.equal(combined.balance, -(laserDemand + 4));
   assert.equal(combined.duration, 100 / (laserDemand + 4));
-  assert.equal(preview().scenarios[0].duration, 100 / 79);
+  assert.equal(preview().scenarios[0].duration, 100 / 74);
   assert.equal(preview().equipment.find(entry => entry.weapon).weapon.dps, 2.8 * (60 * 60 / (236 + 90)));
 });
 
@@ -149,6 +185,18 @@ test('area damage and reload come from the launcher', () => {
   }
 });
 
+test('all hull sizes contribute armor through the same slot', () => {
+  const data = structuredClone(saved);
+  const slot = data.loadouts.get('starter').value.Equipment.find(entry => entry.Slot === 'hull');
+  for (const category of ['light_hull', 'medium_hull', 'heavy_hull']) {
+    const hull = records.find(record => record.value.CategoryId === category).value;
+    slot.ItemId = hull.Id;
+    assert.equal(preview(data).stats.Armor, hull.Armor);
+  }
+  slot.ItemId = 'ion_thruster';
+  assert.throws(() => preview(data), /does not fit hull/);
+});
+
 test('a renamed runtime keeps its slot and contributes mass once', () => {
   const data = structuredClone(records);
   const starter = data.find(record => record.kind === 'loadouts' && record.value.Id === 'starter');
@@ -164,20 +212,18 @@ test('a renamed runtime keeps its slot and contributes mass once', () => {
 
 test('only hitscan weapons have a range and projectile weapons use flight time', () => {
   const data = structuredClone(saved);
-  const slot = data.loadouts.get('starter').value.Equipment.find(entry => entry.Slot === 'weapon_1');
-  const equipped = () => preview(data).equipment.find(entry => entry.weapon);
-  slot.ItemId = 'plasma_mk1';
-  assert.equal(equipped().item.Range, 800);
-  assert.equal(equipped().weapon.maxLifetimeMs, undefined);
-  for (const [id, lifetime] of [['rocket_launcher_mk1', 3000], ['hercules_mk1', 5000]]) {
-    if (id === 'hercules_mk1') {
-      const loadout = data.loadouts.get('starter').value;
-      loadout.Equipment.push({Slot: 'hightech_slot_1', ItemId: 'heavy_weapon_upgrade'});
-      slot.Slot = 'weapon_2';
-      loadout.PrimaryWeapons = ['weapon_2'];
-    }
-    slot.ItemId = id;
-    const {item, weapon} = equipped();
+  const equipment = data.loadouts.get('starter').value.Equipment;
+  const primary = equipment.find(entry => entry.Slot === 'weapon_1');
+  primary.ItemId = 'plasma_mk1';
+  const plasma = preview(data).equipment.find(entry => entry.slot === 'weapon_1');
+  assert.equal(plasma.item.Range, 800);
+  assert.equal(plasma.weapon.maxLifetimeMs, undefined);
+  equipment.push({Slot: 'hightech_slot_1', ItemId: 'heavy_weapon_upgrade'});
+  primary.ItemId = 'rocket_launcher_mk1';
+  equipment.find(entry => entry.Slot === 'weapon_2').ItemId = 'hercules_mk1';
+  const result = preview(data);
+  for (const [slot, lifetime] of [['weapon_1', 3000], ['weapon_2', 5000]]) {
+    const {item, weapon} = result.equipment.find(entry => entry.slot === slot);
     assert.equal(item.Range, undefined);
     assert.equal(weapon.maxLifetimeMs, lifetime);
   }
@@ -219,12 +265,12 @@ test('rejects invalid resolved recharge, clamps movement and rounds reload to si
 
 test('errors identify incompatible slots, unknown references and exceeded capacity', () => {
   const data = structuredClone(saved);
-  const loadout = data.loadouts.get('starter').value;
-  loadout.Equipment.push({Slot: 'weapon_2', ItemId: 'invalid'});
+  const slot = data.loadouts.get('starter').value.Equipment.find(entry => entry.Slot === 'weapon_2');
+  slot.ItemId = 'invalid';
   assert.throws(() => preview(data), /Missing item for weapon_2/);
-  loadout.Equipment.at(-1).ItemId = 'ion_thruster';
+  slot.ItemId = 'ion_thruster';
   assert.throws(() => preview(data), /does not fit/);
-  loadout.Equipment.at(-1).ItemId = 'hercules_mk1';
+  slot.ItemId = 'hercules_mk1';
   assert.throws(() => preview(data), /requires a heavy weapon upgrade/);
 });
 
@@ -232,12 +278,15 @@ test('high-tech modules apply flat bonuses before percentages and require distin
   const data = structuredClone(saved);
   const equipment = data.loadouts.get('starter').value.Equipment;
   equipment.push({Slot: 'hightech_slot_1', ItemId: 'energy_balancer'},
-    {Slot: 'hightech_slot_2', ItemId: 'armore_reinforcement'});
+    {Slot: 'hightech_slot_2', ItemId: 'armor_reinforcement'});
   const result = preview(data);
   assert.equal(result.stats.EnergyProduction, (225 + 10) * 1.1);
   assert.equal(result.stats.EnergyStorage, (100 + 20) * 1.1);
   assert.equal(result.stats.Armor, (10 + 5) * 1.2);
-  assert.equal(result.stats.EnergyConsumption, 151);
+  assert.equal(result.stats.EnergyConsumption, 156);
   equipment.at(-1).ItemId = 'energy_balancer';
+  assert.throws(() => preview(data), /Duplicate high-tech module/);
+  equipment.at(-2).ItemId = 'armor_reinforcement';
+  equipment.at(-1).ItemId = 'armor_reinforcement_mk2';
   assert.throws(() => preview(data), /Duplicate high-tech module/);
 });

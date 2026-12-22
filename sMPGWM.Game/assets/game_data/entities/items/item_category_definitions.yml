@@ -7,17 +7,29 @@ Categories:
   DisplayName: Engines
   Icon: IconsOne.Travel.CarVeichleEngine
   Description: "Engines move ships. Afterburner thrust increases engine energy consumption by 25%."
-- Id: hull
+- Id: light_hull
   EquipmentCategoryId: hull
   TabCategoryId: defense
-  DisplayName: Hulls
+  DisplayName: Light Hulls
+  Icon: IconsTwo.Lorc.ZebraShield
+  Description: "Thin plating keeps the ship light at the cost of armor."
+- Id: medium_hull
+  EquipmentCategoryId: hull
+  TabCategoryId: defense
+  DisplayName: Medium Hulls
+  Icon: IconsTwo.Lorc.SlashedShield
+  Description: "Alloy plating balances armor and mass."
+- Id: heavy_hull
+  EquipmentCategoryId: hull
+  TabCategoryId: defense
+  DisplayName: Heavy Hulls
   Icon: IconsTwo.Lorc.LayeredArmor
-  Description: "Provide protection against attacks. The better the hull, the better the protection"
+  Description: "Thick plating provides the most armor at the highest mass."
 - Id: shield_generator
   EquipmentCategoryId: shield_generator
   TabCategoryId: defense
   DisplayName: Shield Generators
-  Icon: IconsTwo.Lorc.SpikyField
+  Icon: IconsTwo.Lorc.ShieldBounces
   Description: "Provide protection against attacks. Shields consume Energy"
 - Id: reactor
   EquipmentCategoryId: reactor
@@ -80,7 +92,7 @@ Categories:
   Icon: IconsOne.Warfare.AmmoRocketMissileRPG
   Description: "Requires the heavy weapon upgrade and the second mount."
 - Id: psionic_runtime
-  TabCategoryId: modules
+  TabCategoryId: runtimes
   DisplayName: Psionic Runtimes
   Icon: IconsTwo.Lorc.Brain
   Description: "Install in a psionic amplifier to grant a reusable skill."
@@ -115,12 +127,12 @@ Categories:
   Icon: IconsTwo.Delapouite.Cpu
   Description: "Products for crafting."
 - Id: shard
-  TabCategoryId: crafting
+  TabCategoryId: upgrades
   DisplayName: Shards
   Icon: IconsTwo.Lorc.CrystalShine
   Description: "Shards add flat modifiers to equipment."
 - Id: stardust
-  TabCategoryId: crafting
+  TabCategoryId: upgrades
   DisplayName: Stardust
   Icon: IconsTwo.Delapouite.Sparkles
   Description: "Stardust adds percentage modifiers to equipment."

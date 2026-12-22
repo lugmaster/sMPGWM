@@ -17,3 +17,27 @@ Items:
   EnergyStorage: 105
   EnergyConsumption: 15
   Mass: 8
+- Id: silicon_graphene_battery
+  DisplayName: Silicon Graphene Battery
+  Tier: 3
+  Description: "Silicon anodes increase storage capacity for bursts of heavy power use."
+  CategoryId: battery
+  EnergyStorage: 120
+  EnergyConsumption: 12
+  Mass: 8
+- Id: solid_state_battery
+  DisplayName: Solid State Battery
+  Tier: 4
+  Description: "Solid electrolytes increase storage capacity and reduce power draw."
+  CategoryId: battery
+  EnergyStorage: 140
+  EnergyConsumption: 10
+  Mass: 8
+- Id: quantum_cell_battery
+  DisplayName: Quantum Cell Battery
+  Tier: 5
+  Description: "Lightweight cells store a large reserve of energy for peak demand."
+  CategoryId: battery
+  EnergyStorage: 160
+  EnergyConsumption: 8
+  Mass: 8

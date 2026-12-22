@@ -82,6 +82,12 @@ public sealed partial class ItemStore
         if (reservedOutput < 0 || reservedOutput > recipe.Output.Quantity) return false;
         if (!PlaceCraftingOutput(reserved, ref reservedSlots, definition, reservedOutput) ||
             !PlaceCraftingOutput(collection, ref collectionSlots, definition, recipe.Output.Quantity - reservedOutput)) return false;
+        for (var i = 0; i < recipe.AdditionalOutputs.Count; i++)
+        {
+            var output = recipe.AdditionalOutputs[i];
+            var item = GameplayDefinitions.Current.Items.GetById(output.ItemId);
+            if (!PlaceCraftingOutput(collection, ref collectionSlots, item, output.Quantity)) return false;
+        }
         if (!Valid(reserved, reservedSlots) || !Valid(collection, collectionSlots)) return false;
         var changes = _craftingCompletionContainers!;
         changes[0].Capture(reserved, reservedSlots);

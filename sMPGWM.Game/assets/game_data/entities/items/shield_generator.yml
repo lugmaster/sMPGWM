@@ -33,3 +33,51 @@ Items:
     Costs:
     - StatId: energy_storage
       Amount: 20
+- Id: magnetic_flux_deflector
+  DisplayName: Magnetic Flux Deflector
+  Tier: 3
+  CategoryId: shield_generator
+  Description: "A stronger magnetic field absorbs more damage and recovers faster."
+  ShieldCapacity: 140
+  RechargeTime: 1900
+  DownTime: 2750
+  EnergyConsumption: 125
+  Mass: 25
+  Abilities:
+  - AbilityId: shieldRecharge
+    CooldownMs: 5000
+    Costs:
+    - StatId: energy_storage
+      Amount: 20
+- Id: phase_shift_deflector
+  DisplayName: Phase Shift Deflector
+  Tier: 4
+  CategoryId: shield_generator
+  Description: "A phase shift shortens the delay before the shield comes back online."
+  ShieldCapacity: 160
+  RechargeTime: 1800
+  DownTime: 2500
+  EnergyConsumption: 130
+  Mass: 25
+  Abilities:
+  - AbilityId: shieldRecharge
+    CooldownMs: 5000
+    Costs:
+    - StatId: energy_storage
+      Amount: 20
+- Id: quantum_field_deflector
+  DisplayName: Quantum Field Deflector
+  Tier: 5
+  CategoryId: shield_generator
+  Description: "A lightweight generator that restores a high-capacity shield quickly."
+  ShieldCapacity: 180
+  RechargeTime: 1700
+  DownTime: 2250
+  EnergyConsumption: 135
+  Mass: 21
+  Abilities:
+  - AbilityId: shieldRecharge
+    CooldownMs: 5000
+    Costs:
+    - StatId: energy_storage
+      Amount: 20

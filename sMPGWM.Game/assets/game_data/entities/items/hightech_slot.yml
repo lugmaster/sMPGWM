@@ -5,6 +5,7 @@ Items:
   DisplayName: Cloaking Device
   Tier: 1
   CategoryId: hightech_slot
+  Archetype: CloakingDevice
   Icon: IconsTwo.Lorc.CloakDagger
   Description: "Conceals the ship from hostile targeting, disables shields and afterburner, and draws extra energy. Hits still\
     \ damage the hull."
@@ -20,6 +21,7 @@ Items:
   DisplayName: Shield Blocker
   Tier: 1
   CategoryId: hightech_slot
+  Archetype: ShieldBlocker
   Icon: IconsTwo.Lorc.EnergyShield
   Description: "Infuses an operational shield to reduce incoming damage by 70% for 300 ms."
   Mass: 12
@@ -30,20 +32,66 @@ Items:
     Costs:
     - StatId: energy_storage
       Amount: 20
-- Id: armore_reinforcement
+- Id: armor_reinforcement
   DisplayName: Armor Reinforcement
   Tier: 1
   CategoryId: hightech_slot
+  Archetype: ArmorReinforcement
   Icon: IconsTwo.Delapouite.ArmorUpgrade
   Description: "Heavy passive plating increases the armor rating of the installed hull."
-  Mass: 90
+  Mass: 36
   EnergyConsumption: 0
   ArmorFlat: 5
+  ArmorFraction: 0.2
+- Id: armor_reinforcement_mk2
+  DisplayName: Armor Reinforcement Mk2
+  Tier: 2
+  CategoryId: hightech_slot
+  Archetype: ArmorReinforcement
+  Icon: IconsTwo.Delapouite.ArmorUpgrade
+  Description: "Heavy passive plating increases the armor rating of the installed hull."
+  Mass: 36
+  EnergyConsumption: 0
+  ArmorFlat: 7
+  ArmorFraction: 0.2
+- Id: armor_reinforcement_mk3
+  DisplayName: Armor Reinforcement Mk3
+  Tier: 3
+  CategoryId: hightech_slot
+  Archetype: ArmorReinforcement
+  Icon: IconsTwo.Delapouite.ArmorUpgrade
+  Description: "Heavy passive plating increases the armor rating of the installed hull."
+  Mass: 36
+  EnergyConsumption: 0
+  ArmorFlat: 9
+  ArmorFraction: 0.2
+- Id: armor_reinforcement_mk4
+  DisplayName: Armor Reinforcement Mk4
+  Tier: 4
+  CategoryId: hightech_slot
+  Archetype: ArmorReinforcement
+  Icon: IconsTwo.Delapouite.ArmorUpgrade
+  Description: "Heavy passive plating increases the armor rating of the installed hull."
+  Mass: 36
+  EnergyConsumption: 0
+  ArmorFlat: 11
+  ArmorFraction: 0.2
+- Id: armor_reinforcement_mk5
+  DisplayName: Armor Reinforcement Mk5
+  Tier: 5
+  CategoryId: hightech_slot
+  Archetype: ArmorReinforcement
+  Icon: IconsTwo.Delapouite.ArmorUpgrade
+  Description: "Heavy passive plating increases the armor rating of the installed hull."
+  Mass: 36
+  EnergyConsumption: 0
+  ArmorFlat: 13
   ArmorFraction: 0.2
 - Id: psionic_amplifier
   DisplayName: Psionic Amplifier
   Tier: 1
   CategoryId: hightech_slot
+  Archetype: PsionicAmplifier
   Icon: IconsTwo.Lorc.Brain
   Description: "Equip up to three different runtimes to activate their psionic skills."
   Mass: 15
@@ -55,6 +103,7 @@ Items:
   DisplayName: Energy Balancer
   Tier: 1
   CategoryId: hightech_slot
+  Archetype: EnergyBalancer
   Icon: IconsTwo.Delapouite.EnergyTank
   Description: "Balances power across ship systems, increasing battery capacity and reactor output."
   Mass: 20
@@ -67,15 +116,57 @@ Items:
   DisplayName: Heavy Weapon Upgrade
   Tier: 1
   CategoryId: hightech_slot
+  Archetype: HeavyWeaponUpgrade
   Icon: IconsTwo.Lorc.TeslaTurret
   Description: "Upgrades the second weapon mount to accept light, medium and heavy weapons."
-  Mass: 30
+  Mass: 4
   EnergyConsumption: 8
+  HeavyWeaponUpgrade: true
+- Id: heavy_weapon_upgrade_mk2
+  DisplayName: Heavy Weapon Upgrade Mk2
+  Tier: 2
+  CategoryId: hightech_slot
+  Archetype: HeavyWeaponUpgrade
+  Icon: IconsTwo.Lorc.TeslaTurret
+  Description: "Upgrades the second weapon mount to accept light, medium and heavy weapons."
+  Mass: 4
+  EnergyConsumption: 7
+  HeavyWeaponUpgrade: true
+- Id: heavy_weapon_upgrade_mk3
+  DisplayName: Heavy Weapon Upgrade Mk3
+  Tier: 3
+  CategoryId: hightech_slot
+  Archetype: HeavyWeaponUpgrade
+  Icon: IconsTwo.Lorc.TeslaTurret
+  Description: "Upgrades the second weapon mount to accept light, medium and heavy weapons."
+  Mass: 4
+  EnergyConsumption: 6
+  HeavyWeaponUpgrade: true
+- Id: heavy_weapon_upgrade_mk4
+  DisplayName: Heavy Weapon Upgrade Mk4
+  Tier: 4
+  CategoryId: hightech_slot
+  Archetype: HeavyWeaponUpgrade
+  Icon: IconsTwo.Lorc.TeslaTurret
+  Description: "Upgrades the second weapon mount to accept light, medium and heavy weapons."
+  Mass: 4
+  EnergyConsumption: 5
+  HeavyWeaponUpgrade: true
+- Id: heavy_weapon_upgrade_mk5
+  DisplayName: Heavy Weapon Upgrade Mk5
+  Tier: 5
+  CategoryId: hightech_slot
+  Archetype: HeavyWeaponUpgrade
+  Icon: IconsTwo.Lorc.TeslaTurret
+  Description: "Upgrades the second weapon mount to accept light, medium and heavy weapons."
+  Mass: 4
+  EnergyConsumption: 4
   HeavyWeaponUpgrade: true
 - Id: short_range_teleporter
   DisplayName: Short Range Teleporter
   Tier: 1
   CategoryId: hightech_slot
+  Archetype: ShortRangeTeleporter
   Icon: IconsTwo.Lorc.Teleport
   Description: "Jumps the ship to a nearby empty location while preserving velocity and facing."
   Mass: 20

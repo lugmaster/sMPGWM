@@ -30,7 +30,7 @@ public sealed class ShipEquipmentLifecycleTests
     public void StrippingALoadoutClearsHardwareCapabilitiesAndBatteryIdentity()
     {
         var items = GameplayTestData.Load().Items;
-        string[] ids = ["ion_thruster", "iron_hull", "electromagnetic_deflector", "neutron_reactor", "lithium_graphite_battery"];
+        string[] ids = ["ion_thruster", "steel_hull", "electromagnetic_deflector", "neutron_reactor", "lithium_graphite_battery"];
         var slots = new EquipmentSlotDefinition[ids.Length];
         var equipment = new ItemEntity?[ids.Length];
         for (var index = 0; index < ids.Length; index++)

@@ -32,12 +32,31 @@ SpaceStations:
   UpgradeEquipmentCategoryIds: []
   CraftingRecipeIds:
   - silicon_conductor_recipe
+  - gallium_nitride_conductor_recipe
+  - nano_graphite_conductor_recipe
+  - quantum_interference_field_generator_recipe
+  - quantum_nano_graphite_conductor_recipe
   - steel_chasis_recipe
   - replicator_engine_recipe
   - magnetic_emitter_recipe
   - ion_converter_recipe
+  - aluminum_hull_recipe
+  - lithium_hull_recipe
+  - graphene_hull_recipe
+  - xenoglass_hull_recipe
+  - luxorite_weave_hull_recipe
+  - steel_alloy_hull_recipe
+  - lithium_alloy_hull_recipe
+  - titanium_alloy_hull_recipe
+  - prismalith_alloy_hull_recipe
+  - nyxorite_alloy_hull_recipe
+  - steel_hull_recipe
+  - titanium_hull_recipe
+  - laminated_titanium_hull_recipe
+  - nyxorite_hull_recipe
+  - heliopax_composite_hull_recipe
   Name: Manufacturing Station
-  Description: "A station with four docking hubs where ships can manufacture products from materials and components."
+  Description: "A station with four docking hubs where ships can manufacture hulls and products from materials and components."
   PresentationId: standard_station
   Icon: IconsTwo.Delapouite.FactoryArm
   Mass: 1000.0
@@ -60,6 +79,8 @@ SpaceStations:
   - oxygen_recipe
   - nitrogen_recipe
   - helium_recipe
+  - water_recipe
+  - water_electrolysis_recipe
   - titanium_recipe
   - lithium_recipe
   - aluminum_recipe
@@ -75,11 +96,11 @@ SpaceStations:
   - graphene_recipe
   - prismalith_recipe
   - luxorite_recipe
-  - nyxonite_recipe
+  - nyxorite_recipe
   - xenoglass_recipe
   - heliopax_recipe
   Name: Refinery Station
-  Description: "A station with four docking hubs where ships can refine resources into materials."
+  Description: "A station with four docking hubs where ships can refine resources, synthesize water and split it into gases."
   PresentationId: standard_station
   Icon: IconsTwo.Delapouite.Refinery
   Mass: 1000.0

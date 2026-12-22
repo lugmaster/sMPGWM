@@ -3,6 +3,7 @@ SchemaVersion: "5.0"
 Items:
 - Id: hercules_mk1
   DisplayName: Hercules Mk1
+  Icon: IconsTwo.Lorc.CannonShot
   Tier: 1
   CategoryId: heavy_weapon
   Description: "Slow firing devastating weapon."
@@ -25,6 +26,7 @@ Items:
     ReloadDuration: 500
 - Id: hercules_mk2
   DisplayName: Hercules Mk2
+  Icon: IconsTwo.Lorc.CannonShot
   Tier: 2
   CategoryId: heavy_weapon
   Description: "Slow firing devastating weapon."
@@ -47,6 +49,7 @@ Items:
     ReloadDuration: 500
 - Id: hercules_mk3
   DisplayName: Hercules Mk3
+  Icon: IconsTwo.Lorc.CannonShot
   Tier: 3
   CategoryId: heavy_weapon
   Description: "Slow firing devastating weapon."
@@ -69,6 +72,7 @@ Items:
     ReloadDuration: 500
 - Id: hercules_mk4
   DisplayName: Hercules Mk4
+  Icon: IconsTwo.Lorc.CannonShot
   Tier: 4
   CategoryId: heavy_weapon
   Description: "Slow firing devastating weapon."
@@ -91,6 +95,7 @@ Items:
     ReloadDuration: 500
 - Id: hercules_mk5
   DisplayName: Hercules Mk5
+  Icon: IconsTwo.Lorc.CannonShot
   Tier: 5
   CategoryId: heavy_weapon
   Description: "Slow firing devastating weapon."

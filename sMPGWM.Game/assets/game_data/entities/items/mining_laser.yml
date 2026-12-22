@@ -18,3 +18,71 @@ Items:
   EnergyConsumption: 5
   EnergyPerSec: 2
   PulseInterval: 0.5
+- Id: mining_laser_mk2
+  DisplayName: Mining Laser Mk2
+  Tier: 2
+  CategoryId: mining_lasers
+  Description: "Cuts resources from asteroids with a continuous beam."
+  Mass: 8
+  Archetype: MiningLaser
+  DeliveryType: HitScan
+  Targets:
+  - Neutral
+  PresentationId: shader
+  Impact: 8
+  EfficiencyPercent: 70
+  Range: 350
+  EnergyConsumption: 5
+  EnergyPerSec: 2
+  PulseInterval: 0.5
+- Id: mining_laser_mk3
+  DisplayName: Mining Laser Mk3
+  Tier: 3
+  CategoryId: mining_lasers
+  Description: "Cuts resources from asteroids with a continuous beam."
+  Mass: 8
+  Archetype: MiningLaser
+  DeliveryType: HitScan
+  Targets:
+  - Neutral
+  PresentationId: shader
+  Impact: 10
+  EfficiencyPercent: 75
+  Range: 400
+  EnergyConsumption: 5
+  EnergyPerSec: 2
+  PulseInterval: 0.5
+- Id: mining_laser_mk4
+  DisplayName: Mining Laser Mk4
+  Tier: 4
+  CategoryId: mining_lasers
+  Description: "Cuts resources from asteroids with a continuous beam."
+  Mass: 8
+  Archetype: MiningLaser
+  DeliveryType: HitScan
+  Targets:
+  - Neutral
+  PresentationId: shader
+  Impact: 12
+  EfficiencyPercent: 80
+  Range: 450
+  EnergyConsumption: 5
+  EnergyPerSec: 2
+  PulseInterval: 0.5
+- Id: mining_laser_mk5
+  DisplayName: Mining Laser Mk5
+  Tier: 5
+  CategoryId: mining_lasers
+  Description: "Cuts resources from asteroids with a continuous beam."
+  Mass: 7
+  Archetype: MiningLaser
+  DeliveryType: HitScan
+  Targets:
+  - Neutral
+  PresentationId: shader
+  Impact: 14
+  EfficiencyPercent: 85
+  Range: 500
+  EnergyConsumption: 5
+  EnergyPerSec: 2
+  PulseInterval: 0.5

@@ -85,14 +85,14 @@ public sealed class CraftingPlanner
         _remaining.Clear();
         foreach (var (id, count) in _inventory) _remaining.Add(id, count);
         _dependencies = dependencies;
-        _craftSubcomponents = craftSubcomponents;
+        _craftSubcomponents = craftSubcomponents && !recipe.IsMultiOutput;
         _balance = balance;
         _limit = Math.Clamp(executionLimit, 0, CraftingService.MaxQueuedExecutions);
         _executions = 0;
         _fee = 0;
         _duration = 0;
         if (amount <= 0 || amount > _limit) return CraftingResult.InvalidQuantity;
-        if (craftSubcomponents && dependencies == null) return CraftingResult.InvalidState;
+        if (_craftSubcomponents && dependencies == null) return CraftingResult.InvalidState;
         try { return Produce(recipe, amount); }
         catch (OverflowException) { return CraftingResult.Overflow; }
     }
@@ -101,6 +101,8 @@ public sealed class CraftingPlanner
     {
         if (amount > _limit - _executions) return CraftingResult.InvalidQuantity;
         _ = checked(recipe.Output.Quantity * amount);
+        for (var i = 0; i < recipe.AdditionalOutputs.Count; i++)
+            _ = checked(recipe.AdditionalOutputs[i].Quantity * amount);
         _executions += amount;
         if (!_preview)
         {

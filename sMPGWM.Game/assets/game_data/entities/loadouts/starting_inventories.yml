@@ -40,27 +40,95 @@ StartingInventories:
     Quantity: 2
   - ItemId: impuls_thruster
     Quantity: 1
+  - ItemId: plasma_thruster
+    Quantity: 1
+  - ItemId: magnetoplasma_thruster
+    Quantity: 1
+  - ItemId: antimatter_thruster
+    Quantity: 1
+  - ItemId: aluminum_hull
+    Quantity: 1
+  - ItemId: lithium_hull
+    Quantity: 1
+  - ItemId: graphene_hull
+    Quantity: 1
+  - ItemId: xenoglass_hull
+    Quantity: 1
+  - ItemId: luxorite_weave_hull
+    Quantity: 1
+  - ItemId: steel_alloy_hull
+    Quantity: 1
+  - ItemId: lithium_alloy_hull
+    Quantity: 1
+  - ItemId: titanium_alloy_hull
+    Quantity: 1
+  - ItemId: prismalith_alloy_hull
+    Quantity: 1
+  - ItemId: nyxorite_alloy_hull
+    Quantity: 1
   - ItemId: steel_hull
     Quantity: 2
   - ItemId: titanium_hull
+    Quantity: 1
+  - ItemId: laminated_titanium_hull
+    Quantity: 1
+  - ItemId: nyxorite_hull
+    Quantity: 1
+  - ItemId: heliopax_composite_hull
     Quantity: 1
   - ItemId: electromagnetic_deflector
     Quantity: 2
   - ItemId: plasma_field_deflector
     Quantity: 1
+  - ItemId: magnetic_flux_deflector
+    Quantity: 1
+  - ItemId: phase_shift_deflector
+    Quantity: 1
+  - ItemId: quantum_field_deflector
+    Quantity: 1
   - ItemId: neutron_reactor
     Quantity: 2
   - ItemId: fusion_reactor
+    Quantity: 1
+  - ItemId: compact_fusion_reactor
+    Quantity: 1
+  - ItemId: antimatter_reactor
+    Quantity: 1
+  - ItemId: quantum_reactor
+    Quantity: 1
+  - ItemId: lithium_graphite_battery
+    Quantity: 1
+  - ItemId: lithium_graphene_battery
+    Quantity: 1
+  - ItemId: silicon_graphene_battery
+    Quantity: 1
+  - ItemId: solid_state_battery
+    Quantity: 1
+  - ItemId: quantum_cell_battery
     Quantity: 1
   - ItemId: basic_radar_scanner
     Quantity: 1
   - ItemId: advanced_radar_scanner
     Quantity: 2
+  - ItemId: phased_array_radar_scanner
+    Quantity: 1
+  - ItemId: interferometric_radar_scanner
+    Quantity: 1
+  - ItemId: quantum_radar_scanner
+    Quantity: 1
   - ItemId: cloaking_device
     Quantity: 1
   - ItemId: shield_blocker
     Quantity: 1
-  - ItemId: armore_reinforcement
+  - ItemId: armor_reinforcement
+    Quantity: 1
+  - ItemId: armor_reinforcement_mk2
+    Quantity: 1
+  - ItemId: armor_reinforcement_mk3
+    Quantity: 1
+  - ItemId: armor_reinforcement_mk4
+    Quantity: 1
+  - ItemId: armor_reinforcement_mk5
     Quantity: 1
   - ItemId: psionic_amplifier
     Quantity: 1
@@ -68,15 +136,45 @@ StartingInventories:
     Quantity: 1
   - ItemId: heavy_weapon_upgrade
     Quantity: 1
+  - ItemId: heavy_weapon_upgrade_mk2
+    Quantity: 1
+  - ItemId: heavy_weapon_upgrade_mk3
+    Quantity: 1
+  - ItemId: heavy_weapon_upgrade_mk4
+    Quantity: 1
+  - ItemId: heavy_weapon_upgrade_mk5
+    Quantity: 1
   - ItemId: short_range_teleporter
     Quantity: 1
   - ItemId: basic_tool_fixture
     Quantity: 1
   - ItemId: advanced_tool_fixture
     Quantity: 1
+  - ItemId: compact_tool_fixture
+    Quantity: 1
+  - ItemId: graphene_tool_fixture
+    Quantity: 1
+  - ItemId: nanolattice_tool_fixture
+    Quantity: 1
   - ItemId: mining_laser_mk1
     Quantity: 1
+  - ItemId: mining_laser_mk2
+    Quantity: 1
+  - ItemId: mining_laser_mk3
+    Quantity: 1
+  - ItemId: mining_laser_mk4
+    Quantity: 1
+  - ItemId: mining_laser_mk5
+    Quantity: 1
   - ItemId: repairing_laser_mk1
+    Quantity: 1
+  - ItemId: repairing_laser_mk2
+    Quantity: 1
+  - ItemId: repairing_laser_mk3
+    Quantity: 1
+  - ItemId: repairing_laser_mk4
+    Quantity: 1
+  - ItemId: repairing_laser_mk5
     Quantity: 1
   - ItemId: vulcan_mk1
     Quantity: 1
@@ -146,8 +244,6 @@ StartingInventories:
     Quantity: 27
   - ItemId: iron_ore
     Quantity: 1250
-  - ItemId: graphite_raw
-    Quantity: 25
   - ItemId: titanium_ore
     Quantity: 25
   - ItemId: organic_regolith
@@ -171,7 +267,7 @@ StartingInventories:
   - ItemId: quartz_rock
     Quantity: 25
   - ItemId: graphite_regolith
-    Quantity: 25
+    Quantity: 50
   - ItemId: pale_cyan_crystal
     Quantity: 25
   - ItemId: cyan_white_crystal
@@ -185,6 +281,8 @@ StartingInventories:
   - ItemId: nitrogen
     Quantity: 25
   - ItemId: helium
+    Quantity: 25
+  - ItemId: water
     Quantity: 25
   - ItemId: titanium
     Quantity: 25
@@ -216,7 +314,7 @@ StartingInventories:
     Quantity: 25
   - ItemId: luxorite
     Quantity: 25
-  - ItemId: nyxonite
+  - ItemId: nyxorite
     Quantity: 25
   - ItemId: xenoglass
     Quantity: 25

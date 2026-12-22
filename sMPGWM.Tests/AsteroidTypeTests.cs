@@ -1,6 +1,7 @@
 using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.AsteroidSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.ItemSystem;
 
 namespace sMPGWM.Tests;
 
@@ -14,6 +15,14 @@ public sealed class AsteroidTypeTests
         Assert.DoesNotThrow(() => AsteroidTypeLoader.ValidateResourceItems(types, items));
         Assert.That(types.GetById("plain").ResourceItemId, Is.Null);
         Assert.That(types.GetById("ore_iron").ResourceItemId, Is.EqualTo("iron_ore"));
+        Assert.That(types.GetById("ore_graphite").ResourceItemId, Is.EqualTo("graphite_regolith"));
+        var minerals = new HashSet<string>();
+        foreach (var item in items.All)
+            if (item is ResourceItemDefinition && item.Id != "mixed_gases") minerals.Add(item.Id);
+        foreach (var type in types.All)
+            if (type.ResourceItemId is { } resource)
+                Assert.That(minerals.Remove(resource), Is.True, resource);
+        Assert.That(minerals, Is.Empty);
         var document = Document();
         document["Types"]![1]!["ResourceItemId"] = "missing_ore";
         var invalid = AsteroidTypeLoader.Load(_ => document);
@@ -42,7 +51,7 @@ public sealed class AsteroidTypeTests
     {
         var document = Document();
         var result = AsteroidTypeLoader.Load(_ => document);
-        Assert.That(result.All.Count, Is.EqualTo(8));
+        Assert.That(result.All.Count, Is.EqualTo(17));
         Assert.That(result.GetById("plain").ResourceAmount.Max, Is.Zero);
         for (var i = 1; i < result.All.Count; i++)
             Assert.That(StringComparer.Ordinal.Compare(result.All[i - 1].Id, result.All[i].Id), Is.LessThan(0));

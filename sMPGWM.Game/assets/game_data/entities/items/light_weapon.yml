@@ -3,6 +3,7 @@ SchemaVersion: "5.0"
 Items:
 - Id: vulcan_mk1
   DisplayName: Vulcan Mk1
+  Icon: IconsTwo.Lorc.Bullets
   Tier: 1
   CategoryId: light_weapon
   Description: "Fast-firing physical SMG with a reloadable magazine."
@@ -26,6 +27,7 @@ Items:
     ReloadDuration: 1500
 - Id: laser_mk1
   DisplayName: Laser Mk1
+  Icon: IconsTwo.Lorc.LaserBlast
   Tier: 1
   CategoryId: light_weapon
   Description: "Precise laser firing repeated energy-powered pulses."
@@ -47,6 +49,7 @@ Items:
     EnergyPerShot: 2
 - Id: laser_mk2
   DisplayName: Laser Mk2
+  Icon: IconsTwo.Lorc.LaserBlast
   Tier: 2
   CategoryId: light_weapon
   Description: "Precise laser firing repeated energy-powered pulses."
@@ -68,6 +71,7 @@ Items:
     EnergyPerShot: 2
 - Id: vulcan_mk2
   DisplayName: Vulcan Mk2
+  Icon: IconsTwo.Lorc.Bullets
   Tier: 2
   CategoryId: light_weapon
   Description: "Fast-firing physical SMG with a reloadable magazine."
@@ -91,6 +95,7 @@ Items:
     ReloadDuration: 1200
 - Id: laser_mk3
   DisplayName: Laser Mk3
+  Icon: IconsTwo.Lorc.LaserBlast
   Tier: 3
   CategoryId: light_weapon
   Description: "Precise laser firing repeated energy-powered pulses."
@@ -112,6 +117,7 @@ Items:
     EnergyPerShot: 2
 - Id: vulcan_mk3
   DisplayName: Vulcan Mk3
+  Icon: IconsTwo.Lorc.Bullets
   Tier: 3
   CategoryId: light_weapon
   Description: "Fast-firing physical SMG with a reloadable magazine."
@@ -135,6 +141,7 @@ Items:
     ReloadDuration: 1150
 - Id: laser_mk4
   DisplayName: Laser Mk4
+  Icon: IconsTwo.Lorc.LaserBlast
   Tier: 4
   CategoryId: light_weapon
   Description: "Precise laser firing repeated energy-powered pulses."
@@ -156,6 +163,7 @@ Items:
     EnergyPerShot: 2
 - Id: vulcan_mk4
   DisplayName: Vulcan Mk4
+  Icon: IconsTwo.Lorc.Bullets
   Tier: 4
   CategoryId: light_weapon
   Description: "Fast-firing physical SMG with a reloadable magazine."
@@ -179,6 +187,7 @@ Items:
     ReloadDuration: 1100
 - Id: laser_mk5
   DisplayName: Laser Mk5
+  Icon: IconsTwo.Lorc.LaserBlast
   Tier: 5
   CategoryId: light_weapon
   Description: "Precise laser firing repeated energy-powered pulses."
@@ -200,6 +209,7 @@ Items:
     EnergyPerShot: 2
 - Id: vulcan_mk5
   DisplayName: Vulcan Mk5
+  Icon: IconsTwo.Lorc.Bullets
   Tier: 5
   CategoryId: light_weapon
   Description: "Fast-firing physical SMG with a reloadable magazine."
@@ -223,6 +233,7 @@ Items:
     ReloadDuration: 1050
 - Id: prototype_laser_mk3
   DisplayName: Prototype Laser Mk3
+  Icon: IconsTwo.Lorc.LaserBlast
   Tier: 3
   CategoryId: light_weapon
   Description: "Experimental pulse laser with a slow firing cycle and high damage per pulse."

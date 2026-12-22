@@ -57,6 +57,13 @@ properties:
           description: Credits per recipe execution.
         Output:
           $ref: '#/definitions/component'
+        AdditionalOutputs:
+          type: array
+          description: "Extra items made in the same batch. Craft these recipes directly with the listed inputs."
+          minItems: 1
+          maxItems: 15
+          items:
+            $ref: '#/definitions/component'
         RequiredComponents:
           type: array
           minItems: 1

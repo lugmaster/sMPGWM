@@ -235,17 +235,111 @@ def check_station_creation(page):
     assert saved['SpawnerIds'] == ['pirate_fighters', 'pirate_frigates', 'pirate_fighters']
 
 
+def check_entry_filters(page):
+    select = page.locator('#entity-select')
+    tier = page.locator('#tier-filter')
+    subtype = page.locator('#subtype-filter')
+    cards = page.locator('.graph-node')
+    select.select_option('items/hull.yml')
+    tier.select_option('1')
+    subtype.select_option('light_hull')
+    expect(page.locator('#entry-count')).to_have_text('1 of 15 entries')
+    expect(cards.locator('.graph-node-title')).to_have_text(['Aluminum Hull'])
+    armor = field(cards, ['Items', 0, 'Armor'])
+    original = armor.input_value()
+    armor.fill('17')
+
+    select.select_option('items/medium_weapon.yml')
+    subtype.select_option('RocketLauncher')
+    expect(cards).to_have_count(10)
+    tier.select_option('3')
+    expect(cards).to_have_count(2)
+    launcher = page.get_by_role('article', name='items: Rocket Launcher Mk3', exact=True)
+    archetype = launcher.locator('input[data-path$=\'"Archetype"]\']')
+    archetype.fill('Test')
+    expect(archetype).to_be_focused()
+    archetype.blur()
+    expect(cards).to_have_count(1)
+    subtype.select_option('Test')
+    archetype.fill('RocketLauncher')
+    archetype.blur()
+    expect(subtype).to_have_value('')
+    select.select_option('items/consumable.yml')
+    expect(tier).to_be_hidden()
+    subtype.select_option('kit')
+    expect(cards).to_have_count(5)
+    select.select_option('enemies.yml')
+    expect(subtype).to_be_hidden()
+    tier.select_option('4')
+    expect(cards).to_have_count(3)
+    select.select_option('items/materials.yml')
+    expect(tier).to_be_hidden()
+    expect(subtype).to_be_hidden()
+
+    select.select_option('items/hull.yml')
+    expect(tier).to_have_value('1')
+    expect(subtype).to_have_value('light_hull')
+    expect(armor).to_have_value('17')
+    armor.fill(original)
+    cards.get_by_role('button', name='Expand editor').click()
+    editor = page.locator('#editor-dialog')
+    category = field(editor, ['Items', 0, 'CategoryId'])
+    category.select_option(label='Heavy Hulls (heavy_hull)')
+    expect(category).to_be_visible()
+    category.select_option(label='Light Hulls (light_hull)')
+    editor.get_by_role('button', name='Done').click()
+    expect(page.locator('#draft-count')).to_have_text('0')
+    page.locator('#clear-filters').click()
+    expect(tier).to_have_value('')
+    expect(subtype).to_have_value('')
+    expect(cards).to_have_count(15)
+
+
+def check_hull_creation(page):
+    page.locator('#entity-select').select_option('items/hull.yml')
+    page.locator('#create-open').click()
+    create = page.locator('#create-form')
+    prefix = ['Items', 0]
+    category = field(create, prefix + ['CategoryId'])
+    choices = ['Light Hulls (light_hull)', 'Medium Hulls (medium_hull)', 'Heavy Hulls (heavy_hull)']
+    expect(category.locator('option:enabled')).to_have_text(choices)
+    expect(category.locator('option:checked')).to_have_text(choices[0])
+    category.select_option(label=choices[1])
+    for key, value in [('Id', 'test_alloy'), ('DisplayName', 'Test Alloy'), ('Description', 'Browser test'),
+                       ('Armor', '13'), ('Mass', '23')]:
+        field(create, prefix + [key]).fill(value)
+    page.locator('#create-submit').click()
+    expect(page.locator('#create-dialog')).not_to_be_visible()
+    page.locator('#refresh').click()
+    source = page.get_by_role('article', name='items: Test Alloy', exact=True)
+    expect(source).to_be_visible()
+    page.locator('#fit').click()
+    source.get_by_role('button', name='Create from this entry').click()
+    expect(category.locator('option:checked')).to_have_text(choices[1])
+    expect(field(create, prefix + ['Armor'])).to_have_value('13')
+    field(create, prefix + ['Id']).fill('test_heavy')
+    category.select_option(label=choices[2])
+    page.locator('#create-submit').click()
+    expect(page.locator('#create-dialog')).not_to_be_visible()
+    hulls = page.request.get('/records?document=items/hull.yml').json()
+    by_id = {record['key']: record['value'] for record in hulls}
+    assert by_id['test_alloy']['CategoryId'] == 'medium_hull'
+    assert by_id['test_heavy'] == dict(by_id['test_alloy'], Id='test_heavy', CategoryId='heavy_hull')
+
+
 def check_stat_browser(page):
     page.locator('#stats-open').click()
     dialog = page.locator('#stats-dialog')
     dialog.locator('#stats-ship').select_option('fighter')
     dialog.locator('#stats-loadout').select_option('starter')
+    expect(dialog.get_by_role('cell', name='Steel Hull (Heavy)', exact=True)).to_be_visible()
     health = dialog.get_by_role('row').filter(has_text='Health capacity').locator('td').last
     expect(health).to_have_text('200')
     dialog.locator('#stats-drafts').uncheck()
     expect(health).to_have_text('150')
     dialog.locator('#stats-drafts').check()
     dialog.locator('#stats-loadout').select_option('development')
+    expect(dialog.get_by_role('cell', name='Titanium Hull (Heavy)', exact=True)).to_be_visible()
     dialog.locator('summary').filter(has_text='Passive consumption').click()
     expect(dialog.locator('details[open]')).to_contain_text('Radar Scanner')
     dialog.get_by_role('button', name='Total').click()
@@ -294,6 +388,14 @@ def check_draft_workflow(page):
     expect(page.locator('#draft-count')).to_have_text('0')
 
     page.locator('#entity-select').select_option('crafting/crafting_recipe_definitions.yml')
+    split = next(record for record in snapshot['records'] if record['key'] == 'water_electrolysis_recipe')
+    source = page.locator(f'.graph-node[data-record-id="{split["id"]}"]')
+    source.get_by_role('button', name='Create from this entry').press('Enter')
+    prefix = ['CraftingRecipeDefinitions', 0]
+    for path, name in [(['RequiredComponents', 0], 'Water'), (['Output'], 'Hydrogen'), (['AdditionalOutputs', 0], 'Oxygen')]:
+        expect(field(create, prefix + path + ['ItemId']).locator('option:checked')).to_contain_text(name)
+        expect(field(create, prefix + path + ['Quantity'])).to_have_value('1')
+    page.get_by_role('button', name='Close create form').click()
     roots = page.locator('.graph-node').count()
     first = page.locator('.graph-node').first
     relation_select = field(first, ['CraftingRecipeDefinitions', 0, 'RequiredComponents', 0, 'ItemId'])
@@ -344,6 +446,8 @@ def check_draft_workflow(page):
     check_world_forms(page)
     check_station_spawner_tiers(page)
     check_station_creation(page)
+    check_entry_filters(page)
+    check_hull_creation(page)
 
 
 def run():

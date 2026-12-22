@@ -40,8 +40,7 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
             throw new ArgumentException("Invalid equipment layout.", nameof(definitions));
         if (ReferenceEquals(definitions, EquipmentSlotDefinition.Defaults))
         {
-            for (var i = 0; i < definitions.Count; i++)
-                if (definitions[i].AcceptedCategory != "weapon") GameplayDefinitions.Current.ItemCategories.GetById(definitions[i].AcceptedCategory);
+            for (var i = 0; i < definitions.Count; i++) ValidateCategory(definitions[i].AcceptedCategory);
             Definitions = definitions;
         }
         else
@@ -56,12 +55,13 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
                 var definition = definitions[i];
                 if (definition == null || string.IsNullOrWhiteSpace(definition.Key) || definition.Key.Length > 64 || !keys.Add(definition.Key))
                     throw new ArgumentException("Invalid or duplicate equipment slot key.", nameof(definitions));
-                if (definition.AcceptedCategory != "weapon") GameplayDefinitions.Current.ItemCategories.GetById(definition.AcceptedCategory);
+                ValidateCategory(definition.AcceptedCategory);
                 if (definition.AcceptedCategory == "hightech_slot" && ++hightechSlots > 2 ||
                     definition.IsWeaponSlot && ++weaponSlots > WeaponSlotPolicy.MaxSlots)
                     throw new ArgumentException("Too many high-tech or weapon slots.", nameof(definitions));
-                if (definition.AcceptedCategory is "mining_lasers" or "repairing_lasers" or "engine" or "hull" or "shield_generator" or "reactor" or "battery" or "tool_fixture" or "radar_scanner" &&
-                    !singletonCategories.Add(definition.AcceptedCategory))
+                var component = definition.ComponentCategory;
+                if (component is "mining_lasers" or "repairing_lasers" or "engine" or "hull" or "shield_generator" or "reactor" or "battery" or "tool_fixture" or "radar_scanner" &&
+                    !singletonCategories.Add(component))
                     throw new ArgumentException("Duplicate singleton component category.", nameof(definitions));
                 copy[i] = definition;
             }
@@ -76,6 +76,11 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
         if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Equipment container created: slots={Definitions.Count}.");
     }
 
+    private static void ValidateCategory(string category)
+    {
+        if (category is not ("weapon" or "hull")) GameplayDefinitions.Current.ItemCategories.GetById(category);
+    }
+
     private bool ValidLayout(ItemEntity?[] slots)
     {
         var upgraded = WeaponSlotPolicy.HasHeavyUpgrade(slots);
@@ -85,8 +90,8 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
         {
             if (slots[i]?.ItemDefinition is HightechItemDefinition hightech)
             {
-                if (module == hightech.Id) return false;
-                module = hightech.Id;
+                if (module == hightech.Archetype) return false;
+                module = hightech.Archetype;
             }
             if (slots[i]?.ItemDefinition is WeaponItemDefinition weapon &&
                 (++weapons > WeaponSlotPolicy.MaxSlots || !WeaponSlotPolicy.Accepts(Definitions[i].Key, weapon.CategoryId, upgraded)))

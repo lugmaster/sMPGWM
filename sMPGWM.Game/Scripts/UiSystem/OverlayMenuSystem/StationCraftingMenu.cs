@@ -28,8 +28,8 @@ public partial class StationCraftingMenu : VBoxContainer
     private RecipePresentation[] _presentations = Array.Empty<RecipePresentation>();
     private GameplayCatalogues? _presentationDefinitions;
     private HFlowContainer _inputs = null!;
-    private VBoxContainer _output = null!;
-    private ComponentView _outputComponent = null!;
+    private HFlowContainer _outputs = null!;
+    private readonly List<ComponentView> _outputComponents = new();
     private Label _itemName = null!, _description = null!, _amountLabel = null!, _totals = null!;
     private HBoxContainer _queueItems = null!;
     private ScrollContainer _queueScroll = null!;
@@ -63,7 +63,7 @@ public partial class StationCraftingMenu : VBoxContainer
     private ProgressBar _productionProgress = null!;
     private Button _takeAll = null!;
     private Button _craft = null!, _cancel = null!, _cancelAll = null!;
-    private Label _feedback = null!, _production = null!, _outputAmount = null!;
+    private Label _feedback = null!, _production = null!;
     private ItemPointerOverlay _pointer = null!;
     private StationInventoryGestures _gestures = null!;
     private PackedScene _componentScene = null!;
@@ -103,7 +103,7 @@ public partial class StationCraftingMenu : VBoxContainer
         _inputs = GetNode<HFlowContainer>("%InputComponents");
         _craftSubcomponents = GetNode<CheckBox>("%CraftSubcomponents");
         _craftSubcomponents.Toggled += SubcomponentsChanged;
-        _output = GetNode<VBoxContainer>("%Output");
+        _outputs = GetNode<HFlowContainer>("%OutputComponents");
         _itemName = GetNode<Label>("%ItemName");
         _description = GetNode<Label>("%Description");
         _amountLabel = GetNode<Label>("%AmountLabel");
@@ -267,7 +267,6 @@ public partial class StationCraftingMenu : VBoxContainer
         foreach (var index in station.Definition.CraftingRecipeIndices)
         {
             var presentation = _presentations[index];
-            var output = presentation.Output.Definition;
             var category = presentation.Category;
             if (!groups.TryGetValue(category.Id, out var group))
             {
@@ -279,8 +278,9 @@ public partial class StationCraftingMenu : VBoxContainer
                 groups.Add(category.Id, group);
             }
             var entry = _recipes.CreateItem(group);
-            entry.SetText(0, output.DisplayName);
-            entry.SetIcon(0, ItemIconResolver.Category(category));
+            entry.SetText(0, presentation.Name);
+            entry.SetTooltipText(0, presentation.Name);
+            entry.SetIcon(0, presentation.Outputs[0].Icon);
             entry.SetIconMaxWidth(0, 24);
             entry.SetMetadata(0, index);
             first ??= entry;
@@ -299,7 +299,8 @@ public partial class StationCraftingMenu : VBoxContainer
             var visible = false;
             for (var entry = group.GetFirstChild(); entry != null; entry = entry.GetNext())
             {
-                entry.Visible = entry.GetText(0).Contains(query, StringComparison.OrdinalIgnoreCase);
+                var presentation = _presentations[entry.GetMetadata(0).AsInt32()];
+                entry.Visible = presentation.Matches(query);
                 visible |= entry.Visible;
             }
             group.Visible = visible;
@@ -313,8 +314,8 @@ public partial class StationCraftingMenu : VBoxContainer
         _recipeIndex = selected.GetMetadata(0).AsInt32();
         _recipe = GameplayDefinitions.Current.CraftingRecipes.All[_recipeIndex];
         var presentation = _presentations[_recipeIndex];
-        _itemName.Text = presentation.Output.Definition.DisplayName;
-        _description.Text = presentation.Output.Definition.Description;
+        _itemName.Text = presentation.Name;
+        _description.Text = _recipe.IsMultiOutput ? _recipe.Description : _recipe.OutputDefinition.Description;
         var hasSubcomponents = false;
         for (var index = 0; index < _components.Count; index++)
         {
@@ -330,8 +331,13 @@ public partial class StationCraftingMenu : VBoxContainer
                 if (component.RecipeIndex >= 0) component.Control.TooltipText += "\nClick to view crafting recipe.";
             }
         }
-        _craftSubcomponents.Visible = hasSubcomponents;
-        _outputComponent.Apply(presentation.Output);
+        _craftSubcomponents.Visible = hasSubcomponents && !_recipe.IsMultiOutput;
+        for (var index = 0; index < _outputComponents.Count; index++)
+        {
+            var component = _outputComponents[index];
+            component.Control.Visible = index < presentation.Outputs.Length;
+            if (component.Control.Visible) component.Apply(presentation.Outputs[index]);
+        }
         _amount.SetValueNoSignal(1);
         _plannedRecipe = -1;
         RefreshSelection();
@@ -353,14 +359,19 @@ public partial class StationCraftingMenu : VBoxContainer
             return item;
         }
         var maximumInputs = 0;
+        var maximumOutputs = 0;
         for (var index = 0; index < recipes.Count; index++)
         {
             var recipe = recipes[index];
             var inputs = new ItemPresentation[recipe.RequiredComponents.Count];
             for (var input = 0; input < inputs.Length; input++) inputs[input] = Item(recipe.ComponentDefinitions[input]);
-            var output = Item(recipe.OutputDefinition);
-            presentations[index] = new RecipePresentation(output, inputs, recipe.OutputCategory);
+            var outputs = new ItemPresentation[1 + recipe.AdditionalOutputs.Count];
+            outputs[0] = Item(recipe.OutputDefinition);
+            for (var i = 1; i < outputs.Length; i++) outputs[i] = Item(recipe.AdditionalOutputDefinitions[i - 1]);
+            var name = recipe.IsMultiOutput ? recipe.DisplayName : recipe.OutputDefinition.DisplayName;
+            presentations[index] = new RecipePresentation(name, outputs, inputs, recipe.OutputCategory);
             maximumInputs = Math.Max(maximumInputs, inputs.Length);
+            maximumOutputs = Math.Max(maximumOutputs, outputs.Length);
         }
         while (_components.Count < maximumInputs)
         {
@@ -370,11 +381,13 @@ public partial class StationCraftingMenu : VBoxContainer
             _components.Add(component);
             component.Control.GuiInput += input => ComponentInput(component, input);
         }
-        if (_outputComponent == null)
+        while (_outputComponents.Count < maximumOutputs)
         {
-            _outputComponent = CreateComponent();
-            _output.AddChild(_outputComponent.Control);
-            _outputAmount = _outputComponent.Amount;
+            var component = CreateComponent();
+            component.Control.Hide();
+            component.Amount.CustomMinimumSize = new Vector2(32, 0);
+            _outputs.AddChild(component.Control);
+            _outputComponents.Add(component);
         }
         _presentations = presentations;
         _presentationDefinitions = definitions;
@@ -401,11 +414,22 @@ public partial class StationCraftingMenu : VBoxContainer
         internal string Tooltip { get; } = tooltip;
     }
 
-    internal sealed class RecipePresentation(ItemPresentation output, ItemPresentation[] inputs, ItemCategoryDefinition category)
+    internal sealed class RecipePresentation(string name, ItemPresentation[] outputs, ItemPresentation[] inputs,
+        ItemCategoryDefinition category)
     {
-        internal ItemPresentation Output { get; } = output;
+        internal string Name { get; } = name;
+        internal ItemPresentation[] Outputs { get; } = outputs;
         internal ItemPresentation[] Inputs { get; } = inputs;
         internal ItemCategoryDefinition Category { get; } = category;
+
+        internal bool Matches(string query)
+        {
+            if (Name.Contains(query, StringComparison.OrdinalIgnoreCase)) return true;
+            if (Outputs.Length > 1)
+                foreach (var output in Outputs)
+                    if (output.Definition.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
     }
 
     internal sealed class ComponentView(IconWithLabel control, TextureRect icon, Label amount)
@@ -568,8 +592,9 @@ public partial class StationCraftingMenu : VBoxContainer
                 cost = plan!.TotalFee;
                 seconds = (double)plan.TotalDurationTicks / CraftingService.TicksPerSecond;
             }
-            var output = checked(_recipe.Output.Quantity * amount);
-            _outputAmount.Text = "x" + output;
+            _outputComponents[0].Amount.Text = "x" + checked(_recipe.Output.Quantity * amount);
+            for (var i = 0; i < _recipe.AdditionalOutputs.Count; i++)
+                _outputComponents[i + 1].Amount.Text = "x" + checked(_recipe.AdditionalOutputs[i].Quantity * amount);
             _totals.Text = $"Fee: {cost} credits\nTime: {seconds.ToString("0.##", CultureInfo.InvariantCulture)} s";
             _amountCost = cost;
             _amountValid = true;
@@ -578,7 +603,7 @@ public partial class StationCraftingMenu : VBoxContainer
         catch (OverflowException)
         {
             _billOfMaterials.Text = "Amount exceeds supported totals.";
-            _outputAmount.Text = "Amount too large";
+            foreach (var output in _outputComponents) output.Amount.Text = "—";
             _totals.Text = "Amount exceeds supported totals.";
             RefreshAffordability();
         }
@@ -628,13 +653,21 @@ public partial class StationCraftingMenu : VBoxContainer
             component.Control.Visible = index < count;
             if (index >= count) continue;
             var entry = queue![index];
-            component.Apply(_presentations[entry.RecipeIndex].Output);
-            var outputQuantity = GameplayDefinitions.Current.CraftingRecipes.All[entry.RecipeIndex].Output.Quantity;
-            var quantity = outputQuantity <= long.MaxValue / entry.Remaining
-                ? (outputQuantity * entry.Remaining).ToString(CultureInfo.InvariantCulture) : "Amount too large";
-            component.Amount.Text = "x" + quantity;
-            component.Control.TooltipText = (index == 0 ? "Producing: " : "Queued: ") +
-                _presentations[entry.RecipeIndex].Output.Definition.DisplayName + " x" + quantity;
+            var presentation = _presentations[entry.RecipeIndex];
+            var recipe = GameplayDefinitions.Current.CraftingRecipes.All[entry.RecipeIndex];
+            component.Apply(presentation.Outputs[0]);
+            _materialText.Clear().Append(index == 0 ? "Producing: " : "Queued: ");
+            if (recipe.IsMultiOutput) _materialText.Append(presentation.Name).Append('\n');
+            for (var i = 0; i < presentation.Outputs.Length; i++)
+            {
+                var output = i == 0 ? recipe.Output : recipe.AdditionalOutputs[i - 1];
+                var quantity = output.Quantity <= long.MaxValue / entry.Remaining
+                    ? (output.Quantity * entry.Remaining).ToString(CultureInfo.InvariantCulture) : "Amount too large";
+                if (i == 0) component.Amount.Text = "x" + quantity;
+                else _materialText.Append('\n');
+                _materialText.Append(presentation.Outputs[i].Definition.DisplayName).Append(" x").Append(quantity);
+            }
+            component.Control.TooltipText = _materialText.ToString();
         }
         RefreshCancellation();
     }
@@ -664,7 +697,7 @@ public partial class StationCraftingMenu : VBoxContainer
         var remainingTicks = Math.Clamp(view.RemainingTicks - elapsed, 0, durationTicks);
         _productionProgress.MaxValue = durationTicks;
         _productionProgress.Value = remainingTicks;
-        _productionProgress.TooltipText = _presentations[view.ActiveRecipeIndex].Output.Definition.DisplayName;
+        _productionProgress.TooltipText = _presentations[view.ActiveRecipeIndex].Name;
         var remainingSeconds = remainingTicks / CraftingService.TicksPerSecond;
         _production.Text = $"{view.TotalExecutions} ({remainingSeconds.ToString("0.0", CultureInfo.InvariantCulture)} s)";
     }

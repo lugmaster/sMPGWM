@@ -15,7 +15,7 @@ internal static class EquipmentDefinitionValidator
         var equipment = new ItemEntity?[slots.Count];
         var masses = new double[slots.Count];
         var demands = new double[slots.Count];
-        var modules = new List<HightechItemDefinition>();
+        var modules = new List<HightechItemDefinition?> { null };
         var armor = 0d;
         var storage = 0d;
         var production = 0d;
@@ -88,12 +88,13 @@ internal static class EquipmentDefinitionValidator
             mass += toolMass;
             demand += toolDemand;
 
-            // Every pair dominates its subsets for nonnegative bonuses and costs.
-            for (var i = 0; i < Math.Max(1, modules.Count); i++)
-            for (var j = i + 1; j < Math.Max(2, modules.Count); j++)
+            // Include empty slots and only pairs that can actually be equipped.
+            for (var i = 0; i < modules.Count; i++)
+            for (var j = 0; j <= i; j++)
             {
-                var first = i < modules.Count ? modules[i] : null;
-                var second = j < modules.Count ? modules[j] : null;
+                var first = modules[i];
+                var second = modules[j];
+                if (first != null && first.Archetype == second?.Archetype) continue;
                 var heavy = first?.HeavyWeaponUpgrade == true || second?.HeavyWeaponUpgrade == true;
                 var totalMass = mass + (first?.Mass ?? 0) + (second?.Mass ?? 0) + (heavy ? masses[secondary] : lightMass);
                 var totalDemand = demand + (first?.EnergyConsumption ?? 0) + (second?.EnergyConsumption ?? 0) +

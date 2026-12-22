@@ -105,6 +105,100 @@ public sealed class CraftingServiceTests
     }
 
     [Test]
+    public void ElectrolysisRequiresWaterEvenWithAutomaticCraftingAndReturnsBothGases()
+    {
+        var data = GameplayDefinitions.Current;
+        var dependencies = data.SpaceStations.GetById("refinery_station").CraftingDependencies;
+        var water = data.CraftingRecipes.GetById("water_recipe");
+        var electrolysis = data.CraftingRecipes.GetById("water_electrolysis_recipe");
+        Seed("hydrogen", 1);
+        Seed("oxygen", 1);
+        Assert.That(_service.Enqueue(_state, _cargo, electrolysis, 1, 0, dependencies: dependencies,
+            craftSubcomponents: true), Is.EqualTo(CraftingResult.InsufficientComponents));
+        Assert.That(_state.TotalExecutions, Is.Zero);
+        Assert.That(_account.Balance, Is.EqualTo(1000));
+
+        Assert.That(_service.Enqueue(_state, _cargo, water, 1, 0), Is.EqualTo(CraftingResult.Success));
+        var tick = RecipeDuration(water.Id);
+        _service.Advance(tick);
+        var collection = _state.Collection.ItemContainer;
+        Assert.That(Count(_cargo, "hydrogen") + Count(_cargo, "oxygen"), Is.Zero);
+        Assert.That(Count(collection, "water"), Is.EqualTo(1));
+        Assert.That(_service.Enqueue(_state, _cargo, electrolysis, 1, tick, dependencies: dependencies,
+            craftSubcomponents: true), Is.EqualTo(CraftingResult.Success));
+        _service.Advance(tick + RecipeDuration(electrolysis.Id));
+        Assert.That(Count(collection, "water"), Is.Zero);
+        Assert.That(Count(collection, "hydrogen"), Is.EqualTo(1));
+        Assert.That(Count(collection, "oxygen"), Is.EqualTo(1));
+        Assert.That(_account.Balance, Is.EqualTo(1000 - water.CraftingFee - electrolysis.CraftingFee));
+    }
+
+    [Test]
+    public void ElectrolysisRollsBackBothOutputsAndRefundsOnlyUnfinishedExecutions()
+    {
+        var recipe = GameplayDefinitions.Current.CraftingRecipes.GetById("water_electrolysis_recipe");
+        var collection = _state.Collection.ItemContainer;
+        Seed("water", 2);
+        Assert.That(_service.Enqueue(_state, _cargo, recipe, 2, 0), Is.EqualTo(CraftingResult.Success));
+        Assert.That(_state.OutputSlotBudget, Is.EqualTo(4));
+        var tick = RecipeDuration(recipe.Id);
+        _service.InstallationStage = _ => throw new InvalidOperationException("Injected completion failure");
+        _service.Advance(tick);
+        Assert.That(Count(_state.Reserved, "water"), Is.EqualTo(2));
+        Assert.That(Count(collection, "hydrogen") + Count(collection, "oxygen"), Is.Zero);
+        Assert.That(_state.OutputSlotBudget, Is.EqualTo(4));
+        _service.InstallationStage = null;
+        _service.Advance(tick);
+        Assert.That(_state.OutputSlotBudget, Is.EqualTo(2));
+        Assert.That(_service.CancelAll(_state, _cargo, tick), Is.EqualTo(CraftingResult.Success));
+        Assert.That(_state.OutputSlotBudget, Is.Zero);
+        Assert.That(Count(_cargo, "water"), Is.EqualTo(1));
+        Assert.That(Count(collection, "hydrogen"), Is.EqualTo(1));
+        Assert.That(Count(collection, "oxygen"), Is.EqualTo(1));
+        Assert.That(_account.Balance, Is.EqualTo(1000 - recipe.CraftingFee));
+    }
+
+    [TestCase(1, CraftingResult.CapacityExceeded)]
+    [TestCase(2, CraftingResult.Overflow)]
+    public void AdditionalOutputsMustFitBeforeInputsOrCreditsAreReserved(int amount, CraftingResult expected)
+    {
+        var recipe = new CraftingRecipeDefinition("split", "Split", "Split", "material",
+            new("hydrogen", 1), [new("water", 1)], 1, 2, [new("oxygen", long.MaxValue)]);
+        Seed("water", amount);
+        Assert.That(_service.Enqueue(_state, _cargo, recipe, amount, 0), Is.EqualTo(expected));
+        Assert.That(Count(_cargo, "water"), Is.EqualTo(amount));
+        Assert.That(_account.Balance, Is.EqualTo(1000));
+        Assert.That(_state.TotalExecutions, Is.Zero);
+    }
+
+    [Test]
+    public void ManufacturingBuildsQuantumConductorFromRefinedMaterialsInThreeSteps()
+    {
+        var data = GameplayDefinitions.Current;
+        var dependencies = data.SpaceStations.GetById("manufacturing_station").CraftingDependencies;
+        var recipe = data.CraftingRecipes.GetById("quantum_nano_graphite_conductor_recipe");
+        var collection = _state.Collection.ItemContainer;
+        Seed("graphene", 1);
+        Seed("prismalith", 1);
+        Seed("rare_earth_elements", 1);
+        Seed("nyxorite", 1);
+        Seed("luxorite", 1, collection);
+        Assert.That(_service.Enqueue(_state, _cargo, recipe, 1, 0, dependencies: dependencies,
+            craftSubcomponents: true), Is.EqualTo(CraftingResult.Success));
+        var tick = 0L;
+        foreach (var id in new[] { "nano_graphite_conductor_recipe", "quantum_interference_field_generator_recipe", recipe.Id })
+        {
+            Assert.That(_state.ActiveRecipeId, Is.EqualTo(id));
+            tick += RecipeDuration(id);
+            _service.Advance(tick);
+        }
+        Assert.That(_state.TotalExecutions, Is.Zero);
+        Assert.That(Count(collection, "quantum_nano_graphite_conductor"), Is.EqualTo(1));
+        Assert.That(Count(collection, "nano_graphite_conductor"), Is.Zero);
+        Assert.That(Count(collection, "quantum_interference_field_generator"), Is.Zero);
+    }
+
+    [Test]
     public void SubcomponentPlanReservesNothingUntilSuppliedThenCompletesInDependencyOrder()
     {
         var recipe = GameplayDefinitions.Current.CraftingRecipes.GetById("replicator_engine_recipe");

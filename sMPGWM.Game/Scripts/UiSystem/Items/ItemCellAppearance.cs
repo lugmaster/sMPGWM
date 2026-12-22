@@ -10,6 +10,7 @@ internal static class ItemCellAppearance
     private static readonly Color ShipSystemTint = new(.08f, .86f, .72f, .22f);
     private static readonly Color WeaponAndUtilityTint = new(1f, .6f, .16f, .23f);
     private static readonly Color HightechTint = new(.74f, .4f, 1f, .25f);
+    private static readonly Color MaterialFrame = new("e6e6e6");
 
     private static readonly Color[] TierColors =
     [
@@ -37,7 +38,8 @@ internal static class ItemCellAppearance
             HightechItemDefinition => HightechTint,
             _ => default
         };
-        return new IconDecoration(tint, TierColor(Tier(definition, quality)));
+        var frame = definition is MaterialItemDefinition ? MaterialFrame : TierColor(Tier(definition, quality));
+        return new IconDecoration(tint, frame);
     }
 
     internal static IconDecoration For(ItemEntity item)

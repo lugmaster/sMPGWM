@@ -49,7 +49,9 @@ public class EquipmentMovementTests
         (float Mass, float Rotation, float Braking)[] cases =
         [
             (0, .30f, 1),
-            (499.99f, .30f, 1),
+            (459.99f, .30f, 1),
+            (460, .275f, .975f),
+            (499.99f, .275f, .975f),
             (500, .25f, .95f),
             (539.99f, .25f, .95f),
             (540, .21f, .90f),
@@ -97,7 +99,7 @@ public class EquipmentMovementTests
         using var context = new TestWorldContext(authoritative: false);
         context.GameWorld.ApproveSpawn(1, new("fighter"));
         var ship = context.GameWorld.Players[1].ControlledShip!;
-        foreach (var (mass, factor) in new[] { (458, 1f), (500, .92f), (540, .84f), (580, .76f) })
+        foreach (var (mass, factor) in new[] { (458, 1f), (460, .96f), (500, .92f), (540, .84f), (580, .76f) })
         {
             ship.InstallMovementConfiguration(ship.MovementConfigurationRevision + 1,
                 new(360, 600, 32, 2, 4, mass, true, true));
@@ -127,10 +129,11 @@ public class EquipmentMovementTests
         var replica = client.GameWorld.Players[1].ControlledShip!;
         var initial = ship.MovementConfiguration;
         var source = new StatContributionSource(StatContributionKind.Player, 1);
-        Assert.That(initial.Mass, Is.EqualTo(453));
+        Assert.That(initial.Mass, Is.GreaterThanOrEqualTo(500f).And.LessThan(540f));
+        const float heavyMass = 540.5f;
         Assert.That(ship.ShipRuntime.SetStatModifiers(source,
-            [new StatModifier(ShipStat.Mass, StatModifierOperation.Flat, 47.5)]), Is.True);
-        Assert.That(ship.MovementConfiguration, Is.EqualTo(initial with { Mass = 500.5f }));
+            [new StatModifier(ShipStat.Mass, StatModifierOperation.Flat, heavyMass - initial.Mass)]), Is.True);
+        Assert.That(ship.MovementConfiguration, Is.EqualTo(initial with { Mass = heavyMass }));
 
         var start = new Vector2(10000, 10000);
         ship.Restore(start, 0, Vector2.Zero, new(Vector2.Right, 1, true, false, false, false));
@@ -142,7 +145,7 @@ public class EquipmentMovementTests
         Assert.That(replica.MovementConfiguration, Is.EqualTo(ship.MovementConfiguration));
         ship.Simulate(1d / 60);
         replica.Simulate(1d / 60);
-        Assert.That(ship.GlobalRotation, Is.EqualTo(32 * .25f / 60).Within(.000001f));
+        Assert.That(ship.GlobalRotation, Is.EqualTo(32 * .21f / 60).Within(.000001f));
         Assert.That(replica.GlobalRotation, Is.EqualTo(ship.GlobalRotation));
         Assert.That(replica.Velocity, Is.EqualTo(ship.Velocity));
 
@@ -150,7 +153,7 @@ public class EquipmentMovementTests
         Assert.That(ship.MovementConfiguration, Is.EqualTo(initial));
         ship.Restore(start, 0, Vector2.Zero, sample.Input);
         ship.Simulate(1d / 60);
-        Assert.That(ship.GlobalRotation, Is.EqualTo(.16f).Within(.000001f));
+        Assert.That(ship.GlobalRotation, Is.EqualTo(32 * .25f / 60).Within(.000001f));
     }
 
     [Test, Category("Godot")]

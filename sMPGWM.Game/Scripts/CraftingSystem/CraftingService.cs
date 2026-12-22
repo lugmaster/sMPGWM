@@ -79,9 +79,9 @@ public sealed class CraftingService
                 var step = plan.Steps[index];
                 var duration = checked((long)Math.Ceiling(step.Recipe.ProductionTime * TicksPerSecond));
                 if (duration <= 0 || step.Recipe.CraftingFee < 0) return CraftingResult.InvalidState;
-                var definition = GameplayDefinitions.Current.Items.GetById(step.Recipe.Output.ItemId);
-                var slots = step.Recipe.Output.Quantity / definition.StackLimit +
-                    (step.Recipe.Output.Quantity % definition.StackLimit == 0 ? 0 : 1);
+                var slots = OutputSlots(step.Recipe.Output);
+                for (var i = 0; i < step.Recipe.AdditionalOutputs.Count; i++)
+                    slots = checked(slots + OutputSlots(step.Recipe.AdditionalOutputs[i]));
                 // Splitting an output between reservation and collection can require one extra stack.
                 if (step.ReservedOutputQuantity % step.Recipe.Output.Quantity != 0) slots = checked(slots + 1);
                 outputSlots = checked(outputSlots + slots * step.Amount);
@@ -123,6 +123,12 @@ public sealed class CraftingService
             return CraftingResult.Success;
         }
         finally { LastPublicationError ??= transaction.PublicationError; transaction.Dispose(); }
+    }
+
+    private static long OutputSlots(CraftingComponentDefinition output)
+    {
+        var stackLimit = GameplayDefinitions.Current.Items.GetById(output.ItemId).StackLimit;
+        return 1 + (output.Quantity - 1) / stackLimit;
     }
 
     public CraftingResult CancelRecipe(CraftingQueueState state, ItemContainer cargo, string recipeId,

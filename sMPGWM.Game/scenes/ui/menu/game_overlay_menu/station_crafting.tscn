@@ -152,6 +152,19 @@ theme_type_variation = &"Subheading"
 text = "Output"
 horizontal_alignment = 1
 
+[node name="OutputScroll" type="ScrollContainer" parent="Crafting/Production/Details/ComponentsAndOutput/Output"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="OutputComponents" type="HFlowContainer" parent="Crafting/Production/Details/ComponentsAndOutput/Output/OutputScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 12
+alignment = 1
+
 [node name="Materials" type="VBoxContainer" parent="Crafting/Production/Details" unique_id=1691403721]
 layout_mode = 2
 

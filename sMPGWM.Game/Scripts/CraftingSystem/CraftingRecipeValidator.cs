@@ -22,12 +22,21 @@ internal static class CraftingRecipeValidator
         var outputItem = RequireItem(recipe.Output, items);
         if (outputItem.CategoryId != recipe.CategoryId)
             throw new ArgumentException($"Recipe '{recipe.Id}' CategoryId '{recipe.CategoryId}' does not match output '{recipe.Output.ItemId}'.");
+        var outputs = new HashSet<string>(StringComparer.Ordinal) { recipe.Output.ItemId };
+        foreach (var output in recipe.AdditionalOutputs)
+        {
+            RequireItem(output, items);
+            if (!outputs.Add(output.ItemId))
+                throw new ArgumentException($"Recipe '{recipe.Id}' has duplicate output '{output.ItemId}'.");
+        }
         if (recipe.RequiredComponents.Count == 0)
             throw new ArgumentException($"Recipe '{recipe.Id}' requires at least one component.");
         var ingredientIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var component in recipe.RequiredComponents)
         {
             RequireItem(component, items);
+            if (outputs.Contains(component.ItemId))
+                throw new ArgumentException($"Recipe '{recipe.Id}' cannot require its own output '{component.ItemId}'.");
             if (!ingredientIds.Add(component.ItemId))
                 throw new ArgumentException($"Recipe '{recipe.Id}' has duplicate component '{component.ItemId}'.");
         }

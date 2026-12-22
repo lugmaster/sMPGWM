@@ -8,6 +8,49 @@ namespace sMPGWM.Tests.CraftingSystem;
 
 public sealed class CraftingCatalogueTests
 {
+    [TestCase("light_hull", "aluminum_hull", "lithium_hull", "aluminum", "aluminum,lithium")]
+    [TestCase("medium_hull", "steel_alloy_hull", "lithium_alloy_hull", "steel,aluminum", "titanium,lithium")]
+    [TestCase("heavy_hull", "steel_hull", "titanium_hull", "steel", "steel,titanium")]
+    public void ManufacturingOffersFiveHullTiersWithTheirBaseMaterials(string category, string first, string second,
+        string firstMaterials, string secondMaterials)
+    {
+        var data = GameplayTestData.Load();
+        Assert.That(data.ItemCategories.GetById(category).EquipmentCategoryId, Is.EqualTo("hull"));
+        var tiers = new Dictionary<int, CraftingRecipeDefinition>();
+        foreach (var index in data.SpaceStations.GetById("manufacturing_station").CraftingRecipeIndices)
+        {
+            var recipe = data.CraftingRecipes.All[index];
+            if (recipe.CategoryId != category) continue;
+            Assert.That(recipe.OutputDefinition, Is.TypeOf<HullItemDefinition>());
+            tiers.Add(recipe.OutputDefinition.Tier!.Value, recipe);
+        }
+        Assert.That(tiers.Keys, Is.EquivalentTo(new[] { 1, 2, 3, 4, 5 }));
+        AssertRecipe(tiers[1], first, firstMaterials);
+        AssertRecipe(tiers[2], second, secondMaterials);
+    }
+
+    [TestCase("silicon_conductor", "copper,silicon")]
+    [TestCase("gallium_nitride_conductor", "silicon,gallium,nitrogen")]
+    [TestCase("nano_graphite_conductor", "graphene,prismalith,rare_earth_elements")]
+    [TestCase("quantum_interference_field_generator", "nano_graphite_conductor,nyxorite,luxorite")]
+    [TestCase("quantum_nano_graphite_conductor", "quantum_interference_field_generator")]
+    public void ManufacturingCanCraftSemiconductors(string product, string materials)
+    {
+        var station = GameplayTestData.Load().SpaceStations.GetById("manufacturing_station");
+        var dependencies = station.CraftingDependencies;
+        var index = dependencies.GetRecipeIndex(product);
+        Assert.That(index, Is.GreaterThanOrEqualTo(0));
+        AssertRecipe(dependencies.GetRecipe(index), product, materials);
+    }
+
+    private static void AssertRecipe(CraftingRecipeDefinition recipe, string id, string materials)
+    {
+        Assert.That(recipe.Output.ItemId, Is.EqualTo(id));
+        var inputs = new List<string>();
+        foreach (var component in recipe.RequiredComponents) inputs.Add(component.ItemId);
+        Assert.That(inputs, Is.EquivalentTo(materials.Split(',')), id);
+    }
+
     [Test]
     public void StationRecipeIndicesPreserveAuthoredOrderAndResolveDisplayDefinitions()
     {
@@ -22,8 +65,11 @@ public sealed class CraftingCatalogueTests
                 Assert.That(data.Items.TryGetById(recipe.Id, out _), Is.False, recipe.Id);
                 Assert.That(recipe.Id, Is.EqualTo(station.CraftingRecipeIds[index]));
                 Assert.That(station.AllowsCraftingRecipe(recipeIndex), Is.True);
-                Assert.That(station.CraftingDependencies.GetRecipeIndex(recipe.Output.ItemId), Is.EqualTo(recipeIndex));
+                if (!recipe.IsMultiOutput)
+                    Assert.That(station.CraftingDependencies.GetRecipeIndex(recipe.Output.ItemId), Is.EqualTo(recipeIndex));
                 Assert.That(recipe.OutputDefinition, Is.SameAs(data.Items.GetById(recipe.Output.ItemId)));
+                for (var output = 0; output < recipe.AdditionalOutputs.Count; output++)
+                    Assert.That(recipe.AdditionalOutputDefinitions[output], Is.SameAs(data.Items.GetById(recipe.AdditionalOutputs[output].ItemId)));
                 Assert.That(recipe.OutputCategory, Is.SameAs(data.ItemCategories.GetById(recipe.CategoryId)));
                 for (var component = 0; component < recipe.RequiredComponents.Count; component++)
                     Assert.That(recipe.ComponentDefinitions[component], Is.SameAs(data.Items.GetById(recipe.RequiredComponents[component].ItemId)));
@@ -37,7 +83,7 @@ public sealed class CraftingCatalogueTests
         Assert.That(steel.RequiredComponents, Is.EqualTo(new[]
         {
             new CraftingComponentDefinition("iron_ore", 1),
-            new CraftingComponentDefinition("graphite_raw", 1)
+            new CraftingComponentDefinition("graphite", 1)
         }));
         var vulcan = data.CraftingRecipes.GetById("vulcan_mk1_recipe");
         Assert.That(vulcan.Output.ItemId, Is.EqualTo("vulcan_mk1"));
@@ -74,6 +120,8 @@ public sealed class CraftingCatalogueTests
 
     [TestCase("ingredient", "missing_ingredient")]
     [TestCase("output", "missing_output")]
+    [TestCase("duplicate_output", "duplicate output")]
+    [TestCase("output_as_ingredient", "own output")]
     [TestCase("category", "missing_category")]
     [TestCase("mismatch", "CategoryId")]
     [TestCase("duplicate_component", "mixed_gases")]
@@ -91,6 +139,8 @@ public sealed class CraftingCatalogueTests
             {
                 case "ingredient": row["RequiredComponents"]![0]!["ItemId"] = "missing_ingredient"; break;
                 case "output": row["Output"]!["ItemId"] = "missing_output"; break;
+                case "duplicate_output": row["AdditionalOutputs"] = new JArray(row["Output"]!.DeepClone()); break;
+                case "output_as_ingredient": row["AdditionalOutputs"] = row["RequiredComponents"]!.DeepClone(); break;
                 case "category": row["CategoryId"] = "missing_category"; break;
                 case "mismatch": row["CategoryId"] = "product"; break;
                 case "duplicate_component": ((JArray)row["RequiredComponents"]!).Add(row["RequiredComponents"]![0]!.DeepClone()); break;

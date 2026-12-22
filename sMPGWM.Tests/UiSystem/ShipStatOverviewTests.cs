@@ -23,10 +23,17 @@ public sealed class ShipStatOverviewTests
         using var runtime = CreateRuntime(ship, snapshot);
         var view = new ShipStatOverview();
         view.Refresh(ship, runtime, snapshot, default);
-        Assert.That(view.Rows[Find(view, "mass_class")].Value, Is.EqualTo("Light"));
+        Assert.That(view.Rows[Find(view, "mass_class")].Value, Is.EqualTo("Very Light"));
+        Assert.That(view.Rows[Find(view, "next_mass_class")].Value, Is.EqualTo("Light"));
         Assert.That(view.Rows[Find(view, "rotation_speed")].Value, Is.EqualTo("9.6"));
+        var initialMass = runtime.ResolvedShipStats.Mass;
         var source = new StatContributionSource(StatContributionKind.Player, 1);
-        runtime.SetStatModifiers(source, [new(ShipStat.Mass, StatModifierOperation.Flat, 269.5)]);
+        runtime.SetStatModifiers(source, [new(ShipStat.Mass, StatModifierOperation.Flat, 460 - initialMass)]);
+        Assert.That(view.Refresh(ship, runtime, snapshot, default), Is.True);
+        Assert.That(view.Rows[Find(view, "mass_class")].Value, Is.EqualTo("Light"));
+        Assert.That(view.Rows[Find(view, "mass_to_next_class")].Value, Is.EqualTo("40"));
+        Assert.That(view.Rows[Find(view, "rotation_speed")].Value, Is.EqualTo("8.8"));
+        runtime.SetStatModifiers(source, [new(ShipStat.Mass, StatModifierOperation.Flat, 579.5 - initialMass)]);
         Assert.That(view.Refresh(ship, runtime, snapshot, default), Is.True);
         Assert.That(view.Rows[Find(view, "mass_class")].Value, Is.EqualTo("Heavy"));
         Assert.That(view.Rows[Find(view, "next_mass_class")].Value, Is.EqualTo("Very Heavy"));
@@ -34,7 +41,7 @@ public sealed class ShipStatOverviewTests
         Assert.That(view.Rows[Find(view, "acceleration")].Value, Is.EqualTo("1.09 (1.51)"));
         Assert.That(view.Rows[Find(view, "rotation_speed")].Value, Is.EqualTo("6.72"));
         Assert.That(view.Tooltip(Find(view, "mass")), Does.Contain("Braking   ×0.9").And.Contain("Very Heavy starts at 580"));
-        runtime.SetStatModifiers(source, [new(ShipStat.Mass, StatModifierOperation.Flat, 270)]);
+        runtime.SetStatModifiers(source, [new(ShipStat.Mass, StatModifierOperation.Flat, 580 - initialMass)]);
         Assert.That(view.Refresh(ship, runtime, snapshot, default), Is.True);
         Assert.That(view.Rows[Find(view, "mass_class")].Value, Is.EqualTo("Very Heavy"));
         Assert.That(view.Rows[Find(view, "next_mass_class")].Value, Is.EqualTo("—"));
@@ -49,7 +56,7 @@ public sealed class ShipStatOverviewTests
     {
         var ship = Data.Ships.GetById("fighter");
         var slots = new ItemEntity?[EquipmentSlotDefinition.Defaults.Count];
-        var hull = (HullItemDefinition)Data.Items.GetById("iron_hull") with { Armor = armor };
+        var hull = (HullItemDefinition)Data.Items.GetById("steel_hull") with { Armor = armor };
         slots[Slot("hull")] = new(ItemEntityId.Create(), hull, 1);
         var snapshot = new EquipmentSnapshot(1, slots);
         using var runtime = CreateRuntime(ship, snapshot);

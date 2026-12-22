@@ -1,6 +1,7 @@
 const steps = 60;
 export const armorReduction = armor => 100 * (1 - 100 / (100 + Math.max(0, armor)));
 const weaponCategories = new Set(['light_weapon', 'medium_weapon', 'heavy_weapon']);
+export const hullSizes = {light_hull: 'Light', medium_hull: 'Medium', heavy_hull: 'Heavy'};
 const toolCategories = new Set(['mining_lasers', 'repairing_lasers']);
 const slots = ['engine', 'hull', 'shield_generator', 'reactor', 'battery', 'hightech_slot_1', 'hightech_slot_2',
   'weapon_1', 'weapon_2', 'radar_scanner', 'tool_fixture', 'tool_1', 'tool_2'];
@@ -65,6 +66,7 @@ function equipmentFor(loadout, items) {
     const item = read(items, id, `item for ${slot}`);
     const category = item.CategoryId;
     const accepts = slot === 'weapon_1' || slot === 'weapon_2' ? weaponCategories.has(category)
+      : slot === 'hull' ? Object.hasOwn(hullSizes, category)
       : (categories[slot] ?? slot) === category;
     if (!accepts) throw new Error(item.DisplayName + ' does not fit ' + slot + '.');
     if (toolCategories.has(category)) usedTools++;
@@ -84,7 +86,7 @@ function equipmentFor(loadout, items) {
     equipment.set(slot, mass === item.Mass ? item : {...item, Mass: mass});
   }
   const first = equipment.get('hightech_slot_1'), second = equipment.get('hightech_slot_2');
-  if (first && first.Id === second?.Id) throw new Error('Duplicate high-tech module ' + first.Id + '.');
+  if (first && second && first.Archetype === second.Archetype) throw new Error('Duplicate high-tech module ' + first.Id + '.');
   const upgraded = first?.HeavyWeaponUpgrade || second?.HeavyWeaponUpgrade;
   if (equipment.get('weapon_1')?.CategoryId === 'heavy_weapon')
     throw new Error('Heavy weapons do not fit weapon_1.');

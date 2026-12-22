@@ -17,7 +17,7 @@ Ships:
   Description: "An agile combat ship with bonuses to speed, acceleration, and handling."
   PresentationId: fighter_m
   Mechanical: true
-  Mass: 220
+  Mass: 232
   Health: 200
   StatModifiers:
     Speed: 50

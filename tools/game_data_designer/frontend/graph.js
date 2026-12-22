@@ -84,13 +84,16 @@ export function buildGraphIndex(snapshot, getValue) {
     }
     for (const recipe of records.values()) {
         if (recipe.kind !== 'recipes') continue;
-        const itemKey = ownValue(recipe, getValue)?.Output?.ItemId;
-        const product = identities.get(`items\0${itemKey}`);
-        if (!product) continue;
-        edges.get(recordId(product.id)).push({
-            key: `producer:${recipe.id}`, sourceId: recordId(product.id), targetId: recordId(recipe.id),
-            pointer: null, label: 'Produced by', reverse: true,
-        });
+        const targetId = recordId(recipe.id);
+        const products = new Set();
+        for (const edge of edges.get(targetId)) {
+            if (edge.pointer[0] === 'Output' || edge.pointer[0] === 'AdditionalOutputs') products.add(edge.targetId);
+        }
+        for (const sourceId of products) {
+            edges.get(sourceId).push({
+                key: `producer:${recipe.id}`, sourceId, targetId, pointer: null, label: 'Produced by', reverse: true,
+            });
+        }
     }
     return {records, edges};
 }
@@ -115,7 +118,37 @@ export function pruneExpanded(expanded, records) {
     return retained;
 }
 
-export function buildForest(index, selectedDocument, expanded) {
+function subtypeOf(path, value) {
+    if (path === 'items/hull.yml' || path === 'items/consumable.yml') return value.CategoryId;
+    if (path.endsWith('_weapon.yml') || path === 'items/turrets.yml') return value.Archetype;
+    return '';
+}
+
+export function filterEntries(records, path, selected = {}, getValue) {
+    const tiers = new Set();
+    const subtypes = new Set();
+    const entries = [];
+    for (const record of records) {
+        if (record.document !== path) continue;
+        const value = ownValue(record, getValue);
+        const tier = Number.isInteger(value?.Tier) ? String(value.Tier) : '';
+        const subtype = value && subtypeOf(path, value);
+        if (tier) tiers.add(tier);
+        if (subtype) subtypes.add(subtype);
+        entries.push({record, tier, subtype});
+    }
+    const tier = tiers.has(selected?.tier) ? selected.tier : '';
+    const subtype = subtypes.has(selected?.subtype) ? selected.subtype : '';
+    const roots = [];
+    for (const entry of entries) {
+        if ((tier && entry.tier !== tier) || (subtype && entry.subtype !== subtype)) continue;
+        roots.push(entry.record);
+    }
+    return {roots, total: entries.length, tier, subtype,
+        tiers: [...tiers].sort((a, b) => Number(a) - Number(b)), subtypes: [...subtypes]};
+}
+
+export function buildForest(index, roots, expanded) {
     const visit = (record, path, ancestors, incoming = null) => {
         const id = recordId(record.id);
         const key = JSON.stringify(path);
@@ -133,11 +166,7 @@ export function buildForest(index, selectedDocument, expanded) {
         }
         return node;
     };
-    const forest = [];
-    for (const record of index.records.values()) {
-        if (record.document === selectedDocument) forest.push(visit(record, [recordId(record.id)], new Map()));
-    }
-    return forest;
+    return roots.map(record => visit(record, [recordId(record.id)], new Map()));
 }
 
 export function layoutForest(forest, heights, options = {}) {
@@ -204,6 +233,7 @@ export class NodeBoard {
         this.cards = new Map();
         this.scrollPositions = new Map();
         this.views = {};
+        this.filters = {};
         this.forest = [];
         this.abort = new AbortController();
         container.classList.add('node-board');
@@ -250,7 +280,7 @@ export class NodeBoard {
 
     getState() {
         return {selectedDocument: this.selectedDocument, expanded: [...this.expanded],
-            pan: {...this.pan}, zoom: this.zoom, views: {...this.views}};
+            pan: {...this.pan}, zoom: this.zoom, views: {...this.views}, filters: {...this.filters}};
     }
 
     setState(state = {}) {
@@ -259,12 +289,24 @@ export class NodeBoard {
         if (Number.isFinite(state.pan?.x) && Number.isFinite(state.pan?.y)) this.pan = {...state.pan};
         if (Number.isFinite(state.zoom)) this.zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, state.zoom));
         this.views = state.views && typeof state.views === 'object' ? {...state.views} : {};
+        this.filters = state.filters && typeof state.filters === 'object' ? {...state.filters} : {};
         this._applyTransform();
+    }
+
+    setFilters(tier, subtype) {
+        this.filters[this.selectedDocument] = {tier, subtype};
+        this.render();
+        this.resetView();
     }
 
     render() {
         this.index = buildGraphIndex(this.snapshot, this.options.getValue);
-        this.forest = buildForest(this.index, this.selectedDocument, this.expanded);
+        const entries = filterEntries(this.index.records.values(), this.selectedDocument,
+            this.filters[this.selectedDocument], this.options.getValue);
+        const {tier, subtype} = entries;
+        this.filters[this.selectedDocument] = {tier, subtype};
+        this.options.onFilterChange?.(entries);
+        this.forest = buildForest(this.index, entries.roots, this.expanded);
         const visible = new Set();
         const visit = node => {
             visible.add(node.key);
@@ -294,8 +336,9 @@ export class NodeBoard {
         }
         this.empty.hidden = this.forest.length > 0;
         if (this.selectedDocument && !this.forest.length) {
-            this.empty.firstElementChild.textContent = 'No entries yet';
-            this.empty.lastElementChild.textContent = 'Create an entry, then hit Refresh to see it on the board.';
+            this.empty.firstElementChild.textContent = entries.total ? 'No matching entries' : 'No entries yet';
+            this.empty.lastElementChild.textContent = entries.total ? 'Change or clear the filters to see more entries.'
+                : 'Create an entry, then hit Refresh to see it on the board.';
         }
         this._layout();
     }
@@ -365,7 +408,8 @@ export class NodeBoard {
         card.element.classList.toggle('has-draft', Boolean(this.options.isDraft?.(node.record.id)));
         card.badges.replaceChildren();
         if (this.options.isDraft?.(node.record.id)) card.badges.append(element('span', 'graph-draft-badge', 'Draft'));
-        if (node.incoming?.reverse) card.badges.append(element('span', 'graph-reverse-badge', 'Producing recipe'));
+        if (node.incoming?.reverse) card.badges.append(element('span', 'graph-reverse-badge',
+            value.AdditionalOutputs?.length ? 'Manual recipe' : 'Producing recipe'));
         if (node.cycle) card.badges.append(element('span', 'graph-cycle-badge', 'Loop'));
         const valueJson = JSON.stringify(value);
         if (card.valueJson !== valueJson && !card.body.contains(document.activeElement)) card.form?.setValue?.(value);

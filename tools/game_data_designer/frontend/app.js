@@ -95,21 +95,54 @@ function updateControls() {
     ? 'Use Commit drafts to save pending changes and export them together.'
     : 'Export all saved entries to the next minor version.';
   $('draft-count').textContent = count;
-  for (const id of ['refresh', 'create-open', 'drafts-open', 'restore-open', 'entity-select', 'stats-open']) $(id).disabled = !loaded || busy;
+  for (const id of ['refresh', 'create-open', 'drafts-open', 'restore-open', 'entity-select', 'stats-open',
+    'tier-filter', 'subtype-filter', 'clear-filters']) $(id).disabled = !loaded || busy;
   $('discard-all').disabled = !count || busy;
   $('restore-submit').disabled = busy || !$('restore-confirm').checked || !$('restore-version').value || stale;
   if (loaded) {
     $('version-label').textContent = `Export ${snapshot.status.last_export ? 'v' + snapshot.status.last_export : 'none'}`;
-    $('entry-count').textContent = `${snapshot.records.filter(record => record.document === $('entity-select').value).length} entries`;
   }
   const conflicts = workspace?.blocked;
   $('board-notice').hidden = !stale && !conflicts;
   $('board-notice').textContent = stale ? 'Stale data found — hit Refresh! Your local drafts are retained.' : 'Some drafts conflict with saved data or refer to missing entries. Open Drafts to resolve them.';
 }
 
+function subtypeLabel(key) {
+  if (key === 'Canon') return 'Heavy Cannon';
+  return key.replaceAll('_', ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/\b[a-z]/g, c => c.toUpperCase());
+}
+
+function updateFilter(select, all, values, label, selected) {
+  select.hidden = values.length === 0;
+  if (select.options.length !== values.length + 1 || values.some((value, i) => select.options[i + 1].value !== value)) {
+    select.replaceChildren(new Option(all, ''), ...values.map(value => new Option(label(value), value)));
+  }
+  select.value = selected;
+  select.classList.toggle('filtered', Boolean(selected));
+}
+
+function showFilters({roots, total, tiers, subtypes, tier, subtype}) {
+  updateFilter($('tier-filter'), 'All tiers', tiers, value => `Tier ${value}`, tier);
+  updateFilter($('subtype-filter'), 'All subtypes', subtypes, subtypeLabel, subtype);
+  const active = Boolean(tier || subtype);
+  $('clear-filters').hidden = !active;
+  $('entry-count').textContent = `${active ? roots.length + ' of ' : ''}${total} ${total === 1 ? 'entry' : 'entries'}`;
+}
+
+function refreshAfterEdit() {
+  board.render();
+}
+
 function editRecord(id, value) {
+  const before = recordValue(id);
   persist(() => workspace.edit(recordById(id), value));
-  board.refreshRecord(id);
+  const editor = $('editor-dialog');
+  const input = document.activeElement;
+  // Keep the live form mounted until the user finishes editing a filter key.
+  if (editor.open) editor.addEventListener('close', refreshAfterEdit, {once: true});
+  else if (input instanceof HTMLInputElement && (value.Tier !== before.Tier || value.Archetype !== before.Archetype))
+    input.addEventListener('blur', refreshAfterEdit, {once: true});
+  else board.refreshRecord(id);
   updateControls();
 }
 
@@ -190,7 +223,7 @@ async function refreshBoard({initial = false} = {}) {
     if (!board || identityChanged) {
       board?.destroy();
       board = new NodeBoard($('board'), {
-        renderFields, getValue: recordValue,
+        renderFields, getValue: draftValue, onFilterChange: showFilters,
         onExpandEditor: expandEditor,
         onCreateFrom: openCreate,
         canCreateFrom: record => documentByPath(record.document).collections.some(collection =>
@@ -430,6 +463,9 @@ $('stats-open').onclick = () => {
 };
 $('stats-drafts').onchange = updateStatBrowser;
 $('entity-select').onchange = () => { board.setSnapshot(snapshot, $('entity-select').value); updateControls(); };
+$('tier-filter').onchange = $('subtype-filter').onchange = () =>
+  board.setFilters($('tier-filter').value, $('subtype-filter').value);
+$('clear-filters').onclick = () => board.setFilters('', '');
 $('create-open').onclick = () => openCreate();
 $('create-entity').onchange = selectCreateEntity;
 $('create-collection').onchange = buildCreateForm;
