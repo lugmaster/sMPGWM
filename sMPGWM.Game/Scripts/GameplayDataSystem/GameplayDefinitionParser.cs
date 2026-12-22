@@ -19,6 +19,14 @@ internal static class GameplayDefinitionParser
         return value;
     }
     public static double? OptionalNumber(JToken row, string field) => row[field] == null ? null : Number(row, field);
+    internal static float MovementFactor(JToken row, string field)
+    {
+        var value = Number(row, field);
+        if ((float)value <= 0 || value > 1)
+            throw new ArgumentException($"{row.Path}.{field} must be greater than zero and at most one.");
+        return (float)value;
+    }
+
     internal static T RequiredReference<T>(JToken row, string field, DefinitionSet<T> definitions) where T : GameplayDefinition =>
         OptionalReference(row, field, definitions) ?? throw new ArgumentException($"{row.Path}.{field}: required reference.");
 
@@ -172,7 +180,8 @@ internal static class GameplayDefinitionParser
         {
             case "ApplyBehaviour": return new ApplyBehaviourEffect(id, name, description, Text(r, "BehaviourId"));
             case "Cloak": return new CloakEffect(id, name, description, Number(r, "EnergyPerSec"));
-            case "ShieldBlock": return new ShieldBlockEffect(id, name, description, Number(r, "EnergyPerSec"), Number(r, "Reduction"));
+            case "ShieldBlock": return new ShieldBlockEffect(id, name, description, Number(r, "EnergyPerSec"),
+                Number(r, "Reduction"), MovementFactor(r, "AccelerationFactor"), MovementFactor(r, "RotationFactor"));
             case "Teleport": return new TeleportEffect(id, name, description, Number(r, "Range"));
             case "Revive": return new ReviveEffect(id, name, description, Number(r, "Health"));
             case "RestoreResource":

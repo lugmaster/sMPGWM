@@ -12,18 +12,10 @@ public sealed record MassClassDefinition(string Id, float MinMass, float Rotatio
 
     internal static MassClassDefinition Parse(JToken row)
     {
-        float Factor(string field)
-        {
-            var value = Number(row, field);
-            if ((float)value <= 0 || value > 1)
-                throw new ArgumentException($"{field} must be greater than zero and at most one.");
-            return (float)value;
-        }
-
         var minimum = Number(row, "MinMass");
         if (minimum < 0 || minimum > float.MaxValue / 2 || minimum > 0 && (float)minimum == 0)
             throw new ArgumentException("MinMass is outside the movement mass range.");
-        return new(Text(row, "Id"), (float)minimum, Factor("RotationFactor"), Factor("AccelerationFactor"),
-            Factor("BrakingFactor"));
+        return new(Text(row, "Id"), (float)minimum, MovementFactor(row, "RotationFactor"),
+            MovementFactor(row, "AccelerationFactor"), MovementFactor(row, "BrakingFactor"));
     }
 }

@@ -184,7 +184,7 @@ public partial class PlayerController : Node
 
     private byte SampleFire(ShipController ship, ref Vector2 cursor)
     {
-        if (!_weaponsEnabled || InputController.PointerBlocked)
+        if (!_weaponsEnabled || ship.ShipRuntime.IsBlocking || InputController.PointerBlocked)
         {
             _pendingFire = null;
             return 0;

@@ -125,7 +125,7 @@ public sealed partial class ShipRuntime
 
     private void CoordinateWeapons()
     {
-        if (!_initialized || WeaponsAvailable) return;
+        if (!_initialized || CanReloadWeapons) return;
         _enemyWeapon?.CancelReload();
         if (_coordinatedEquipment == null) return;
         var slots = _coordinatedEquipment.EquipmentSnapshot.Slots;
@@ -198,7 +198,7 @@ public sealed partial class ShipRuntime
     internal void MaintainReloads(long tick)
     {
         CoordinateWeapons();
-        if (!WeaponsAvailable) return;
+        if (!CanReloadWeapons) return;
         if (_enemyWeapon is { } enemy)
         {
             enemy.CompleteReload(tick);

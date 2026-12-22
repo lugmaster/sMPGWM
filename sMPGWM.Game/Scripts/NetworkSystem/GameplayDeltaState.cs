@@ -138,7 +138,7 @@ internal sealed class GameplayDeltaState : IDisposable
         _resources[5] = state.ShieldDowntimeDeadline; _resources[6] = GameplaySnapshotCodec.ResourceFlags(state);
         _resources[7] = (int)state.AttackPermissions; _resources[8] = state.WeaponReactivationTick; _resources[9] = state.HealthCurrent;
         _resources[10] = state.ToolEnergyConsumption;
-        GameplaySnapshotCodec.WriteHightech(_hightech, state.Hightech);
+        GameplaySnapshotCodec.WriteHightech(_hightech, state.Hightech, GameplayDefinitions.Current);
         _resources[12] = state.LastHitRevision;
         _resources[14] = state.ShieldRecoveryRestored ?? -1d;
         if (state.LatestShieldContact.Revision > _revision)
@@ -154,7 +154,7 @@ internal sealed class GameplayDeltaState : IDisposable
         return _row;
     }
 
-    internal static bool TryReadResources(Array values, out ShipResourceUpdate update)
+    internal static bool TryReadResources(Array values, GameplayCatalogues definitions, out ShipResourceUpdate update)
     {
         update = default;
         if (values.Count != ResourceFields.Length || values[12].VariantType != Variant.Type.Int ||
@@ -162,7 +162,7 @@ internal sealed class GameplayDeltaState : IDisposable
             !GameplaySnapshotCodec.TryReadSystems(values, 6, out var depleted, out var protection, out var afterburner,
                 out var permissions, out var reactivation)) return false;
         using var value = values[11];
-        if (!GameplaySnapshotCodec.TryReadHightech(value, out var hightech)) return false;
+        if (!GameplaySnapshotCodec.TryReadHightech(value, definitions, out var hightech)) return false;
         for (var i = 0; i < 11; i++)
         {
             if (i is >= 6 and <= 8) continue;

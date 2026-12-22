@@ -40,7 +40,7 @@ internal static class PresentationTransportScenario
             }
 
             await session.Until(() => target.ShipRuntime.IsBlocking, "host accepted shield hold");
-            Assert.That(target.ShipRuntime.Hightech.BlockReduction, Is.EqualTo(.7));
+            Assert.That(target.ShipRuntime.Hightech.Block!.Reduction, Is.EqualTo(.7));
             var profile = GameplayDefinitions.Current.WeaponPresentations.GetById("laser_standard").Index;
             var liveShot = new AcceptedShot(sync.Session, sync.CompletedTick, 123, network.GetNetworkEntityIndex(shooter.EntityId),
                 0, 1, profile, 0, shooter.GlobalPosition, target.ToGlobal(point), Vector2.Right, true, true)

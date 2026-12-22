@@ -510,7 +510,8 @@ public sealed class ItemHotbarController : IDisposable
                 var index = FindEquipmentSlot(weapon.SlotKey);
                 if (index < 0) return new(null, null, weapon.SlotKey, false);
                 var equipped = equipmentSnapshot.Slots[index];
-                return new(equipped?.DefinitionId, null, _equipment!.Definitions[index].DisplayName, equipped != null);
+                return new(equipped?.DefinitionId, null, _equipment!.Definitions[index].DisplayName,
+                    equipped != null && !_toggles.IsBlocking);
             case ActionHotbarBinding action:
                 return new(null, null, _actionTitles.TryGetValue(action.ActionKey, out var title) ? title : action.ActionKey, true);
             default:

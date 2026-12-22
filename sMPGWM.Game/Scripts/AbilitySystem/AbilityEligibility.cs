@@ -36,10 +36,14 @@ public static class AbilityEligibility
     internal static AbilityActivationResult? CasterRejection(AbilityDefinition ability, ShipRuntime caster)
     {
         if (!caster.IsAlive) return AbilityActivationResult.CasterIsDead;
-        if (caster.IsDisrupted || caster.ShipEffectState.Disables(DisabledCapability.Abilities) ||
-            caster.Blocked(ability.BlockedByConditions)) return AbilityActivationResult.BlockedByCondition;
+        if (caster.IsBlocking) return AbilityActivationResult.Busy;
+        if (BlockedByCondition(ability, caster)) return AbilityActivationResult.BlockedByCondition;
         return null;
     }
+
+    internal static bool BlockedByCondition(AbilityDefinition ability, ShipRuntime caster) =>
+        caster.IsDisrupted || caster.ShipEffectState.Disables(DisabledCapability.Abilities) ||
+        caster.Blocked(ability.BlockedByConditions);
 
     internal static bool CanPay(ShipRuntime caster, EffectDefinition effect, double energyCost, out double cost)
     {

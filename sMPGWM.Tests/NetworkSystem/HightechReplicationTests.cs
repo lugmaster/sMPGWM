@@ -33,7 +33,18 @@ public sealed class HightechReplicationTests
                 using var baseline = new Godot.Collections.Array { row };
                 Assert.That(GameplaySnapshotCodec.TryDecode(baseline, definitions, out var entries), Is.True);
                 Assert.That(entries[0].Hightech, Is.EqualTo(host.Hightech));
-                row[19].AsGodotArray()[4] = 4;
+                using var hightech = row[19].AsGodotArray();
+                if (host.Hightech == default)
+                {
+                    Assert.That(hightech, Is.Empty);
+                    return;
+                }
+                hightech[3] = 4;
+                Assert.That(GameplaySnapshotCodec.TryDecode(baseline, definitions, out _), Is.False);
+                hightech[3] = 0;
+                hightech[2] = definitions.Effects.GetIndexById("cloak") + 1;
+                Assert.That(GameplaySnapshotCodec.TryDecode(baseline, definitions, out _), Is.False);
+                hightech[2] = definitions.Effects.All.Count + 1;
                 Assert.That(GameplaySnapshotCodec.TryDecode(baseline, definitions, out _), Is.False);
             }
 
@@ -41,6 +52,14 @@ public sealed class HightechReplicationTests
             using var abilities = new AbilityRuntime(definitions);
             Assert.That(abilities.Cast("shieldBlock", new(host, host, 0), 100), Is.EqualTo(AbilityActivationResult.Accepted));
             Publish();
+            Assert.That(replica.ShipRuntime.WeaponsAvailable, Is.False);
+            Assert.That(replica.ShipRuntime.BlockAccelerationFactor, Is.EqualTo(.5f));
+            Assert.That(replica.ShipRuntime.BlockRotationFactor, Is.EqualTo(.5f));
+            host.StopShieldBlock();
+            Publish();
+            Assert.That(replica.ShipRuntime.WeaponsAvailable, Is.True);
+            Assert.That(replica.ShipRuntime.BlockAccelerationFactor, Is.EqualTo(1f));
+            Assert.That(replica.ShipRuntime.BlockRotationFactor, Is.EqualTo(1f));
             host.StartCloak("cloak", 101, 40, 360, 1, null);
             Publish();
             host.AdvanceResources(118);

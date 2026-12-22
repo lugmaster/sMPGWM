@@ -47,7 +47,9 @@ public sealed partial class ShipRuntime : IDisposable
     public double EnergyConsumption => _hightech.Demand(ResolvedShipStats, AfterburnerActive, ToolEnergyConsumption);
     internal bool IsDisrupted => _conditions.Contains("disrupted");
     public bool PoweredSystemsAvailable => IsAlive && !EnergyDepleted && !IsDisrupted;
-    public bool WeaponsAvailable => WeaponSystemsEnabled && !DockingControlsLocked && PoweredSystemsAvailable && !BatteryEmpty && !ShipEffectState.Disables(DisabledCapability.Weapons);
+    private bool CanReloadWeapons => WeaponSystemsEnabled && !DockingControlsLocked && PoweredSystemsAvailable &&
+        !BatteryEmpty && !ShipEffectState.Disables(DisabledCapability.Weapons);
+    public bool WeaponsAvailable => !IsBlocking && CanReloadWeapons;
     public bool MovementAvailable => InstalledShipConfiguration.HasEngine && PoweredSystemsAvailable && !ShipEffectState.Disables(DisabledCapability.Movement);
     internal bool ShieldsAvailable => PoweredSystemsAvailable && !BatteryEmpty && !ShipEffectState.Disables(DisabledCapability.Shields);
     public bool ShieldProtectionAvailable => !IsCloaked && ShieldSystem.ShieldSystem.ProtectionAvailable(
@@ -122,7 +124,7 @@ public sealed partial class ShipRuntime : IDisposable
                 WeaponReactivationTick = WeaponReactivationTick,
                 ToolEnergyConsumption = ToolEnergyConsumption,
                 // A saved game has no held input. The live network state still includes the block.
-                Hightech = Hightech with { BlockEnergyPerSec = 0, BlockReduction = 0 },
+                Hightech = Hightech with { Block = null },
                 CloakAbilityId = _cloakAbilityId,
                 CloakOwner = _cloakOwner,
                 CloakCooldownTicks = _cloakCooldownTicks,
@@ -362,7 +364,7 @@ public sealed partial class ShipRuntime : IDisposable
     {
         if (IsCloaked && _energySystem.Current == 0) EndCloak(AuthoritativeTick);
         if (IsBlocking && (_energySystem.Current == 0 || !ShieldProtectionAvailable ||
-            _blockAbility != null && AbilityEligibility.CasterRejection(_blockAbility, this) != null))
+            _blockAbility != null && AbilityEligibility.BlockedByCondition(_blockAbility, this)))
             ClearShieldBlock();
         _energySystem.RefreshPower(ResolvedShipStats.EnergyProduction, EnergyConsumption);
         var index = _conditions.IndexOf("energyDepleted");
@@ -482,7 +484,7 @@ public sealed partial class ShipRuntime : IDisposable
         if (StationProtectionAvailable) return new(0, 0, true, false);
         var protectedByShield = ShieldProtectionAvailable;
         if (!IsAlive || ResolvedShipStats.HealthCapacity == 0 || request.Damage == 0) return new(0, 0, protectedByShield, false);
-        if (IsBlocking) request = request with { Damage = request.Damage * (1 - _hightech.BlockReduction) };
+        if (_hightech.Block is { } block) request = request with { Damage = request.Damage * (1 - block.Reduction) };
         var (absorbed, remaining) = request.SplitShield(protectedByShield ? _shieldSystem.Current : 0);
         var health = _healthSystem.PreviewDamage(remaining, ResolvedShipStats.Armor, request.ArmorPenetrationPercent,
             request.HullDamageMultiplier);

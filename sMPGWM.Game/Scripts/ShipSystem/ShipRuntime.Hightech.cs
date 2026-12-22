@@ -17,6 +17,8 @@ public sealed partial class ShipRuntime
     public HightechState Hightech => _hightech with { MiningActive = MiningActive, RepairActive = RepairActive };
     public bool IsCloaked => _hightech.IsCloaked;
     public bool IsBlocking => _hightech.IsBlocking;
+    internal float BlockAccelerationFactor => _hightech.Block?.AccelerationFactor ?? 1f;
+    internal float BlockRotationFactor => _hightech.Block?.RotationFactor ?? 1f;
     public bool IsVisibleTo(ShipRuntime? observer) => !IsCloaked || observer != null && IsAllyOf(observer);
 
     internal void StartCloak(string abilityId, long tick, double extraDemand, long cooldownTicks, long owner, ItemSystem.ItemEntity? item)
@@ -63,12 +65,11 @@ public sealed partial class ShipRuntime
 
     internal void StartShieldBlock(long tick, ShieldBlockEffect block, AbilityDefinition ability, ItemSystem.ItemEntity? generator)
     {
-        if (tick < AuthoritativeTick || IsBlocking || !ShieldProtectionAvailable || _energySystem.Current <= 0 ||
-            !double.IsFinite(block.EnergyPerSec) || block.EnergyPerSec <= 0 || !(block.Reduction is > 0 and <= 1))
+        if (tick < AuthoritativeTick || IsBlocking || !ShieldProtectionAvailable || _energySystem.Current <= 0 || !block.IsValid)
             throw new InvalidOperationException("Invalid shield block activation.");
         _blockAbility = ability;
         _blockGenerator = generator;
-        _hightech = _hightech with { BlockEnergyPerSec = block.EnergyPerSec, BlockReduction = block.Reduction };
+        _hightech = _hightech with { Block = block };
         AuthoritativeTick = tick;
         Revision = checked(Revision + 1);
         PublishChanges();
@@ -86,7 +87,7 @@ public sealed partial class ShipRuntime
     {
         _blockAbility = null;
         _blockGenerator = null;
-        _hightech = _hightech with { BlockEnergyPerSec = 0, BlockReduction = 0 };
+        _hightech = _hightech with { Block = null };
     }
 
     private void InstallHightech(HightechState hightech)

@@ -1,3 +1,4 @@
+using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.ShipSystem;
 
@@ -61,11 +62,12 @@ public sealed class HightechAbilityTests
         Assert.That(abilities.Cast("shieldBlock", context, 403), Is.EqualTo(AbilityActivationResult.Accepted));
         Assert.That(abilities.Cast("shieldBlock", context, 404), Is.EqualTo(AbilityActivationResult.Busy));
         Assert.That(ship.Energy.Current, Is.EqualTo(100));
-        Assert.That(ship.Hightech.BlockReduction, Is.EqualTo(.7));
+        Assert.That(ship.Hightech.Block!.Reduction, Is.EqualTo(.7));
         for (var tick = 404; tick <= 463; tick++) ship.AdvanceResources(tick);
         Assert.That(ship.Energy.Current, Is.EqualTo(75).Within(1e-9));
         Assert.That(ship.IsBlocking, Is.True);
-        Assert.That(ship.WeaponsAvailable && ship.MovementAvailable, Is.True);
+        Assert.That(ship.WeaponsAvailable, Is.False);
+        Assert.That(ship.MovementAvailable, Is.True);
         for (var tick = 464; tick <= 643; tick++) ship.AdvanceResources(tick);
         Assert.That(ship.IsBlocking, Is.False);
         Assert.That(ship.Energy.Current, Is.Zero);
@@ -73,7 +75,44 @@ public sealed class HightechAbilityTests
         Assert.That(abilities.Cast("shieldBlock", context, 643), Is.EqualTo(AbilityActivationResult.InsufficientEnergy));
         ship.AdvanceResources(644);
         Assert.That(ship.IsBlocking, Is.False);
+        Assert.That(ship.WeaponsAvailable, Is.True);
         Assert.That(ship.Energy.Current, Is.Positive);
+    }
+
+    [TestCase("cloak")]
+    [TestCase("energyProductionSurge")]
+    public void BlockRejectsOtherAbilitiesWithoutCostOrCooldownUntilReleased(string ability)
+    {
+        using var abilities = new AbilityRuntime(GameplayTestData.Load());
+        using var ship = ShipRuntimeFixture.WithCombatSystems();
+        var context = new AbilityActivationContext(ship, ship, 0);
+        Assert.That(abilities.Cast("shieldBlock", context, 1), Is.EqualTo(AbilityActivationResult.Accepted));
+        ship.AdvanceResources(2);
+        var energy = ship.Energy.Current;
+        Assert.That(abilities.Cast(ability, context, 2), Is.EqualTo(AbilityActivationResult.Busy));
+        Assert.That(ship.IsBlocking, Is.True);
+        Assert.That(ship.Energy.Current, Is.EqualTo(energy));
+        Assert.That(ship.AbilityCooldowns, Is.Empty);
+
+        ship.StopShieldBlock();
+        Assert.That(abilities.Cast(ability, context, 3), Is.EqualTo(AbilityActivationResult.Accepted));
+    }
+
+    [Test]
+    public void BlockUsesTheConfiguredAccelerationAndRotationFactorsIndependently()
+    {
+        var data = GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != "effect_definitions.yml") return;
+            var block = GameplayTestData.Find((JArray)document["EffectDefinitions"]!, "shieldBlock");
+            block["AccelerationFactor"] = .25;
+            block["RotationFactor"] = .75;
+        });
+        using var abilities = new AbilityRuntime(data);
+        using var ship = ShipRuntimeFixture.WithCombatSystems();
+        Assert.That(abilities.Cast("shieldBlock", new(ship, ship, 0), 1), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(ship.BlockAccelerationFactor, Is.EqualTo(.25f));
+        Assert.That(ship.BlockRotationFactor, Is.EqualTo(.75f));
     }
 
     [Test]

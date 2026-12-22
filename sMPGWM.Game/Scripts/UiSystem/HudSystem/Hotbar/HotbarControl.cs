@@ -199,8 +199,7 @@ public partial class HotbarControl : PanelContainer
             var hasSource = _controller.TrySource(binding, out var entry, out var source);
             var cooldown = icon.GetNode<AbilityCooldownLabel>("Cooldown");
             cooldown.BindHotbar(_controller, hasSource ? entry : null, source);
-            if (cooldown.IsCoolingDown) icon.AddThemeColorOverride("icon_disabled_color", Colors.White);
-            else if (icon.HasThemeColorOverride("icon_disabled_color")) icon.RemoveThemeColorOverride("icon_disabled_color");
+            var held = false;
             var undimmed = availability.Available || cooldown.IsCoolingDown;
             icon.Disabled = !_canEdit && (!_isProcessingInput || !availability.Available);
             if (binding is ActionHotbarBinding action)
@@ -215,8 +214,12 @@ public partial class HotbarControl : PanelContainer
             else if (binding is EquipmentAbilityHotbarBinding ability)
             {
                 var definition = GameplayDefinitions.Current.AbilityDefinitions.GetById(ability.AbilityId);
-                if (definition.Activation == AbilitySystem.ActivationKind.Hold) mode = BaseButton.ActionModeEnum.Press;
                 var active = hasSource && _controller.IsAbilityActive(definition, source);
+                if (definition.Activation == AbilitySystem.ActivationKind.Hold)
+                {
+                    mode = BaseButton.ActionModeEnum.Press;
+                    held = active;
+                }
                 var texture = ItemIconResolver.Ability(definition, active);
                 var label = availability.Label;
                 if (active && GameplayDefinitions.Current.Effects.GetById(definition.EffectId) is AbilitySystem.DeployOrbEffect)
@@ -224,10 +227,12 @@ public partial class HotbarControl : PanelContainer
                 if (hasSource)
                     label += "\n" + ItemDisplayFormatter.AbilityCost(definition, entry, active);
                 icon.SetDisplay(texture, new IconDisplayData(label));
-                icon.DisplayModulate = icon.Modulate = undimmed ? Colors.White : new Color(1, 1, 1, .35f);
+                icon.DisplayModulate = icon.Modulate = undimmed || held ? Colors.White : new Color(1, 1, 1, .35f);
             }
             else _visuals!.ApplyDefinition(icon, availability.DefinitionId, availability.Quantity, availability.Label,
                 undimmed, binding is WeaponHotbarBinding, binding is ToolHotbarBinding tool && _controller.IsToolActive(tool.SlotKey));
+            if (cooldown.IsCoolingDown || held) icon.AddThemeColorOverride("icon_disabled_color", Colors.White);
+            else if (icon.HasThemeColorOverride("icon_disabled_color")) icon.RemoveThemeColorOverride("icon_disabled_color");
             icon.ActionMode = mode;
         }
     }

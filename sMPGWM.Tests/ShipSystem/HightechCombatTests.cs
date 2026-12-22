@@ -146,14 +146,38 @@ public sealed class HightechCombatTests
         Assert.That(ship.ResolveDamage(100).HealthDamage, Is.EqualTo(50).Within(1e-10));
     }
 
+    private static ShipWeaponController.Binding Weapon(double cost) =>
+        new(1, new WeaponRuntimeState(3, 60), new(default, 1, 3, 60, 1),
+            200, 0, cost, 0, 1, TargetCategories.Enemy, TargetCategories.None);
+
+    [TestCase(0d)]
+    [TestCase(.5d)]
+    public void BlockRejectsPreparedAndHeldFireUntilReleased(double cost)
+    {
+        using var ship = Create();
+        using var abilities = new AbilityRuntime(GameplayTestData.Load());
+        var weapon = Weapon(cost);
+        Assert.That(ship.PrepareShotAdmission(weapon, 1, true, out var pending), Is.True);
+        Assert.That(abilities.Cast("shieldBlock", new(ship, ship, 0), 1), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(ship.CommitShotAdmission(pending), Is.False);
+        Assert.That(ship.PrepareShotAdmission(weapon, 2, true, out _), Is.False);
+        Assert.That(weapon.State.Rounds, Is.EqualTo(3));
+        Assert.That(ship.Energy.Current, Is.EqualTo(1));
+
+        ship.StopShieldBlock();
+        Assert.That(ship.PrepareShotAdmission(weapon, 3, true, out var resumed), Is.True);
+        Assert.That(ship.CommitShotAdmission(resumed), Is.True);
+        Assert.That(weapon.State.Rounds, Is.EqualTo(2));
+        Assert.That(ship.Energy.Current, Is.EqualTo(1 - cost));
+    }
+
     [TestCase(0d)]
     [TestCase(.5d)]
     public void OnlyAnAcceptedShotEndsCloak(double cost)
     {
         using var ship = Create();
         ship.StartCloak("cloak", 1, 40, 360, 1, null);
-        var binding = new ShipWeaponController.Binding(1, new WeaponRuntimeState(3, 60), new(default, 1, 3, 60, 1),
-            200, 0, cost, 0, 1, TargetCategories.Enemy, TargetCategories.None);
+        var binding = Weapon(cost);
         Assert.That(ship.CommitShotAdmission(new(binding, 1, 50)), Is.False);
         Assert.That(ship.IsCloaked, Is.True);
         Assert.That(ship.CommitShotAdmission(new(binding, 1, cost)), Is.True);

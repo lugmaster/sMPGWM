@@ -80,10 +80,10 @@ public sealed class WeaponSettingsReplicationTests
         using var publisher = new GameplayDeltaState();
         using var resources = publisher.Encode(1, state)![5].AsGodotArray();
         Assert.That(GameplaySnapshotCodec.TryDecode(rows, GameplayDefinitions.Current, out _), Is.True);
-        Assert.That(GameplayDeltaState.TryReadResources(resources, out _), Is.True);
+        Assert.That(GameplayDeltaState.TryReadResources(resources, GameplayDefinitions.Current, out _), Is.True);
         row[snapshotIndex] = invalid;
         resources[resourceIndex] = invalid;
         Assert.That(GameplaySnapshotCodec.TryDecode(rows, GameplayDefinitions.Current, out _), Is.False);
-        Assert.That(GameplayDeltaState.TryReadResources(resources, out _), Is.False);
+        Assert.That(GameplayDeltaState.TryReadResources(resources, GameplayDefinitions.Current, out _), Is.False);
     }
 }

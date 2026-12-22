@@ -252,8 +252,7 @@ AbilityDefinitions:
   ActiveIcon: IconsOne.Media.EyeballVisionShown
 - Id: shieldBlock
   DisplayName: Shield Block
-  Description: "Hold to reduce incoming damage by 70%. Drains 25 energy per second and pauses battery charging. Release to\
-    \ recharge."
+  Description: "Reinforce your shield at the cost of maneuverability. Blocking pauses battery charging. Release to recharge."
   TargetingId: self
   Targets:
   - Self

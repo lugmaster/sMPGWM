@@ -71,7 +71,7 @@ internal sealed class GameplayDeltaReceiver : IDisposable
                 using var config = configurationValue.AsGodotArray();
                 using var effects = effectsValue.AsGodotArray();
                 using var resources = resourcesValue.AsGodotArray();
-                if (!GameplayDeltaState.TryReadResources(resources, out var update) || configurationEpoch <= 0 || effectEpoch <= 0 ||
+                if (!GameplayDeltaState.TryReadResources(resources, definitions, out var update) || configurationEpoch <= 0 || effectEpoch <= 0 ||
                     configurationEpoch > update.Revision || effectEpoch > update.Revision ||
                     config.Count != 0 && config.Count != GameplayDeltaState.ConfigurationFields.Length ||
                     effects.Count != 0 && effects.Count != GameplayDeltaState.EffectFields.Length) return false;

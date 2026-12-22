@@ -239,7 +239,9 @@ Set `EffectColor` on every consumable using red, green and blue values from 0 to
 
 A drone's categories override the shared ability's categories. Range, visibility, life state and `MechanicalOnly` still apply. For example, a salvage drone can revive an enemy wreck when its `Targets` includes `Enemy`. A kit using `raiseHealth` repairs only the user. Other sources keep the ability's own categories.
 
-Consumables require a ship target. They cannot place areas, teleport or cloak. Only a shield generator can grant `ShieldBlock`. Use `Activation: Hold`, zero cooldown and an empty cost list. Its effect drains `EnergyPerSec` while held and pauses battery charging. A kit cannot target a wreck, aim a projectile or trigger an area effect.
+Consumables require a ship target. They cannot place areas, teleport or cloak. A kit cannot target a wreck, aim a projectile or trigger an area effect.
+
+Only a shield generator can grant `ShieldBlock`. Use `Activation: Hold`, zero cooldown and an empty cost list. Holding the shield drains `EnergyPerSec`, pauses battery charging and prevents firing weapons or using other abilities. In the effect definition, `AccelerationFactor` scales normal thrust, afterburner thrust and braking. `RotationFactor` scales turn speed. Both accept values greater than 0 and up to 1. The default of 0.5 halves each rate without changing current velocity or top speed.
 
 For a reusable skill, create an item in `items/psionic_runtime.yml` with category `psionic_runtime`, one skill, a positive cooldown and a positive energy cost. This category has its own `runtimes` inventory tab and cannot stack. Set `RuntimeSlots.Count` on equipment to 1–3 and `RuntimeSlots.CategoryId` to `psionic_runtime`. The bundled `psionic_amplifier` has three positions. A loadout equipment entry can use `RuntimeIds: [null, psionic_runtime_infection, null]` to preinstall Infection in the second position. Use **Empty slot** to keep an unused position. Duplicate skills are invalid even when runtime IDs differ. Select the skill using the equipment slot key in `SelectedAbilities`.
 

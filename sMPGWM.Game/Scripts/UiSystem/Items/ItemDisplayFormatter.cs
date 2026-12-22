@@ -25,10 +25,20 @@ internal static class ItemDisplayFormatter
     internal static string FormatStat(double value, bool signed = false) =>
         value.ToString(signed ? "+0.##;-0.##;0" : "0.##", CultureInfo.InvariantCulture);
 
-    internal static string AbilityCost(AbilityDefinition ability, in AbilitySourceEntry entry, bool active = false) =>
-        ability.Activation == ActivationKind.Hold && GameplayDefinitions.Current.Effects.GetById(ability.EffectId) is ShieldBlockEffect block
-            ? $"Hold to reduce damage by {FormatStat(block.Reduction * 100)}%    {FormatStat(block.EnergyPerSec)} energy/s"
-            : $"{(active ? 0 : entry.EnergyCost):0.##} energy    {entry.CooldownMs / 1000:0.##} s";
+    internal static string AbilityCost(AbilityDefinition ability, in AbilitySourceEntry entry, bool active = false,
+        bool compact = false)
+    {
+        if (ability.Activation != ActivationKind.Hold || GameplayDefinitions.Current.Effects.GetById(ability.EffectId) is not ShieldBlockEffect block)
+            return $"{(active ? 0 : entry.EnergyCost):0.##} energy    {entry.CooldownMs / 1000:0.##} s";
+
+        var cost = $"Hold to reduce damage by {FormatStat(block.Reduction * 100)}%    {FormatStat(block.EnergyPerSec)} energy/s";
+        return compact ? cost : $"{cost}\n{BlockHandling(block)}";
+    }
+
+    private static string BlockHandling(ShieldBlockEffect block) =>
+        $"Acceleration and braking    {FormatStat(block.AccelerationFactor * 100)}% of normal\n" +
+        $"Turn speed    {FormatStat(block.RotationFactor * 100)}% of normal\n" +
+        "Cannot fire or use other abilities while blocking.";
 
     internal static string FormatMassChange(double current, double proposed)
     {
@@ -97,6 +107,7 @@ internal static class ItemDisplayFormatter
                 case ShieldBlockEffect block:
                     AppendNumber(tooltip, "Damage reduction", block.Reduction * 100, "%");
                     AppendNumber(tooltip, "Battery drain while held", block.EnergyPerSec, " /s");
+                    tooltip.Append('\n').Append(BlockHandling(block));
                     break;
                 case TeleportEffect jump:
                     AppendNumber(tooltip, "Range", jump.Range);

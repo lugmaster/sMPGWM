@@ -23,7 +23,7 @@ public sealed class ToolEnergyReplicationTests
         using var delta = new GameplayDeltaState();
         var encoded = delta.Encode(1, captured)!;
         using var resources = encoded[5].AsGodotArray();
-        Assert.That(GameplayDeltaState.TryReadResources(resources, out var update), Is.True);
+        Assert.That(GameplayDeltaState.TryReadResources(resources, GameplayDefinitions.Current, out var update), Is.True);
         Assert.That(update.ToolEnergyConsumption, Is.EqualTo(2));
         Assert.That(update.Hightech.MiningActive, Is.True);
         Assert.That(runtime.ValidResources(update), Is.True);

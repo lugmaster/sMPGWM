@@ -124,8 +124,9 @@ public partial class ShipController : CharacterBody2D
 
     public MovementConfiguration MovementConfiguration { get; private set; }
     public bool MovementEnabled => MovementConfiguration.OperatingPermission;
+    private float BrakingFactor => _brakingFactor * ShipRuntime.BlockAccelerationFactor;
     internal float ComputeBrakingDistance(float recedingSpeed = 0) =>
-        MovementPhysics.ComputeBrakeDistance(Velocity.Length() - recedingSpeed, _brakingFactor);
+        MovementPhysics.ComputeBrakeDistance(Velocity.Length() - recedingSpeed, BrakingFactor);
     public long MovementConfigurationRevision { get; private set; }
 
     public void RefreshMovementConfiguration()
@@ -276,14 +277,15 @@ public partial class ShipController : CharacterBody2D
             if (_input.HasAim)
             {
                 var previous = GlobalRotation;
-                var next = MovementPhysics.RotationStep(previous, _input.AimAngle, _rotationSpeed, (float)delta);
+                var rotationSpeed = _rotationSpeed * ShipRuntime.BlockRotationFactor;
+                var next = MovementPhysics.RotationStep(previous, _input.AimAngle, rotationSpeed, (float)delta);
                 TurnDelta = next - previous;
                 GlobalRotation = next;
             }
             Velocity = MovementPhysics.MovementStep(Velocity, _input.Brake ? Vector2.Zero : _input.Direction,
                 GlobalTransform.X.Normalized(), GlobalTransform.Y.Normalized(),
-                thrust.Afterburning ? _afterBurnerAcceleration : _acceleration,
-                thrust.Afterburning ? stats.AfterBurnerSpeed : stats.Speed, _brakingFactor, (float)delta,
+                (thrust.Afterburning ? _afterBurnerAcceleration : _acceleration) * ShipRuntime.BlockAccelerationFactor,
+                thrust.Afterburning ? stats.AfterBurnerSpeed : stats.Speed, BrakingFactor, (float)delta,
                 _input.Brake || _input.AutomaticBraking);
         }
         // Explicit displacement makes historical steps independent of the engine callback delta.

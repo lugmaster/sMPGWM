@@ -123,13 +123,14 @@ public sealed class StarterCombatBalanceTests
                 lasers[i] = fighters[i].BindEnemyWeapon(enemy.Enemy!.Weapon);
             }
 
-            // Fixed range, no dodging. Focus fire, let each block run out, then reengage at full charge.
+            // Fixed range, no dodging. Focus fire and block during reloads.
             const int reaction = SimulationTiming.StepsPerSecond / 4;
             var target = 0;
             for (var tick = 0; tick < 60 * SimulationTiming.StepsPerSecond; tick++)
             {
-                if (tick >= reaction + blockDelay && !player.IsBlocking && player.ShieldProtectionAvailable &&
-                    player.Energy.Current == player.Energy.Capacity)
+                if (tick == vulcan.State.ReloadDeadlineTick) player.StopShieldBlock();
+                else if (vulcan.State.IsReloading && tick >= vulcan.State.ReloadStartTick + blockDelay &&
+                    !player.IsBlocking && player.ShieldProtectionAvailable && player.Energy.Current == player.Energy.Capacity)
                 {
                     var result = abilities.ActivateEntry(shield.GetAbility(0), new(player, player, 0), tick,
                         (long)shield.Id.Value, shield, 0);

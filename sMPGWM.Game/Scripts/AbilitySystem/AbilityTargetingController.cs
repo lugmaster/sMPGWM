@@ -92,7 +92,7 @@ public partial class AbilityTargetingController : Node
         var data = _network.AbilityRuntime.GameplayCatalogues;
         if (!data.AbilityDefinitions.TryGetPlan(abilityId, out var plan) ||
             ship.ShipRuntime.IsAbilityOnCooldown(abilityId, source, _network.AbilityPresentationTick(ship.ShipRuntime.AuthoritativeTick))) return;
-        if (!ship.ShipRuntime.AbilityAdmissionAvailable ||
+        if (!ship.ShipRuntime.AbilityAdmissionAvailable || ship.ShipRuntime.IsBlocking ||
             !source.TryResolve(abilityId, ship.EquipmentController, ship.InventoryController, out var item, out var index)) return;
         var consumable = item.ItemDefinition as ConsumableItemDefinition;
         var detonate = plan.Effect is DeployOrbEffect &&
@@ -154,7 +154,7 @@ public partial class AbilityTargetingController : Node
     private bool ContextValid() => _player.InputController.IsGameplayInputAvailable &&
         _player.PlayerInputPolicy.IsContextAvailable(InputContext.AbilityTargeting) &&
         _player.PlayerSession?.ControlledShip?.EntityId == _caster && _player.PlayerSession.ControlGeneration == _generation &&
-        _aim != null && _network.ItemBaselineReady &&
+        _aim != null && _network.ItemBaselineReady && !_player.PlayerSession.ControlledShip.ShipRuntime.IsBlocking &&
         _player.PlayerSession.ControlledShip.AbilitySet.IsAvailable(_aim.Plan.Definition, _source);
 
     public override void _Process(double delta)

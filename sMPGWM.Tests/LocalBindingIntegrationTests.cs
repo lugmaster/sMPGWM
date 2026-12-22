@@ -37,6 +37,8 @@ public sealed class LocalBindingIntegrationTests
             var icon = canvas.GetNode<PlayerHud>("%PlayerHud").HotbarControl.Icons[0];
             Assert.That(icon.ActionMode, Is.EqualTo(BaseButton.ActionModeEnum.Press));
             Assert.That(icon.Display.Tooltip, Does.Contain("Hold").And.Contain("25 energy/s").And.Not.Contain("0 s"));
+            Assert.That(icon.Display.Tooltip, Does.Contain("Acceleration and braking").And.Contain("Turn speed")
+                .And.Contain("50% of normal").And.Contain("Cannot fire"));
             Assert.That(session.ItemHotbarController.Entries[0], Is.EqualTo(
                 new EquipmentAbilityHotbarBinding("shield_generator", "shieldBlock")));
             using var press = new InputEventKey { Keycode = Key.Q, PhysicalKeycode = Key.Q, Pressed = true };
@@ -67,6 +69,8 @@ public sealed class LocalBindingIntegrationTests
             input._UnhandledInput(press);
             Step();
             Assert.That(runtime.IsBlocking, Is.True);
+            Assert.That(icon.Disabled, Is.True);
+            Assert.That(icon.DisplayModulate, Is.EqualTo(Colors.White));
             var energy = runtime.Energy.Current;
             network.QueueAbilityRelease(1, sync.SessionWireIdentity, 2, entity, owner.ControlGeneration + 1);
             network.QueueAbilityRelease(1, sync.SessionWireIdentity, 1, entity, owner.ControlGeneration);
@@ -78,6 +82,7 @@ public sealed class LocalBindingIntegrationTests
             network.QueueAbilityRelease(1, sync.SessionWireIdentity, 2, entity, owner.ControlGeneration);
             Step();
             Assert.That(runtime.IsBlocking, Is.False, "Release must not be rate limited.");
+            Assert.That(icon.Disabled, Is.False);
             Step(4);
             input._Input(mouseDown);
             icon.EmitSignal(Button.SignalName.Pressed);

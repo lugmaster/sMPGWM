@@ -127,7 +127,7 @@ public partial class InventoryMenu : GameOverlayMenu
         {
             var entry = source.GetAbility(index);
             var ability = GameplayDataSystem.GameplayDefinitions.Current.AbilityDefinitions.GetById(entry.AbilityId);
-            var text = $"{ability.DisplayName}    {ItemDisplayFormatter.AbilityCost(ability, entry)}";
+            var text = $"{ability.DisplayName}    {ItemDisplayFormatter.AbilityCost(ability, entry, compact: true)}";
             if (ability.Icon?.IconTexture is { } icon) _abilityChooser.AddIconItem(icon, text, index);
             else _abilityChooser.AddItem(text, index);
         }

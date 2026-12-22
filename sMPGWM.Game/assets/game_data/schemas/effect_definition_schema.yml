@@ -52,7 +52,7 @@ properties:
           EnergyPerSec: {type: number, exclusiveMinimum: 0}
       - type: object
         additionalProperties: false
-        required: [Id, DisplayName, Description, Kind, EnergyPerSec, Reduction]
+        required: [Id, DisplayName, Description, Kind, EnergyPerSec, Reduction, AccelerationFactor, RotationFactor]
         properties:
           Id: {type: string, pattern: '^[a-z][A-Za-z0-9_]*(?![\s\S])'}
           DisplayName: {type: string, pattern: '\S'}
@@ -60,6 +60,18 @@ properties:
           Kind: {const: ShieldBlock}
           EnergyPerSec: {type: number, exclusiveMinimum: 0}
           Reduction: {type: number, exclusiveMinimum: 0, maximum: 1}
+          AccelerationFactor:
+            type: number
+            exclusiveMinimum: 0
+            maximum: 1
+            default: 0.5
+            description: Multiplies acceleration and braking while blocking. Top speed is unchanged.
+          RotationFactor:
+            type: number
+            exclusiveMinimum: 0
+            maximum: 1
+            default: 0.5
+            description: Multiplies turn speed while blocking.
       - type: object
         additionalProperties: false
         required: [Id, DisplayName, Description, Kind, Range]
