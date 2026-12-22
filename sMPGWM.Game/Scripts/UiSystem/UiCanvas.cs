@@ -417,6 +417,7 @@ public partial class UiCanvas : CanvasLayer
         }
         if (id != UiWindowId.InventoryMenu) return;
         _inventoryMenu = (InventoryMenu)window;
+        _playerHud.HotbarControl.SetInventoryOpen(true);
         _inventoryMenu.SetPointerOverlay(_itemPointerOverlay);
         _inventoryMenu.NetworkManager = _network;
         if (_inventory != null && _equipment != null)
@@ -448,6 +449,7 @@ public partial class UiCanvas : CanvasLayer
         if (id != UiWindowId.InventoryMenu) return;
         _inventoryMenu?.Suspend();
         _inventoryMenu = null;
+        _playerHud.HotbarControl.SetInventoryOpen(false);
         InventoryEditAvailabilityChanged?.Invoke(false);
     }
 

@@ -71,6 +71,7 @@ internal sealed class TradingItemVisuals
         var suffix = _prices.TryGetValue(DefinitionIndex(item.DefinitionId), out var prices)
             ? prices + (vendor ? "\nDrop in cargo or Ctrl+left-click to buy this stack." : "\nDrop in trader inventory or Ctrl+left-click to sell this stack.")
             : "\nThis trader does not buy this item.";
-        icon.SetDisplay(ItemIconResolver.Item(item.ItemDefinition), display with { Tooltip = display.Tooltip + suffix });
+        icon.SetDisplay(ItemIconResolver.Item(item.ItemDefinition), display with { Tooltip = display.Tooltip + suffix },
+            ItemCellAppearance.For(item));
     }
 }

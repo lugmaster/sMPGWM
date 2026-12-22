@@ -16,6 +16,8 @@ namespace sMPGWM.Scripts.UiSystem.OverlayMenuSystem.InventoryMenu;
 
 public partial class InventoryContainer : VBoxContainer
 {
+    private const int WeaponSortStart = 4;
+    private static readonly string[] SortLabels = ["Name ascending", "Name descending", "Type", "Tier", "Type and Tier"];
     private InventoryViewState _viewState = null!;
     private LineEdit _search = null!;
     private TabBar _tabs = null!;
@@ -72,17 +74,17 @@ public partial class InventoryContainer : VBoxContainer
             popup.AddRadioCheckItem("Light weapons", 1);
             popup.AddRadioCheckItem("Medium weapons", 2);
             popup.AddRadioCheckItem("Heavy weapons", 3);
-            popup.AddSeparator("Sort by name", 101);
-            popup.AddRadioCheckItem("Ascending", 4);
-            popup.AddRadioCheckItem("Descending", 5);
+            popup.AddSeparator("Sort by", 101);
+            for (var sort = 0; sort < SortLabels.Length; sort++)
+                popup.AddRadioCheckItem(SortLabels[sort], WeaponSortStart + sort);
             GetNode<Control>("FilterToolbar").AddChild(_weaponFilter);
         }
         _weaponFilter.GetPopup().IdPressed += OnWeaponFilterChanged;
         _sort.Clear();
-        _sort.AddItem("Name ascending");
-        _sort.AddItem("Name descending");
+        foreach (var label in SortLabels) _sort.AddItem(label);
         _sort.AddItem("Custom");
         _sort.AllowReselect = true;
+        _weaponFilter.CustomMinimumSize = _sort.GetCombinedMinimumSize();
         _search.Text = state.SearchText;
         _tabs.CurrentTab = state.SelectedTab;
         RefreshFilterControls();
@@ -153,21 +155,21 @@ public partial class InventoryContainer : VBoxContainer
         var weapons = _viewState.SelectedCategoryId == "weapons";
         var searching = !string.IsNullOrWhiteSpace(_viewState.SearchText);
         _sort.Visible = !weapons;
-        _sort.SetItemDisabled(2, _viewState.SelectedTab != 0);
+        _sort.SetItemDisabled((int)InventorySort.Custom, _viewState.SelectedTab != 0);
         _sort.Disabled = searching;
-        _sort.Select(_viewState.SelectedSort);
+        _sort.Select((int)_viewState.SelectedSort);
         _weaponFilter.Visible = weapons;
         var popup = _weaponFilter.GetPopup();
-        for (var type = 0; type < 4; type++)
+        for (var type = 0; type < WeaponSortStart; type++)
             popup.SetItemChecked(popup.GetItemIndex(type), _viewState.WeaponFilter == type);
-        for (var sort = 0; sort < 2; sort++)
+        for (var sort = 0; sort < SortLabels.Length; sort++)
         {
-            var index = popup.GetItemIndex(sort + 4);
-            popup.SetItemChecked(index, _viewState.CategorySort == sort);
+            var index = popup.GetItemIndex(WeaponSortStart + sort);
+            popup.SetItemChecked(index, _viewState.CategorySort == (InventorySort)sort);
             popup.SetItemDisabled(index, searching);
         }
         _weaponFilter.TooltipText = popup.GetItemText(popup.GetItemIndex(_viewState.WeaponFilter)) +
-            (_viewState.CategorySort == 1 ? "; name descending" : "; name ascending");
+            "\n" + SortLabels[(int)_viewState.CategorySort];
     }
 
     public override void _ExitTree() => Unbind();
@@ -182,16 +184,16 @@ public partial class InventoryContainer : VBoxContainer
     }
     private void OnWeaponFilterChanged(long id)
     {
-        if (id is < 0 or > 5) return;
+        if (id < 0 || id >= WeaponSortStart + SortLabels.Length) return;
         ViewChanging?.Invoke();
-        if (id < 4) _viewState.WeaponFilter = (int)id;
-        else _viewState.CategorySort = (int)id - 4;
+        if (id < WeaponSortStart) _viewState.WeaponFilter = (int)id;
+        else _viewState.CategorySort = (InventorySort)(id - WeaponSortStart);
         ViewChanged?.Invoke();
     }
     private void OnSortChanged(long index)
     {
         ViewChanging?.Invoke();
-        _viewState.SelectedSort = (int)index;
+        _viewState.SelectedSort = (InventorySort)index;
         _viewState.SortRequested = _viewState.SelectedTab == 0;
         ViewChanged?.Invoke();
     }

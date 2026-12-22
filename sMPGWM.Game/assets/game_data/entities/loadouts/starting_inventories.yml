@@ -1,4 +1,4 @@
-Version: "5.4"
+Version: "5.6"
 SchemaVersion: "5.0"
 StartingInventories:
 - Id: empty
@@ -40,9 +40,9 @@ StartingInventories:
     Quantity: 2
   - ItemId: impuls_thruster
     Quantity: 1
-  - ItemId: iron_hull
-    Quantity: 2
   - ItemId: steel_hull
+    Quantity: 2
+  - ItemId: titanium_hull
     Quantity: 1
   - ItemId: electromagnetic_deflector
     Quantity: 2

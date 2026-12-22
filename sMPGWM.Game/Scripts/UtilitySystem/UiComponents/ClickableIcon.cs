@@ -24,16 +24,31 @@ public partial class ClickableIcon : Button
     private Texture2D? _iconTexture;
     private IconSize _iconSize = IconSize.Medium;
     private IconDisplayData _display = new();
+    private IconDecoration _decoration;
     internal IconDisplayData Display => _display;
     private InventoryTooltip _tooltip;
 
-    public void SetDisplay(Texture2D? texture, IconDisplayData display)
+    public void SetDisplay(Texture2D? texture, IconDisplayData display) => SetDisplay(texture, display, default);
+
+    internal void SetDisplay(Texture2D? texture, IconDisplayData display, IconDecoration decoration)
     {
         DismissTooltip();
+        if (_decoration.Tint != decoration.Tint) decoration.ApplyBackground(this);
+        _decoration = decoration;
+        QueueRedraw();
         _display = display;
         IconTexture = texture;
         TooltipText = display.Tooltip;
         if (IsNodeReady()) ApplyDisplay();
+    }
+
+    public override void _Draw() => _decoration.Draw(this);
+
+    internal void PreviewQuantity(long remaining)
+    {
+        if (_display.Quantity is not { } current || current == remaining) return;
+        _display = _display with { Quantity = remaining };
+        GetNode<Label>("QuantityLabel").Text = IconDisplayData.FormatQuantity(remaining);
     }
 
     internal void DismissTooltip()

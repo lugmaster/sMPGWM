@@ -20,6 +20,7 @@ public partial class HotbarControl : PanelContainer
     private GridContainer _buttonContainer = null!;
     private bool _isProcessingInput;
     private bool _canEdit;
+    private bool _inventoryOpen;
     private ItemHotbarController? _controller;
     private ItemVisuals? _visuals;
     private readonly Dictionary<string, IconDefinition> _actions = new(StringComparer.Ordinal);
@@ -135,8 +136,13 @@ public partial class HotbarControl : PanelContainer
     internal void SetEditing(bool enabled)
     {
         _canEdit = enabled;
-        RefreshRows();
         SetGameplayInputEnabled(_isProcessingInput);
+    }
+
+    internal void SetInventoryOpen(bool open)
+    {
+        _inventoryOpen = open;
+        RefreshRows();
     }
 
     internal void Bind(ItemHotbarController controller, IReadOnlyList<IconDefinition> actions)
@@ -171,7 +177,7 @@ public partial class HotbarControl : PanelContainer
     private void RefreshRows()
     {
         if (_controller == null) return;
-        var secondRow = _canEdit;
+        var secondRow = _inventoryOpen;
         for (var i = ItemHotbarState.Columns; i < _icons.Length && !secondRow; i++)
             secondRow = _controller.Entries[i] != null;
         for (var i = ItemHotbarState.Columns; i < _icons.Length; i++)

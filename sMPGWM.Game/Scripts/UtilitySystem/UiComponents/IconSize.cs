@@ -5,5 +5,6 @@ public enum IconSize
     Small,
     Medium,
     Large,
-    Compact
+    Compact,
+    Inventory
 }

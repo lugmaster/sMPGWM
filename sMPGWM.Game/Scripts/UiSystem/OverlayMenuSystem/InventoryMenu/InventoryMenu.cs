@@ -608,8 +608,7 @@ public partial class InventoryMenu : GameOverlayMenu
     {
         if (!IsInstanceValid(_sourceIcon) || _interaction?.Source is not { Entity: { } source, Address: >= 0 } binding ||
             !ReferenceEquals(_sourceIcon!.Binding, binding)) return;
-        _sourceIcon.SetDisplay(_sourceIcon.IconTexture,
-            ItemDisplayFormatter.Create(source.DefinitionId, source.Count - _interaction.Quantity));
+        _sourceIcon.PreviewQuantity(source.Count - _interaction.Quantity);
     }
 
     private void RestoreSourceDisplay()

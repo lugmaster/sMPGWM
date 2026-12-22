@@ -218,10 +218,10 @@ public sealed class HotbarIconTests
             Assert.That(view.Icons[7].Icon, Is.Null);
             Assert.That(view.Icons.Count, Is.EqualTo(20));
             Assert.That(view.Icons[19].Visible, Is.False);
-            view.SetEditing(true);
+            view.SetInventoryOpen(true);
             Assert.That(view.Icons[19].Visible, Is.True);
             Assert.That(controller.Move(session, controller.Revision, 1, 19), Is.EqualTo(HotbarResult.Success));
-            view.SetEditing(false);
+            view.SetInventoryOpen(false);
             Assert.That(view.Icons[19].Visible, Is.True);
             Assert.That(view.Icons[19].Icon, Is.SameAs(second.IconTexture));
             Assert.That(controller.Clear(session, controller.Revision, 19), Is.EqualTo(HotbarResult.Success));

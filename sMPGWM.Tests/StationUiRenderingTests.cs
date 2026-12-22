@@ -126,11 +126,94 @@ public static class StationUiRenderingTests
             AssertPixels(viewport, splitContent);
             Capture(viewport, "stack-split");
             splitDialog.EmitSignal(StackSplitDialog.SignalName.Canceled);
+            await VerifyInventoryCells(tree, viewport, boarding.Trading.GetNode<InventoryContainer>(
+                "%Inventories/PlayerInventory/InventoryContainer"));
         }
         finally { viewport.Free(); network.Free(); world.Free(); }
         await VerifyMenus(tree);
         await VerifyEnemyRanks(tree);
         await UiSystem.TradingGestureInputTests.Verify(tree);
+    }
+
+    private static async Task VerifyInventoryCells(SceneTree tree, SubViewport viewport, InventoryContainer view)
+    {
+        var data = GameplayDefinitions.Current;
+        var shard = (ShardItemDefinition)data.Items.GetById("pale_cyan_shard");
+        var dust = (StardustItemDefinition)data.Items.GetById("red_stardust");
+        var flat = data.Modifiers.GetById("weapon_damage_flat");
+        var increased = data.Modifiers.GetById("weapon_damage_increased");
+        AppliedIngredient[] upgrades =
+        [
+            new(shard, data.ShardQualities.GetById("ordinary"), [flat, flat, flat]),
+            new(shard, data.ShardQualities.GetById("fractured"), [flat]),
+            new(dust, data.StardustQualities.GetById("pure"), [increased, increased, increased, increased]),
+            new(dust, data.StardustQualities.GetById("faint"), [increased, increased])
+        ];
+        Assert.That(ItemEntity.TryCreate(ItemEntityId.Create(), data.Items.GetById("hercules_mk5"), 1,
+            null, upgrades, out var upgraded), Is.True);
+        var items = new ItemEntity?[64];
+        items[0] = upgraded;
+        var index = 1;
+        void AddItems(params string[] ids)
+        {
+            foreach (var id in ids)
+                items[index++] = new ItemEntity(ItemEntityId.Create(), data.Items.GetById(id), 1);
+        }
+        AddItems("hercules_mk1", "hercules_mk2", "hercules_mk3", "hercules_mk4", "hercules_mk5", "plasma_mk3", "laser_mk2",
+            "mining_laser_mk1", "repairing_laser_mk1", "health_kit", "repair_drone", "psionic_runtime_purge");
+        var systems = index;
+        AddItems("ion_thruster", "neutron_reactor", "lithium_graphite_battery", "basic_radar_scanner", "basic_tool_fixture");
+        var hightech = index;
+        AddItems("cloaking_device", "shield_blocker", "psionic_amplifier");
+        var neutral = index;
+        AddItems("steel_hull", "electromagnetic_deflector", "hydrogen");
+        items[index++] = new ItemEntity(ItemEntityId.Create(), data.Items.GetById("iron_ore"), 25);
+        var ingredients = index;
+        foreach (var upgrade in upgrades)
+            items[index++] = new ItemEntity(ItemEntityId.Create(), upgrade.Ingredient, 1, upgrade.Quality);
+        var visuals = new ItemVisuals();
+        view.Bind(new InventoryViewState { AllSort = InventorySort.Custom });
+        view.Render(new InventorySnapshot(1, items), visuals);
+        await DrawFrame(tree);
+        Capture(viewport, "inventory-upgrades", (Rect2I)view.GetParent<Control>().GetGlobalRect());
+        var grid = view.GetNode<Control>("%ItemGrid").GetGlobalRect();
+        Assert.That(grid.Encloses(view.Cells[47].GetGlobalRect()), Is.True);
+        var cell = view.Cells[0];
+        var origin = (Vector2I)cell.GlobalPosition;
+        Assert.That(((ItemCellBinding)cell.Binding!).Entity, Is.SameAs(upgraded));
+        using var image = viewport.GetTexture().GetImage();
+        Color Background(int slot)
+        {
+            var position = (Vector2I)view.Cells[slot].GlobalPosition;
+            return image.GetPixel(position.X + 3, position.Y + 20);
+        }
+        Color GroupBackground(int start, int end)
+        {
+            var expected = Background(start);
+            for (var i = start + 1; i < end; i++)
+                Assert.That(Background(i), Is.EqualTo(expected), items[i]!.DefinitionId);
+            return expected;
+        }
+        var untinted = Background(index);
+        Assert.That(GroupBackground(neutral, index), Is.EqualTo(untinted));
+        Assert.That(new[] { GroupBackground(0, systems), GroupBackground(systems, hightech),
+            GroupBackground(hightech, neutral), untinted }, Is.Unique);
+
+        Color Pixel(int x, int y) => image.GetPixel(origin.X + x, origin.Y + y);
+        var appearance = ItemCellAppearance.For(upgraded!);
+        Assert.That(Pixel(20, 0).ToHtml(), Is.EqualTo(appearance.Frame.ToHtml()));
+        Assert.That(Pixel(20, 2).ToHtml(), Is.EqualTo(appearance.InnerFrame.ToHtml()));
+        for (var i = 0; i < upgrades.Length; i++)
+        {
+            var ingredient = ItemCellAppearance.For(items[ingredients + i]!);
+            Assert.That(Pixel(7 + i * 8, 7).ToHtml(), Is.EqualTo(ingredient.Frame.ToHtml()));
+        }
+        view.Render(new InventorySnapshot(2, new ItemEntity?[64]), visuals);
+        await DrawFrame(tree);
+        Assert.That(view.Cells[0], Is.SameAs(cell));
+        Assert.That(cell.HasThemeStyleboxOverride("normal"), Is.False);
+        using var empty = viewport.GetTexture().GetImage();
+        Assert.That(empty.GetPixel(origin.X + 7, origin.Y + 7), Is.Not.EqualTo(Pixel(7, 7)));
     }
 
     private static async Task VerifyMenus(SceneTree tree)
@@ -177,6 +260,7 @@ public static class StationUiRenderingTests
             var menu = row.GetChild<InventoryMenu>(0);
             var area = canvas.GetNode<Control>("%UiContainer");
             AssertShipLayout(menu, area);
+            await VerifyInventoryFocus(tree, viewport, canvas, menu, transfers);
             Assert.That(area.GetGlobalRect().Intersects(canvas.GetNode<Control>("%PlayerHud/%PlayerStatsPanel").GetGlobalRect()), Is.False);
             Assert.That(area.GetGlobalRect().Intersects(canvas.GetNode<Control>("%PlayerHud/%HotbarControl").GetGlobalRect()), Is.False);
             var tabs = menu.GetNode<EquipmentContainer>("%EquipmentSection/%EquipmentContainer");
@@ -246,6 +330,77 @@ public static class StationUiRenderingTests
             canvas.UnbindInventory();
         }
         finally { viewport.Free(); network.Free(); }
+    }
+
+    private static async Task VerifyInventoryFocus(SceneTree tree, SubViewport viewport, UiCanvas canvas,
+        InventoryMenu menu, InventoryEquipmentTransferService transfers)
+    {
+        void SetEditing(bool available)
+        {
+            transfers.RevokeEditSession();
+            canvas.SetInventoryEditSession(available ? transfers.OpenEditSession() : 0);
+        }
+
+        var inventory = menu.GetNode<InventoryContainer>("%PlayerInventory/%InventoryContainer");
+        var sort = inventory.GetNode<OptionButton>("FilterToolbar/SortSelector");
+        var filter = inventory.GetNode<MenuButton>("FilterToolbar/WeaponFilter");
+        var tabs = inventory.GetNode<TabBar>("%CategoryTabs");
+        var panel = menu.GetNode<PanelContainer>("CenterContainer/MenuPanel");
+        var hotbar = canvas.GetNode<PlayerHud>("%PlayerHud").HotbarControl;
+        var embedded = viewport.GuiEmbedSubwindows;
+        viewport.GuiEmbedSubwindows = true;
+        canvas.InventoryEditAvailabilityChanged += SetEditing;
+        try
+        {
+            SetEditing(true);
+            await DrawFrame(tree);
+            var bounds = panel.GetGlobalRect();
+            var grid = inventory.GetNode<ItemGrid>("%ItemGrid");
+            var gridBounds = grid.GetGlobalRect();
+            var search = inventory.GetNode<LineEdit>("FilterToolbar/LineEdit");
+            var searchBounds = search.GetGlobalRect();
+            async Task CheckLayout(string step)
+            {
+                await DrawFrame(tree);
+                Assert.That(panel.GetGlobalRect(), Is.EqualTo(bounds), step);
+                Assert.That(grid.GetGlobalRect(), Is.EqualTo(gridBounds), step);
+                Assert.That(search.GetGlobalRect(), Is.EqualTo(searchBounds), step);
+            }
+
+            Assert.That(sort.GetItemText((int)InventorySort.TypeAndTier), Is.EqualTo("Type and Tier"));
+            sort.ShowPopup();
+            await CheckLayout("Sort dropdown open");
+            Assert.That(sort.GetPopup().Visible, Is.True);
+            Capture(viewport, "inventory-sort");
+            sort.GetPopup().Hide();
+            for (var i = 1; i < tabs.TabCount; i++)
+                if (tabs.GetTabMetadata(i).AsString() == "weapons") tabs.CurrentTab = i;
+            await CheckLayout("Weapons tab");
+            filter.ShowPopup();
+            await CheckLayout("Weapon filter open");
+            Assert.That(filter.GetPopup().Visible, Is.True);
+            Capture(viewport, "inventory-filter");
+            var popup = filter.GetPopup();
+            Assert.That(inventory.GetGlobalRect().Encloses(new Rect2(popup.Position, popup.Size)), Is.True);
+            canvas._Notification((int)Node.NotificationWMWindowFocusOut);
+            await CheckLayout("Popup took window focus");
+            canvas._Notification((int)Node.NotificationWMWindowFocusIn);
+            filter.GetPopup().Hide();
+            canvas._Notification((int)Node.NotificationApplicationFocusOut);
+            await CheckLayout("Game lost focus");
+            Assert.That(hotbar.Icons[^1].Disabled, Is.True);
+            canvas._Notification((int)Node.NotificationApplicationFocusIn);
+            await CheckLayout("Game regained focus");
+            Assert.That(hotbar.Icons[^1].Disabled, Is.False);
+        }
+        finally
+        {
+            canvas.InventoryEditAvailabilityChanged -= SetEditing;
+            inventory.DismissPopups();
+            tabs.CurrentTab = 0;
+            SetEditing(false);
+            viewport.GuiEmbedSubwindows = embedded;
+        }
     }
 
     private static void DragAbility(SubViewport viewport, Control source, Control target)

@@ -34,7 +34,7 @@ public sealed class StationBoardingMenuTests
         }
         Assert.That(quantity, Is.EqualTo(fixture.Trader.RestockTarget));
         Assert.That(stacks, Is.EqualTo((quantity + fixture.Resource.StackLimit - 1) / fixture.Resource.StackLimit));
-        Assert.That(fixture.Vendor.GetNode<OptionButton>("FilterToolbar/SortSelector").IsItemDisabled(2), Is.False);
+        Assert.That(fixture.Vendor.GetNode<OptionButton>("FilterToolbar/SortSelector").IsItemDisabled((int)InventorySort.Custom), Is.False);
         Search(fixture.Vendor, fixture.Resource.DisplayName);
         foreach (var cell in fixture.Vendor.Cells)
             if (cell.Binding is ItemCellBinding { Entity: { } item }) Assert.That(item.DefinitionId, Is.EqualTo(fixture.Resource.Id));

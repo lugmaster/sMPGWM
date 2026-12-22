@@ -29,9 +29,17 @@ internal sealed class InventoryViewState
             return null;
         }
     }
-    internal int AllSort { get; set; }
-    internal int CategorySort { get; set; }
-    internal int SelectedSort { get => SelectedTab == 0 ? AllSort : CategorySort; set { if (SelectedTab == 0) AllSort = value; else CategorySort = value; } }
+    internal InventorySort AllSort { get; set; }
+    internal InventorySort CategorySort { get; set; }
+    internal InventorySort SelectedSort
+    {
+        get => SelectedTab == 0 ? AllSort : CategorySort;
+        set
+        {
+            if (SelectedTab == 0) AllSort = value;
+            else CategorySort = value;
+        }
+    }
     internal bool SortRequested { get; set; }
     internal List<ItemEntityId?> Layout { get; } = new();
     internal bool CanArrange => SelectedTab == 0 && string.IsNullOrWhiteSpace(SearchText);
@@ -53,7 +61,7 @@ internal sealed class InventoryViewState
         if (SortRequested) ClearPendingPlacement();
         var initial = Layout.Count == 0;
         _reconciled = snapshot;
-        if ((initial || SortRequested) && AllSort != 2)
+        if ((initial || SortRequested) && AllSort != InventorySort.Custom)
         {
             _sorted.Clear();
             foreach (var entry in snapshot.Occupied) _sorted.Add(entry);
@@ -126,6 +134,6 @@ internal sealed class InventoryViewState
         var origin = Layout.IndexOf(source);
         if (origin < 0 || origin == destination) return;
         (Layout[origin], Layout[destination]) = (Layout[destination], Layout[origin]);
-        AllSort = 2;
+        AllSort = InventorySort.Custom;
     }
 }

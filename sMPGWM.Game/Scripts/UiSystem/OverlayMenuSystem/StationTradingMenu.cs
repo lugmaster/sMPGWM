@@ -506,10 +506,7 @@ public partial class StationTradingMenu : VBoxContainer
         if (_carried is not { } carry) return;
         var definition = GameplayDefinitions.Current.Items.All[carry.Definition];
         if (_gestures.Source != null && SourceItem() is { } source)
-        {
-            var display = ItemDisplayFormatter.Create(source);
-            _gestures.Source.SetDisplay(ItemIconResolver.Item(definition), display with { Quantity = source.Count - carry.Quantity });
-        }
+            _gestures.Source.PreviewQuantity(source.Count - carry.Quantity);
         var rejection = Rejection();
         var action = carry.Purchase ? "Buy" : "Sell";
         var total = "";

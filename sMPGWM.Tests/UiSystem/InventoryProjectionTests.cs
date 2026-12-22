@@ -80,7 +80,7 @@ public class InventoryProjectionTests
         inventory.ItemStore.CreateItems(inventory.ItemContainer, "impuls_thruster", 2);
         inventory.ItemStore.CreateItems(inventory.ItemContainer, "iron_hull", 2);
         var before = inventory.InventorySnapshot;
-        var state = new InventoryViewState { SelectedSort = sort };
+        var state = new InventoryViewState { SelectedSort = (InventorySort)sort };
         var expected = new ItemEntity[before.Occupied.Count];
         for (var index = 0; index < expected.Length; index++) expected[index] = before.Occupied[index].Entity;
         Array.Sort(expected, (left, right) =>
@@ -100,6 +100,48 @@ public class InventoryProjectionTests
         Assert.That(inventory.InventorySnapshot, Is.SameAs(before));
     }
 
+    [TestCase((int)InventorySort.Type, "ion_thruster,iron_hull,steel_hull,laser_mk1,laser_mk3,hercules_mk5,iron_ore")]
+    [TestCase((int)InventorySort.Tier, "hercules_mk5,laser_mk3,steel_hull,ion_thruster,iron_hull,laser_mk1,iron_ore")]
+    [TestCase((int)InventorySort.TypeAndTier, "ion_thruster,steel_hull,iron_hull,laser_mk3,laser_mk1,hercules_mk5,iron_ore")]
+    public void SortingGroupsByCatalogueTypeAndRanksHigherTiersFirst(int sort, string expected)
+    {
+        using var inventory = new InventoryController();
+        foreach (var id in new[] { "iron_ore", "laser_mk1", "iron_hull", "ion_thruster", "hercules_mk5", "steel_hull", "laser_mk3" })
+            Assert.That(inventory.ItemStore.CreateItems(inventory.ItemContainer, id, 1), Is.EqualTo(InventoryResult.Success));
+        var snapshot = inventory.InventorySnapshot;
+        var state = new InventoryViewState();
+        state.Reconcile(snapshot);
+        state.SelectedSort = (InventorySort)sort;
+        state.SortRequested = true;
+        var cells = InventoryProjection.Create(snapshot, state);
+        var ids = expected.Split(',');
+        for (var i = 0; i < ids.Length; i++)
+        {
+            Assert.That(cells[i].Entity!.DefinitionId, Is.EqualTo(ids[i]));
+            Assert.That(cells[i].Entity, Is.SameAs(snapshot.Slots[cells[i].Address]));
+        }
+        Assert.That(cells[ids.Length].Entity, Is.Null);
+        Assert.That(inventory.InventorySnapshot, Is.SameAs(snapshot));
+    }
+
+    [Test]
+    public void TierSortRanksIngredientsByQualityEvenWithTheSameDefinition()
+    {
+        using var inventory = new InventoryController();
+        var store = inventory.ItemStore;
+        var cargo = inventory.ItemContainer;
+        store.CreateItems(cargo, "pale_cyan_shard", 1, "fractured");
+        store.CreateItems(cargo, "red_stardust", 1, "pure");
+        store.CreateItems(cargo, "pale_cyan_shard", 1, "pristine");
+        store.CreateItems(cargo, "red_stardust", 1, "faint");
+        var state = new InventoryViewState { SelectedSort = InventorySort.Tier };
+        var cells = InventoryProjection.Create(inventory.InventorySnapshot, state);
+        Assert.That(cells[0].Entity!.Quality!.Id, Is.EqualTo("pristine"));
+        Assert.That(cells[1].Entity!.Quality!.Id, Is.EqualTo("pure"));
+        Assert.That(cells[2].Entity!.Quality!.Id, Is.EqualTo("faint"));
+        Assert.That(cells[3].Entity!.Quality!.Id, Is.EqualTo("fractured"));
+    }
+
     [Test]
     public void ManualLayout_PreservesStorageAndSurvivesFilteringAndExplicitSort()
     {
@@ -111,20 +153,20 @@ public class InventoryProjectionTests
         var cells = InventoryProjection.Create(snapshot, state);
         var id = cells[0].Entity!.Id;
         state.Place(id, 12);
-        Assert.That(state.AllSort, Is.EqualTo(2));
+        Assert.That(state.AllSort, Is.EqualTo(InventorySort.Custom));
         Assert.That(InventoryProjection.Create(snapshot, state)[0].Entity, Is.Null);
         Assert.That(InventoryProjection.Create(snapshot, state)[12].Entity!.Id, Is.EqualTo(id));
         state.SelectedTab = 1;
-        state.SelectedSort = 1;
+        state.SelectedSort = InventorySort.NameDescending;
         InventoryProjection.Create(snapshot, state);
         state.SelectedTab = 0;
         state.SearchText = "missing";
         InventoryProjection.Create(snapshot, state);
         state.SearchText = "";
         Assert.That(InventoryProjection.Create(snapshot, state)[12].Entity!.Id, Is.EqualTo(id));
-        Assert.That(state.AllSort, Is.EqualTo(2));
+        Assert.That(state.AllSort, Is.EqualTo(InventorySort.Custom));
         Assert.That(inventory.InventorySnapshot, Is.SameAs(snapshot));
-        state.AllSort = 0;
+        state.AllSort = InventorySort.NameAscending;
         state.SortRequested = true;
         cells = InventoryProjection.Create(snapshot, state);
         Assert.That(cells[0].Entity, Is.Not.Null);
@@ -151,7 +193,7 @@ public class InventoryProjectionTests
         var expected = expectedCategories.Split(',');
         for (var sort = 0; sort < 2; sort++)
         {
-            state.CategorySort = sort;
+            state.CategorySort = (InventorySort)sort;
             var cells = InventoryProjection.Create(before, state);
             Assert.That(cells.Count, Is.EqualTo(before.EmptyAddresses.Count + expected.Length));
             for (var index = 0; index < expected.Length; index++)

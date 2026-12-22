@@ -53,6 +53,6 @@ public sealed class InventoryPendingPlacementTests
         state.Reconcile(inventory.InventorySnapshot);
         Assert.That(state.Layout[10], Is.EqualTo(inventory.InventorySnapshot.Slots[1]!.Id));
         Assert.That(state.Layout[1], Is.Null);
-        Assert.That(state.AllSort, Is.EqualTo(2));
+        Assert.That(state.AllSort, Is.EqualTo(InventorySort.Custom));
     }
 }

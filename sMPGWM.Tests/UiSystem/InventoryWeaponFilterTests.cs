@@ -11,6 +11,9 @@ public sealed class InventoryWeaponFilterTests
 {
     [TestCase(0)]
     [TestCase(1)]
+    [TestCase((int)InventorySort.Type)]
+    [TestCase((int)InventorySort.Tier)]
+    [TestCase((int)InventorySort.TypeAndTier)]
     public void WeaponDropdownCombinesTypeAndSortAndRetainsSelection(int sort)
     {
         using var inventory = new InventoryController();
@@ -39,15 +42,16 @@ public sealed class InventoryWeaponFilterTests
             popup.EmitSignal(PopupMenu.SignalName.IdPressed, 4L + sort);
             view.Render(before, new ItemVisuals());
             Assert.That(state.WeaponFilter, Is.EqualTo(2));
-            Assert.That(state.CategorySort, Is.EqualTo(sort));
+            Assert.That(state.CategorySort, Is.EqualTo((InventorySort)sort));
             for (var id = 0; id < 4; id++)
                 Assert.That(popup.IsItemChecked(popup.GetItemIndex(id)), Is.EqualTo(id == 2));
-            Assert.That(popup.IsItemChecked(popup.GetItemIndex(4 + sort)), Is.True);
-            Assert.That(popup.IsItemChecked(popup.GetItemIndex(5 - sort)), Is.False);
+            for (var id = 4; id < 9; id++)
+                Assert.That(popup.IsItemChecked(popup.GetItemIndex(id)), Is.EqualTo(id == 4 + sort));
             Assert.That(view.Cells.Count, Is.EqualTo(before.EmptyAddresses.Count + 2));
             var first = (ItemCellBinding)view.Cells[0].Binding!;
             var second = (ItemCellBinding)view.Cells[1].Binding!;
-            Assert.That(first.Entity!.DefinitionId, Is.EqualTo(sort == 0 ? "plasma_mk1" : "plasma_mk2"));
+            var ascending = state.CategorySort is InventorySort.NameAscending or InventorySort.Type;
+            Assert.That(first.Entity!.DefinitionId, Is.EqualTo(ascending ? "plasma_mk1" : "plasma_mk2"));
             Assert.That(second.Entity!.ItemDefinition.CategoryId, Is.EqualTo("medium_weapon"));
             var tabs = view.GetNode<TabBar>("%CategoryTabs");
             tabs.CurrentTab = 0;
@@ -59,7 +63,7 @@ public sealed class InventoryWeaponFilterTests
             view.Bind(state);
             view.Render(before, new ItemVisuals());
             Assert.That(state.WeaponFilter, Is.EqualTo(2));
-            Assert.That(state.CategorySort, Is.EqualTo(sort));
+            Assert.That(state.CategorySort, Is.EqualTo((InventorySort)sort));
             Assert.That(filter.GetPopup().IsItemChecked(popup.GetItemIndex(2)), Is.True);
             Assert.That(filter.GetPopup().IsItemChecked(popup.GetItemIndex(4 + sort)), Is.True);
             Assert.That(VisibleDropdownCount(view), Is.EqualTo(1));
@@ -123,7 +127,7 @@ public sealed class InventoryWeaponFilterTests
             Assert.That(sort.Disabled, Is.False);
             Assert.That(VisibleDropdownCount(view), Is.EqualTo(1));
             sort.EmitSignal(OptionButton.SignalName.ItemSelected, 1L);
-            Assert.That(state.CategorySort, Is.EqualTo(1));
+            Assert.That(state.CategorySort, Is.EqualTo(InventorySort.NameDescending));
             Assert.That(inventory.InventorySnapshot, Is.SameAs(before));
         }
         finally

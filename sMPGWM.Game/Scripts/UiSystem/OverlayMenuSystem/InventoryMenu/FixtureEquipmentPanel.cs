@@ -153,7 +153,8 @@ public partial class FixtureEquipmentPanel : VBoxContainer
             for (var slot = 0; slot < inventory.Slots.Count; slot++)
                 if (inventory.Slots[slot] is { } item && item.DefinitionId == id) quantity += item.Count;
             var definition = GameplayDefinitions.Current.Items.GetById(id);
-            cell.SetDisplay(ItemIconResolver.Item(definition), ItemDisplayFormatter.Create(id, quantity));
+            cell.SetDisplay(ItemIconResolver.Item(definition), ItemDisplayFormatter.Create(id, quantity),
+                ItemCellAppearance.For(definition));
             if (quantity == 0) cell.DisplayModulate = cell.Modulate = new Color(.6f, .6f, .6f);
         }
     }

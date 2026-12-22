@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.UiSystem.Items;
 
 namespace sMPGWM.Scripts.UiSystem.OverlayMenuSystem.InventoryMenu;
 
@@ -55,15 +56,7 @@ internal static class InventoryProjection
             }
             return new InventoryProjectedCells(snapshot, addresses, visualSlots, count);
         }
-        matches.Sort((left, right) =>
-        {
-            if (category == "weapons")
-            {
-                var categoryOrder = WeaponOrder(left.Entity.ItemDefinition.CategoryId).CompareTo(WeaponOrder(right.Entity.ItemDefinition.CategoryId));
-                if (categoryOrder != 0) return categoryOrder;
-            }
-            return Compare(left, right, state.CategorySort);
-        });
+        matches.Sort((left, right) => Compare(left, right, state.CategorySort, category == "weapons"));
         var categoryAddresses = new int[matches.Count + snapshot.EmptyAddresses.Count];
         var index = 0;
         foreach (var entry in matches) categoryAddresses[index++] = entry.Address;
@@ -71,23 +64,36 @@ internal static class InventoryProjection
         return new InventoryProjectedCells(snapshot, categoryAddresses, null, index);
     }
 
-    internal static int Compare(InventoryEntry left, InventoryEntry right, int sort)
+    internal static int Compare(InventoryEntry left, InventoryEntry right, InventorySort sort, bool weapons = false)
     {
-        if (left.Entity.DefinitionId == right.Entity.DefinitionId)
-            return left.Entity.Id.Value.CompareTo(right.Entity.Id.Value);
-        var order = StringComparer.OrdinalIgnoreCase.Compare(left.Entity.ItemDefinition.DisplayName, right.Entity.ItemDefinition.DisplayName);
-        if (order != 0) return sort == 1 ? -order : order;
-        order = StringComparer.Ordinal.Compare(left.Entity.DefinitionId, right.Entity.DefinitionId);
+        var a = left.Entity.ItemDefinition;
+        var b = right.Entity.ItemDefinition;
+        if (a.CategoryId != b.CategoryId && (sort is InventorySort.Type or InventorySort.TypeAndTier ||
+            weapons && sort != InventorySort.Tier))
+            return CompareTypes(a.CategoryId, b.CategoryId);
+        if (sort is InventorySort.Tier or InventorySort.TypeAndTier)
+        {
+            var tier = ItemCellAppearance.Tier(right.Entity).CompareTo(ItemCellAppearance.Tier(left.Entity));
+            if (tier != 0) return tier;
+        }
+        if (a.Id == b.Id) return left.Entity.Id.Value.CompareTo(right.Entity.Id.Value);
+        var order = StringComparer.OrdinalIgnoreCase.Compare(a.DisplayName, b.DisplayName);
+        if (order != 0) return sort == InventorySort.NameDescending ? -order : order;
+        order = StringComparer.Ordinal.Compare(a.Id, b.Id);
         return order != 0 ? order : left.Entity.Id.Value.CompareTo(right.Entity.Id.Value);
     }
 
-    private static int WeaponOrder(string categoryId) => categoryId switch
+    private static int CompareTypes(string left, string right)
     {
-        "light_weapon" => 1,
-        "medium_weapon" => 2,
-        "heavy_weapon" => 3,
-        _ => 0
-    };
+        var data = GameplayDefinitions.Current;
+        var categories = data.ItemCategories;
+        var a = categories.GetById(left).TabCategoryId;
+        var b = categories.GetById(right).TabCategoryId;
+        if (a == b) return categories.GetIndexById(left).CompareTo(categories.GetIndexById(right));
+        if (a == null) return 1;
+        if (b == null) return -1;
+        return data.ItemTabs.GetIndexById(a).CompareTo(data.ItemTabs.GetIndexById(b));
+    }
 
     internal static IReadOnlyList<ItemCellBinding> Create(InventorySnapshot snapshot)
     {

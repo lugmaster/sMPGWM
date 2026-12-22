@@ -1,4 +1,4 @@
-Version: "5.4"
+Version: "5.6"
 SchemaVersion: "5.0"
 Loadouts:
 - Id: starter
@@ -10,7 +10,7 @@ Loadouts:
   - Slot: engine
     ItemId: ion_thruster
   - Slot: hull
-    ItemId: iron_hull
+    ItemId: steel_hull
   - Slot: shield_generator
     ItemId: electromagnetic_deflector
   - Slot: reactor
@@ -34,7 +34,7 @@ Loadouts:
   - Slot: engine
     ItemId: impuls_thruster
   - Slot: hull
-    ItemId: steel_hull
+    ItemId: titanium_hull
   - Slot: shield_generator
     ItemId: plasma_field_deflector
   - Slot: reactor

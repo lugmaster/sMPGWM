@@ -1,17 +1,17 @@
-Version: "5.4"
+Version: "5.6"
 SchemaVersion: "5.0"
 Items:
-- Id: iron_hull
-  DisplayName: Iron Hull
+- Id: steel_hull
+  DisplayName: Steel Hull
   Tier: 1
   CategoryId: hull
   Description: "An iron hull. Not the most durable Hull, but is does its job."
   Armor: 10
   Mass: 50
-- Id: steel_hull
-  DisplayName: Steel
+- Id: titanium_hull
+  DisplayName: Titanium Hull
   Tier: 2
   CategoryId: hull
-  Description: "A steel hull. More durable and lighter than iron the hull."
+  Description: "A titanium hull. More durable and than iron the hull."
   Armor: 15
   Mass: 40

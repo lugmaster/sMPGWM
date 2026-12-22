@@ -21,7 +21,7 @@ internal sealed class ItemVisuals
         }
 
         var definition = entity.ItemDefinition;
-        icon.SetDisplay(ItemIconResolver.Item(definition), ItemDisplayFormatter.Create(entity));
+        icon.SetDisplay(ItemIconResolver.Item(definition), ItemDisplayFormatter.Create(entity), ItemCellAppearance.For(entity));
     }
 
     internal void ApplyDefinition(ClickableIcon icon, string? definitionId, long? quantity, string label,

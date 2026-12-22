@@ -203,7 +203,8 @@ public partial class StationUpgradingMenu : VBoxContainer
             count++;
             var icon = AddSlot(grid, installed.Quality.DisplayName + "\nInstalled");
             icon.SetDisplay(ItemIconResolver.Item(installed.Ingredient),
-                new IconDisplayData(ItemDisplayFormatter.InstalledIngredient(installed)));
+                new IconDisplayData(ItemDisplayFormatter.InstalledIngredient(installed)),
+                ItemCellAppearance.For(installed.Ingredient, installed.Quality));
             icon.Disabled = true;
         }
         foreach (var item in _selection.Ingredients)
@@ -214,7 +215,8 @@ public partial class StationUpgradingMenu : VBoxContainer
             var slots = EquipmentUpgradeRules.ModifierCount(quality);
             var icon = AddSlot(grid, $"{quality.DisplayName}\n{slots} {(slots == 1 ? "modifier" : "modifiers")}");
             icon.SetDisplay(ItemIconResolver.Item(item.ItemDefinition),
-                new IconDisplayData(ItemDisplayFormatter.Create(item).Tooltip + "\nClick to remove from selection.", null));
+                new IconDisplayData(ItemDisplayFormatter.Create(item).Tooltip + "\nClick to remove from selection."),
+                ItemCellAppearance.For(item));
             icon.Pressed += () =>
             {
                 if (_network?.UpgradePending != false || _selection == null) return;
