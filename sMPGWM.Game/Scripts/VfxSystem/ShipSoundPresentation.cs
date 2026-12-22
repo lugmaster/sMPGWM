@@ -14,7 +14,6 @@ internal partial class ShipSoundPresentation : Node2D
     private int _loopCount;
     private NetworkManager _network = null!;
     private PositionalSoundPool _sounds = null!;
-    internal SoundPoolMetrics AudioMetrics => _sounds?.Metrics ?? default;
     private PreparedSoundEffect _down = null!;
     private PreparedSoundEffect _recharge = null!;
     private PreparedSoundEffect _up = null!;

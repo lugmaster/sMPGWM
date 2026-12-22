@@ -19,6 +19,9 @@ internal partial class ConsumablePresentationController : Node2D
     private long _cutoff, _dropped;
     private double _localTick, _remoteTick;
     private int _count, _highWater;
+    // TEST-SUPPORT: DRONE-POOL-METRICS-1
+    // Tests: sMPGWM.Tests.ConsumablePresentationTests
+    // Tests: sMPGWM.Tests.NetworkSystem.ConsumableUseTests
     internal EffectPoolMetrics DroneMetrics => new(DroneCapacity, _count, _highWater, _dropped);
     internal EffectPoolMetrics KitMetrics => _kits.Metrics;
     internal bool HasActiveEffects => _count != 0 || KitMetrics.Active != 0;

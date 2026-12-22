@@ -9,6 +9,8 @@ public struct SoundPoolMetrics(int capacity)
     public int HighWater { get; internal set; }
     public long Culled { get; internal set; }
     public long Preempted { get; internal set; }
+    public long Combined { get; internal set; }
+    public long LocalStarted { get; internal set; }
     public long Dropped { get; private set; }
     public long WeaponsDropped { get; private set; }
     public long ImpactsDropped { get; private set; }

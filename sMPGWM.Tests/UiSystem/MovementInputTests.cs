@@ -161,6 +161,31 @@ public sealed class MovementInputTests
     }
 
     [Test]
+    public void RepeatedInputSamplingReusesActionNames()
+    {
+        var input = new InputController();
+        var focus = typeof(InputController).GetProperty(nameof(InputController.IsWindowFocused))!;
+        var focused = InputController.IsWindowFocused;
+        try
+        {
+            ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(input);
+            focus.SetValue(null, true);
+            input.SetGameplayInputEnabled(true);
+            input.SampleInput();
+            Assert.That(input.IsGameplayInputAvailable, Is.True);
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (var i = 0; i < 120; i++) input.SampleInput();
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.That(allocated, Is.Zero);
+        }
+        finally
+        {
+            input.Free();
+            focus.SetValue(null, focused);
+        }
+    }
+
+    [Test]
     public void OpposingThrustBrakesUntilEitherActionIsReleased()
     {
         var input = new InputController();

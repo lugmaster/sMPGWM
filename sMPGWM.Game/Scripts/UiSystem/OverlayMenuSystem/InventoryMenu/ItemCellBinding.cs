@@ -22,8 +22,6 @@ internal sealed record ItemCellBinding(ItemCellAddress Location, ItemEntity? Ent
     internal int Address => Location.InventoryAddress ?? -1;
     internal string? SlotKey => Location.EquipmentSlotKey;
     internal bool IsHotbar => HotbarPosition.HasValue;
-    internal static ItemCellBinding Bag(int address, ItemEntity? entity, long revision) =>
-        new(ItemCellAddress.Inventory(address), entity, revision);
     internal static ItemCellBinding Equipment(string key, ItemEntity? entity, long revision) =>
         new(ItemCellAddress.Equipment(key), entity, revision);
     internal static ItemCellBinding Hotbar(int position, long revision) => new(default, null, revision, position);

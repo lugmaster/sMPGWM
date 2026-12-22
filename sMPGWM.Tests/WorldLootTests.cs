@@ -129,16 +129,16 @@ public sealed class WorldLootTests
         Assert.That(client.Capture()[0].Items.Id, Is.EqualTo(inventory.Id));
         Assert.That(clientStore.GetItem(inventoryItem).Count, Is.EqualTo(5));
         var moved = authoritative with { Position = Vector2.Right * 3, Revision = authoritative.Revision + 1 };
-        Assert.That(client.ApplyChanges([moved], []), Is.True);
+        Assert.That(client.ApplyChanges([], [], [new(moved.Id, moved.Revision, moved.Items.Revision, moved.Position, moved.Drift)]), Is.True);
         Assert.That(client.Drops[0].Container, Is.SameAs(local));
         Assert.That(client.Drops[0].Position, Is.EqualTo(moved.Position));
         var smallerItem = new ItemEntity(authoritative.Items.Slots[0]!.Id, authoritative.Items.Slots[0]!.ItemDefinition, 4);
         var partial = moved with { Revision = moved.Revision + 1,
             Items = new ItemContainerState(inventory.Id, moved.Items.Revision + 1, 0, [smallerItem]) };
-        Assert.That(client.ApplyChanges([partial], []), Is.True);
+        Assert.That(client.ApplyChanges([partial], [], []), Is.True);
         Assert.That(clientStore.GetItem(client.Drops[0].ItemId).Count, Is.EqualTo(4));
         Assert.That(client.Capture()[0].Items.Id, Is.EqualTo(inventory.Id));
-        Assert.That(client.ApplyChanges([], [authoritative.Id]), Is.True);
+        Assert.That(client.ApplyChanges([], [authoritative.Id], []), Is.True);
         Assert.That(client.Drops, Is.Empty);
         Assert.That(clientStore.GetItem(inventoryItem).Count, Is.EqualTo(5));
     }

@@ -17,7 +17,7 @@ public sealed class AbilityRuntime : IDisposable
     internal long NextIdentity() => checked(++_nextInstance);
     public GameplayCatalogues GameplayCatalogues { get; }
     internal event Action<ConsumableUse>? ConsumableUsed;
-    internal event Action<string, ShipController, long>? CastAccepted;
+    internal event Action<ShipController, long>? PurgeAccepted;
 
     public AbilityRuntime(GameplayCatalogues definitions)
     {
@@ -168,7 +168,8 @@ public sealed class AbilityRuntime : IDisposable
         context.Target.PublishChanges();
         if (!ReferenceEquals(context.Target, context.Caster)) context.Caster.PublishChanges();
         if (consumableUse is { } use) ConsumableUsed?.Invoke(use);
-        if (context.Recipient is { } recipient) CastAccepted?.Invoke(abilityId, recipient, tick);
+        if (context.Recipient is { } recipient && plan.Effect is RemoveBehavioursEffect { Selector.FromPsionicRuntime: true })
+            PurgeAccepted?.Invoke(recipient, tick);
         return AbilityActivationResult.Accepted;
     }
 
@@ -256,6 +257,6 @@ public sealed class AbilityRuntime : IDisposable
     {
         _disposed = true;
         ConsumableUsed = null;
-        CastAccepted = null;
+        PurgeAccepted = null;
     }
 }

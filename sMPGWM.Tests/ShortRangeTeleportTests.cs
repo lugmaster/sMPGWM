@@ -4,6 +4,7 @@ using sMPGWM.Scripts.CollisionSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.UtilitySystem.UiComponents;
 using sMPGWM.Scripts.WorldSystem;
 using sMPGWM.Tests.Support;
 
@@ -12,6 +13,36 @@ namespace sMPGWM.Tests;
 [Category("Godot")]
 public sealed class ShortRangeTeleportTests
 {
+    [Test]
+    public void StationaryJumpPreviewRechecksObstaclesAtTheEdgeOfTheRotatedHull()
+    {
+        using var context = new TestWorldContext(new StartLoadout());
+        var world = context.GameWorld;
+        world.ApproveSpawn(1, PlayerStartupData.Create());
+        var ship = world.Players[1].ControlledShip!;
+        ship.Teleport(new(10000, 10000), .5f, Vector2.Zero);
+        var destination = ship.GlobalPosition + Vector2.Right * 200;
+        var data = GameplayDefinitions.Current;
+        Assert.That(data.AbilityDefinitions.TryGetPlan("shortRangeTeleport", out var plan), Is.True);
+        var overlay = new AbilityTargetOverlay(world, ship, new(data, plan, null, 0));
+        world.AddChild(overlay);
+        var obstacle = new StaticBody2D { CollisionLayer = CollisionLayers.Asteroid, CollisionMask = 0 };
+        obstacle.AddChild(new CollisionShape2D { Shape = new CircleShape2D { Radius = 4 } });
+        world.AddChild(obstacle);
+
+        Assert.That(overlay.UpdatePointer(null, destination, 0), Is.EqualTo(CursorKind.LightBlueCrosshair));
+        obstacle.GlobalPosition = destination + Vector2.Right.Rotated(ship.GlobalRotation) * 12;
+        obstacle.ForceUpdateTransform();
+        Assert.That(overlay.UpdatePointer(null, destination, 1), Is.EqualTo(CursorKind.LightBlueCrosshair));
+        Assert.That(TeleportPlacement.Validate(world, ship, destination, 450), Is.EqualTo(AbilityActivationResult.DestinationBlocked));
+        Assert.That(overlay.UpdatePointer(null, destination, 2), Is.EqualTo(CursorKind.Disabled));
+        Assert.That(overlay.UpdatePointer(null, destination + Vector2.Up * 150, 3), Is.EqualTo(CursorKind.LightBlueCrosshair));
+        Assert.That(overlay.UpdatePointer(null, destination, 3), Is.EqualTo(CursorKind.Disabled));
+        obstacle.GlobalPosition = Vector2.Zero;
+        obstacle.ForceUpdateTransform();
+        Assert.That(overlay.UpdatePointer(null, destination, 5), Is.EqualTo(CursorKind.LightBlueCrosshair));
+    }
+
     [Test]
     public void JumpChecksTheFullHullAtTheDestinationAndCanCrossAnObstacle()
     {

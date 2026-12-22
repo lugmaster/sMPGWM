@@ -186,9 +186,7 @@ public partial class AbilityTargetingController : Node
             return;
         }
         var tick = _network.AbilityPresentationTick(caster.ShipRuntime.AuthoritativeTick);
-        var cursor = _aim.CursorFor(caster, hovered, point, tick);
-        _preview!.UpdatePointer(hovered, point, tick, cursor != CursorKind.Disabled);
-        Cursors.SetWorld(cursor);
+        Cursors.SetWorld(_preview!.UpdatePointer(hovered, point, tick));
     }
 
     private void SetHovered(ShipController? ship)

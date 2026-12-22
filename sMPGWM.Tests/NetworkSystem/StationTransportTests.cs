@@ -19,6 +19,9 @@ public sealed class StationTransportTests
     public Task RemoteWeaponSettingsAndStationFine() => Run("fine");
 
     [Test, Explicit]
+    public Task LanWalletAndStationFineSurviveHostRestoration() => Run("restore");
+
+    [Test, Explicit]
     public Task CompetingPurchasesAndRestocking() => Run("trading");
 
     [Test, Explicit]
@@ -59,7 +62,8 @@ public sealed class StationTransportTests
                 }
                 await Task.Delay(50, timeout.Token);
             }
-            foreach (var role in clients) peers.Add(Start(role));
+            if (scenario == "restore") peers.Add(RunRestorationClients());
+            else foreach (var role in clients) peers.Add(Start(role));
             while (peers.Count > 0)
             {
                 var finished = await Task.WhenAny(peers);
@@ -73,11 +77,18 @@ public sealed class StationTransportTests
             await Task.WhenAll(peers).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
 
-        async Task Start(string role)
+        async Task RunRestorationClients()
+        {
+            await Start("client");
+            await Start("fresh");
+            await Start("returning", "client");
+        }
+
+        async Task Start(string role, string? profile = null)
         {
             var start = project.StartInfo("--headless", "--", typeof(GodotTestRunner).Assembly.Location,
                 "transport", scenario, role, port.ToString());
-            start.Environment["APPDATA"] = start.Environment["XDG_DATA_HOME"] = Path.Combine(project.Root, role);
+            start.Environment["APPDATA"] = start.Environment["XDG_DATA_HOME"] = Path.Combine(project.Root, profile ?? role);
             var (code, output) = await GodotProject.Run(start, timeout.Token);
             Assert.That(code, Is.Zero, $"{role} failed.\n{output}");
             Assert.That(File.Exists(Path.Combine(project.Root, role + ".passed")), Is.True, output);
@@ -93,6 +104,7 @@ public sealed class StationTransportTests
             "presentation" => PresentationTransportScenario.Run(host, directory, role, port),
             "orb" => OrbTransportScenario.Run(host, directory, role, port),
             "fine" => StationFineTransportScenario.Run(host, directory, role, port),
+            "restore" => LanAccountRestorationScenario.Run(host, directory, role, port),
             "trading" => TradingTransportScenario.Run(host, directory, role, port),
             "crafting" => CraftingTransportScenario.Run(host, directory, role, port),
             "upgrading" => UpgradeTransportScenario.Run(host, directory, role, port),

@@ -13,12 +13,13 @@ internal sealed class WorldResourceReplication
     private readonly List<SpaceStationSnapshot> _stations = new();
     private readonly List<SpaceStationSnapshot> _incomingStations = new();
     private readonly Dictionary<long, SpaceStationSnapshot> _receivedStations = new();
-    private readonly Dictionary<long, long> _publishedLoot = new();
-    private readonly Dictionary<long, long> _receivedLoot = new();
+    private readonly Dictionary<long, (long Revision, long ContainerRevision)> _publishedLoot = new();
     private readonly List<WorldLootSnapshot> _loot = new();
+    private readonly List<WorldLootMotion> _motion = new();
     private readonly List<long> _removed = new();
     private readonly HashSet<long> _currentLoot = new();
     private readonly List<WorldLootSnapshot> _incomingLoot = new();
+    private readonly List<WorldLootMotion> _incomingMotion = new();
     private readonly List<long> _incomingRemoved = new();
     private readonly HashSet<long> _incomingIds = new();
     private readonly WorldResourceBatchCursor _cursor = new();
@@ -30,7 +31,8 @@ internal sealed class WorldResourceReplication
     public void PrepareBaseline(GameWorld world)
     {
         ClearOutgoing();
-        foreach (var drop in world.Loot.Drops) _loot.Add(drop.Capture(world.ItemStore));
+        var drops = world.Loot.Drops;
+        for (var i = 0; i < drops.Count; i++) _loot.Add(drops[i].Capture(world.ItemStore));
         for (var i = 0; i < world.SpaceStations.Count; i++) _stations.Add(SpaceStationSnapshot.Capture(world.SpaceStations[i]));
         BeginPublication(true);
     }
@@ -41,12 +43,18 @@ internal sealed class WorldResourceReplication
         if (_publishedLootRevision != world.Loot.Revision)
         {
             _currentLoot.Clear();
-            foreach (var drop in world.Loot.Drops)
+            var drops = world.Loot.Drops;
+            for (var i = 0; i < drops.Count; i++)
             {
+                var drop = drops[i];
                 _currentLoot.Add(drop.Id);
-                if (_publishedLoot.TryGetValue(drop.Id, out var revision) && revision == drop.Revision) continue;
-                _loot.Add(drop.Capture(world.ItemStore));
-                _publishedLoot[drop.Id] = drop.Revision;
+                if (_publishedLoot.TryGetValue(drop.Id, out var previous) && previous.ContainerRevision == drop.Container.Revision)
+                {
+                    if (previous.Revision == drop.Revision) continue;
+                    _motion.Add(new(drop.Id, drop.Revision, previous.ContainerRevision, drop.Position, drop.Drift));
+                }
+                else _loot.Add(drop.Capture(world.ItemStore));
+                _publishedLoot[drop.Id] = (drop.Revision, drop.Container.Revision);
             }
             foreach (var id in _publishedLoot.Keys)
                 if (!_currentLoot.Contains(id)) _removed.Add(id);
@@ -60,7 +68,7 @@ internal sealed class WorldResourceReplication
             _stations.Add(SpaceStationSnapshot.Capture(station));
             _publishedStations[station.Id] = station.Revision;
         }
-        if (_loot.Count == 0 && _removed.Count == 0 && _stations.Count == 0) return false;
+        if (_loot.Count == 0 && _motion.Count == 0 && _removed.Count == 0 && _stations.Count == 0) return false;
         BeginPublication(false);
         return true;
     }
@@ -69,12 +77,12 @@ internal sealed class WorldResourceReplication
     {
         _batch = checked(_batch + 1);
         _baseline = baseline;
-        var rows = Math.Max(_stations.Count, Math.Max(_loot.Count, _removed.Count));
+        var rows = Math.Max(Math.Max(_stations.Count, _motion.Count), Math.Max(_loot.Count, _removed.Count));
         ChunkCount = Math.Max(1, (rows + WorldResourceCodec.RowsPerChunk - 1) / WorldResourceCodec.RowsPerChunk);
     }
 
     public Array EncodeChunk(string session, int index) => WorldResourceCodec.Encode(session, _batch, _baseline,
-        index, ChunkCount, _loot, _removed, _stations);
+        index, ChunkCount, _loot, _removed, _stations, _motion);
 
     public WorldResourceAdmission Apply(WorldResourcePacket packet, GameWorld world)
     {
@@ -82,6 +90,7 @@ internal sealed class WorldResourceReplication
         if (admission is WorldResourceAdmission.Ignored or WorldResourceAdmission.Rejected) return admission;
         if (packet.Index == 0) ClearIncoming();
         _incomingLoot.AddRange(packet.Loot);
+        _incomingMotion.AddRange(packet.Motion);
         _incomingRemoved.AddRange(packet.Removed);
         _incomingStations.AddRange(packet.Stations);
         if (admission != WorldResourceAdmission.Complete) return admission;
@@ -96,11 +105,12 @@ internal sealed class WorldResourceReplication
 
     private bool ApplyCompleted(GameWorld world, bool baseline)
     {
-        if (!baseline && !HasBaseline ||
-            _incomingLoot.Count > WorldResourceCodec.MaxDrops || _incomingRemoved.Count > WorldResourceCodec.MaxDrops ||
+        if (!baseline && !HasBaseline || baseline && (_incomingMotion.Count != 0 || _incomingRemoved.Count != 0) ||
+            _incomingLoot.Count + _incomingMotion.Count > WorldLootStore.MaxDrops || _incomingRemoved.Count > WorldLootStore.MaxDrops ||
             _incomingStations.Count > SpaceStationSnapshot.MaxStations) return false;
         _incomingIds.Clear();
         foreach (var row in _incomingLoot) if (!_incomingIds.Add(row.Id)) return false;
+        foreach (var row in _incomingMotion) if (!_incomingIds.Add(row.Id)) return false;
         foreach (var id in _incomingRemoved) if (!_incomingIds.Add(id)) return false;
         _incomingIds.Clear();
         foreach (var row in _incomingStations)
@@ -117,39 +127,38 @@ internal sealed class WorldResourceReplication
         if (baseline)
         {
             if (!world.Loot.ApplySnapshot(_incomingLoot)) return false;
-            _receivedLoot.Clear();
         }
         else
         {
             for (var i = _incomingLoot.Count - 1; i >= 0; i--)
-                if (_receivedLoot.TryGetValue(_incomingLoot[i].Id, out var previous) && _incomingLoot[i].Revision <= previous)
+                if (world.Loot.HasRevision(_incomingLoot[i].Id, _incomingLoot[i].Revision))
                     _incomingLoot.RemoveAt(i);
-            if ((_incomingLoot.Count > 0 || _incomingRemoved.Count > 0) &&
-                !world.Loot.ApplyChanges(_incomingLoot, _incomingRemoved)) return false;
+            for (var i = _incomingMotion.Count - 1; i >= 0; i--)
+                if (world.Loot.HasRevision(_incomingMotion[i].Id, _incomingMotion[i].Revision))
+                    _incomingMotion.RemoveAt(i);
+            if (!world.Loot.ApplyChanges(_incomingLoot, CollectionsMarshal.AsSpan(_incomingRemoved),
+                    CollectionsMarshal.AsSpan(_incomingMotion))) return false;
         }
         if (!world.ApplySpaceStations(CollectionsMarshal.AsSpan(_incomingStations), baseline)) return false;
         if (baseline) _receivedStations.Clear();
         foreach (var row in _incomingStations) _receivedStations[row.Id] = row;
-        foreach (var row in _incomingLoot) _receivedLoot[row.Id] = row.Revision;
-        // Completed batch order rejects stale packets, so only live loot needs revision state.
-        foreach (var id in _incomingRemoved) _receivedLoot.Remove(id);
         return true;
     }
 
     private void ClearOutgoing()
     {
-        _loot.Clear(); _removed.Clear(); _stations.Clear();
+        _loot.Clear(); _motion.Clear(); _removed.Clear(); _stations.Clear();
         ChunkCount = 0;
     }
 
     private void ClearIncoming()
     {
-        _incomingLoot.Clear(); _incomingRemoved.Clear(); _incomingIds.Clear(); _incomingStations.Clear();
+        _incomingLoot.Clear(); _incomingMotion.Clear(); _incomingRemoved.Clear(); _incomingIds.Clear(); _incomingStations.Clear();
     }
 
     public void Reset()
     {
-        _publishedLoot.Clear(); _receivedLoot.Clear(); _currentLoot.Clear();
+        _publishedLoot.Clear(); _currentLoot.Clear();
         _publishedStations.Clear(); _receivedStations.Clear();
         ClearOutgoing(); ClearIncoming();
         _batch = 0;

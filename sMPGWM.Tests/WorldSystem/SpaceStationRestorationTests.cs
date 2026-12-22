@@ -1,6 +1,7 @@
 using Godot;
 using sMPGWM.Scripts.SpaceStationSystem;
 using sMPGWM.Scripts.WorldSystem;
+using sMPGWM.Tests.Support;
 
 namespace sMPGWM.Tests.WorldSystem;
 
@@ -31,6 +32,26 @@ public sealed class SpaceStationRestorationTests
             [Damaged with { LastRefreshTime = double.NaN }]));
         Assert.Throws<ArgumentException>(() => new RestoredSpaceStationState("content",
             [Damaged with { Energy = double.PositiveInfinity }]));
+    }
+
+    [Test]
+    [Category("Godot")]
+    public void FailedStationRestoreKeepsTheOriginalStoreAndAllowsRetry()
+    {
+        using var source = new TestWorldContext();
+        TestWorldContext.InstallPirateStations(source.GameWorld, 1);
+        var invalid = source.GameWorld.CaptureState(0, 0);
+        var spawners = invalid.SpaceStations!.Spawners;
+        spawners[0] = spawners[0] with { ElapsedMs = -1 };
+
+        using var target = new TestWorldContext();
+        var world = target.GameWorld;
+        var original = world.ItemStore;
+        Assert.Throws<ArgumentException>(() => world.RestoreState(invalid));
+        Assert.That(world.ItemStore, Is.SameAs(original));
+        Assert.That(world.SpaceStations, Is.Empty);
+        world.RestoreState(source.GameWorld.CaptureState(0, 0));
+        Assert.That(world.SpaceStations, Has.Count.EqualTo(1));
     }
 
     [Test]

@@ -3,6 +3,7 @@
 import math
 from ctypes import c_float
 from functools import lru_cache
+from graphlib import CycleError, TopologicalSorter
 import json
 import sys
 
@@ -203,7 +204,8 @@ def _inventory_rules(documents, items, limits):
 
 def _crafting_rules(documents, items):
     errors = []
-    for recipe in documents.get('crafting/crafting_recipe_definitions.yml', {}).get('CraftingRecipeDefinitions', []):
+    recipes = documents.get('crafting/crafting_recipe_definitions.yml', {}).get('CraftingRecipeDefinitions', [])
+    for recipe in recipes:
         owner = f"crafting/crafting_recipe_definitions.yml: {recipe['Id']}"
         if items[recipe['Output']['ItemId']]['CategoryId'] != recipe['CategoryId']:
             errors.append(f'{owner}: CategoryId must match the output item category')
@@ -233,6 +235,27 @@ def _crafting_rules(documents, items):
             ingredients.add(key)
             if key in outputs:
                 errors.append(f'{owner}: output item cannot be a required component')
+
+    # Only single-output recipes participate in automatic crafting at each station.
+    automatic = {row['Id']: row for row in recipes if not row.get('AdditionalOutputs')}
+    for station in documents.get('space_station_definitions.yml', {}).get('SpaceStations', []):
+        owner = f"space_station_definitions.yml: {station['Id']}"
+        producers = {}
+        dependencies = TopologicalSorter()
+        for recipe_id in station['CraftingRecipeIds']:
+            recipe = automatic.get(recipe_id)
+            if recipe is None:
+                continue
+            output = recipe['Output']['ItemId']
+            if output in producers:
+                errors.append(f'{owner}: {producers[output]} and {recipe_id} both produce {output}')
+                continue
+            producers[output] = recipe_id
+            dependencies.add(output, *(part['ItemId'] for part in recipe['RequiredComponents']))
+        try:
+            dependencies.prepare()
+        except CycleError as error:
+            errors.append(f"{owner}: crafting dependency cycle through {' -> '.join(error.args[1])}")
     return errors
 
 

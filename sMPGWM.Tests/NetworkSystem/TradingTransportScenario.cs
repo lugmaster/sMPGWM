@@ -166,7 +166,7 @@ internal static class TradingTransportScenario
     private static bool Exists(string directory, string name) => File.Exists(Path.Combine(directory, name));
     private static void Mark(string directory, string name) => File.WriteAllText(Path.Combine(directory, name), "ready");
     private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
-    private static async Task Wait(Node host, Func<bool> condition, string stage)
+    internal static async Task Wait(Node host, Func<bool> condition, string stage)
     {
         var deadline = Time.GetTicksMsec() + 90000;
         while (!condition())
@@ -205,7 +205,8 @@ internal static class TradingTransportScenario
                 _errors.Add, error => _errors.Add(error.ToString()), (_, _) => { });
         }
 
-        internal static async Task<Session> Start(Node host, bool client, int port, bool developmentLoadout = true)
+        internal static async Task<Session> Start(Node host, bool client, int port, bool developmentLoadout = true,
+            RestoredWorldState? restored = null)
         {
             var session = new Session(host);
             try
@@ -216,6 +217,7 @@ internal static class TradingTransportScenario
                 var startup = new NetworkStartupData(client ? NetworkRole.Client : NetworkRole.Host, NetworkType.Lan,
                     10, 30000, Address: client ? "127.0.0.1" : "", Port: port)
                 {
+                    RestoredWorldState = restored,
                     Population = DevelopmentWorldFixture.Create(developmentLoadout, false, 0),
                     AsteroidLayout = new AsteroidFieldLayout(0, 1, [], [])
                 };
@@ -229,6 +231,7 @@ internal static class TradingTransportScenario
             catch { session.Dispose(); throw; }
         }
 
+        internal RestoredWorldState CaptureState() => _session.CaptureState();
         internal async Task Frame() => await _host.ToSignal(_host.GetTree(), SceneTree.SignalName.ProcessFrame);
         internal Task Until(Func<bool> condition, string stage) => Wait(_host, () => { Check(); return condition(); }, stage);
         private void Check() { if (_errors.Count != 0) throw new InvalidOperationException(string.Join("\n", _errors)); }

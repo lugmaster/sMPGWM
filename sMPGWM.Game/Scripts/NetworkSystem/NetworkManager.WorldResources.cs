@@ -26,13 +26,17 @@ public partial class NetworkManager
         PublishAsteroidFields();
         if (!IsHost() || SynchronizationCoordinator == null || !_worldResources.PrepareChanges(GameWorld)) return;
         var recipients = _joins.Snapshot();
+        var first = 0;
+        while (first < recipients.Length && !recipients[first].Value.ReceivesWorld) first++;
+        if (first == recipients.Length) return;
         for (var index = 0; index < _worldResources.ChunkCount; index++)
         {
             using var packet = _worldResources.EncodeChunk(SynchronizationCoordinator.SessionWireIdentity, index);
-            foreach (var (peer, join) in recipients)
+            using Variant payload = packet;
+            foreach (var (peer, join) in recipients.AsSpan(first))
             {
                 if (!join.ReceivesWorld || !CanSendToPeer(peer)) continue;
-                if (RpcId(peer, nameof(ReceiveWorldResources), packet) != Error.Ok)
+                if (RpcId(peer, MethodName.ReceiveWorldResources, (ReadOnlySpan<Variant>)[payload]) != Error.Ok)
                     RejectJoin(peer, "World resource state send failed.");
             }
         }

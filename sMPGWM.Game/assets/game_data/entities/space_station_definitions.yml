@@ -177,7 +177,7 @@ SpaceStations:
   - pirate_fighters
   TurretIds: []
   Name: Pirate Station T1
-  Description: "A pirate outpost armed with four laser turrets. It launches fighters, frigates, and destroyers."
+  Description: "An unarmed pirate outpost that launches waves of fighters."
   PresentationId: pirate_station
   Icon: IconsTwo.Lorc.PirateSkull
   Mass: 1000

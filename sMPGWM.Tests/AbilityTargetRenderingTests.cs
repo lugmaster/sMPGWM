@@ -40,9 +40,8 @@ internal static class AbilityTargetRenderingTests
             using var before = viewport.GetTexture().GetImage();
             var overlay = new AbilityTargetOverlay(world, caster, aim);
             world.AddChild(overlay);
-            var cursor = aim.CursorFor(caster, null, point, 0);
+            var cursor = overlay.UpdatePointer(null, point, 0);
             Assert.That(cursor, Is.EqualTo(CursorKind.RedCrosshair));
-            overlay.UpdatePointer(null, point, 0, cursor != CursorKind.Disabled);
             await Draw();
             using var active = viewport.GetTexture().GetImage();
             var capture = System.Environment.GetEnvironmentVariable("SMPGWM_TARGET_CAPTURE");

@@ -3,6 +3,7 @@ using sMPGWM.Scripts.MovementSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.WorldSystem;
+using sMPGWM.Tests.Support;
 using GameWorld = sMPGWM.Scripts.WorldSystem.GameWorld;
 
 namespace sMPGWM.Tests.NetworkSystem;
@@ -128,6 +129,36 @@ public class WorldTopologyTests
             Assert.That(world.ApplyTopology(topology), Is.Empty);
         }
         finally { world.Free(); }
+    }
+
+    [Test]
+    public void RespawnAtEntityCapacityReplacesTheShipInOneControlChange()
+    {
+        using var client = new TestWorldContext(authoritative: false);
+        var world = client.GameWorld;
+        world.Spawn(Record(1));
+        var owner = world.Players[1];
+        var previous = owner.ControlledShip!;
+        var entities = new EntitySpawnRecord[WorldTopology.MaxEntities];
+        for (var i = 1; i < entities.Length; i++)
+        {
+            entities[i] = EntitySpawnRecord.From(Record(i + 1));
+            world.SpawnEntity(entities[i]);
+        }
+
+        entities[0] = EntitySpawnRecord.From(Record(1));
+        var generation = owner.ControlGeneration + 1;
+        var topology = new WorldTopology([new(1, generation, entities[0].EntityId)], entities);
+        var changes = 0;
+        owner.ControlledShipChanged += (_, _) => changes++;
+
+        Assert.That(world.ApplyTopology(topology), Is.EqualTo(new[] { 1 }));
+        Assert.That(world.Entities, Has.Count.EqualTo(WorldTopology.MaxEntities));
+        Assert.That(world.Entities.ContainsKey(previous.EntityId), Is.False);
+        Assert.That(previous.IsQueuedForDeletion(), Is.True);
+        Assert.That(owner.ControlledShip, Is.SameAs(world.Entities[entities[0].EntityId]));
+        Assert.That(owner.ControlGeneration, Is.EqualTo(generation));
+        Assert.That(changes, Is.EqualTo(1));
     }
 
     [Test]

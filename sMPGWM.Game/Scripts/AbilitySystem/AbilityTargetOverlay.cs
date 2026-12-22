@@ -1,5 +1,6 @@
 using Godot;
 using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.UtilitySystem.UiComponents;
 using sMPGWM.Scripts.WorldSystem;
 
 namespace sMPGWM.Scripts.AbilitySystem;
@@ -9,6 +10,7 @@ internal partial class AbilityTargetOverlay : Node2D
     private readonly GameWorld _world;
     private readonly ShipController _caster;
     private readonly AbilityTargetPreview _aim;
+    private readonly TeleportPlacement? _placement;
     private ShipController? _hovered;
     private Vector2 _centre;
     private bool _pointing;
@@ -19,22 +21,31 @@ internal partial class AbilityTargetOverlay : Node2D
         _world = world;
         _caster = caster;
         _aim = aim;
+        if (aim.Plan.Effect is TeleportEffect)
+        {
+            _placement = new(caster);
+            AddChild(_placement);
+        }
         ZIndex = 20;
         TopLevel = true;
     }
 
-    internal void UpdatePointer(ShipController? hovered, Vector2 point, long tick, bool valid)
+    internal CursorKind UpdatePointer(ShipController? hovered, Vector2 point, long tick)
     {
+        var cursor = _aim.CursorFor(_caster, hovered, point, tick);
+        if (cursor != CursorKind.Disabled && _placement != null && !_placement.Preview(_world, _caster, point, tick))
+            cursor = CursorKind.Disabled;
         _pointing = true;
-        _valid = valid;
+        _valid = cursor != CursorKind.Disabled;
         _hovered = _aim.UsesDestination ? null : hovered;
-        var carrier = valid && _aim.Radius > 0 ? _hovered : null;
+        var carrier = _valid && _aim.Radius > 0 ? _hovered : null;
         _centre = carrier?.DisplayedPosition ?? point;
-        if (_aim.Plan.Effect is not TeleportEffect)
+        if (_placement == null)
             foreach (var ship in _world.Ships)
-                ship.ShipPresentation.SetHovered((!_aim.UsesDestination || valid) &&
+                ship.ShipPresentation.SetHovered((!_aim.UsesDestination || _valid) &&
                     _aim.Highlights(_caster, ship, carrier, _centre, tick));
         QueueRedraw();
+        return cursor;
     }
 
     internal void ClearPointer()

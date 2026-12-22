@@ -16,7 +16,6 @@ public partial class ToolPresentationController : Node2D
     private Guid _session;
     private double _localTick, _remoteTick;
     private bool _initialized;
-    public SoundPoolMetrics AudioMetrics => _sounds?.Metrics ?? default;
     public long CapacityDrops
     {
         get

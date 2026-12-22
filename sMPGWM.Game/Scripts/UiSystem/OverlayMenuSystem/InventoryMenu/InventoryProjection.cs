@@ -99,13 +99,4 @@ internal static class InventoryProjection
         if (b == null) return -1;
         return data.ItemTabs.GetIndexById(a).CompareTo(data.ItemTabs.GetIndexById(b));
     }
-
-    internal static IReadOnlyList<ItemCellBinding> Create(InventorySnapshot snapshot)
-    {
-        var cells = new ItemCellBinding[snapshot.Capacity];
-        var index = 0;
-        foreach (var entry in snapshot.Occupied) cells[index++] = ItemCellBinding.Bag(entry.Address, entry.Entity, snapshot.Revision);
-        foreach (var address in snapshot.EmptyAddresses) cells[index++] = ItemCellBinding.Bag(address, null, snapshot.Revision);
-        return Array.AsReadOnly(cells);
-    }
 }

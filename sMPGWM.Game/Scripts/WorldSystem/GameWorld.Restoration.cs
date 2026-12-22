@@ -92,7 +92,7 @@ public partial class GameWorld
             SpaceStations.Count == 0 ? null : RestoredSpaceStationState.Capture(this),
             Projectiles.Active, CollectionsMarshal.AsSpan(Areas), AreaRevision, CollectionsMarshal.AsSpan(Orbs))
         {
-            Universe = Universe, Accounts = CaptureAccounts(),
+            Universe = Universe, EconomyWorldIdentity = EconomyWorldIdentity, Accounts = CaptureAccounts(),
             StationHits = new Dictionary<(long, long), (int, double)>(_stationHits)
         };
     }
@@ -255,6 +255,7 @@ public partial class GameWorld
             maximumItemIdentity = Math.Max(maximumItemIdentity, Math.Max((ulong)row.Id, MaximumItemIdentity(row.Items)));
         RuntimeIds.ReserveThrough(maximumItemIdentity);
 
+        var previousStore = ItemStore;
         var store = new ItemStore();
         var loot = new WorldLootStore(store);
         var ships = new Dictionary<string, ShipController>(entities.Length, StringComparer.Ordinal);
@@ -309,6 +310,10 @@ public partial class GameWorld
             }
             loot.Restore(state.Loot);
             RestoreAccounts(state, players);
+            // Station baselines create trader inventories in the world's current store.
+            ClearCrafting();
+            ClearTraders();
+            ItemStore = store;
             if (Universe == null && state.Universe != null) InstallUniverse(state.Universe);
             if (state.SpaceStations != null)
             {
@@ -336,6 +341,7 @@ public partial class GameWorld
         }
         catch
         {
+            ItemStore = previousStore;
             ClearSpaceStations();
             ClearPlayerAccounts();
             loot.Dispose();
@@ -347,7 +353,6 @@ public partial class GameWorld
         }
 
         _loot = loot;
-        ItemStore = store;
         _entities = ships;
         TopologyChanged();
         foreach (var ship in ships.Values) WireEntityLifetime(ship);

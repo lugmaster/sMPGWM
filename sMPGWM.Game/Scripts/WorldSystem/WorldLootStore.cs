@@ -13,6 +13,8 @@ public sealed class WorldLootStore(ItemStore store) : IDisposable
     public const int MaxDrops = 16384;
     private readonly List<WorldLootDrop> _drops = new();
     private readonly Dictionary<long, WorldLootDrop> _byId = new();
+    private readonly HashSet<long> _changedItems = new();
+    private readonly HashSet<ulong> _incomingIdentities = new();
     public IReadOnlyList<WorldLootDrop> Drops => _drops;
     public long Revision { get; private set; }
 
@@ -62,15 +64,19 @@ public sealed class WorldLootStore(ItemStore store) : IDisposable
                 if (drop.Container.Slots[0] == null)
                 {
                     store.DestroyContainer(drop.Container);
-                    var index = _drops.IndexOf(drop);
-                    _drops[index] = _drops[^1];
-                    _drops.RemoveAt(_drops.Count - 1);
-                    _byId.Remove(id);
+                    RemoveAt(_drops.IndexOf(drop));
                 }
                 else drop.Revision++;
                 Revision++;
             }
         }
+    }
+
+    private void RemoveAt(int index)
+    {
+        _byId.Remove(_drops[index].Id);
+        _drops[index] = _drops[^1];
+        _drops.RemoveAt(_drops.Count - 1);
     }
 
     public void Advance(double seconds)
@@ -101,9 +107,11 @@ public sealed class WorldLootStore(ItemStore store) : IDisposable
     }
 
     public static void Validate(IReadOnlyList<WorldLootSnapshot> snapshots)
+        => Validate(snapshots, new HashSet<ulong>());
+
+    private static void Validate(IReadOnlyList<WorldLootSnapshot> snapshots, HashSet<ulong> identities)
     {
         if (snapshots.Count > MaxDrops) throw new ArgumentException("Too many loot drops.");
-        var identities = new HashSet<ulong>();
         foreach (var row in snapshots)
         {
             if (row.Items == null || row.Id <= 0 || row.Id >= long.MaxValue || !identities.Add((ulong)row.Id) || row.Revision < 1 ||
@@ -115,12 +123,29 @@ public sealed class WorldLootStore(ItemStore store) : IDisposable
         }
     }
 
-    public bool ApplySnapshot(IReadOnlyList<WorldLootSnapshot> snapshots)
+    internal bool HasRevision(long id, long revision) => _byId.TryGetValue(id, out var drop) && drop.Revision >= revision;
+
+    public bool ApplySnapshot(IReadOnlyList<WorldLootSnapshot> snapshots) => ReplaceItems(snapshots, true);
+
+    private bool ReplaceItems(IReadOnlyList<WorldLootSnapshot> snapshots, bool baseline)
     {
-        try { Validate(snapshots); }
+        var previous = new List<ItemContainer>(baseline ? _drops.Count : _changedItems.Count);
+        _incomingIdentities.Clear();
+        foreach (var drop in _drops)
+        {
+            if (baseline || _changedItems.Contains(drop.Id))
+            {
+                previous.Add(drop.Container);
+                continue;
+            }
+            _incomingIdentities.Add((ulong)drop.Id);
+            _incomingIdentities.Add(drop.StorageIdentity.Value);
+            _incomingIdentities.Add(drop.ItemId.Value);
+        }
+        var count = _drops.Count - previous.Count + snapshots.Count;
+        if (count > MaxDrops) return false;
+        try { Validate(snapshots, _incomingIdentities); }
         catch (ArgumentException) { return false; }
-        var previous = new ItemContainer[_drops.Count];
-        for (var i = 0; i < previous.Length; i++) previous[i] = _drops[i].Container;
         var states = new ItemContainerState[snapshots.Count];
         ulong maximum = 0;
         foreach (var row in snapshots) maximum = Math.Max(maximum, Math.Max((ulong)row.Id, Math.Max(row.Items.Id.Value, row.Items.Slots[0]!.Id.Value)));
@@ -137,63 +162,46 @@ public sealed class WorldLootStore(ItemStore store) : IDisposable
             else localId = new ItemContainerId(RuntimeIds.Next());
             states[i] = new ItemContainerState(localId, row.Items.Revision, 0, row.Items.Slots);
         }
-        var next = new WorldLootDrop[snapshots.Count];
-        _drops.EnsureCapacity(snapshots.Count);
-        _byId.EnsureCapacity(snapshots.Count);
+        _drops.EnsureCapacity(count);
+        _byId.EnsureCapacity(count);
         ItemContainer[] containers;
         try { containers = store.ReplaceWorldContainers(previous, states); }
         catch (ArgumentException) { return false; }
         catch (InvalidOperationException) { return false; }
-        for (var i = 0; i < next.Length; i++)
+        for (var i = _drops.Count - 1; i >= 0; i--)
+            if (baseline || _changedItems.Contains(_drops[i].Id)) RemoveAt(i);
+        for (var i = 0; i < snapshots.Count; i++)
         {
             var row = snapshots[i];
-            next[i] = new(row.Id, containers[i], row.Position, row.Drift, row.Revision) { StorageIdentity = row.Items.Id };
+            var drop = new WorldLootDrop(row.Id, containers[i], row.Position, row.Drift, row.Revision) { StorageIdentity = row.Items.Id };
+            _drops.Add(drop);
+            _byId.Add(drop.Id, drop);
         }
-        _drops.Clear();
-        _drops.AddRange(next);
-        _byId.Clear();
-        foreach (var drop in next) _byId.Add(drop.Id, drop);
         Revision++;
         return true;
     }
 
-    public bool ApplyChanges(IReadOnlyList<WorldLootSnapshot> upserts, IReadOnlyList<long> removed)
+    internal bool ApplyChanges(IReadOnlyList<WorldLootSnapshot> upserts, ReadOnlySpan<long> removed, ReadOnlySpan<WorldLootMotion> motion)
     {
-        if (removed.Count == 0)
+        _changedItems.Clear();
+        foreach (var id in removed) _changedItems.Add(id);
+        for (var i = 0; i < upserts.Count; i++) _changedItems.Add(upserts[i].Id);
+        foreach (var row in motion)
+            if (_changedItems.Contains(row.Id) || !_byId.TryGetValue(row.Id, out var current) || row.Revision <= current.Revision ||
+                row.ContainerRevision != current.Container.Revision || !row.Position.IsFinite() || !row.Drift.IsFinite()) return false;
+        if (_changedItems.Count != 0)
         {
-            var motionOnly = true;
-            foreach (var row in upserts)
-            {
-                _byId.TryGetValue(row.Id, out var found);
-                if (found == null || row.Items.Id != found.StorageIdentity || row.Items.Revision != found.Container.Revision ||
-                    row.Items.Slots.Count != 1 || row.Items.Slots[0]?.Id != found.ItemId ||
-                    row.Items.Slots[0]?.Count != store.GetItem(found.ItemId).Count ||
-                    row.Items.Slots[0]?.DefinitionId != store.GetItem(found.ItemId).DefinitionId)
-                { motionOnly = false; break; }
-                if (row.Revision <= found.Revision || !row.Position.IsFinite() || !row.Drift.IsFinite()) return false;
-            }
-            if (motionOnly)
-            {
-                foreach (var row in upserts)
-                {
-                    var drop = _byId[row.Id];
-                    drop.Position = row.Position; drop.Drift = row.Drift; drop.Revision = row.Revision;
-                }
-                Revision++;
-                return true;
-            }
+            if (!ReplaceItems(upserts, false)) return false;
         }
-        var rows = new Dictionary<long, WorldLootSnapshot>();
-        foreach (var row in Capture()) rows.Add(row.Id, row);
-        foreach (var id in removed) rows.Remove(id);
-        foreach (var row in upserts)
+        else if (!motion.IsEmpty) Revision++;
+        foreach (var row in motion)
         {
-            if (rows.TryGetValue(row.Id, out var old) && row.Revision <= old.Revision) return false;
-            rows[row.Id] = row;
+            var drop = _byId[row.Id];
+            drop.Position = row.Position;
+            drop.Drift = row.Drift;
+            drop.Revision = row.Revision;
         }
-        var snapshot = new WorldLootSnapshot[rows.Count];
-        rows.Values.CopyTo(snapshot, 0);
-        return ApplySnapshot(snapshot);
+        return true;
     }
 
     public void Restore(IReadOnlyList<WorldLootSnapshot> snapshots)

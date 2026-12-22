@@ -38,13 +38,12 @@ public partial class WeaponPresentationBinding : Node
             ship.ShipPresentation.PresentShieldContact(new(impact.Revision, impact.LocalPoint));
     }
 
-    private void Receive(AcceptedShot shot, ShipController? ship, double tick)
-    {
-        _effects.Enqueue(shot, ship, _network.IsHost() || ship?.LocallyControlled == true);
-    }
+    // Both timelines coincide on the host. Only the player's own shots get local audio priority.
+    private void Receive(AcceptedShot shot, ShipController? ship, double tick) =>
+        _effects.Enqueue(shot, ship, ship?.LocallyControlled == true);
 
     private void ReceiveProjectile(ProjectileEvent flight, ShipController? ship, double tick) =>
-        _effects.EnqueueProjectile(flight, ship, _network.IsHost() || ship?.LocallyControlled == true);
+        _effects.EnqueueProjectile(flight, ship, ship?.LocallyControlled == true);
 
     private void Clear(long cutoff) => _effects.Clear(cutoff, _network.SynchronizationCoordinator?.Session ?? default);
 

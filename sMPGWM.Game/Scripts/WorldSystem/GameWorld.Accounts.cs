@@ -8,24 +8,10 @@ public partial class GameWorld
 {
     private readonly Dictionary<string, CurrencyAccount> _accounts = new(StringComparer.Ordinal);
     private readonly Dictionary<int, CurrencyAccount> _accountBindings = new();
-    private readonly Dictionary<string, string> _reconnectIdentities = new(StringComparer.Ordinal);
-    internal CurrencyAccount CreateTraderAccount(long startingBalance) => new(checked(++_nextAccountId), startingBalance);
-    internal string ResolveLanAccount(string credential, out string issuedCredential)
-    {
-        if (credential.Length != 0)
-        {
-            if (!_reconnectIdentities.TryGetValue(credential, out var identity))
-                throw new InvalidOperationException("Invalid reconnect credential.");
-            issuedCredential = credential;
-            return identity;
-        }
-        issuedCredential = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
-        var created = "lan:" + Guid.NewGuid().ToString("N");
-        _reconnectIdentities.Add(issuedCredential, created);
-        return created;
-    }
     private long _nextAccountId;
     public string EconomyWorldIdentity { get; private set; } = Guid.NewGuid().ToString("N");
+
+    internal CurrencyAccount CreateTraderAccount(long startingBalance) => new(checked(++_nextAccountId), startingBalance);
 
     internal void EnrollPlayer(int peer, string verifiedIdentity)
     {
@@ -65,6 +51,9 @@ public partial class GameWorld
     private void RestoreAccounts(RestoredWorldState state, Dictionary<int, PlayerSession> players)
     {
         if (state.Accounts == null) return;
+        if (!Guid.TryParseExact(state.EconomyWorldIdentity, "N", out var world) || world == Guid.Empty)
+            throw new ArgumentException("Invalid restored economy world identity.");
+        EconomyWorldIdentity = state.EconomyWorldIdentity;
         // Keep account IDs stable for outstanding fines and projectiles still in flight.
         foreach (var (identity, saved) in state.Accounts)
         {
@@ -82,7 +71,6 @@ public partial class GameWorld
     private void ReleaseAccountBinding(int peer) { _accountBindings.Remove(peer); _discoveryAccounts.Remove(peer); }
     private void ClearPlayerAccounts()
     {
-        _reconnectIdentities.Clear();
         _accounts.Clear();
         _accountBindings.Clear();
         _discoveryAccounts.Clear();

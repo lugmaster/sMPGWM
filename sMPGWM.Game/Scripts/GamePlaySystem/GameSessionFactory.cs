@@ -154,7 +154,11 @@ internal static class GameSessionFactory
         gameWorld.AddChild(celestial);
         world.AddChild(gameWorld);
         gameWorld.AddChild(new CelestialDiscoveryUpdater(gameWorld));
-        network = new NetworkManager { Name = nameof(NetworkManager), NetworkStartupData = startup, GameWorld = gameWorld, AbilityRuntime = abilities, GameplaySimulation = scope.Own(new GameplaySimulation(gameWorld, abilities)) };
+        network = new NetworkManager
+        {
+            Name = nameof(NetworkManager), NetworkStartupData = startup, GameWorld = gameWorld,
+            AbilityRuntime = abilities, GameplaySimulation = scope.Own(new GameplaySimulation(gameWorld, abilities))
+        };
         network.InitializationProgress += step => initialization.Report(70, step);
         var sensors = scope.Own(new SensorSystem.ShipSensorController(gameWorld));
         player.ShipSensorController = sensors;
@@ -165,68 +169,14 @@ internal static class GameSessionFactory
         player.WeaponSystemsToggleRequested += network.ToggleWeaponSystems;
         network.WeaponFeedback += canvas.ShowGameplayFeedback;
         initialization.Report(68, "Effects: preparing weapons, explosions, tools, drones and kits");
-        var effects = new VfxSystem.ShotPresentationController { Name = "WeaponEffects" };
-        scope.Defer(() => ReleaseNode(effects));
-        world.AddChild(effects);
-        effects.Initialize(VfxSystem.VfxAssetProvider.Current);
-        scope.Defer(() => effects.Clear(long.MaxValue));
-        var explosions = new VfxSystem.ExplosionPresentationController { Name = "ExplosionEffects" };
-        scope.Defer(() => ReleaseNode(explosions));
-        world.AddChild(explosions);
-        explosions.Initialize();
-        scope.Own(new VfxSystem.ExplosionPresentationBinding(gameWorld, network, effects, explosions));
-        var weaponPresentation = new VfxSystem.WeaponPresentationBinding { Name = "WeaponPresentation" };
-        scope.Defer(() => ReleaseNode(weaponPresentation));
-        world.AddChild(weaponPresentation);
-        weaponPresentation.Initialize(network, effects);
-        var shipSounds = new VfxSystem.ShipSoundPresentation { Name = "ShipSounds" };
-        scope.Defer(() => ReleaseNode(shipSounds));
-        world.AddChild(shipSounds);
-        shipSounds.Initialize(network);
-        var toolEffects = new VfxSystem.ToolPresentationController { Name = "ToolEffects" };
-        scope.Defer(() => ReleaseNode(toolEffects));
-        world.AddChild(toolEffects);
-        toolEffects.Initialize(VfxSystem.VfxAssetProvider.Current);
-        scope.Defer(() => toolEffects.Clear(long.MaxValue, Guid.Empty));
-        var toolPresentation = new VfxSystem.ToolPresentationBinding { Name = "ToolPresentation" };
-        scope.Defer(() => ReleaseNode(toolPresentation));
-        world.AddChild(toolPresentation);
-        toolPresentation.Initialize(network, toolEffects);
-        var consumableEffects = new VfxSystem.ConsumablePresentationController { Name = "ConsumableEffects" };
-        scope.Defer(() => ReleaseNode(consumableEffects));
-        world.AddChild(consumableEffects);
-        consumableEffects.Initialize(VfxSystem.VfxAssetProvider.Current);
-        scope.Defer(() => consumableEffects.Clear(long.MaxValue, Guid.Empty));
-        var consumablePresentation = new VfxSystem.ConsumablePresentationBinding { Name = "ConsumablePresentation" };
-        scope.Defer(() => ReleaseNode(consumablePresentation));
-        world.AddChild(consumablePresentation);
-        consumablePresentation.Initialize(network, consumableEffects);
-        var purge = new VfxSystem.PurgePresentation { Name = "Purge" };
-        scope.Defer(() => ReleaseNode(purge));
-        world.AddChild(purge);
-        purge.Initialize(network);
-        void PresentCast(string ability, ShipSystem.ShipController target, long tick)
-        {
-            if (ability == "purge") network.StagePurge(target, tick);
-        }
-        abilities.CastAccepted += PresentCast;
-        scope.Defer(() => abilities.CastAccepted -= PresentCast);
-        var orbs = new VfxSystem.DisruptiveExplosionPresentation { Name = "DisruptiveExplosion" };
-        scope.Defer(() => ReleaseNode(orbs));
-        world.AddChild(orbs);
-        orbs.Initialize(VfxSystem.VfxAssetProvider.Current);
-        orbs.UpdateFrame = () => PresentOrbs(network, orbs);
-        void ClearOrbs(long _) => orbs.Clear();
-        network.ShotPresentationCleared += ClearOrbs;
-        scope.Defer(() => network.ShotPresentationCleared -= ClearOrbs);
-        abilities.ConsumableUsed += network.StageConsumableUse;
-        scope.Defer(() => abilities.ConsumableUsed -= network.StageConsumableUse);
-        network.GameplaySimulation.WeaponSimulation.Session = () => network.SynchronizationCoordinator?.Session ?? Guid.Empty;
-        network.GameplaySimulation.WeaponSimulation.EntityIndex = network.GetNetworkEntityIndex;
-        network.GameplaySimulation.WeaponSimulation.ResolveEntity = network.ResolveNetworkEntity;
-        network.GameplaySimulation.WeaponSimulation.Accepted = network.StageShot;
-        network.GameplaySimulation.WeaponSimulation.ProjectileChanged = network.StageProjectile;
-        network.VisitProjectiles = network.GameplaySimulation.WeaponSimulation.VisitProjectiles;
+        InstallCombatPresentation(scope, world, network);
+        var weapons = network.GameplaySimulation.WeaponSimulation;
+        weapons.Session = () => network.SynchronizationCoordinator?.Session ?? Guid.Empty;
+        weapons.EntityIndex = network.GetNetworkEntityIndex;
+        weapons.ResolveEntity = network.ResolveNetworkEntity;
+        weapons.Accepted = network.StageShot;
+        weapons.ProjectileChanged = network.StageProjectile;
+        network.VisitProjectiles = weapons.VisitProjectiles;
 #if DEBUG
         network.GameplaySimulation.ToolSimulation.MiningHit = network.LogMiningHit;
 #endif
@@ -333,6 +283,50 @@ internal static class GameSessionFactory
             : "Network: connecting and synchronizing universe, ships, items, stations and asteroid fields");
         parent.AddChild(network);
         return new GameSession(player, messages, network) { ItemHotbarController = hotbar };
+    }
+
+    private static void InstallCombatPresentation(SessionScope scope, Node world, NetworkManager network)
+    {
+        T Add<T>(T node) where T : Node
+        {
+            scope.Defer(() => ReleaseNode(node));
+            world.AddChild(node);
+            return node;
+        }
+
+        var assets = VfxSystem.VfxAssetProvider.Current;
+        var abilities = network.AbilityRuntime;
+        var effects = Add(new VfxSystem.ShotPresentationController { Name = "WeaponEffects" });
+        effects.Initialize(assets);
+        scope.Defer(() => effects.Clear(long.MaxValue));
+        var explosions = Add(new VfxSystem.ExplosionPresentationController { Name = "ExplosionEffects" });
+        explosions.Initialize();
+        scope.Own(new VfxSystem.ExplosionPresentationBinding(network.GameWorld, network, effects, explosions));
+        Add(new VfxSystem.WeaponPresentationBinding { Name = "WeaponPresentation" }).Initialize(network, effects);
+        Add(new VfxSystem.ShipSoundPresentation { Name = "ShipSounds" }).Initialize(network);
+
+        var tools = Add(new VfxSystem.ToolPresentationController { Name = "ToolEffects" });
+        tools.Initialize(assets);
+        scope.Defer(() => tools.Clear(long.MaxValue, Guid.Empty));
+        Add(new VfxSystem.ToolPresentationBinding { Name = "ToolPresentation" }).Initialize(network, tools);
+
+        var consumables = Add(new VfxSystem.ConsumablePresentationController { Name = "ConsumableEffects" });
+        consumables.Initialize(assets);
+        scope.Defer(() => consumables.Clear(long.MaxValue, Guid.Empty));
+        Add(new VfxSystem.ConsumablePresentationBinding { Name = "ConsumablePresentation" }).Initialize(network, consumables);
+        abilities.ConsumableUsed += network.StageConsumableUse;
+        scope.Defer(() => abilities.ConsumableUsed -= network.StageConsumableUse);
+
+        Add(new VfxSystem.PurgePresentation { Name = "Purge" }).Initialize(network);
+        abilities.PurgeAccepted += network.StagePurge;
+        scope.Defer(() => abilities.PurgeAccepted -= network.StagePurge);
+
+        var orbs = Add(new VfxSystem.DisruptiveExplosionPresentation { Name = "DisruptiveExplosion" });
+        orbs.Initialize(assets);
+        orbs.UpdateFrame = () => PresentOrbs(network, orbs);
+        void ClearOrbs(long _) => orbs.Clear();
+        network.ShotPresentationCleared += ClearOrbs;
+        scope.Defer(() => network.ShotPresentationCleared -= ClearOrbs);
     }
 
     private static void PresentOrbs(NetworkManager network, VfxSystem.DisruptiveExplosionPresentation effects)

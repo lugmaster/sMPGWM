@@ -11,7 +11,8 @@ public partial class NetworkManager
     private static int ToolProfileCount => GameplayDefinitions.Current.ToolPresentations.All.Count;
     private readonly AcceptedToolPulse[] _toolPulses = new AcceptedToolPulse[WorldTopology.MaxEntities * 2];
     private readonly AcceptedToolPulse[] _decodedToolPulses = new AcceptedToolPulse[ToolPulseCodec.MaxEvents];
-    private readonly byte[][] _toolPulsePackets = CreateToolPulsePackets();
+    private readonly byte[][] _toolPulsePackets = SynchronizationCoordinator.CreateBuffers(
+        ToolPulseCodec.MaxEvents + 1, ToolPulseCodec.HeaderBytes, ToolPulseCodec.EventBytes);
     private int _toolPulseCount;
     private readonly ShotSequenceWindow _toolPulseSequences = new();
     public event Action<AcceptedToolPulse>? ToolPulseReceived;
@@ -45,13 +46,6 @@ public partial class NetworkManager
         GameplaySimulation.ToolSimulation.QueueToggle(peer, generation, revision, slot, item);
     }
 
-    private static byte[][] CreateToolPulsePackets()
-    {
-        var packets = new byte[ToolPulseCodec.MaxEvents][];
-        for (var i = 0; i < packets.Length; i++) packets[i] = new byte[ToolPulseCodec.HeaderBytes + (i + 1) * ToolPulseCodec.EventBytes];
-        return packets;
-    }
-
     public void StageToolPulse(ToolPulse pulse)
     {
         if (!IsHost() || SynchronizationCoordinator == null || SynchronizationCoordinator.Session == Guid.Empty) return;
@@ -70,7 +64,7 @@ public partial class NetworkManager
         for (var offset = 0; offset < _toolPulseCount; offset += ToolPulseCodec.MaxEvents)
         {
             var count = Math.Min(ToolPulseCodec.MaxEvents, _toolPulseCount - offset);
-            var bytes = _toolPulsePackets[count - 1];
+            var bytes = _toolPulsePackets[count];
             ToolPulseCodec.EncodeInto(SynchronizationCoordinator.Session, _toolPulses.AsSpan(offset, count), bytes, ToolProfileCount);
             using Variant payload = bytes;
             foreach (var (peer, join) in recipients)

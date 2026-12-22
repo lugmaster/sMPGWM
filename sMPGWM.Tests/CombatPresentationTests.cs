@@ -37,10 +37,10 @@ public sealed class CombatPresentationTests
                 for (var i = 0; i < 12; i++)
                 {
                     if (profile.Projectile != null)
-                        effects.EnqueueProjectile(Flight(session) with { Profile = profile.Index, Sequence = i + 1 });
+                        effects.EnqueueProjectile(Flight(session) with { Profile = profile.Index, Sequence = i + 1, Tick = 10 + i });
                     else
-                        effects.Enqueue(Shot(session, profile.Index, false, false) with { Sequence = i + 1 });
-                    effects.Advance(10);
+                        effects.Enqueue(Shot(session, profile.Index, false, false) with { Sequence = i + 1, Tick = 10 + i });
+                    effects.Advance(10 + i);
                     var voice = effects.GetNode<AudioStreamPlayer2D>("ShotVoice" + i);
                     Assert.That(sound.Streams, Does.Contain(voice.Stream));
                     if (sound.Streams.Count > 1)
@@ -55,7 +55,8 @@ public sealed class CombatPresentationTests
                 }
             }
             Assert.That(effects.GetChildCount(), Is.EqualTo(nodes));
-            Assert.That(effects.AudioDrops, Is.Zero);
+            Assert.That(effects.ShotAudioMetrics.Dropped, Is.Zero);
+            Assert.That(effects.ImpactAudioMetrics.Dropped, Is.Zero);
         }
         finally { effects.Free(); }
     }
@@ -71,7 +72,7 @@ public sealed class CombatPresentationTests
             var sound = VfxAssetProvider.Current.GetWeaponProfile(0).FireSound;
             for (var i = 0; i < PositionalSoundPool.Capacity; i++) pool.Play(sound, Vector2.Zero, 0);
             pool.Play(sound, Vector2.Up, 14);
-            Assert.That(pool.Drops, Is.EqualTo(1));
+            Assert.That(pool.Metrics.Dropped, Is.EqualTo(1));
 
             var free = parent.GetNode<AudioStreamPlayer2D>("Voice1");
             free.Stop();
@@ -82,9 +83,82 @@ public sealed class CombatPresentationTests
 
             pool.Play(sound, Vector2.Down, 15);
             Assert.That(parent.GetNode<AudioStreamPlayer2D>("Voice2").GlobalPosition, Is.EqualTo(Vector2.Down));
-            Assert.That(pool.Drops, Is.EqualTo(1));
+            Assert.That(pool.Metrics.Dropped, Is.EqualTo(1));
         }
         finally { parent.Free(); }
+    }
+
+    [Test]
+    public void IdenticalDistantShotsShareAudioOnlyWithinTheSameVolley()
+    {
+        var session = Guid.NewGuid();
+        var effects = Create(session);
+        try
+        {
+            var origin = PositionalSoundPool.ListenerPosition(effects.GetViewport()) + Vector2.Right * 800;
+            var shot = Shot(session) with { Origin = origin, Endpoint = origin + Vector2.Right * 100 };
+            effects.Enqueue(shot);
+            effects.Enqueue(shot with { Item = 2 });
+            effects.Enqueue(shot with { Item = 3 }, local: true);
+            effects.Advance(10);
+            Assert.That(effects.ShotAudioMetrics.Combined, Is.EqualTo(1));
+            Assert.That(effects.ImpactAudioMetrics.Combined, Is.EqualTo(1));
+            Assert.That(effects.ShotAudioMetrics.HighWater, Is.EqualTo(2));
+            Assert.That(effects.ImpactAudioMetrics.HighWater, Is.EqualTo(2));
+            Assert.That(effects.MuzzleMetrics(shot.Profile).Active, Is.EqualTo(3));
+            Assert.That(effects.ImpactMetrics(shot.Profile).Active, Is.EqualTo(3));
+
+            effects.Enqueue(shot with { Tick = 11, Sequence = 2 });
+            effects.Advance(11);
+            Assert.That(effects.ShotAudioMetrics.HighWater, Is.EqualTo(3));
+            Assert.That(effects.ImpactAudioMetrics.HighWater, Is.EqualTo(3));
+        }
+        finally { effects.Free(); }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void FullVoicePoolsAdmitLocalFireAndProtectItsDistantImpact(bool projectile)
+    {
+        var session = Guid.NewGuid();
+        var effects = Create(session);
+        try
+        {
+            var listener = PositionalSoundPool.ListenerPosition(effects.GetViewport());
+            var remote = Shot(session) with { Origin = listener, Endpoint = listener + Vector2.Right * 50 };
+            for (var i = 1; i <= PositionalSoundPool.Capacity; i++)
+                effects.Enqueue(remote with { Sequence = i });
+            effects.Advance(10);
+            Assert.That(effects.ShotAudioMetrics.HighWater, Is.EqualTo(PositionalSoundPool.Capacity));
+            Assert.That(effects.ImpactAudioMetrics.HighWater, Is.EqualTo(PositionalSoundPool.Capacity));
+
+            var origin = listener + Vector2.Right * 20;
+            var impact = listener + Vector2.Right * 820;
+            if (projectile)
+            {
+                var launch = Flight(session) with { Item = 2, Tick = 11, Origin = origin };
+                effects.EnqueueProjectile(launch, local: true);
+                effects.EnqueueProjectile(launch with { Tick = 12, Kind = ProjectileEventKind.Impact,
+                    Position = impact, Normal = Vector2.Left }, local: true);
+            }
+            else
+                effects.Enqueue(remote with { Item = 2, Tick = 11, Origin = origin, Endpoint = impact }, local: true);
+            effects.Advance(12);
+            effects.Enqueue(remote with { Tick = 13, Sequence = PositionalSoundPool.Capacity + 1 });
+            effects.Advance(13);
+
+            var fire = effects.GetNode<AudioStreamPlayer2D>("ShotVoice0");
+            var hit = effects.GetNode<AudioStreamPlayer2D>("ImpactVoice0");
+            Assert.That(fire.Playing, Is.True);
+            Assert.That(fire.GlobalPosition, Is.EqualTo(origin));
+            Assert.That(hit.Playing, Is.True);
+            Assert.That(hit.GlobalPosition, Is.EqualTo(impact));
+            Assert.That(effects.ShotAudioMetrics.Preempted, Is.EqualTo(1));
+            Assert.That(effects.ImpactAudioMetrics.Preempted, Is.EqualTo(1));
+            Assert.That(effects.ShotAudioMetrics.WeaponsDropped, Is.EqualTo(1));
+            Assert.That(effects.ImpactAudioMetrics.ImpactsDropped, Is.EqualTo(1));
+        }
+        finally { effects.Free(); }
     }
 
     [Test]
@@ -111,13 +185,13 @@ public sealed class CombatPresentationTests
             Assert.That(nearest.Bus, Is.EqualTo(AudioSettings.AbilitiesBus));
             Assert.That(pool.Metrics.HighWater, Is.EqualTo(pool.Metrics.Capacity));
             Assert.That(pool.Metrics.Preempted, Is.EqualTo(1));
-            Assert.That(pool.Drops, Is.Zero);
+            Assert.That(pool.Metrics.Dropped, Is.Zero);
 
             pool.Play(sound, distant, 10);
             pool.Play(sound, distant, 10, AudioSettings.AbilitiesBus);
             pool.Play(sound, distant, 10, AudioSettings.ExplosionsBus);
             pool.Play(sound, distant, 10, AudioSettings.ImpactsBus);
-            Assert.That(pool.Drops, Is.EqualTo(4));
+            Assert.That(pool.Metrics.Dropped, Is.EqualTo(4));
             Assert.That(pool.Metrics.WeaponsDropped, Is.EqualTo(1));
             Assert.That(pool.Metrics.AbilitiesDropped, Is.EqualTo(1));
             Assert.That(pool.Metrics.ExplosionsDropped, Is.EqualTo(1));

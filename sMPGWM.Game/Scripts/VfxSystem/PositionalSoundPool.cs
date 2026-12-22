@@ -10,12 +10,13 @@ internal sealed class PositionalSoundPool
     private const float BandWidth = MaxDistance / 4;
     private readonly Viewport _viewport;
     private readonly StringName _bus;
-    private readonly (AudioStreamPlayer2D Player, double StartTick, Vector2 Origin)[] _voices =
-        new (AudioStreamPlayer2D, double, Vector2)[Capacity];
+    private readonly (AudioStreamPlayer2D Player, double StartTick, Vector2 Origin, bool Local,
+        PreparedSoundEffect? Sound, StringName? Bus)[] _voices =
+        new (AudioStreamPlayer2D, double, Vector2, bool, PreparedSoundEffect?, StringName?)[Capacity];
     private SoundPoolMetrics _metrics = new(Capacity);
     private int _next;
-    internal long Drops => _metrics.Dropped;
     internal SoundPoolMetrics Metrics => _metrics;
+    internal bool CombineDistant { get; init; }
 
     internal PositionalSoundPool(Node parent, string namePrefix, StringName bus, float gainDb = 0)
     {
@@ -46,14 +47,17 @@ internal sealed class PositionalSoundPool
         viewport.GetAudioListener2D()?.GlobalPosition ??
         viewport.CanvasTransform.AffineInverse() * viewport.GetVisibleRect().GetCenter();
 
-    internal void Play(PreparedSoundEffect sound, Vector2 origin, double? tick = null, StringName? bus = null)
+    internal void Play(PreparedSoundEffect sound, Vector2 origin, double? tick = null, StringName? bus = null,
+        bool local = false)
     {
         var listener = ListenerPosition(_viewport);
         var distance = listener.DistanceTo(origin);
         if (distance >= MaxDistance) { _metrics.Culled++; return; }
 
-        // A nearer band may interrupt a distant volley. Within one band, let new sounds play out.
-        var band = (int)(distance / BandWidth);
+        // A fresh local cue outranks every distance band for the minimum playback window.
+        bus ??= _bus;
+        var band = local ? -1 : (int)(distance / BandWidth);
+        var combine = CombineDistant && band > 0 && tick.HasValue;
         var farthest = band;
         var selected = -1;
         var idle = -1;
@@ -62,23 +66,30 @@ internal sealed class PositionalSoundPool
         {
             var index = (_next + i) % _voices.Length;
             ref readonly var voice = ref _voices[index];
+            if (combine && voice.StartTick == tick && !voice.Local && voice.Origin == origin &&
+                voice.Sound == sound && voice.Bus == bus && voice.Player.Playing)
+            {
+                _metrics.Combined++;
+                return;
+            }
+            if (idle >= 0 && _metrics.HighWater == Capacity) continue;
             if (!voice.Player.Playing)
             {
                 if (idle < 0) idle = index;
-                if (_metrics.HighWater == Capacity) break;
+                if (!combine && _metrics.HighWater == Capacity) break;
                 continue;
             }
             playing++;
             if (idle >= 0) continue;
+            var reusable = tick.HasValue && tick.Value - voice.StartTick >= MinimumPlaybackTicks;
+            if (voice.Local && !reusable) continue;
             var other = (int)(listener.DistanceTo(voice.Origin) / BandWidth);
-            if (other > farthest || selected < 0 && other == band &&
-                tick.HasValue && tick.Value - voice.StartTick >= MinimumPlaybackTicks)
+            if (other > farthest || selected < 0 && other == band && reusable)
             {
                 selected = index;
                 farthest = other;
             }
         }
-        bus ??= _bus;
         if (idle >= 0)
         {
             selected = idle;
@@ -87,9 +98,10 @@ internal sealed class PositionalSoundPool
         else if (selected < 0) { _metrics.RecordDrop(bus); return; }
         else if (!tick.HasValue || tick.Value - _voices[selected].StartTick < MinimumPlaybackTicks)
             _metrics.Preempted++;
-        Start(_voices[selected].Player, sound, origin, bus);
-        _voices[selected].StartTick = tick.GetValueOrDefault();
-        _voices[selected].Origin = origin;
+        var player = _voices[selected].Player;
+        Start(player, sound, origin, bus);
+        _voices[selected] = (player, tick.GetValueOrDefault(), origin, local, sound, bus);
+        if (local) _metrics.LocalStarted++;
         _next = (selected + 1) % _voices.Length;
     }
 
@@ -107,10 +119,10 @@ internal sealed class PositionalSoundPool
     internal void Clear()
     {
         _next = 0;
-        foreach (var (player, _, _) in _voices)
+        foreach (var voice in _voices)
         {
-            player.Stop();
-            player.Stream = null;
+            voice.Player.Stop();
+            voice.Player.Stream = null;
         }
     }
 }

@@ -15,7 +15,9 @@ public partial class ExplosionPresentationController : Node2D
     private double _time;
     private bool _initialized;
     public int ActiveEffects { get; private set; }
-    public SoundPoolMetrics AudioMetrics => _sounds?.Metrics ?? default;
+    // TEST-SUPPORT: EXPLOSION-AUDIO-METRICS-1
+    // Tests: sMPGWM.Tests.ExplosionPresentationTests
+    internal SoundPoolMetrics AudioMetrics => _sounds?.Metrics ?? default;
 
     public void Initialize(int capacityPerAnimation = CapacityPerAnimation)
     {

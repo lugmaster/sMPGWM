@@ -1,4 +1,5 @@
 using Godot;
+using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.NetworkSystem;
@@ -9,6 +10,31 @@ namespace sMPGWM.Tests;
 [Category("Godot")]
 public sealed class AbilitySnapshotTests
 {
+    [Test]
+    public void LowerCapAliasCannotLeaveAnUnreplicableStackGroup()
+    {
+        var data = GameplayTestData.Load(variants: true, edit: (file, document) =>
+        {
+            if (file != "ability_definitions.yml") return;
+            var rows = (JArray)document["AbilityDefinitions"]!;
+            GameplayTestData.Find(rows, "shieldCapacityBoost").Remove("StackingPolicy");
+            GameplayTestData.Find(rows, "shieldAlias")["StackingPolicy"] =
+                new JObject { ["Mode"] = "IndependentStacks", ["MaxStacks"] = 1 };
+        });
+        using var runtime = new AbilityRuntime(data);
+        using var ship = ShipRuntimeFixture.WithShield(100, 40);
+        var self = new AbilityActivationContext(ship, ship, 0);
+        Assert.That(runtime.Cast("shieldCapacityBoost", self, 0), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(runtime.Cast("shieldCapacityBoost", self, 0), Is.EqualTo(AbilityActivationResult.Accepted));
+        var first = ship.ActiveBehaviours[0];
+        Assert.That(runtime.Cast("shieldAlias", self, 0), Is.EqualTo(AbilityActivationResult.BehaviourLimit));
+        Assert.That(ship.ActiveBehaviours[0], Is.EqualTo(first));
+        using var row = GameplaySnapshotCodec.Encode(Guid.NewGuid().ToString("N"), ship.CaptureForSync(), data);
+        using var baseline = new Godot.Collections.Array { row };
+        Assert.That(GameplaySnapshotCodec.TryDecode(baseline, data, out var decoded), Is.True);
+        Assert.That(decoded[0].Behaviours, Is.EqualTo(ship.ActiveBehaviours));
+    }
+
     [Test]
     public void FullGameplaySnapshotUsesTheSameShipLimitAsWorldTopology()
     {

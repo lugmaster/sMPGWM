@@ -13,7 +13,8 @@ public partial class NetworkManager
     private readonly AcceptedShot[] _stagedShots = new AcceptedShot[ShotStagingCapacity];
     private readonly AcceptedShot[] _decodedShots = new AcceptedShot[ShotEventCodec.MaxEvents];
     private readonly AcceptedShot[] _pendingShots = new AcceptedShot[PendingShotCapacity];
-    private readonly byte[][] _shotPacketBuffers = CreateShotPacketBuffers();
+    private readonly byte[][] _shotPacketBuffers = SynchronizationCoordinator.CreateBuffers(
+        ShotEventCodec.MaxEvents + 1, ShotEventCodec.HeaderBytes, ShotEventCodec.EventBytes);
     private readonly ShotSequenceWindow _shotSequences = new();
     private int _stagedShotCount, _pendingShotCount;
     private Guid _shotSession;
@@ -75,14 +76,6 @@ public partial class NetworkManager
         return true;
     }
 
-    private static byte[][] CreateShotPacketBuffers()
-    {
-        var buffers = new byte[ShotEventCodec.MaxEvents][];
-        for (var i = 0; i < buffers.Length; i++)
-            buffers[i] = new byte[ShotEventCodec.HeaderBytes + (i + 1) * ShotEventCodec.EventBytes];
-        return buffers;
-    }
-
     public void StageShot(AcceptedShot shot)
     {
         if (!IsHost() || SynchronizationCoordinator == null || shot.Session != SynchronizationCoordinator.Session ||
@@ -108,7 +101,7 @@ public partial class NetworkManager
         for (var offset = 0; offset < _stagedShotCount; offset += ShotEventCodec.MaxEvents)
         {
             var count = Math.Min(ShotEventCodec.MaxEvents, _stagedShotCount - offset);
-            var bytes = _shotPacketBuffers[count - 1];
+            var bytes = _shotPacketBuffers[count];
             ShotEventCodec.EncodeInto(_stagedShots.AsSpan(offset, count), bytes, ShotProfileCount);
             using Variant payloadValue = bytes;
             foreach (var (peer, join) in recipients)

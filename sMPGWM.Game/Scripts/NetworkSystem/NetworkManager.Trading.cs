@@ -16,7 +16,6 @@ public partial class NetworkManager
     private const long TradingSessionDuration = 3600;
     private string _economyWorld = "";
     private bool _hasWalletBaseline;
-    private readonly Dictionary<int, string> _issuedCredentials = new();
     private readonly Dictionary<int, StationServiceSession> _tradingSessions = new();
     private readonly Dictionary<int, StationRequestHistory<TradeCommand>> _tradeHistories = new();
     private readonly Dictionary<int, long> _tradingOpenGenerations = new();
@@ -42,22 +41,18 @@ public partial class NetworkManager
     // Tests: sMPGWM.Tests.NetworkSystem.StationTransactionNetworkTests
     internal Func<int, long, string, Array, Error>? TradingStateSender { get; set; }
 
-    private void EnrollEconomyPlayer(int peer, string credential)
+    private void EnrollEconomyPlayer(int peer, ReadOnlySpan<byte> credential)
     {
-        if (credential.Length > 64) throw new InvalidOperationException("Invalid reconnect credential.");
         string identity;
         if (_activeNetwork is SteamNetwork)
         {
+            if (credential.Length != 0) throw new InvalidOperationException("Unexpected LAN credential.");
             var steam = _activeNetwork.VerifiedSteamIdentity(peer);
             if (steam == 0) throw new InvalidOperationException("Steam identity is not verified.");
             identity = "steam:" + steam;
         }
         else if (peer == 1) identity = "local-host";
-        else
-        {
-            identity = GameWorld.ResolveLanAccount(credential, out var issued);
-            _issuedCredentials[peer] = issued;
-        }
+        else identity = LanReconnectCredentials.AccountKey(credential);
         GameWorld.EnrollPlayer(peer, identity);
     }
 
@@ -65,20 +60,18 @@ public partial class NetworkManager
     {
         if (!GameWorld.Players.TryGetValue(peer, out var player) || player.Account is not { } account) return false;
         return RpcId(peer, nameof(ReceiveWallet), SynchronizationCoordinator!.SessionWireIdentity,
-            GameWorld.EconomyWorldIdentity, _issuedCredentials.GetValueOrDefault(peer, ""),
-            account.RuntimeId, account.Balance, account.Revision) == Error.Ok;
+            GameWorld.EconomyWorldIdentity, account.RuntimeId, account.Balance, account.Revision) == Error.Ok;
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void ReceiveWallet(string epoch, string world, string credential, long accountId, long balance, long revision)
+    private void ReceiveWallet(string epoch, string world, long accountId, long balance, long revision)
     {
         if (!IsHostMessage() || SynchronizationCoordinator?.SessionWireIdentity != epoch || world != _economyWorld ||
             GameWorld.LocalParticipant is not { } player || accountId <= 0 || accountId == long.MaxValue ||
-            balance < 0 || revision < 0 || revision == long.MaxValue || credential.Length is not (0 or 64)) return;
+            balance < 0 || revision < 0 || revision == long.MaxValue) return;
         if (player.Account == null) player.Account = new CurrencyAccount(accountId, balance);
         if (player.Account.RuntimeId != accountId || !player.Account.CanApply(balance, revision)) return;
         player.Account.InstallReplica(balance, revision);
-        if (credential.Length != 0) LanReconnectCredentials.Remember(world, credential);
         _hasWalletBaseline = true;
         TryConfirmSpawnReady();
     }
@@ -494,10 +487,10 @@ public partial class NetworkManager
     }
 
     private void RemoveEconomyPeer(int peer)
-    { _issuedCredentials.Remove(peer); _tradingSessions.Remove(peer); _tradeHistories.Remove(peer); _tradingOpenGenerations.Remove(peer); }
+    { _tradingSessions.Remove(peer); _tradeHistories.Remove(peer); _tradingOpenGenerations.Remove(peer); }
     private void ClearTrading()
     {
-        _issuedCredentials.Clear(); _tradingSessions.Clear(); _tradeHistories.Clear(); _tradingOpenGenerations.Clear();
+        _tradingSessions.Clear(); _tradeHistories.Clear(); _tradingOpenGenerations.Clear();
         _tradingOpenGeneration = 0; _tradingOpenStation = 0;
         CurrentTrader = null; _pendingTrade = 0; _deferredTraderView = null; _hasWalletBaseline = false; TradingChanged = null;
     }

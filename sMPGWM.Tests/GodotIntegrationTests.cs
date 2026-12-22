@@ -97,7 +97,10 @@ public class GodotIntegrationTests
             var results = XDocument.Load(report);
             var failures = new System.Text.StringBuilder();
             foreach (var test in results.Descendants("test-case"))
+            {
                 if ((string?)test.Attribute("result") != "Passed") failures.AppendLine(test.ToString());
+                else if (test.Element("output") is { } log) TestContext.Progress.Write(log.Value);
+            }
             Assert.That(exitCode, Is.Zero, $"{failures}\n{output}");
             if (results.Root!.Element("measurements") is { } measurements)
                 TestContext.Progress.WriteLine(measurements.Value);

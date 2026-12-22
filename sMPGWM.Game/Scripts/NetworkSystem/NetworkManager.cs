@@ -149,7 +149,7 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
             try
             {
                 ReportInitialization("Player: preparing host account, ship and starting loadout");
-                EnrollEconomyPlayer(1, "");
+                EnrollEconomyPlayer(1, []);
                 if (!GameWorld.Players.ContainsKey(1)) GameWorld.ApproveSpawn(1, _startup.PlayerStartupData);
                 ReportInitialization("Network: host player ready");
                 _initialJoinComplete = true;
@@ -186,17 +186,33 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
     private void HelloReply(string token, string world)
     {
         if (!IsHostMessage() || !_clientJoin.AcceptHello(token, Time.GetTicksMsec())) return;
-        if (!Guid.TryParseExact(world, "N", out _)) { FailSession("Invalid account world identity."); return; }
+        if (!Guid.TryParseExact(world, "N", out var worldId) || worldId == Guid.Empty)
+        { FailSession("Invalid account world identity."); return; }
         ReportInitialization("Player: requesting ship and initial world state");
         _economyWorld = world;
+        byte[] credential = [];
+        if (_startup!.Type == NetworkType.Lan)
+        {
+            try
+            {
+                var path = ProjectSettings.GlobalizePath(LanReconnectCredentials.UserPath);
+                credential = LanReconnectCredentials.ForWorld(path, worldId);
+            }
+            catch (Exception error) when (error is System.IO.IOException or System.IO.InvalidDataException or
+                UnauthorizedAccessException or FormatException)
+            {
+                FailSession($"Could not load or create the LAN client ID. Check {LanReconnectCredentials.UserPath}.");
+                return;
+            }
+        }
         Log.Debug("Network Client: host round trip complete");
         if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Spawn requested: ship='{_startup!.PlayerStartupData.ShipId}'");
-        if (RpcId(1, nameof(RequestSpawn), _startup!.PlayerStartupData.ToVariant(), _startup.Type == NetworkType.Lan ? LanReconnectCredentials.Get(world) : "") != Error.Ok)
+        if (RpcId(1, nameof(RequestSpawn), _startup.PlayerStartupData.ToVariant(), credential) != Error.Ok)
             FailSession("Spawn request failed.");
     }
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void RequestSpawn(Variant payload, string credential)
+    private void RequestSpawn(Variant payload, byte[] credential)
     {
         var peer = Multiplayer.GetRemoteSenderId();
         if (!IsHost() || !_joins.Is(peer, PeerJoinPhase.Verified)) return;

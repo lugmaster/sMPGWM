@@ -209,10 +209,11 @@ public partial class ShipController : CharacterBody2D
     {
         RefreshDefensePresentation();
         _presentation?.RefreshSystems(!_suppressDamageEffects);
-        if (ShipRuntime.LastHitRevision != _presentedHitRevision || _explosionPlayed && ShipRuntime.IsAlive)
+        var hitRevision = ShipRuntime.LastHitRevision;
+        if (hitRevision != _presentedHitRevision || hitRevision == 0 && _explosionPlayed && ShipRuntime.IsAlive)
         {
-            _presentedHitRevision = ShipRuntime.LastHitRevision;
-            if (_presentedHitRevision == 0)
+            _presentedHitRevision = hitRevision;
+            if (hitRevision == 0)
             {
                 _latestShieldContact = default;
                 _presentation?.IgnoreShieldContactsThrough(ShipRuntime.Revision);

@@ -11,8 +11,10 @@ public partial class NetworkManager
     private readonly ProjectileEvent[] _stagedProjectiles = new ProjectileEvent[ProjectilePool.Capacity * 2];
     private readonly ProjectileEvent[] _decodedProjectiles = new ProjectileEvent[ProjectileEventCodec.MaxEvents];
     private readonly ProjectileEventQueue _projectileQueue = new();
-    private readonly byte[][] _flightPackets = CreateProjectilePackets(ProjectileEventCodec.MaxFlights, ProjectileEventCodec.FlightBytes);
-    private readonly byte[][] _terminalPackets = CreateProjectilePackets(ProjectileEventCodec.MaxTerminals, ProjectileEventCodec.TerminalBytes);
+    private readonly byte[][] _flightPackets = SynchronizationCoordinator.CreateBuffers(
+        ProjectileEventCodec.MaxFlights + 1, ProjectileEventCodec.HeaderBytes, ProjectileEventCodec.FlightBytes);
+    private readonly byte[][] _terminalPackets = SynchronizationCoordinator.CreateBuffers(
+        ProjectileEventCodec.MaxTerminals + 1, ProjectileEventCodec.HeaderBytes, ProjectileEventCodec.TerminalBytes);
     private int _stagedProjectileCount;
     public Action<Action<ProjectileEvent>>? VisitProjectiles { get; set; }
     public event Action<ProjectileEvent, ShipController?, double>? ProjectileReceived;
@@ -20,14 +22,6 @@ public partial class NetworkManager
     public int ProjectileStagingHighWater { get; private set; }
     public int PendingProjectileHighWater => _projectileQueue.HighWater;
     public long PendingProjectileDrops => _projectileQueue.Drops;
-
-    private static byte[][] CreateProjectilePackets(int capacity, int stride)
-    {
-        var packets = new byte[capacity + 1][];
-        for (var i = 0; i <= capacity; i++)
-            packets[i] = new byte[ProjectileEventCodec.HeaderBytes + i * stride];
-        return packets;
-    }
 
     private ShipController? ProjectileShooter(in ProjectileEvent value) =>
         ResolveNetworkEntity(value.Entity) is { } entity && GameWorld.Entities.TryGetValue(entity, out var ship) &&

@@ -21,12 +21,8 @@ internal sealed class InventoryViewState
     {
         get
         {
-            var index = 1;
-            foreach (var category in GameplayDefinitions.Current.ItemTabs.All)
-            {
-                if (index++ == SelectedTab) return category.Id;
-            }
-            return null;
+            var tabs = GameplayDefinitions.Current.ItemTabs.All;
+            return SelectedTab > 0 && SelectedTab <= tabs.Count ? tabs[SelectedTab - 1].Id : null;
         }
     }
     internal InventorySort AllSort { get; set; } = InventorySort.TypeAndTier;

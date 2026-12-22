@@ -1,5 +1,7 @@
 using Godot;
+using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.AbilitySystem;
+using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.VfxSystem;
 using sMPGWM.Tests.Support;
@@ -9,6 +11,36 @@ namespace sMPGWM.Tests;
 [Category("Godot")]
 public sealed class PurgePresentationTests
 {
+    [Test]
+    public void OnlyThePsionicRemovalEffectRaisesAPurgeAfterRenamingTheAbility()
+    {
+        var data = GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file == "ability_definitions.yml")
+            {
+                var rows = (JArray)document["AbilityDefinitions"]!;
+                var original = GameplayTestData.Find(rows, "purge");
+                var renamed = (JObject)original.DeepClone();
+                renamed["Id"] = "cleanse";
+                rows.Add(renamed);
+                original["EffectId"] = "removeProductionBuffs";
+            }
+            if (file == "effect_definitions.yml")
+                GameplayTestData.Find((JArray)document["EffectDefinitions"]!, "removeProductionBuffs")["AllowEmpty"] = true;
+        });
+        using var runtime = new AbilityRuntime(data);
+        using var context = new TestWorldContext(new StartLoadout());
+        var world = context.GameWorld;
+        world.ApproveSpawn(1, PlayerStartupData.Create());
+        var ship = world.Players[1].ControlledShip!;
+        var cast = new AbilityActivationContext(ship.ShipRuntime, ship.ShipRuntime, 0) { Recipient = ship };
+        var pulses = new List<(ShipController Target, long Tick)>();
+        runtime.PurgeAccepted += (target, tick) => pulses.Add((target, tick));
+        Assert.That(runtime.Cast("cleanse", cast, 1), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(runtime.Cast("purge", cast, 2), Is.EqualTo(AbilityActivationResult.Accepted));
+        Assert.That(pulses, Is.EqualTo(new[] { (ship, 1L) }));
+    }
+
     [Test]
     public void AcceptedPurgesFollowTheCleanAllyAndAlternateSoundsWithoutReplayingOnRejection()
     {

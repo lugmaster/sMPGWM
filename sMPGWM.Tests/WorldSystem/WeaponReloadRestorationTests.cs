@@ -1,5 +1,6 @@
 using sMPGWM.Scripts.AbilitySystem;
 using Godot;
+using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.GameConfigSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.GamePlaySystem;
@@ -56,6 +57,30 @@ public sealed class WeaponReloadRestorationTests
             Assert.That(magazine.Rounds, Is.EqualTo(magazine.Capacity));
             Assert.That(magazine.Sequence, Is.EqualTo(1));
             Assert.That(magazine.CanAccept(2 + cooldown, 15), Is.True);
+        }
+        finally { world.Clear(); world.Free(); }
+    }
+
+    [Test]
+    public void WeaponInstalledWhilePoweredOffWaitsAFullReloadFromTheTransferTick()
+    {
+        var world = CreateWorld(true, new StartLoadout());
+        try
+        {
+            var player = world.Players[1];
+            var ship = player.ControlledShip!;
+            var runtime = ship.ShipRuntime;
+            Assert.That(runtime.TryToggleWeaponSystems(1), Is.True);
+            var address = EquipmentTransitions.Remove(ship, "weapon_1");
+            var inventory = ship.InventoryController;
+            var item = inventory.InventorySnapshot.Slots[address]!;
+            var reload = runtime.ResolveWeaponValues((WeaponItemDefinition)item.ItemDefinition).ReloadDurationTicks;
+            var transferTick = runtime.WeaponReactivationTick;
+            runtime.AdvanceResources(transferTick - 1);
+            Assert.That(player.Transfer(new(0, ItemCellAddress.Inventory(address), item.Id,
+                ItemCellAddress.Equipment("weapon_1"), null, inventory.Revision, ship.EquipmentController.Revision),
+                transferTick), Is.EqualTo(TransferResult.Success));
+            Assert.That(runtime.WeaponReactivationTick, Is.EqualTo(transferTick + reload));
         }
         finally { world.Clear(); world.Free(); }
     }

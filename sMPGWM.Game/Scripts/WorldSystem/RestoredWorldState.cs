@@ -18,6 +18,7 @@ public sealed class RestoredWorldState
     public int NextSpawnIndex { get; }
     public IReadOnlyList<RestoredShipState> Ships { get; }
     public IReadOnlyList<RestoredPlayerState> Players { get; }
+    internal string? EconomyWorldIdentity { get; init; }
     internal IReadOnlyDictionary<string, (long Id, long Balance, long Revision, int Peer)>? Accounts { get; init; }
     internal IReadOnlyDictionary<(long Station, long Account), (int Hits, double LastHit)>? StationHits { get; init; }
     public ItemHotbarSnapshot? LocalHotbar { get; }

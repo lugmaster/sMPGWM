@@ -178,7 +178,7 @@ public sealed class TargetCursorTests
         void AimAt(float x)
         {
             var point = new Vector2(x, 0);
-            overlay.UpdatePointer(ally, point, 0, aim.CursorFor(_caster, ally, point, 0) != CursorKind.Disabled);
+            overlay.UpdatePointer(ally, point, 0);
         }
         static bool Outlined(ShipController ship) => ship.ShipPresentation.Sprite.GetInstanceShaderParameter("hovered").AsBool();
 

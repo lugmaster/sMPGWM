@@ -40,6 +40,10 @@ The presentation transport scenario checks a live shot, a drone launch, a kit us
 
 The orb transport scenario equips the remote player with Disruptive Explosion. It checks that the client can place and detonate an orb and that both peers agree on disruption and the cooldown deadline.
 
+The LAN restoration scenario debits the remote wallet, incurs a station fine, exits the client process and restarts the host from an in-memory capture. A new client process with a separate user directory receives a fresh wallet and landing clearance. Another process reuses the original user directory and recovers the account, balance and fine. The test verifies payment on both peers. The client directories are isolated from the player's actual Godot data.
+
+The world resource codec tests report serialized bytes and managed allocations for 32 moving drops with five and ten simulated players. Each iteration encodes once and decodes once per remote player. These measurements exclude the transport and rendering.
+
 Run the host repair check to activate a repair drone at the universe spawn with the game camera and 2D listener. It verifies healing, green beam pixels, the Abilities bus peak, and cleanup. It uses Forward+ with D3D12 on Windows and the dummy audio driver. Set `SMPGWM_DRONE_HOST_CAPTURE` to an absolute PNG path to save the world viewport.
 
 ```powershell

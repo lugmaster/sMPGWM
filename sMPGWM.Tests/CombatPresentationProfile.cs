@@ -136,7 +136,7 @@ internal static class CombatPresentationProfile
                         target.ShipPresentation.PresentShieldContact(new(hit.Revision, hit.LocalPoint));
                         volley[i] = volley[i] with { Tick = tick, Sequence = frame / 4 + 1, ShieldImpact = hit,
                             Endpoint = target.ToGlobal(contact) };
-                        effects.Enqueue(volley[i], owners[i / 3].ControlledShip, true);
+                        effects.Enqueue(volley[i], owners[i / 3].ControlledShip, local: i / 3 == 0);
                     }
                 }
                 effects.Advance(tick);
@@ -180,6 +180,8 @@ internal static class CombatPresentationProfile
             Assert.That(shots.HighWater, Is.EqualTo(shots.Capacity));
             Assert.That(impacts.HighWater, Is.EqualTo(impacts.Capacity));
             Assert.That(shots.Preempted + impacts.Preempted, Is.Positive);
+            Assert.That(shots.LocalStarted, Is.EqualTo(frames / 4 * 3));
+            Assert.That(impacts.LocalStarted, Is.EqualTo(shots.LocalStarted));
             Assert.That(tools.Metrics(0).HighWater, Is.Positive);
             Assert.That(consumables.KitMetrics.HighWater, Is.EqualTo(players));
             Assert.That(consumables.KitMetrics.Active, Is.Zero);
@@ -192,6 +194,7 @@ internal static class CombatPresentationProfile
                 $"turret aim {Stats(aimTimes)}, host snapshot and event encoding {Stats(networkTimes)}\n" +
                 $"Peak muzzle/tracer/impact/shield/kits {muzzle.HighWater}/{tracer.HighWater}/{impact.HighWater}/{effects.ShieldMetrics.HighWater}/{consumables.KitMetrics.HighWater}, " +
                 $"peak voices {shots.HighWater}/{impacts.HighWater}, weapons/impacts dropped {shots.WeaponsDropped}/{impacts.ImpactsDropped}, " +
+                $"local starts {shots.LocalStarted}/{impacts.LocalStarted}, combined {shots.Combined}/{impacts.Combined}, " +
                 $"culled {shots.Culled + impacts.Culled}, preempted {shots.Preempted + impacts.Preempted}";
             File.WriteAllText(reportPath, new XElement("test-run", new XAttribute("passed", 1),
                 new XElement("measurements", measurements)).ToString());

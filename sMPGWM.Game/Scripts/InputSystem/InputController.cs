@@ -1,6 +1,5 @@
 using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using System;
-using System.Collections.Generic;
 using Godot;
 using sMPGWM.Scripts.UtilitySystem;
 
@@ -22,6 +21,8 @@ public partial class InputController : AbstractSingleton<InputController>
     private static readonly StringName StrafeRight = "StrafeRight";
     private static readonly StringName TargetEnemySwitch = "TargetEnemySwitch";
     private static readonly StringName TargetNearestEnemySwitch = "TargetNearestEnemySwitch";
+    private static readonly StringName TargetUnhostileSwitch = "TargetUnhostileSwitch";
+    private static readonly StringName TargetNearestUnhostileSwitch = "TargetNearestUnhostileSwitch";
 
     private static StringName[] BuildHotbarActions()
     {
@@ -29,16 +30,13 @@ public partial class InputController : AbstractSingleton<InputController>
         for (var index = 0; index < actions.Length; index++) actions[index] = "Hotbar" + (index + 1);
         return actions;
     }
-    public Vector2 Direction { get; private set; } = Vector2.Zero;
-    
+
+    public Vector2 Direction { get; private set; }
     public bool PrimaryFirePressed { get; private set; }
     public bool SecondaryFirePressed { get; private set; }
     public bool ToggleWeaponSystemsJustPressed { get; private set; }
     public bool ActionButtonPressed { get; private set; }
     public bool RotateShipButtonPressed { get; private set; }
-    public bool MainMenuJustPressed { get; private set; }
-    public bool InventoryMenuJustPressed { get; private set; }
-    public bool MapMenuJustPressed { get; private set; }
     public bool AfterBurnerPressed { get; private set; }
     public bool TargetEnemySwitchJustReleased { get; private set; }
     public bool TargetNearestEnemySwitchJustReleased { get; private set; }
@@ -46,16 +44,15 @@ public partial class InputController : AbstractSingleton<InputController>
     public bool TargetNearestUnhostileSwitchJustReleased { get; private set; }
     public bool AutoBreakingEnabled { get; private set; }
     public bool Braking { get; private set; }
-    
-    
+
     private readonly ToggleInputMode _enableAutoBreaking = new("EnableAutoBreaking", true);
     private readonly HoldInputMode _primaryFireInput = new("PrimaryFire");
     private readonly HoldInputMode _secondaryFireInput = new("SecondaryFire");
     private readonly HoldInputMode _actionInput = new("Action");
     private readonly HoldInputMode _afterBurnerInput = new("AfterBurner");
     private readonly HoldInputMode _rotateShipInput = new("RotateShip");
-    private readonly List<IInputMode> _inputModes = [];
-    
+    private IInputMode[] _pointerInputs = [];
+
     private bool _gameplayInputEnabled;
     private bool _wasInputAvailable;
     private bool _movementWaitingForRelease;
@@ -151,12 +148,7 @@ public partial class InputController : AbstractSingleton<InputController>
     {
         if (Log.IsEnabled(LogLevel.Debug))
             Log.Debug($"Input initialized: authority={GetMultiplayerAuthority()} peer={(Multiplayer.HasMultiplayerPeer() ? Multiplayer.GetUniqueId() : 0)}.");
-        _inputModes.Add(_enableAutoBreaking);
-        _inputModes.Add(_actionInput);
-        _inputModes.Add(_primaryFireInput);
-        _inputModes.Add(_secondaryFireInput);
-        _inputModes.Add(_rotateShipInput);
-        _inputModes.Add(_afterBurnerInput);
+        _pointerInputs = [_actionInput, _primaryFireInput, _secondaryFireInput, _rotateShipInput];
         IsWindowFocused = DisplayServer.WindowIsFocused();
         ResetInputState();
     }
@@ -185,17 +177,12 @@ public partial class InputController : AbstractSingleton<InputController>
 
         _wasInputAvailable = true;
         var pointerBlocked = _heldHotbarButton?.Mouse == MouseButton.Left || _isPointerOverUi();
-        for (var index = 0; index < _inputModes.Count; index++)
+        _enableAutoBreaking.Update();
+        _afterBurnerInput.Update();
+        foreach (var input in _pointerInputs)
         {
-            if (pointerBlocked && (_inputModes[index] == _actionInput ||
-                                   _inputModes[index] == _primaryFireInput ||
-                                   _inputModes[index] == _secondaryFireInput ||
-                                   _inputModes[index] == _rotateShipInput))
-            {
-                _inputModes[index].ResetState();
-                continue;
-            }
-            _inputModes[index].Update();
+            if (pointerBlocked) input.ResetState();
+            else input.Update();
         }
 
         ToggleWeaponSystemsJustPressed = _weaponTogglePending;
@@ -229,19 +216,16 @@ public partial class InputController : AbstractSingleton<InputController>
     {
         TargetNearestEnemySwitchJustReleased = Input.IsActionJustReleased(TargetNearestEnemySwitch);
         TargetEnemySwitchJustReleased = !TargetNearestEnemySwitchJustReleased && Input.IsActionJustReleased(TargetEnemySwitch);
-        TargetNearestUnhostileSwitchJustReleased = Input.IsActionJustReleased("TargetNearestUnhostileSwitch");
-        TargetUnhostileSwitchJustReleased = !TargetNearestUnhostileSwitchJustReleased && Input.IsActionJustReleased("TargetUnhostileSwitch");
+        TargetNearestUnhostileSwitchJustReleased = Input.IsActionJustReleased(TargetNearestUnhostileSwitch);
+        TargetUnhostileSwitchJustReleased = !TargetNearestUnhostileSwitchJustReleased && Input.IsActionJustReleased(TargetUnhostileSwitch);
     }
 
     private void ResetInputState()
     {
         _pressedButton = null;
         ReleaseHotbarHold();
-        for (var i = 0; i < _inputModes.Count; i++)
-        {
-            // Automatic braking is a persistent setting, not a held input.
-            if (_inputModes[i] != _enableAutoBreaking) _inputModes[i].ResetState();
-        }
+        _afterBurnerInput.ResetState();
+        foreach (var input in _pointerInputs) input.ResetState();
 
         Direction = Vector2.Zero;
         Braking = false;
@@ -253,9 +237,8 @@ public partial class InputController : AbstractSingleton<InputController>
         TargetNearestUnhostileSwitchJustReleased = false;
         UpdateInputs();
     }
-    
-    public static bool IsWindowFocused { get; private set; } = true;
 
+    public static bool IsWindowFocused { get; private set; } = true;
 
     public override void _Notification(int what)
     {

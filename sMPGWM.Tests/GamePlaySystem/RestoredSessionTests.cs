@@ -184,8 +184,9 @@ public class RestoredSessionTests
             Assert.That(network.SendWeaponSetting(TargetCategories.Allied, true), Is.True);
             Assert.That(runtime.WeaponSystemsEnabled, Is.True);
             Assert.That(runtime.AttackPermissions, Is.EqualTo(TargetCategories.None));
+            synchronization.ResetCommandsForRecovery(peer);
             synchronization._PhysicsProcess(SimulationTiming.DeltaSeconds);
-            Assert.That(runtime.WeaponSystemsEnabled, Is.False);
+            Assert.That(runtime.WeaponSystemsEnabled, Is.False, "Movement recovery must preserve accepted weapon settings.");
             Assert.That(runtime.AttackPermissions, Is.EqualTo(TargetCategories.Neutral | TargetCategories.Allied));
             Assert.That(owner.RequestedWeaponPower, Is.Null);
             Assert.That(owner.RequestedAttackPermissions, Is.Null);

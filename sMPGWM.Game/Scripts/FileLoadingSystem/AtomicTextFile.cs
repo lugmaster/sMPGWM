@@ -8,6 +8,20 @@ namespace sMPGWM.Scripts.FileLoadingSystem;
 
 internal static class AtomicTextFile
 {
+    public static string ReadOrCreate(string path, int maximumBytes, Func<string> create)
+    {
+        // Keep the first read and creation together if two game processes start at once.
+        using var mutex = Acquire(path);
+        try
+        {
+            if (File.Exists(path)) return ReadAllText(path, maximumBytes);
+            var content = create();
+            WriteAllText(path, content);
+            return content;
+        }
+        finally { mutex.ReleaseMutex(); }
+    }
+
     public static void WriteAllText(string path, string content)
     {
         var temporaryPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";

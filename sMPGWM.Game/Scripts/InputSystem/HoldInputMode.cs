@@ -5,10 +5,11 @@ namespace sMPGWM.Scripts.InputSystem;
 public sealed class HoldInputMode(string action, bool initial = false) : IInputMode
 {
     private readonly bool _initial = initial;
+    private StringName? _action;
     private bool _isHeld = initial;
     private bool _waitingForRelease;
 
-    public void Update() => Update(Input.IsActionPressed(action));
+    public void Update() => Update(Input.IsActionPressed(_action ??= action));
 
     public void Update(bool isPressed)
     {

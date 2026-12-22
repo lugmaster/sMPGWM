@@ -4,6 +4,7 @@ using Godot;
 using GodotAdvancedLogger.addons.godot_advanced_logger.core;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.MovementSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ShipSystem;
 
@@ -37,7 +38,9 @@ public sealed class AgentSpawner(GameWorld world)
         }
         if (!enabled || Request == null) return;
         _elapsed = Math.Min(SpawnInterval, _elapsed + delta * 1000);
-        if (active >= MaximumSpawnAmount || _elapsed < SpawnInterval || world.Entities.Count >= WorldTopology.MaxEntities) return;
+        if (active >= MaximumSpawnAmount || _elapsed < SpawnInterval) return;
+        var reservedPlayerSlots = Math.Max(0, MovementWire.MaxPlayers - world.Players.Count);
+        if (world.Entities.Count >= WorldTopology.MaxEntities - reservedPlayerSlots) return;
         var angle = (float)Random.Shared.NextDouble() * Mathf.Tau;
         var distance = MinimumDistance + Mathf.Sqrt((float)Random.Shared.NextDouble()) * Radius;
         var request = Request with { Position = Request.Position + Vector2.FromAngle(angle) * distance };

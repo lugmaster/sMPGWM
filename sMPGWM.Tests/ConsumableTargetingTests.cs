@@ -208,6 +208,21 @@ public sealed class ConsumableTargetingTests
     }
 
     [Test]
+    public void SalvageDoesNotReplayTheFatalHit()
+    {
+        Equip("salvage_drones");
+        var flash = _other.GetNode<AnimationPlayer>("ShipVisuals/HitFlash");
+        _other.ShipRuntime.ResolveDamage(1_000_000);
+        Assert.That(flash.IsPlaying(), Is.True);
+        flash.Advance(1);
+        Assert.That(flash.IsPlaying(), Is.False);
+        AssertAccepted(_other);
+        Assert.That(flash.IsPlaying(), Is.False);
+        _other.ShipRuntime.ResolveDamage(1);
+        Assert.That(flash.IsPlaying(), Is.True);
+    }
+
+    [Test]
     public void SalvageCannotOverrideARequestedRespawn()
     {
         Equip("salvage_drones");

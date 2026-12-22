@@ -33,6 +33,7 @@ public sealed partial class ShipRuntime
         var configuration = authoritative ? InstalledShipConfiguration.FromEquipment(slots) : default;
         var contributions = authoritative ? EquipmentStatCalculator.CaptureContributions(slots, modifiers: definition.StatModifiers,
             weaponsEnabled: WeaponSystemsEnabled) : [];
+        var changeTick = Math.Max(AuthoritativeTick, transferTick);
         var reactivation = WeaponReactivationTick;
         if (authoritative)
         {
@@ -45,7 +46,7 @@ public sealed partial class ShipRuntime
                     throw new OverflowException("Cannot reconcile incoming weapon reload.");
                 if (!WeaponSystemsEnabled && slots[i] is { ItemDefinition: WeaponItemDefinition weapon } item &&
                     (i >= _equipmentSourceItems.Length || _equipmentSourceItems[i] != item.Id))
-                    reactivation = Math.Max(reactivation, WeaponReadyTick(AuthoritativeTick, weapon, item.WeaponRuntimeState!));
+                    reactivation = Math.Max(reactivation, WeaponReadyTick(changeTick, weapon, item.WeaponRuntimeState!));
             }
         }
         return () =>
@@ -64,7 +65,7 @@ public sealed partial class ShipRuntime
             if (authoritative && IsCloaked)
             {
                 _cloakItem = FindProvider(slots, _cloakAbilityId, _cloakOwner, out _) ?? _cloakItem;
-                if (!_abilityEquipment.AsSpan().SequenceEqual(slots)) EndCloak(Math.Max(AuthoritativeTick, transferTick));
+                if (!_abilityEquipment.AsSpan().SequenceEqual(slots)) EndCloak(changeTick);
             }
             _abilityEquipment = slots;
             if (!authoritative) return;

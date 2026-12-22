@@ -34,9 +34,15 @@ public partial class ShotPresentationController : Node2D
     public int PendingCount => _pendingCount + _flightCount;
     public int QueueHighWater { get; private set; }
     public long QueueDrops { get; private set; }
-    public long AudioDrops => _initialized ? _shots.Drops + _impacts.Drops : 0;
-    public SoundPoolMetrics ShotAudioMetrics => _shots?.Metrics ?? default;
-    public SoundPoolMetrics ImpactAudioMetrics => _impacts?.Metrics ?? default;
+    // TEST-SUPPORT: SHOT-AUDIO-METRICS-1
+    // Tests: sMPGWM.Tests.CombatPresentationProfile
+    // Tests: sMPGWM.Tests.CombatPresentationTests
+    internal SoundPoolMetrics ShotAudioMetrics => _shots?.Metrics ?? default;
+    // TEST-SUPPORT: IMPACT-AUDIO-METRICS-1
+    // Tests: sMPGWM.Tests.CombatPresentationProfile
+    // Tests: sMPGWM.Tests.CombatPresentationTests
+    // Tests: sMPGWM.Tests.ExplosionPresentationTests
+    internal SoundPoolMetrics ImpactAudioMetrics => _impacts?.Metrics ?? default;
     public long IdentityDrops => _dedup.CapacityDrops + _terminations.CapacityDrops;
     public event Action<Vector2, ExplosionDefinition>? ExplosionRequested;
     internal event Action<long, int, float>? TurretFired;
@@ -85,8 +91,8 @@ public partial class ShotPresentationController : Node2D
                     profile.Impact, namePrefix: $"Effect{first + 2}_");
         }
         _pools[^1] = new(this, ShieldCapacity, VfxEffectKind.Shield, ShieldDuration, namePrefix: $"Effect{_pools.Length - 1}_", zIndex: 11);
-        _shots = new(this, "ShotVoice", AudioSettings.WeaponsBus, AudioSettings.WeaponGainDb);
-        _impacts = new(this, "ImpactVoice", AudioSettings.ImpactsBus, AudioSettings.WeaponGainDb);
+        _shots = new(this, "ShotVoice", AudioSettings.WeaponsBus, AudioSettings.WeaponGainDb) { CombineDistant = true };
+        _impacts = new(this, "ImpactVoice", AudioSettings.ImpactsBus, AudioSettings.WeaponGainDb) { CombineDistant = true };
         _initialized = true;
     }
 
@@ -233,7 +239,8 @@ public partial class ShotPresentationController : Node2D
             pool.Refresh(muzzle, now * SimulationTiming.DeltaSeconds);
         }
         if (now - tick <= MaxSoundDelayTicks)
-            _shots.Play(_assets.GetWeaponProfile(profile).FireSound, origin, _localTick, ability ? AudioSettings.AbilitiesBus : null);
+            _shots.Play(_assets.GetWeaponProfile(profile).FireSound, origin, _localTick,
+                ability ? AudioSettings.AbilitiesBus : null, local);
     }
 
     private void PlayImpact(int profile, double tick, double now, bool local, Vector2 position, Vector2 normal,
@@ -242,7 +249,7 @@ public partial class ShotPresentationController : Node2D
         var weapon = _assets.GetWeaponProfile(profile);
         if (now - tick <= MaxSoundDelayTicks)
             _impacts.Play(shield ? weapon.ShieldImpactSound : weapon.MetalImpactSound, position, _localTick,
-                weapon.ImpactExplosion == null ? null : AudioSettings.ExplosionsBus);
+                weapon.ImpactExplosion == null ? null : AudioSettings.ExplosionsBus, local);
         // A late projectile confirmation still starts a fresh impact animation.
         var visualTick = weapon.Projectile == null ? tick : now;
         if (weapon.ImpactExplosion is { } explosion)

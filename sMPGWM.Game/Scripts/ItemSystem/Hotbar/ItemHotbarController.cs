@@ -99,7 +99,7 @@ public sealed class ItemHotbarController : IDisposable
         Action<Exception>? reportError = null)
         : this(transfers, reportError) => AttachViews(inventory, equipment);
 
-    // TEST-SUPPORT: HOTBAR-SEED-CONTROLLER-*
+    // TEST-SUPPORT: HOTBAR-SEED-CONTROLLER-1
     // Tests: sMPGWM.Tests.ItemSystem.ItemHotbarTests
     // Tests: sMPGWM.Tests.UiSystem.ItemInteractionControllerTests
     // Tests: sMPGWM.Tests.NetworkSystem.EquipmentConfigurationReplicationTests
@@ -185,8 +185,9 @@ public sealed class ItemHotbarController : IDisposable
         _cachedHotbarRevision = -1;
         NotifyChanged();
     }
-    // TEST-SUPPORT: HOTBAR-BIND-ACTION-*
+    // TEST-SUPPORT: HOTBAR-BIND-ACTION-1
     // Tests: sMPGWM.Tests.UiSystem.HotbarIconTests
+    // Tests: sMPGWM.Tests.UiSystem.InventoryStackGestureTests
     public void BindAction(int position, string key)
     {
         _state.SetEditSession(ulong.MaxValue);
@@ -336,16 +337,9 @@ public sealed class ItemHotbarController : IDisposable
 
     private bool IsUnequippedWeaponBinding(HotbarBinding binding)
     {
-        if (_equipment == null) return false;
-        var key = binding switch
-        {
-            WeaponHotbarBinding weapon => weapon.SlotKey,
-            _ => null
-        };
-        if (key == null) return false;
-        var index = FindEquipmentSlot(key);
-        if (index < 0) return binding is WeaponHotbarBinding;
-        return _equipment.Definitions[index].IsWeaponSlot && _equipment.EquipmentSnapshot.Slots[index] == null;
+        if (_equipment == null || binding is not WeaponHotbarBinding weapon) return false;
+        var index = FindEquipmentSlot(weapon.SlotKey);
+        return index < 0 || _equipment.Definitions[index].IsWeaponSlot && _equipment.EquipmentSnapshot.Slots[index] == null;
     }
     private void NotifyChanged()
     {

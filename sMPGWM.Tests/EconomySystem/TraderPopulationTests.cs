@@ -2,8 +2,10 @@ using Godot;
 using sMPGWM.Scripts.EconomySystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.SpaceStationSystem;
 using sMPGWM.Scripts.UniverseSystem;
+using sMPGWM.Tests.Support;
 
 namespace sMPGWM.Tests.EconomySystem;
 
@@ -70,6 +72,37 @@ public sealed class TraderPopulationTests
             Assert.That(traders[0].Stock, Is.Not.SameAs(traders[1].Stock));
             Assert.That(traders[0].Stock, Has.All.EqualTo(loadout.RestockTargetPerItem));
         });
+    }
+
+    [Test]
+    [Category("Godot")]
+    public void RestoredTraderCanSellToRestoredPlayerAndReplenishStock()
+    {
+        using var source = new TestWorldContext(new StartLoadout());
+        TestSessionContext.InstallStations(source.GameWorld);
+        source.GameWorld.EnrollPlayer(1, "local-host");
+        source.GameWorld.ApproveSpawn(1, new("fighter"));
+        using var restored = new TestWorldContext();
+        var world = restored.GameWorld;
+        _ = world.Trading;
+        world.RestoreState(source.GameWorld.CaptureState(0, 0));
+
+        var player = world.Players[1];
+        var account = player.Account!;
+        var cargo = player.InventoryController!.ItemContainer;
+        Assert.That(world.Traders, Is.Not.Empty);
+        foreach (var trader in world.Traders.Values)
+        {
+            Assert.That(trader.Inventory.ItemStore, Is.SameAs(world.ItemStore));
+            var item = trader.Inventory.InventorySnapshot.Occupied[0].Entity;
+            var resource = GameplayDefinitions.Current.Items.GetIndexById(item.DefinitionId);
+            var offer = trader.FindResource(resource);
+            Assert.That(world.Trading.Execute(account, cargo, trader, resource, item.Id, 1, true,
+                account.Revision, cargo.Revision, trader.Revision), Is.EqualTo(TradeResult.Success));
+            Assert.That(trader.Stock[offer], Is.EqualTo(trader.RestockTarget - 1));
+            Assert.That(world.Trading.Replenish(trader, trader.NextReplenishmentTick), Is.True);
+            Assert.That(trader.Stock[offer], Is.EqualTo(trader.RestockTarget));
+        }
     }
 
     [Test]

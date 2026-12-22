@@ -34,6 +34,29 @@ class RuntimeRuleTests(StoreTest):
                 errors = self.store.validate_document(path, document)['errors']
                 self.assertTrue(any(expected in error for error in errors), errors)
 
+    def test_removing_electrolysis_byproduct_creates_a_second_hydrogen_producer(self):
+        path = 'crafting/crafting_recipe_definitions.yml'
+        document = self.store.get_document(path)
+        recipe = next(r for r in document['CraftingRecipeDefinitions'] if r['Id'] == 'water_electrolysis_recipe')
+        del recipe['AdditionalOutputs']
+        with self.assertRaisesRegex(DesignerError, 'refinery_station.*hydrogen_recipe.*water_electrolysis_recipe.*hydrogen'):
+            self.store.put_document(path, document)
+
+        stations = self.store.get_document('space_station_definitions.yml')
+        by_id = {row['Id']: row for row in stations['SpaceStations']}
+        by_id['refinery_station']['CraftingRecipeIds'].remove(recipe['Id'])
+        by_id['manufacturing_station']['CraftingRecipeIds'].append(recipe['Id'])
+        self.store.put_document('space_station_definitions.yml', stations)
+        self.assertEqual([], self.store.validate_document(path, document)['errors'])
+
+    def test_station_rejects_indirect_crafting_cycles(self):
+        path = 'crafting/crafting_recipe_definitions.yml'
+        document = self.store.get_document(path)
+        recipe = next(r for r in document['CraftingRecipeDefinitions'] if r['Id'] == 'hydrogen_recipe')
+        recipe['RequiredComponents'][0]['ItemId'] = 'water'
+        with self.assertRaisesRegex(DesignerError, 'refinery_station.*cycle.*hydrogen.*water'):
+            self.store.put_document(path, document)
+
     def test_duplicate_starting_inventory_item_rejected_even_with_different_quality(self):
         path = 'loadouts/starting_inventories.yml'
         document = self.store.get_document(path)

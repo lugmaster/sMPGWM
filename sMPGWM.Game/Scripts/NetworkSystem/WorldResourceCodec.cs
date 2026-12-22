@@ -11,16 +11,18 @@ namespace sMPGWM.Scripts.NetworkSystem;
 
 internal static class WorldResourceCodec
 {
-    internal const int Version = 5, RowsPerChunk = 32, MaxDrops = 16384;
-    internal const int MaxChunks = MaxDrops / RowsPerChunk;
-    private const int HeaderLength = 9, LootLength = 11, StationLength = 13;
+    internal const int Version = 6, RowsPerChunk = 32;
+    internal const int MaxChunks = WorldLootStore.MaxDrops / RowsPerChunk;
+    private const int HeaderLength = 10, LootLength = 11, StationLength = 13, MotionStride = 7;
 
     internal static Array Encode(string session, long batch, bool baseline, int index, int chunks,
-        IReadOnlyList<WorldLootSnapshot> loot, IReadOnlyList<long> removed, IReadOnlyList<SpaceStationSnapshot> stations)
+        IReadOnlyList<WorldLootSnapshot> loot, IReadOnlyList<long> removed, IReadOnlyList<SpaceStationSnapshot> stations,
+        IReadOnlyList<WorldLootMotion> motion)
     {
         using var lootRows = new Array();
         using var removedRows = new Array();
         using var stationRows = new Array();
+        using var motionRows = new Array();
         var offset = index * RowsPerChunk;
         for (var i = offset; i < Math.Min(offset + RowsPerChunk, loot.Count); i++)
         {
@@ -41,26 +43,52 @@ internal static class WorldResourceCodec
                 station.Destroyed, station.Revision };
             stationRows.Add(row);
         }
-        return new Array { Version, session, batch, baseline, index, chunks, lootRows, removedRows, stationRows };
+        var moving = Math.Clamp(motion.Count - offset, 0, RowsPerChunk);
+        motionRows.Resize(moving * MotionStride);
+        for (var i = 0; i < moving; i++)
+        {
+            var row = motion[offset + i];
+            var start = i * MotionStride;
+            motionRows[start] = row.Id;
+            motionRows[start + 1] = row.Revision;
+            motionRows[start + 2] = row.ContainerRevision;
+            motionRows[start + 3] = row.Position.X;
+            motionRows[start + 4] = row.Position.Y;
+            motionRows[start + 5] = row.Drift.X;
+            motionRows[start + 6] = row.Drift.Y;
+        }
+        return new Array { Version, session, batch, baseline, index, chunks, lootRows, removedRows, stationRows, motionRows };
     }
 
     internal static bool TryDecode(Array payload, string expectedSession, out WorldResourcePacket packet)
     {
-        packet = null!;
+        packet = default;
         if (payload.Count != HeaderLength || !Int(payload[0], Version, Version, out _) ||
             payload[1].VariantType != Variant.Type.String || payload[1].AsString() != expectedSession ||
             !Int(payload[2], 1, long.MaxValue - 1, out var batch) || payload[3].VariantType != Variant.Type.Bool ||
             !Int(payload[4], 0, MaxChunks - 1, out var index) || !Int(payload[5], 1, MaxChunks, out var chunks) || index >= chunks ||
             payload[6].VariantType != Variant.Type.Array || payload[7].VariantType != Variant.Type.Array ||
-            payload[8].VariantType != Variant.Type.Array) return false;
+            payload[8].VariantType != Variant.Type.Array || payload[9].VariantType != Variant.Type.Array) return false;
         using var lootRows = payload[6].AsGodotArray();
         using var removedRows = payload[7].AsGodotArray();
         using var stationRows = payload[8].AsGodotArray();
+        using var motionRows = payload[9].AsGodotArray();
         if (stationRows.Count > RowsPerChunk || lootRows.Count > RowsPerChunk || removedRows.Count > RowsPerChunk ||
-            payload[3].AsBool() && removedRows.Count != 0) return false;
-        var loot = new WorldLootSnapshot[lootRows.Count];
-        var removed = new long[removedRows.Count];
-        var stations = new SpaceStationSnapshot[stationRows.Count];
+            motionRows.Count > RowsPerChunk * MotionStride || motionRows.Count % MotionStride != 0 ||
+            payload[3].AsBool() && (removedRows.Count != 0 || motionRows.Count != 0)) return false;
+        var loot = lootRows.Count == 0 ? [] : new WorldLootSnapshot[lootRows.Count];
+        var removed = removedRows.Count == 0 ? [] : new long[removedRows.Count];
+        var stations = stationRows.Count == 0 ? [] : new SpaceStationSnapshot[stationRows.Count];
+        var motion = motionRows.Count == 0 ? [] : new WorldLootMotion[motionRows.Count / MotionStride];
+        for (var i = 0; i < motion.Length; i++)
+        {
+            var start = i * MotionStride;
+            if (!Int(motionRows[start], 1, long.MaxValue - 1, out var id) ||
+                !Int(motionRows[start + 1], 1, long.MaxValue - 1, out var revision) ||
+                !Int(motionRows[start + 2], 1, long.MaxValue - 1, out var containerRevision) ||
+                !TryReadMotion(motionRows, start + 3, out var position, out var drift)) return false;
+            motion[i] = new(id, revision, containerRevision, position, drift);
+        }
         for (var i = 0; i < loot.Length; i++)
         {
             if (lootRows[i].VariantType != Variant.Type.Array) return false;
@@ -70,12 +98,8 @@ internal static class WorldResourceCodec
                 !Int(row[1], 1, long.MaxValue - 1, out var container) || !Int(row[2], 1, long.MaxValue - 1, out var containerRevision) ||
                 !Int(row[3], 1, long.MaxValue - 1, out var itemId) || !Int(row[4], 0, items.Count - 1, out var itemIndex) ||
                 items[(int)itemIndex] is not ResourceItemDefinition definition || !Int(row[5], 1, definition.StackLimit, out var quantity) ||
-                !Number(row[6], out var x) || !Number(row[7], out var y) ||
-                !Number(row[8], out var dx) || !Number(row[9], out var dy) ||
+                !TryReadMotion(row, 6, out var position, out var drift) ||
                 !Int(row[10], 1, long.MaxValue - 1, out var revision)) return false;
-            var position = new Vector2((float)x, (float)y);
-            var drift = new Vector2((float)dx, (float)dy);
-            if (!position.IsFinite() || !drift.IsFinite()) return false;
             var item = new ItemEntity(ItemEntityId.FromNetwork(itemId), definition, (int)quantity);
             loot[i] = new(id, new ItemContainerState(new((ulong)container), containerRevision, 0, [item]), position, drift, revision);
         }
@@ -97,8 +121,18 @@ internal static class WorldResourceCodec
             if (!station.IsValid) return false;
             stations[i] = station;
         }
-        packet = new(batch, payload[3].AsBool(), (int)index, (int)chunks, loot, removed, stations);
+        packet = new(batch, payload[3].AsBool(), (int)index, (int)chunks, loot, removed, stations, motion);
         return true;
+    }
+
+    private static bool TryReadMotion(Array row, int start, out Vector2 position, out Vector2 drift)
+    {
+        position = drift = default;
+        if (!Number(row[start], out var x) || !Number(row[start + 1], out var y) ||
+            !Number(row[start + 2], out var dx) || !Number(row[start + 3], out var dy)) return false;
+        position = new((float)x, (float)y);
+        drift = new((float)dx, (float)dy);
+        return position.IsFinite() && drift.IsFinite();
     }
 
     private static bool Int(Variant value, long min, long max, out long result)

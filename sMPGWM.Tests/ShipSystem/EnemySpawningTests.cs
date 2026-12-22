@@ -2,6 +2,7 @@ using Godot;
 using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.ItemSystem;
+using sMPGWM.Scripts.MovementSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.WorldSystem;
@@ -108,6 +109,29 @@ public class EnemySpawningTests
         var item = world.ItemStore.GetItem(world.Loot.Drops[0].ItemId);
         Assert.That(item.DefinitionId, Is.EqualTo("iron_ore"));
         Assert.That(item.Count, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void AutomaticSpawnsLeaveRoomForEveryRemainingPlayer()
+    {
+        using var host = new TestWorldContext();
+        var world = host.GameWorld;
+        world.ApproveSpawn(1, new("fighter"));
+        var spawner = world.AgentSpawner;
+        spawner.Request = new HostileSpawnRequest("alien_fighter", Vector2.Zero, 0, 2);
+        spawner.MaximumSpawnAmount = WorldTopology.MaxEntities;
+        spawner.SpawnInterval = 1000;
+        var agentLimit = WorldTopology.MaxEntities - MovementWire.MaxPlayers;
+        for (var i = 0; i <= agentLimit; i++) spawner.Step(1);
+        Assert.That(world.Entities, Has.Count.EqualTo(agentLimit + 1));
+
+        for (var peer = 2; peer <= MovementWire.MaxPlayers; peer++)
+        {
+            world.ApproveSpawn(peer, new("fighter"));
+            spawner.Step(1);
+        }
+        Assert.That(world.Entities, Has.Count.EqualTo(WorldTopology.MaxEntities));
+        Assert.That(world.CaptureTopology().IsValid(), Is.True);
     }
 
     [Test]

@@ -82,13 +82,11 @@ public sealed class ShipEffectState
                 return true;
             }
             if (first < 0) first = i;
-            if (++count == policy.MaxStacks)
-            {
-                replace = first;
-                return true;
-            }
+            // An alias can have a lower cap. Replacing just one stack would leave an invalid snapshot.
+            if (++count > policy.MaxStacks) return false;
         }
-        return _instances.Count < ShipRuntime.MaxBehaviours;
+        if (count == policy.MaxStacks) replace = first;
+        return replace >= 0 || _instances.Count < ShipRuntime.MaxBehaviours;
     }
 
     private static (double Stacks, double Ticks) Install(StatsController stats, SupportedBehaviour prepared,

@@ -222,6 +222,11 @@ public partial class GameWorld : Node
             if (owner.ControlledShip == ship) { owner.AssignShip(null); _records.Remove(owner.ControllingPeerId); }
         _entities.Remove(entity);
         TopologyChanged();
+        ReleaseEntity(ship);
+    }
+
+    private void ReleaseEntity(ShipController ship)
+    {
         ReleaseAgent(ship.Agent);
         if (IsInstanceValid(ship)) { ship.ReleaseResources(); ship.QueueFree(); }
     }
@@ -276,18 +281,33 @@ public partial class GameWorld : Node
         foreach (var record in topology.Entities)
         {
             entities.Add(record.EntityId);
-            if (_entities.TryGetValue(record.EntityId, out var current))
-            {
-                if (current.Definition.Name != record.ShipId) throw new InvalidOperationException("Conflicting entity definition.");
-                continue;
-            }
-            SpawnEntity(record);
+            if (_entities.TryGetValue(record.EntityId, out var current) && current.Definition.Name != record.ShipId)
+                throw new InvalidOperationException("Conflicting entity definition.");
         }
-        foreach (var p in topology.Participants)
+
+        // Free capacity now, but keep old ships alive until their players switch directly to replacements.
+        var departed = new List<ShipController>();
+        foreach (var ship in _entities.Values)
+            if (!entities.Contains(ship.EntityId)) departed.Add(ship);
+        foreach (var ship in departed)
         {
-            var owner = EnsureParticipant(p.Peer);
-            owner.AssignShip(p.Entity == "" ? null : _entities[p.Entity]);
-            owner.ApplyGeneration(p.Generation);
+            _entities.Remove(ship.EntityId);
+            TopologyChanged();
+        }
+        try
+        {
+            foreach (var record in topology.Entities)
+                if (!_entities.ContainsKey(record.EntityId)) SpawnEntity(record);
+            foreach (var p in topology.Participants)
+            {
+                var owner = EnsureParticipant(p.Peer);
+                owner.AssignShip(p.Entity == "" ? null : _entities[p.Entity]);
+                owner.ApplyGeneration(p.Generation);
+            }
+        }
+        finally
+        {
+            foreach (var ship in departed) ReleaseEntity(ship);
         }
         foreach (var record in topology.Entities)
             if (!controlled.Contains(record.EntityId))
@@ -303,10 +323,6 @@ public partial class GameWorld : Node
                 _players[peer].AssignShip(null);
                 Despawn(peer);
             }
-        var currentEntities = new string[_entities.Count];
-        _entities.Keys.CopyTo(currentEntities, 0);
-        foreach (var entity in currentEntities)
-            if (!entities.Contains(entity)) DestroyEntity(entity);
         _records.Clear();
         foreach (var p in topology.Participants)
             if (p.Entity != "") CaptureConstructionRecord(p.Peer);

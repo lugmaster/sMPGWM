@@ -157,7 +157,7 @@ Omit `SoundId` for a silent animation or `ExplosionId` to disable both destructi
 
 Each sound group has a unique `Id` and a list of Godot resources in `SoundPaths`. The game loads each resource once at startup and plays it through positional audio players. Groups with several recordings skip the last clip on each play. Optional `PitchScales` work the same way for pitch. The SMG and heavy cannon each have one recording and use `[0.96, 1, 1.04]` to vary their shots.
 
-Each positional one-shot pool has 24 voices. Sounds at least 1,600 pixels from the listener are culled. When the pool fills, a nearer sound can replace a voice in a more distant 400-pixel band. Sounds in the same band prefer idle voices. Weapon and impact voices in that band can be reused after 15 ticks. Pool metrics report peaks, culling, preemptions and dropped cues by audio bus.
+Each positional one-shot pool has 24 voices. Sounds at least 1,600 pixels from the listener are culled. When the pool fills, a nearer sound can replace a voice in a more distant 400-pixel band. The local player's weapon and impact sounds take priority over other ships for the first 15 ticks. After 15 ticks, sounds in the same band can reuse a voice. At distances of 400 pixels or more, simultaneous remote shots or impacts share a voice when they use the same sound group, position and audio bus. Pool metrics include local starts, combined cues, peaks, culling, preemptions and dropped cues by audio bus.
 
 The `ShipSounds` section assigns `ShieldDownId`, `ShieldRechargeId`, `ShieldUpId` and `WeaponSystemToggleId`. Ship and station shields repeat the recharge sound during downtime. Shield recovery, destruction or removal stops it. Weapon systems play the toggle sound on both activation and deactivation.
 
@@ -377,7 +377,7 @@ Each tier offers two shield generators with equal mass, capacity and passive dra
 
 Both types regenerate passively, even under fire. A full refill takes 10, 9.5, 9, 8.5 or 8 seconds at tiers 1 through 5, plus downtime if the shield broke. Hold **Q** on the default starter hotbar to block. The shield flashes on activation and stays visible while you move and fire.
 
-The Short Range Teleporter previews the destination and range. Click an empty location to jump, or cancel with right-click or Escape. A blocked or out-of-range destination costs no energy or cooldown.
+The Short Range Teleporter previews the ship's hull at the destination. The cursor and outline indicate when the hull would overlap an obstacle. Aiming at a new position or turning the ship refreshes the check immediately. With a stationary aim, the preview checks for moving obstacles every two physics ticks. Click to jump or cancel with right-click or Escape. Placement is checked again on click and by the host. A blocked or out-of-range destination costs no energy or cooldown.
 
 The Tools tab shares five basic or nine advanced fixture positions between lasers and consumable types. Each mounted laser occupies one position. Drag a consumable stack to an empty consumable cell to select its type. Stacks stay in cargo. Drag the equipped icon to the hotbar, then activate it to use one unit on success. A depleted type keeps its slot and shortcut until resupplied. Right-click the equipped icon to free its slot.
 
@@ -434,6 +434,18 @@ Use the mouse wheel during flight to zoom in or out. The `[camera]` section of [
 **Responsibilities during Initialization Phase:** Start the selected Steam or LAN transport and establish the lobby or endpoint. Compare game, protocol, configuration, and gameplay-data compatibility, and enforce the player limit. Steam connections also verify lobby membership and the expected host identity. Complete the join exchange, obtain host approval for the player's ship, deliver initial world and player state, and report readiness after confirmation.
 
 **Responsibilities during GamePlay Phase:** Route gameplay requests and updates, accept eligible new players, and monitor connection health. Remove disconnected or timed-out players and their pending requests, then notify remaining players. Losing the host ends a client's session; host migration is not implemented. Closing a session releases the connection and leaves its Steam lobby when applicable.
+
+#### Player identity and reconnects
+
+The host uses the verified Steam ID for a Steam session, including for the hosting player. LAN hosts have a local host account. A remote LAN player gets one random ID on first join, stored in `user://lan_client.id` outside the configuration directory. The file stays in the player's Godot user directory when the game closes.
+
+The LAN client derives a separate credential for each economy world using HMAC-SHA256 with the private client ID and the world's GUID. Only the derived credential goes to the host. The host uses its SHA-256 digest as the account key. Restoring a captured world preserves its economy ID, balances and outstanding station fines. A returning player can reclaim the same account after restarting the client or receiving a different ENet peer ID.
+
+Keep the ID file private. Players who share the same user directory share a LAN identity. Deleting the file creates a new identity on the next LAN join. If an existing file cannot be read or has an invalid format, the join stops so the player can restore the file. A new world grants its own starting balance.
+
+#### World resource replication
+
+Network protocol 40 uses world resource schema 6. The reliable packet contains `[version, session, batch, baseline, index, chunks, loot, removed, stations, motion]`. A baseline carries full stacks. Subsequent batches send a full stack for each new or changed item, removed drop IDs for pickups, and a flat array of `[dropId, dropRevision, containerRevision, x, y, driftX, driftY]` groups for motion alone. Clients validate the complete batch and reuse existing items and containers when only the position and drift have changed.
 
 ### Sessions
 
