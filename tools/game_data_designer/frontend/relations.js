@@ -1,3 +1,5 @@
+import {categoriesForSlot, equippedWeapons, hasHeavyUpgrade, slots, weaponGroups} from './equipment.js';
+
 export function pathMatches(pattern, path, i = 0, j = 0) {
   if (i === pattern.length) return j === path.length;
   if (pattern[i] === '**') return pathMatches(pattern, path, i + 1, j) || (j < path.length && pathMatches(pattern, path, i, j + 1));
@@ -9,9 +11,63 @@ export function valueAt(value, pointer) {
   return value;
 }
 
+function loadoutEquipmentChoices(records, getDraft) {
+  const items = new Map(), categories = new Map(), definitions = new Map();
+  for (const record of records) {
+    if (record.kind === 'items') items.set(record.key, record);
+    if (record.kind === 'categories') categories.set(record.key, record);
+    if (record.kind === 'equipment_categories') definitions.set(record.key, record);
+  }
+  const current = record => record && (getDraft?.(record.id) ?? record.value);
+  function definitionFor(category) {
+    const id = current(categories.get(category))?.EquipmentCategoryId;
+    return current(definitions.get(id));
+  }
+
+  return (equipment, field, index) => {
+    if (weaponGroups.includes(field)) {
+      return equippedWeapons(equipment).map(({Slot, ItemId}) => ({
+        value: Slot,
+        get label() {
+          const item = current(items.get(ItemId));
+          return item ? `${Slot} · Tier ${item.Tier} · ${item.DisplayName}` : Slot;
+        },
+      }));
+    }
+    const upgraded = hasHeavyUpgrade(equipment, id => current(items.get(id)));
+    if (field === 'Slot') {
+      const choices = [];
+      for (const slot of slots) {
+        if (equipment.some((entry, i) => i !== index && entry.Slot === slot)) continue;
+        const definition = categoriesForSlot(slot, upgraded).map(definitionFor).find(Boolean);
+        if (definition) choices.push({value: slot, label: `${definition.DisplayName} (${slot})`});
+      }
+      return choices;
+    }
+
+    const accepted = categoriesForSlot(equipment[index]?.Slot, upgraded).filter(definitionFor);
+    if (!accepted.length) return [];
+    const matches = [];
+    for (const [key, record] of items) {
+      const item = current(record);
+      if (accepted.includes(item.CategoryId)) matches.push({key, item});
+    }
+    matches.sort((a, b) => a.item.Tier - b.item.Tier ||
+      a.item.DisplayName.localeCompare(b.item.DisplayName) || a.key.localeCompare(b.key));
+    return matches.map(({key, item}) => ({
+      value: key, label: `Tier ${item.Tier || '?'} · ${item.DisplayName} (${key})`,
+    }));
+  };
+}
+
 export function relationChoices(snapshot, document, prefix, getDraft) {
   const rules = snapshot.reference_rules.filter(rule => rule.document === document);
+  const equipment = prefix[0] === 'Loadouts' && loadoutEquipmentChoices(snapshot.records, getDraft);
   return (path, formValue) => {
+    if (equipment && path.length === 3 && weaponGroups.includes(path[2]))
+      return equipment(formValue.Equipment, path[2]);
+    if (equipment && path[2] === 'Equipment' && path.length === 5 && (path[4] === 'Slot' || path[4] === 'ItemId'))
+      return equipment(formValue.Equipment, path[4], path[3]);
     let restricted = false;
     for (const rule of rules) {
       if (!pathMatches(rule.path, path)) continue;

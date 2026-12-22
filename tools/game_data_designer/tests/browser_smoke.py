@@ -144,6 +144,103 @@ def check_expanded_editor(page):
     expect(page.locator('#draft-count')).to_have_text('0')
 
 
+def check_loadout_equipment(page):
+    page.locator('#entity-select').select_option('loadouts/loadouts.yml')
+    records = page.request.get('/designer/snapshot').json()['records']
+    loadout = next(row for row in records if row['kind'] == 'loadouts' and row['key'] == 'development')
+    equipment = loadout['value']['Equipment']
+    indices = {entry['Slot']: index for index, entry in enumerate(equipment)}
+    items = {row['key']: row['value'] for row in records if row['kind'] == 'items'}
+
+    def label(item):
+        return f"Tier {item['Tier']} · {item['DisplayName']} ({item['Id']})"
+
+    def choices(category):
+        matches = [item for item in items.values() if item['CategoryId'] == category]
+        return [label(item) for item in sorted(matches, key=lambda item: (item['Tier'], item['DisplayName']))]
+
+    node = page.locator(f'.graph-node[data-record-id="{loadout["id"]}"]')
+    node.get_by_role('button', name='Expand editor').click()
+    dialog = page.locator('#editor-dialog')
+    prefix = loadout['pointer'] + ['Equipment']
+    shield = prefix + [indices['shield_generator']]
+    slot = field(dialog, shield + ['Slot'])
+    picker = field(dialog, shield + ['ItemId'])
+    original = label(items[equipment[indices['shield_generator']]['ItemId']])
+    expect(slot.locator('option:checked')).to_contain_text('shield_generator')
+    expect(picker.locator('option:enabled')).to_have_text(choices('shield_generator'))
+    expect(picker.locator('option:checked')).to_have_text(original)
+
+    slot.select_option(label=slot.locator('option:enabled', has_text='tool_1').text_content())
+    expect(picker).to_have_value('')
+    expect(page.locator('#commit')).to_be_disabled()
+    lasers = choices('mining_lasers')
+    expect(picker.locator('option:enabled')).to_have_text(lasers)
+    picker.select_option(label=lasers[0])
+    expect(picker.locator('option:checked')).to_have_text(lasers[0])
+    engine = field(dialog, prefix + [indices['engine'], 'ItemId'])
+    expect(engine.locator('option:checked')).to_have_text(label(items[equipment[indices['engine']]['ItemId']]))
+
+    slot.select_option(label=slot.locator('option:enabled', has_text='shield_generator').text_content())
+    picker.select_option(label=original)
+    dialog.get_by_role('button', name='Done', exact=True).click()
+    expect(page.locator('#draft-count')).to_have_text('0')
+
+    page.locator('#create-open').click()
+    create = page.locator('#create-form')
+    group = create.locator('.schema-field').filter(has=page.locator('label[for$="/Equipment"]'))
+    group.get_by_role('button', name='Add item', exact=True).click()
+    row = ['Loadouts', 0, 'Equipment', 0]
+    slot = field(create, row + ['Slot'])
+    picker = field(create, row + ['ItemId'])
+    expect(picker).to_be_disabled()
+    expect(picker.locator('option:enabled')).to_have_count(0)
+    slot.select_option(label=slot.locator('option:enabled', has_text='hightech_slot_1').text_content())
+    picker.select_option(label=label(items['heavy_weapon_upgrade']))
+    slot.select_option(label=slot.locator('option:enabled', has_text='hightech_slot_2').text_content())
+    expect(picker.locator('option:checked')).to_have_text(label(items['heavy_weapon_upgrade']))
+    page.keyboard.press('Escape')
+
+
+def check_loadout_weapon_groups(page):
+    def development():
+        records = page.request.get('/records?document=loadouts/loadouts.yml').json()
+        return next(row for row in records if row['key'] == 'development')
+
+    page.locator('#entity-select').select_option('loadouts/loadouts.yml')
+    loadout = development()
+    expected = loadout['value']
+    index = next(i for i, entry in enumerate(expected['Equipment']) if entry['Slot'] == 'weapon_2')
+    node = page.locator(f'.graph-node[data-record-id="{loadout["id"]}"]')
+    node.get_by_role('button', name='Expand editor').click()
+    dialog = page.locator('#editor-dialog')
+    row = dialog.locator(f'label[for$="/Equipment/{index}"]').locator('..')
+    row.get_by_role('button', name='Remove', exact=True).click()
+
+    def weapon_checkbox(name):
+        group = dialog.get_by_role('group', name=name, exact=True)
+        expect(group).to_contain_text('weapon_1')
+        checkbox = group.get_by_role('checkbox')
+        expect(checkbox).to_have_count(1)
+        return checkbox
+
+    primary = weapon_checkbox('PrimaryWeapons')
+    secondary = weapon_checkbox('SecondaryWeapons')
+    expect(primary).to_be_checked()
+    expect(secondary).not_to_be_checked()
+    secondary.click()
+    expect(secondary).to_be_checked()
+    expect(primary).to_be_checked()
+    secondary.click()
+    expect(secondary).not_to_be_checked()
+    expect(primary).to_be_checked()
+    dialog.get_by_role('button', name='Done', exact=True).click()
+    page.locator('#commit').click()
+    expect(page.locator('#draft-count')).to_have_text('0')
+    expected['Equipment'].pop(index)
+    assert development()['value'] == dict(expected, PrimaryWeapons=['weapon_1'], SecondaryWeapons=[])
+
+
 def check_station_spawning_definition(page):
     page.locator('#entity-select').select_option('space_station_definitions.yml')
     page.locator('#fit').click()
@@ -437,10 +534,14 @@ def check_draft_workflow(page):
     check_expanded_editor(page)
     check_stacking_policy(page)
     check_world_forms(page)
+    check_loadout_equipment(page)
     check_station_spawning_definition(page)
     check_station_creation(page)
     check_entry_filters(page)
     check_hull_creation(page)
+    page.locator('#refresh').click()
+    expect(page.locator('#board-notice')).to_be_hidden()
+    check_loadout_weapon_groups(page)
 
 
 def run():

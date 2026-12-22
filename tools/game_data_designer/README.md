@@ -290,6 +290,14 @@ Set `Output` and its matching `CategoryId` in `crafting/crafting_recipe_definiti
 
 The refinery's `water_electrolysis_recipe` consumes one water and produces one hydrogen and one oxygen. Both items link back to electrolysis under **Produced by**. Players must select a multi-output recipe directly. Automatic crafting uses single-output recipes, avoiding a loop between electrolysis and water synthesis.
 
+## Choose loadout equipment
+
+In `loadouts/loadouts`, add an `Equipment` row and choose an unused `Slot`. The dropdown shows the equipment category and the slot key saved in the loadout. `ItemId` lists compatible items by tier, then name. Changing the slot keeps an item that still fits and clears an incompatible item along with its installed runtimes.
+
+All hull sizes fit `hull`. The first weapon mount accepts light and medium weapons. The second accepts light weapons and also allows medium and heavy weapons when either high-tech slot holds a heavy weapon upgrade.
+
+Use the `PrimaryWeapons` and `SecondaryWeapons` checkboxes to assign each equipped weapon to either group, both or neither. Removing a weapon clears its assignments. Moving it to another compatible mount keeps them. A group can be empty.
+
 ## Configure equipment upgrades
 
 1. In `space_station_definitions`, expand a station's `UpgradeEquipmentCategoryIds` list and add the equipment categories it can upgrade. The Armory uses `weapon`, which includes all weapon item categories linked to it by `EquipmentCategoryId`. Every station needs this list. Leave it empty to disable upgrading. Crafting recipes are configured separately.

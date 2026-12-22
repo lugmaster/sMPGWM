@@ -68,6 +68,9 @@
 #editor-dialog .schema-array > button:disabled { display: none; }
 #editor-dialog .schema-array .schema-array { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); }
 #editor-dialog .schema-object > .schema-field:has(> .schema-object, > .schema-array) > .schema-label-row .schema-label { color: var(--accent); font-weight: 600; }
+@media (min-width: 46rem) {
+    #editor-dialog .schema-field:has(> select[id*="/Equipment/"][id$="/ItemId"]) { grid-row: 1; grid-column: 2 / -1; }
+}
 @media (max-width: 650px) {
     #editor-dialog { width: 100%; max-width: 100%; height: 100dvh; max-height: none; border-radius: 0; }
     .editor-actions .muted { display: none; }

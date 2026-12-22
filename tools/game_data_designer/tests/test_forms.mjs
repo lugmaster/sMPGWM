@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {defaultValue, schemaAtPointer, validateDocument} from '../frontend/forms.js';
+import {relationChoices} from '../frontend/relations.js';
+import {syncWeaponGroups} from '../frontend/equipment.js';
 import {effectiveSchema, variantIndex} from '../frontend/schema.js';
 
 const recipeSchema = {
@@ -82,8 +84,7 @@ test('dependencies and mutually exclusive properties use the actual schema rules
     assert.equal(validateDocument(schema, {StackLimit: 2}).valid, true);
 });
 
-test('spawning definitions read enemy tiers from data and keep the reference key through draft renames', async () => {
-    const {relationChoices} = await import('../frontend/relations.js');
+test('spawning definitions read enemy tiers from data and keep the reference key through draft renames', () => {
     const document = 'spawning_definition.yml';
     const prefix = ['SpawningDefinitions', 0];
     const snapshot = {
@@ -103,8 +104,94 @@ test('spawning definitions read enemy tiers from data and keep the reference key
     assert.deepEqual(choices[1], {value: 'raider', label: 'Tier 3 · corsair'});
 });
 
-test('equipment tier relation choices keep numeric values', async () => {
-    const {relationChoices} = await import('../frontend/relations.js');
+function loadoutPicker(records, equipment, drafts = new Map()) {
+    const document = 'loadouts/loadouts.yml';
+    const prefix = ['Loadouts', 1];
+    const reference_rules = [{document, path: ['**', 'ItemId'], target_kind: 'items'}];
+    const options = relationChoices({reference_rules, records}, document, prefix, id => drafts.get(id));
+    return (index, field = 'ItemId') => options([...prefix, 'Equipment', index, field], {Equipment: equipment});
+}
+
+test('loadout slots use existing equipment definitions and keep the runtime slot keys', () => {
+    const equipment = [{Slot: 'radar_scanner'}, {Slot: ''}];
+    const options = loadoutPicker([
+        {kind: 'equipment_categories', key: 'radar_system', value: {DisplayName: 'Scanners'}},
+        {kind: 'equipment_categories', key: 'repairing_tool', value: {DisplayName: 'Repairing Tools'}},
+        {kind: 'categories', key: 'radar_scanner', value: {EquipmentCategoryId: 'radar_system'}},
+        {kind: 'categories', key: 'repairing_lasers', value: {EquipmentCategoryId: 'repairing_tool'}},
+        {kind: 'categories', key: 'engine', value: {EquipmentCategoryId: 'missing'}},
+        {kind: 'items', key: 'scanner', value: {CategoryId: 'radar_scanner', DisplayName: 'Scanner', Tier: 1}},
+        {kind: 'items', key: 'laser', value: {CategoryId: 'repairing_lasers', DisplayName: 'Laser', Tier: 2}},
+        {kind: 'items', key: 'thruster', value: {CategoryId: 'engine', DisplayName: 'Thruster', Tier: 1}},
+    ], equipment);
+    const repair = {value: 'tool_2', label: 'Repairing Tools (tool_2)'};
+    assert.deepEqual(options(0, 'Slot'), [{value: 'radar_scanner', label: 'Scanners (radar_scanner)'}, repair]);
+    assert.deepEqual(options(1, 'Slot'), [repair]);
+    assert.deepEqual(options(0), [{value: 'scanner', label: 'Tier 1 · Scanner (scanner)'}]);
+    assert.deepEqual(options(1), []);
+    equipment[1].Slot = 'tool_2';
+    assert.deepEqual(options(1), [{value: 'laser', label: 'Tier 2 · Laser (laser)'}]);
+    equipment[1].Slot = 'engine';
+    assert.deepEqual(options(1), []);
+});
+
+test('loadout hulls sort by numeric tier then name and preserve reference keys across drafts', () => {
+    const drafts = new Map();
+    const options = loadoutPicker([
+        {kind: 'equipment_categories', key: 'hull', value: {DisplayName: 'Hulls'}},
+        ...['light_hull', 'medium_hull', 'heavy_hull'].map(key =>
+            ({kind: 'categories', key, value: {EquipmentCategoryId: 'hull'}})),
+        {id: 1, kind: 'items', key: 'heavy', value: {CategoryId: 'heavy_hull', DisplayName: 'Alloy', Tier: 5}},
+        {id: 2, kind: 'items', key: 'medium', value: {CategoryId: 'medium_hull', DisplayName: 'Titanium', Tier: 2}},
+        {id: 3, kind: 'items', key: 'light', value: {CategoryId: 'light_hull', DisplayName: 'Aluminum', Tier: 2}},
+        {id: 4, kind: 'items', key: 'kit', value: {CategoryId: 'kit', DisplayName: 'Kit'}},
+    ], [{Slot: 'hull'}], drafts);
+    assert.deepEqual(options(0).map(option => option.value), ['light', 'medium', 'heavy']);
+    drafts.set(1, {Id: 'renamed', CategoryId: 'heavy_hull', DisplayName: 'Steel', Tier: 1});
+    assert.deepEqual(options(0)[0], {value: 'heavy', label: 'Tier 1 · Steel (heavy)'});
+});
+
+test('loadout weapon choices follow both high-tech slots and the current upgrade', () => {
+    const equipment = [{Slot: 'weapon_1'}, {Slot: 'weapon_2'}, {Slot: 'hightech_slot_2', ItemId: ''}];
+    const records = [
+        {kind: 'equipment_categories', key: 'weapon', value: {DisplayName: 'Weapons'}},
+        {kind: 'items', key: 'upgrade', value: {CategoryId: 'hightech_slot', HeavyWeaponUpgrade: true}},
+    ];
+    for (const [index, key] of ['light_weapon', 'medium_weapon', 'heavy_weapon'].entries()) {
+        records.push({kind: 'categories', key, value: {EquipmentCategoryId: 'weapon'}},
+            {kind: 'items', key, value: {CategoryId: key, DisplayName: key, Tier: index + 1}});
+    }
+    const options = loadoutPicker(records, equipment);
+    const weapons = index => options(index).map(option => option.value);
+    assert.deepEqual(weapons(1), ['light_weapon']);
+    equipment[2].ItemId = 'upgrade';
+    for (const slot of ['hightech_slot_1', 'hightech_slot_2']) {
+        equipment[2].Slot = slot;
+        assert.deepEqual(weapons(0), ['light_weapon', 'medium_weapon']);
+        assert.deepEqual(weapons(1), ['light_weapon', 'medium_weapon', 'heavy_weapon']);
+    }
+});
+
+test('firing groups follow a moved weapon, stay independent and allow no weapons', () => {
+    const first = {Slot: 'weapon_1', ItemId: 'vulcan_mk1'};
+    const loadout = {Equipment: [first, {Slot: 'weapon_2', ItemId: first.ItemId}],
+        PrimaryWeapons: ['weapon_1', 'weapon_2'], SecondaryWeapons: ['weapon_1']};
+    loadout.Equipment.pop();
+    syncWeaponGroups(loadout);
+    assert.deepEqual(loadout.PrimaryWeapons, ['weapon_1']);
+    assert.deepEqual(loadout.SecondaryWeapons, ['weapon_1']);
+    first.Slot = 'weapon_2';
+    syncWeaponGroups(loadout, 'weapon_1', 'weapon_2');
+    assert.deepEqual(loadout.PrimaryWeapons, ['weapon_2']);
+    assert.deepEqual(loadout.SecondaryWeapons, ['weapon_2']);
+    first.Slot = 'engine';
+    first.ItemId = '';
+    syncWeaponGroups(loadout, 'weapon_2', 'engine');
+    assert.deepEqual(loadout.PrimaryWeapons, []);
+    assert.deepEqual(loadout.SecondaryWeapons, []);
+});
+
+test('equipment tier relation choices keep numeric values', () => {
     const snapshot = {
         records: [{kind: 'equipment_tiers', key: 2, value: {Tier: 2, ShardSlots: 1}}],
         reference_rules: [{document: 'items.yml', path: ['Items', '*', 'Tier'], target_kind: 'equipment_tiers'}],
@@ -115,8 +202,7 @@ test('equipment tier relation choices keep numeric values', async () => {
     assert.equal(relationChoices(snapshot, 'qualities.yml', [])(['ModifierSlots', 0, 'Tier'], {}), null);
 });
 
-test('quality choices follow the ingredient selected in each inventory slot', async () => {
-    const {relationChoices} = await import('../frontend/relations.js');
+test('quality choices follow the ingredient selected in each inventory slot', () => {
     const document = 'loadouts/starting_inventories.yml';
     const path = ['StartingInventories', '*', 'Items', '*', 'QualityId'];
     const snapshot = {
@@ -140,8 +226,7 @@ test('quality choices follow the ingredient selected in each inventory slot', as
     assert.deepEqual(qualities(0), ['pristine']);
 });
 
-test('ingredient modifier choices obey the operation constraint supplied by the catalogue', async () => {
-    const {relationChoices} = await import('../frontend/relations.js');
+test('ingredient modifier choices obey the operation constraint supplied by the catalogue', () => {
     const snapshot = {
         records: [
             {kind: 'modifiers', key: 'flat_health', value: {Operation: 'Flat'}},

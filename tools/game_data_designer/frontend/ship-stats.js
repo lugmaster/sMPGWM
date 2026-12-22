@@ -1,12 +1,8 @@
+import {categoriesForSlot, hasHeavyUpgrade, slots, weaponCategories, weaponGroups, weaponSlots} from './equipment.js';
+
 const steps = 60;
 export const armorReduction = armor => 100 * (1 - 100 / (100 + Math.max(0, armor)));
-const weaponCategories = new Set(['light_weapon', 'medium_weapon', 'heavy_weapon']);
-export const hullSizes = {light_hull: 'Light', medium_hull: 'Medium', heavy_hull: 'Heavy'};
 const toolCategories = new Set(['mining_lasers', 'repairing_lasers']);
-const slots = ['engine', 'hull', 'shield_generator', 'reactor', 'battery', 'hightech_slot_1', 'hightech_slot_2',
-  'weapon_1', 'weapon_2', 'radar_scanner', 'tool_fixture', 'tool_1', 'tool_2'];
-const categories = {hightech_slot_1: 'hightech_slot', hightech_slot_2: 'hightech_slot',
-  tool_1: 'mining_lasers', tool_2: 'repairing_lasers'};
 
 export function statCatalogue(records, drafts = new Map(), invalid = new Map()) {
   const catalogue = {ships: new Map(), loadouts: new Map(), items: new Map(), projectiles: new Map(), flights: new Map(), settings: new Map()};
@@ -58,6 +54,7 @@ function read(group, key, kind) {
 
 function equipmentFor(loadout, items) {
   const equipment = new Map();
+  const upgraded = hasHeavyUpgrade(loadout.Equipment, id => items.get(id)?.value);
   const consumables = loadout.SelectedAbilities.filter(entry => entry.Kind === 'Consumable');
   let usedTools = new Set(consumables.map(entry => entry.Key)).size;
   for (const {Slot: slot, ItemId: id, RuntimeIds: runtimes = []} of loadout.Equipment) {
@@ -65,10 +62,13 @@ function equipmentFor(loadout, items) {
     if (equipment.has(slot)) throw new Error(`Duplicate slot “${slot}”.`);
     const item = read(items, id, `item for ${slot}`);
     const category = item.CategoryId;
-    const accepts = slot === 'weapon_1' || slot === 'weapon_2' ? weaponCategories.has(category)
-      : slot === 'hull' ? Object.hasOwn(hullSizes, category)
-      : (categories[slot] ?? slot) === category;
-    if (!accepts) throw new Error(item.DisplayName + ' does not fit ' + slot + '.');
+    if (!categoriesForSlot(slot, upgraded).includes(category)) {
+      if (slot === 'weapon_1' && category === 'heavy_weapon')
+        throw new Error('Heavy weapons do not fit weapon_1.');
+      if (slot === 'weapon_2' && weaponCategories.includes(category))
+        throw new Error('The second mount requires a heavy weapon upgrade for medium or heavy weapons.');
+      throw new Error(item.DisplayName + ' does not fit ' + slot + '.');
+    }
     if (toolCategories.has(category)) usedTools++;
     if (runtimes.length > (item.RuntimeSlots?.Count ?? 0)) throw new Error('Too many runtimes in ' + slot + '.');
     let mass = item.Mass;
@@ -87,16 +87,11 @@ function equipmentFor(loadout, items) {
   }
   const first = equipment.get('hightech_slot_1'), second = equipment.get('hightech_slot_2');
   if (first && second && first.Archetype === second.Archetype) throw new Error('Duplicate high-tech module ' + first.Id + '.');
-  const upgraded = first?.HeavyWeaponUpgrade || second?.HeavyWeaponUpgrade;
-  if (equipment.get('weapon_1')?.CategoryId === 'heavy_weapon')
-    throw new Error('Heavy weapons do not fit weapon_1.');
-  if (equipment.has('weapon_2') && !upgraded && equipment.get('weapon_2').CategoryId !== 'light_weapon')
-    throw new Error('The second mount requires a heavy weapon upgrade for medium or heavy weapons.');
   if (usedTools > (equipment.get('tool_fixture')?.ToolSlots ?? 0)) throw new Error('Insufficient tool slots.');
-  for (const field of ['PrimaryWeapons', 'SecondaryWeapons']) {
+  for (const field of weaponGroups) {
     const group = new Set();
     for (const slot of loadout[field] ?? []) {
-      if (!equipment.has(slot) || !slot.startsWith('weapon_') || group.has(slot))
+      if (!equipment.has(slot) || !weaponSlots.includes(slot) || group.has(slot))
         throw new Error('Invalid or repeated slot ' + slot + ' in ' + field + '.');
       group.add(slot);
     }
@@ -237,7 +232,7 @@ export function previewShip(catalogue, shipKey, loadoutKey) {
   let firing = 0, tools = 0;
   for (const entry of equipment) {
     const {item} = entry;
-    if (weaponCategories.has(item.CategoryId) || item.CategoryId === 'turret') {
+    if (weaponCategories.includes(item.CategoryId) || item.CategoryId === 'turret') {
       entry.weapon = weaponStats(item, catalogue);
       entry.active = entry.weapon.active;
       firing += entry.active;

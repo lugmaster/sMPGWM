@@ -1,4 +1,5 @@
-import {armorReduction, hullSizes, previewShip, statCatalogue} from './ship-stats.js';
+import {hullSizes} from './equipment.js';
+import {armorReduction, previewShip, statCatalogue} from './ship-stats.js';
 
 const $ = id => document.getElementById(id);
 const numbers = new Intl.NumberFormat('en', {maximumFractionDigits: 5});

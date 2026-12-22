@@ -20,6 +20,22 @@ test('drafts survive reload and unrelated refresh', () => {
   assert.deepEqual(next.payload(), [{id: 1, value: {Name: 'fighter', Health: 200}}]);
 });
 
+test('reloading a one-weapon loadout draft drops the removed mount and preserves other edits', () => {
+  const data = storage();
+  const saved = {...record(), kind: 'loadouts', document: 'loadouts/loadouts.yml', key: 'development',
+    value: {StartingCurrency: 10, Equipment: [{Slot: 'weapon_1', ItemId: 'vulcan_mk2'}, {Slot: 'weapon_2', ItemId: 'hercules_mk1'}],
+      PrimaryWeapons: ['weapon_1'], SecondaryWeapons: ['weapon_2']}};
+  const edited = {...saved.value, StartingCurrency: 20, Equipment: [{Slot: 'weapon_1', ItemId: 'vulcan_mk1'}]};
+  new DraftWorkspace('db1', data).edit(saved, edited);
+  const restored = new DraftWorkspace('db1', data);
+  restored.reconcile([saved]);
+  const expected = [{id: saved.id, value: {...edited, SecondaryWeapons: []}}];
+  assert.deepEqual(restored.payload(), expected);
+  assert.deepEqual(new DraftWorkspace('db1', data).payload(), expected);
+  assert.deepEqual(restored.drafts.get('1').base.SecondaryWeapons, ['weapon_2']);
+  assert.deepEqual(saved.value.SecondaryWeapons, ['weapon_2']);
+});
+
 test('external changes require explicit conflict resolution', () => {
   const drafts = new DraftWorkspace('db1', storage());
   drafts.edit(record(), {Name: 'fighter', Health: 200});

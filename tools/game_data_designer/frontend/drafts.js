@@ -1,3 +1,5 @@
+import {syncWeaponGroups} from './equipment.js';
+
 export function equalValue(left, right) {
   if (left === right) return true;
   if (!left || !right || typeof left !== 'object' || typeof right !== 'object') return false;
@@ -59,6 +61,7 @@ export class DraftWorkspace {
     const current = new Map(records.map(record => [String(record.id), record]));
     for (const [id, draft] of this.drafts) {
       const record = current.get(id);
+      if (record?.kind === 'loadouts' && equalValue(draft.base, record.value)) syncWeaponGroups(draft.value);
       if (!record) {
         draft.missing = true;
         draft.conflict = null;

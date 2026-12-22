@@ -2,6 +2,7 @@ import {
     defaultValue, effectiveSchema, fieldType, mergeSchemas, resolveSchema,
     schemaAtPointer, validateDocument, variantIndex, variantLabel,
 } from './schema.js';
+import {syncWeaponGroups, weaponGroups} from './equipment.js';
 
 export {defaultValue, schemaAtPointer, validateDocument};
 
@@ -43,6 +44,9 @@ export function createForm(container, {
     let showErrors = false;
     const enemyWeapon = pathPrefix[0] === 'Enemies' && schema.properties?.Weapon;
     const weaponItem = pathPrefix[0] === 'Items' && schema.properties?.DeliveryType;
+    const loadout = pathPrefix[0] === 'Loadouts';
+    const equipmentField = path => loadout && path[0] === 'Equipment' && path.length === 3
+        && (path[2] === 'Slot' || path[2] === 'ItemId');
     const instanceId = `schema-form-${++formSequence}`;
     const host = element('div', `schema-form${compact ? ' schema-form--compact' : ''}`);
     const fields = element('div', 'schema-form-fields');
@@ -56,7 +60,16 @@ export function createForm(container, {
         else {
             let parent = data;
             for (const part of path.slice(0, -1)) parent = parent[part];
+            const previous = parent[path.at(-1)];
             parent[path.at(-1)] = replacement;
+            if (equipmentField(path) && path[2] === 'Slot') {
+                const choices = relationOptions(pathPrefix.concat('Equipment', path[1], 'ItemId'), data);
+                if (parent.ItemId && choices && !choices.some(option => option.value === parent.ItemId)) {
+                    parent.ItemId = '';
+                    delete parent.RuntimeIds;
+                }
+                syncWeaponGroups(data, previous, replacement);
+            }
             if (path.at(-2) === 'StackingPolicy' && path.at(-1) === 'Mode' && replacement !== 'IndependentStacks')
                 delete parent.MaxStacks;
             if (path.at(-1) === 'EngineMode' && replacement === 'simple') {
@@ -94,6 +107,7 @@ export function createForm(container, {
         const parent = get(data, path.slice(0, -1));
         if (Array.isArray(parent)) parent.splice(path.at(-1), 1);
         else delete parent[path.at(-1)];
+        if (loadout && parent === data.Equipment) syncWeaponGroups(data);
         render();
         updateValidation(false);
         onChange(copy(data));
@@ -217,19 +231,26 @@ export function createForm(container, {
         renderValue(wrapper, resolved, path, label);
     }
 
-    function choiceInput(path, choices, reference) {
+    function choiceInput(path, choices, reference, resolved) {
         const control = element('select', 'schema-input');
         const placeholder = element('option', '', reference ? 'Choose reference…' : 'Choose value…');
         placeholder.value = '';
         placeholder.disabled = true;
-        control.append(placeholder);
-        const items = choices.map((_, index) => new Option('', String(index)));
-        control.append(...items);
+        const equipment = reference && equipmentField(path);
+        if (equipment && path[2] === 'Slot') placeholder.textContent = 'Choose slot…';
+        if (equipment && path[2] === 'ItemId' && !data.Equipment[path[1]].Slot) {
+            placeholder.textContent = 'Choose a slot first…';
+            control.disabled = true;
+        }
 
-        let missing;
+        let items, missing;
         function refresh() {
             const current = get(data, path);
             let selected = '';
+            if (items?.length !== choices.length) {
+                items = choices.map((_, index) => new Option('', String(index)));
+                control.replaceChildren(placeholder, ...items);
+            }
             choices.forEach((choice, index) => {
                 const item = items[index];
                 const label = choice.label;
@@ -249,6 +270,13 @@ export function createForm(container, {
         }
         refresh();
         if (pathPrefix[0] === 'SpawningDefinitions' && path.at(-1) === 'ShipId') liveChoices.push(refresh);
+        if (equipment) liveChoices.push(() => {
+            const next = relationOptions(pathPrefix.concat(path), data);
+            if (next.length === choices.length && next.every((option, i) =>
+                option.value === choices[i].value && option.label === choices[i].label)) return;
+            choices = next.filter(option => validateDocument(resolved, option.value, rootSchema).valid);
+            refresh();
+        });
         control.addEventListener('change', () => {
             const option = choices[Number(control.value)];
             if (option) assign(path, copy(option.value), true);
@@ -278,7 +306,7 @@ export function createForm(container, {
             control.readOnly = true;
             control.title = 'Fixed by the schema';
         } else if (choices) {
-            control = choiceInput(path, choices, relation !== null);
+            control = choiceInput(path, choices, relation !== null, resolved);
         } else if (type === 'boolean') {
             control = element('select', 'schema-input');
             for (const value of [true, false]) {
@@ -390,22 +418,33 @@ export function createForm(container, {
             return;
         }
         const categories = targetFields.includes(path.at(-1)) && resolveSchema(resolved.items, rootSchema).enum;
-        if (categories && current.every(value => categories.includes(value))) {
+        const weaponGroup = loadout && weaponGroups.includes(path[0]);
+        let choices;
+        if (weaponGroup) choices = relationOptions(pathPrefix.concat(path), data);
+        else if (categories && current.every(value => categories.includes(value)))
+            choices = categories.map(value => ({value, label: value}));
+        if (choices) {
             const group = element('div', 'schema-targets');
             group.setAttribute('role', 'group');
             group.setAttribute('aria-label', path.at(-1));
-            for (const category of categories) {
+            if (!choices.length) group.append(element('span', 'schema-empty', 'Equip a weapon to assign it here.'));
+            for (const option of choices) {
+                const key = option.value;
                 const label = element('label');
                 const choice = element('input');
                 choice.type = 'checkbox';
-                choice.checked = current.includes(category);
-                choice.disabled = categories.length === 1 && resolved.minItems === 1;
-                register(choice, path.concat(category));
+                choice.checked = current.includes(key);
+                choice.disabled = choices.length === 1 && resolved.minItems === 1;
+                register(choice, path.concat(key));
                 choice.addEventListener('change', () => {
                     const selected = get(data, path);
-                    assign(path, choice.checked ? [...selected, category] : selected.filter(value => value !== category));
+                    assign(path, choice.checked ? [...selected, key] : selected.filter(value => value !== key));
                 });
-                label.append(choice, document.createTextNode(category));
+                const text = document.createTextNode(option.label);
+                if (weaponGroup) liveChoices.push(() => {
+                    if (text.data !== option.label) text.data = option.label;
+                });
+                label.append(choice, text);
                 group.append(label);
             }
             wrapper.append(group);
