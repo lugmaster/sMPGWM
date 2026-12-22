@@ -233,7 +233,7 @@ public sealed class ItemDefinitionSchemaTests
         Assert.That(vulcan.Supply, Is.EqualTo(new AmmunitionSupplyDefinition(60, 1500)));
         Assert.That(laser.Supply, Is.EqualTo(new EnergySupplyDefinition(2)));
         Assert.That(vulcan.Damage, Is.EqualTo(2.8));
-        Assert.That(vulcan.SpreadDegrees, Is.EqualTo(6));
+        Assert.That(vulcan.SpreadDegrees, Is.Zero);
         Assert.That(laser.Damage, Is.EqualTo(6));
         Assert.That(laser.SpreadDegrees, Is.Zero);
         var row = GameplayTestData.Find((JArray)document["Items"]!, "vulcan_mk1");
@@ -324,6 +324,9 @@ public sealed class ItemDefinitionSchemaTests
         row.Remove("SpreadDegrees");
         var definitions = AssertAccepted(document, "light_weapon");
         Assert.That(((WeaponItemDefinition)definitions["vulcan_mk1"]).SpreadDegrees, Is.Zero);
+        row["SpreadDegrees"] = 5.5;
+        definitions = AssertAccepted(document, "light_weapon");
+        Assert.That(((WeaponItemDefinition)definitions["vulcan_mk1"]).SpreadDegrees, Is.EqualTo(5.5));
         foreach (var value in new[] { -1d, 181d })
         {
             row["SpreadDegrees"] = value;

@@ -4,7 +4,7 @@ using Godot;
 namespace sMPGWM.Scripts.VfxSystem;
 
 public sealed record WeaponSpriteDefinition(string TexturePath, int Columns, int Rows, int FrameCount,
-    double FramesPerSecond, Vector2 Offset, Rect2I? Region = null)
+    double FramesPerSecond, Vector2 Offset, Rect2I? Region = null, TracerGlowStyle GlowStyle = TracerGlowStyle.Energy)
 {
     internal void Validate(string field, Vector2I? textureSize = null)
     {

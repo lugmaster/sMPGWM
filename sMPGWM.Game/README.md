@@ -231,6 +231,10 @@ Projectile:
 
 Optional profile fields `MuzzleShaderPath`, `TracerShaderPath`, `ProjectileShaderPath` and `ImpactShaderPath` select a `canvas_item` shader for the matching sprite. Use `MuzzleCapacity`, `TracerCapacity`, `ProjectileCapacity` and `ImpactCapacity` to set the number of simultaneous effects for each role in the profile.
 
+For glowing shots, set `TracerShaderPath` or `ProjectileShaderPath` to `res://assets/shaders/tracer_glow.gdshader`. The sprite's `GlowStyle` selects the effect. The default `Energy` style uses the strongest color accent in the sheet for laser and plasma. The SMG uses `Bullet` for a narrow amber streak. The heavy cannon uses `Shell` for a hot nose and a widening orange wake behind the animated slug. Leave room for the wake in each shell frame.
+
+The game bakes the glow into each frame at startup. Profiles with the same texture, crop, grid and glow style share the baked texture and material during warmup and combat. Keep the original sprite offset when adding glow.
+
 The shared `shader` tool profile uses a `ToolBeamEffect` scene with a `Polygon2D` child named `Beam`. Declare `instance uniform float phase` in the beam shader. Each pulse advances from 0 to 1 independently while all beams in the profile share a material. `MiningColor` and `RepairingColor` supply RGB tints with each channel between 0 and 1.
 
 For local overrides, set `reload_config_on_start` to `false` and edit `user://config/gameplay/weapon_presentations.yml`. Restart the game to load changes. Multiplayer peers need matching YAML and schemas. Each collection supports up to 256 profiles because events carry the row index in one byte.

@@ -82,6 +82,42 @@ public sealed class VfxAssetProviderTests
     }
 
     [Test]
+    public void TracerGlowReusesBakesBySourceRegionGridAndStyleAcrossProfiles()
+    {
+        var laser = GameplayDefinitions.Current.WeaponPresentations.GetById("laser_standard");
+        var tracer = laser.Tracer!;
+        var shifted = laser with { Tracer = tracer with { Offset = Vector2.Up, FramesPerSecond = 10 } };
+        var cropped = laser with { Tracer = tracer with { Region = new Rect2I(2, 6, 12, 4) } };
+        var animated = cropped with { Tracer = cropped.Tracer! with { Columns = 2, FrameCount = 2 } };
+        var bullet = laser with { Tracer = tracer with { GlowStyle = TracerGlowStyle.Bullet } };
+        var assets = new VfxAssetProvider([], [laser, shifted, cropped, animated, bullet], []);
+        var parent = new Node();
+        try
+        {
+            for (var i = 0; i < assets.WeaponProfileCount; i++)
+                parent.AddChild(assets.GetWeaponProfile(i).Tracer!.CreateSprite());
+            var original = parent.GetChild<Sprite2D>(0);
+            var copy = parent.GetChild<Sprite2D>(1);
+            var crop = parent.GetChild<Sprite2D>(2);
+            var strip = parent.GetChild<Sprite2D>(3);
+            var gold = parent.GetChild<Sprite2D>(4);
+            Assert.That(original.Texture, Is.TypeOf<ImageTexture>());
+            Assert.That(copy.Texture, Is.SameAs(original.Texture));
+            Assert.That(copy.Material, Is.SameAs(original.Material));
+            Assert.That(copy.Offset, Is.EqualTo(Vector2.Up));
+            Assert.That(crop.Texture, Is.Not.SameAs(original.Texture));
+            Assert.That(crop.RegionEnabled, Is.False);
+            Assert.That(strip.Texture, Is.Not.SameAs(crop.Texture));
+            Assert.That(strip.Hframes, Is.EqualTo(2));
+            Assert.That(strip.GetRect().Size.X, Is.EqualTo(crop.GetRect().Size.X - 6));
+            Assert.That(gold.Texture, Is.Not.SameAs(original.Texture));
+            Assert.That(gold.Material, Is.Not.SameAs(original.Material));
+            Assert.That(((ShaderMaterial)gold.Material).Shader, Is.SameAs(((ShaderMaterial)original.Material).Shader));
+        }
+        finally { parent.Free(); }
+    }
+
+    [Test]
     public void EachTracerHasVisiblePixelsInItsConfiguredFrames()
     {
         var provider = VfxAssetProvider.Current;

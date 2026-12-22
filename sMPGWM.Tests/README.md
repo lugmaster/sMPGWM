@@ -19,6 +19,8 @@ For drone previews, set `SMPGWM_DRONE_CAPTURE` to an absolute PNG path for the s
 
 Set `SMPGWM_KIT_CAPTURE` to an absolute PNG path for a side-by-side preview of the five kit colors. The rendered check compares two frames to verify that each stream rises.
 
+Set `SMPGWM_TRACER_CAPTURE` to an absolute PNG path to compare the original laser, plasma, SMG and heavy cannon sprites on the left with their glowing versions on the right. The check verifies core alignment, glow color, warmup resource reuse and visibility at minimum camera zoom.
+
 Set `SMPGWM_ORB_CAPTURE` to an absolute PNG path to capture the Disruptive Explosion casting cloud, travelling orb and detonation together. The `orb` check also verifies the held orb, positional audio and cleanup.
 
 Set `SMPGWM_TARGET_CAPTURE` to an absolute PNG path such as `Join-Path $PWD 'artifacts/target.png'` to save the Disruptive Explosion aiming preview. The `target` check compares the grey range border, green area and white outlines on eligible ships against the same scene before aiming and after cancellation.

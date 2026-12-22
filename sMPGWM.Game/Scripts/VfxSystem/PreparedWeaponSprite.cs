@@ -6,27 +6,28 @@ namespace sMPGWM.Scripts.VfxSystem;
 public sealed class PreparedWeaponSprite
 {
     private readonly ShaderMaterial? _material;
+    private readonly ImageTexture? _baked;
     private readonly Rect2I _sheet;
     public WeaponSpriteDefinition Definition { get; }
     public Texture2D Texture { get; }
     public double Duration => Definition.FrameCount / Definition.FramesPerSecond;
 
-    internal PreparedWeaponSprite(string field, WeaponSpriteDefinition definition, Texture2D texture, ShaderMaterial? material)
+    internal PreparedWeaponSprite(WeaponSpriteDefinition definition, Texture2D texture, Rect2I sheet,
+        ShaderMaterial? material, ImageTexture? baked = null)
     {
-        var size = new Vector2I(texture.GetWidth(), texture.GetHeight());
-        definition.Validate($"{field} ({definition.TexturePath})", size);
-        _sheet = definition.Region ?? new Rect2I(Vector2I.Zero, size);
+        _sheet = sheet;
         Definition = definition;
         Texture = texture;
         _material = material;
+        _baked = baked;
     }
 
     internal Sprite2D CreateSprite() => new()
     {
-        Texture = Texture,
-        TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+        Texture = _baked ?? Texture,
+        TextureFilter = _baked == null ? CanvasItem.TextureFilterEnum.Nearest : CanvasItem.TextureFilterEnum.Linear,
         Material = _material,
-        RegionEnabled = Definition.Region.HasValue,
+        RegionEnabled = _baked == null && Definition.Region.HasValue,
         RegionRect = _sheet,
         Hframes = Definition.Columns,
         Vframes = Definition.Rows,

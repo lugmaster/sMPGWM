@@ -119,6 +119,10 @@ definitions:
     additionalProperties: false
     required: [TexturePath, Columns, Rows, FrameCount, FramesPerSecond, Offset]
     properties:
+      GlowStyle:
+        type: string
+        enum: [Energy, Bullet, Shell]
+        default: Energy
       TexturePath:
         type: string
         pattern: ^res://(?!.*\.\./)[^\r\n\\]+\.(png|webp|jpg|jpeg|svg|tres|res)(?![\s\S])

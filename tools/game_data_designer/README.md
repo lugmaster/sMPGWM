@@ -163,6 +163,8 @@ For example, the `heavy_canon_standard` projectile sheet measures 352×32 pixels
 
 Use **Add field** to assign `MuzzleShaderPath`, `TracerShaderPath`, `ProjectileShaderPath` or `ImpactShaderPath`. The matching `MuzzleCapacity`, `TracerCapacity`, `ProjectileCapacity` and `ImpactCapacity` limit simultaneous effects in each pool.
 
+For glowing shots, set `TracerShaderPath` or `ProjectileShaderPath` to `res://assets/shaders/tracer_glow.gdshader`. Inside the corresponding sprite, choose `GlowStyle` to match the weapon. Use `Energy` (the default) for a halo tinted by the artwork, `Bullet` for a thin amber streak or `Shell` for a hot nose and a widening orange wake. Leave room for the wake in each shell frame.
+
 The designer reads schemas when it initializes a database. If you see the old scene fields, use a fresh database seeded from the current game files. To keep an existing Compose database, stop its service and start the designer under a new project name with `podman compose -p smpgwm-sprites -f tools/game_data_designer/compose.yml up --build -d --wait`.
 
 ### ToolPresentations

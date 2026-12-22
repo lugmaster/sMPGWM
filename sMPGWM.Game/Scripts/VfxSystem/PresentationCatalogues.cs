@@ -58,7 +58,8 @@ internal sealed class PresentationCatalogues
         var offset = row["Offset"]!;
         var sprite = new WeaponSpriteDefinition(Text(row, "TexturePath"), (int)row["Columns"]!, (int)row["Rows"]!,
             (int)row["FrameCount"]!, Number(row, "FramesPerSecond"), new((float)offset[0]!, (float)offset[1]!),
-            row["Region"] is { } region ? new Rect2I((int)region[0]!, (int)region[1]!, (int)region[2]!, (int)region[3]!) : null);
+            row["Region"] is { } region ? new Rect2I((int)region[0]!, (int)region[1]!, (int)region[2]!, (int)region[3]!) : null,
+            row["GlowStyle"] == null ? TracerGlowStyle.Energy : EnumValue<TracerGlowStyle>(row, "GlowStyle"));
         sprite.Validate(row.Path);
         return sprite;
     }

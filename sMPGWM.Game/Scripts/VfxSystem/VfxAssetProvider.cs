@@ -12,6 +12,7 @@ public sealed class VfxAssetProvider
     internal int PoolNodeCount { get; }
     private static VfxAssetProvider? _current;
     private readonly Dictionary<string, Resource> _resources = new(StringComparer.Ordinal);
+    private readonly Dictionary<(Texture2D, Rect2I, Vector2I, TracerGlowStyle), PreparedTracerGlow> _tracerGlows = new();
     private readonly Dictionary<SoundEffectDefinition, PreparedSoundEffect> _sounds = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<ExplosionDefinition, PreparedExplosionAnimation> _explosions = new(ReferenceEqualityComparer.Instance);
     private readonly WeaponPresentationProfile[] _weapons;
@@ -137,9 +138,26 @@ public sealed class VfxAssetProvider
         _explosions.TryGetValue(definition, out var animation) ? animation :
             throw new InvalidOperationException("Explosion animation has not been prepared: " + definition.TexturePath);
 
-    private PreparedWeaponSprite PrepareSprite(string field, WeaponSpriteDefinition sprite, string? shaderPath) =>
-        new(field, sprite, Load<Texture2D>(sprite.TexturePath),
-            shaderPath == null ? null : new ShaderMaterial { Shader = LoadCanvasShader(shaderPath) });
+    private PreparedWeaponSprite PrepareSprite(string field, WeaponSpriteDefinition sprite, string? shaderPath)
+    {
+        var texture = Load<Texture2D>(sprite.TexturePath);
+        var size = new Vector2I(texture.GetWidth(), texture.GetHeight());
+        sprite.Validate($"{field} ({sprite.TexturePath})", size);
+        var sheet = sprite.Region ?? new Rect2I(Vector2I.Zero, size);
+        if (shaderPath == PreparedTracerGlow.ShaderPath)
+        {
+            var grid = new Vector2I(sprite.Columns, sprite.Rows);
+            var key = (texture, sheet, grid, sprite.GlowStyle);
+            if (!_tracerGlows.TryGetValue(key, out var glow))
+            {
+                glow = new(texture, sheet, grid, sprite.GlowStyle, LoadCanvasShader(shaderPath));
+                _tracerGlows.Add(key, glow);
+            }
+            return new(sprite, texture, sheet, glow.Material, glow.Texture);
+        }
+        var material = shaderPath == null ? null : new ShaderMaterial { Shader = LoadCanvasShader(shaderPath) };
+        return new(sprite, texture, sheet, material);
+    }
 
     private Shader LoadCanvasShader(string path)
     {

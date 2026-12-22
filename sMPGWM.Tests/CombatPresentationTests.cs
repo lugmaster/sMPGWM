@@ -262,6 +262,7 @@ public sealed class CombatPresentationTests
             heavy["Projectile"] = sprite;
             heavy["ProjectileShaderPath"] = "res://assets/shaders/tool_beam.gdshader";
             smg["Tracer"] = sprite.DeepClone();
+            smg.Remove("TracerShaderPath");
             smg["TracerDurationMs"] = 600;
             smg["Muzzle"]!["FramesPerSecond"] = 4;
             smg["Impact"]!["Offset"] = new JArray(-6, 2);
@@ -284,6 +285,7 @@ public sealed class CombatPresentationTests
             Assert.That(projectile.Offset, Is.EqualTo(new Vector2(-2.5f, 3)));
             Assert.That(impact.Offset, Is.EqualTo(new Vector2(-6, 2)));
             Assert.That(impact.GetRect().Size, Is.EqualTo(new Vector2(72, 64)));
+            Assert.That(tracer.RegionEnabled, Is.True);
             Assert.That(tracer.RegionRect, Is.EqualTo(new Rect2(4, 8, 96, 64)));
             effects.Advance(30);
             Assert.That(projectile.FrameCoords, Is.EqualTo(new Vector2I(1, 1)));
@@ -674,6 +676,8 @@ public sealed class CombatPresentationTests
             effects.EnqueueProjectile(launch, local: true);
             effects.Advance(10);
             var rocket = (Sprite2D)FindVisible(effects, profile * 3 + 1)!;
+            Assert.That(rocket.Material, Is.Null);
+            Assert.That(rocket.Texture, Is.SameAs(VfxAssetProvider.Current.GetWeaponProfile(profile).Projectile!.Texture));
             Assert.That(rocket.Hframes, Is.EqualTo(16));
             Assert.That(rocket.GetRect().Size, Is.EqualTo(new Vector2(120, 36)));
             Assert.That(rocket.ToGlobal(rocket.GetRect().Position + new Vector2(102, 18)), Is.EqualTo(launch.Origin));
@@ -832,12 +836,14 @@ public sealed class CombatPresentationTests
         finally { effects.Free(); }
     }
 
-    [TestCase(15)]
-    [TestCase(60)]
-    public void SynchronizedPlayerBurstsStayBounded(int shotsPerSecond)
+    [TestCase("smg_standard", 9, 15)]
+    [TestCase("smg_standard", 9, 60)]
+    [TestCase("laser_standard", 3, 15)]
+    [TestCase("plasma_standard", 3, 15)]
+    public void SynchronizedPlayerBurstsStayBounded(string id, int weapons, int shotsPerSecond)
     {
-        const int players = 10, weapons = 9;
-        var profile = GameplayDefinitions.Current.WeaponPresentations.GetById("smg_standard").Index;
+        const int players = 10;
+        var profile = GameplayDefinitions.Current.WeaponPresentations.GetById(id).Index;
         var cadence = new WeaponCadence();
         var session = Guid.NewGuid();
         var effects = Create(session);

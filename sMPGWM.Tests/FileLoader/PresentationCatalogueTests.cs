@@ -344,6 +344,7 @@ public sealed class PresentationCatalogueTests
             else
             {
                 row.Remove("Projectile");
+                row.Remove("ProjectileShaderPath");
                 row.Remove("ProjectileCapacity");
             }
         }));
@@ -352,6 +353,7 @@ public sealed class PresentationCatalogueTests
 
     [TestCase("TexturePath", "\"res://../outside.png\"")]
     [TestCase("FramesPerSecond", "0")]
+    [TestCase("GlowStyle", "\"Unknown\"")]
     [TestCase("Region", "[-1, 0, 32, 16]")]
     public void InvalidSpriteSettingsFailValidation(string field, string json)
     {
