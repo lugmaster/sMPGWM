@@ -188,14 +188,14 @@ public class LocalCameraTests
             player.SetSessionActive(true);
             Assert.That(camera.Zoom, Is.EqualTo(Vector2.One * initial));
             Scroll(MouseButton.WheelDown);
-            Assert.That(camera.Zoom, Is.EqualTo(Vector2.One * Math.Max(minimum, initial - .05f)));
-            Scroll(MouseButton.WheelDown, 30);
+            Assert.That(camera.Zoom, Is.EqualTo(Vector2.One * Math.Max(minimum, initial - .02f)));
+            Scroll(MouseButton.WheelDown, 60);
             Assert.That(camera.Zoom, Is.EqualTo(Vector2.One * minimum));
             player.PlayerInputPolicy.SetAbilityTargeting(true, false);
             Scroll(MouseButton.WheelUp);
             Assert.That(camera.Zoom, Is.EqualTo(Vector2.One * minimum));
             player.PlayerInputPolicy.SetAbilityTargeting(false, false);
-            Scroll(MouseButton.WheelUp, 30);
+            Scroll(MouseButton.WheelUp, 60);
             Assert.That(camera.Zoom, Is.EqualTo(Vector2.One * maximum));
 
             context.UiCanvas.AddChild(new Control { Size = view.Size });
@@ -211,6 +211,56 @@ public class LocalCameraTests
             loader.SetValue("camera", "max_zoom", previousMax);
             GameConfig.Load();
         }
+    }
+
+    [Test]
+    public void ScrollingFromEitherLimitReaches68PercentAndRefreshesTheZoomLabel()
+    {
+        var focused = InputController.IsWindowFocused;
+        var focus = typeof(InputController).GetProperty(nameof(InputController.IsWindowFocused))!;
+        try
+        {
+            using var context = new TestSessionContext();
+            context.GameWorld.EnrollPlayer(1, "test:camera-zoom-label");
+            context.GameWorld.ApproveSpawn(1, PlayerStartupData.Create());
+            var player = context.GameSession.PlayerController;
+            var camera = player.PlayerSession!.ControlledShip!.GetNode<Camera2D>("LocalCamera");
+            var hud = context.UiCanvas.GetNode<PlayerHud>("%PlayerHud");
+            var label = hud.GetNode<Label>("%ZoomLevel");
+            context.UiCanvas.GetNode<Control>("Root/Hudlayer").Hide();
+            focus.SetValue(null, true);
+            player.SetSessionActive(true);
+            using var wheel = new InputEventMouseButton { Pressed = true, Factor = 1 };
+            void Scroll(MouseButton direction, int notches)
+            {
+                wheel.ButtonIndex = direction;
+                for (var i = 0; i < notches; i++) player.InputController._UnhandledInput(wheel);
+            }
+
+            Assert.That(label.Visible, Is.False);
+            Scroll(MouseButton.WheelDown, 9);
+            Assert.That(camera.Zoom.X, Is.EqualTo(.5f));
+            Assert.That(label.Text, Is.EqualTo("Zoom 50%"));
+            hud._Process(.75);
+            Assert.That(label.Visible, Is.True);
+            Scroll(MouseButton.WheelUp, 9);
+            Assert.That(camera.Zoom.X, Is.EqualTo(.68f));
+            Assert.That(label.Text, Is.EqualTo("Zoom 68%"));
+            hud._Process(.75);
+            Assert.That(label.Visible, Is.True);
+            hud._Process(.25);
+            Assert.That(label.Visible, Is.False);
+
+            Scroll(MouseButton.WheelUp, 16);
+            Assert.That(camera.Zoom.X, Is.EqualTo(1f));
+            hud._Process(1);
+            Scroll(MouseButton.WheelUp, 1);
+            Assert.That(label.Visible, Is.False);
+            Scroll(MouseButton.WheelDown, 16);
+            Assert.That(camera.Zoom.X, Is.EqualTo(.68f));
+            Assert.That(label.Text, Is.EqualTo("Zoom 68%"));
+        }
+        finally { focus.SetValue(null, focused); }
     }
 
     [Test]

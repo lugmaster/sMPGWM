@@ -71,7 +71,7 @@ The `[enemies]` section controls two delays in milliseconds. Both start at detec
 
 ## Flight camera
 
-Scroll over the game world to zoom in or out by five percentage points per notch. The default zoom is 68%, with a range of 50% to 100%. Scrolling over interactive UI or while targeting an ability leaves the camera zoom unchanged.
+Scroll over the game world to zoom in or out by two percentage points per notch. The default zoom is 68%, with a range of 50% to 100%. The current percentage appears beneath the menu toolbar and disappears one second after the last zoom change. Scrolling over interactive UI or while targeting an ability leaves the camera zoom unchanged.
 
 Hold **Rotate Ship** (right mouse by default) to look ahead toward the cursor. Otherwise, the camera follows the direction of the ship's fixed guns. Strafing and reversing leave the view unchanged. The camera holds its last vertical position through near-horizontal aim and ignores reversals shorter than 100 ms. If you reverse aim mid-pan, the camera slows smoothly before changing direction.
 

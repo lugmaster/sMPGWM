@@ -536,6 +536,17 @@ public static class StationUiRenderingTests
         Assert.That(buttons.IsVisibleInTree(), Is.False);
         Capture(viewport, "hud");
 
+        canvas.ShowCameraZoom(.68f);
+        await DrawFrame(tree);
+        var zoom = canvas.GetNode<Label>("%PlayerHud/%ZoomLevel");
+        Assert.That(zoom.IsVisibleInTree(), Is.True);
+        Assert.That(zoom.GetGlobalRect().Position.Y, Is.GreaterThan(collapsed.End.Y));
+        Assert.That(zoom.GetGlobalRect().End.X, Is.EqualTo(collapsed.End.X));
+        Assert.That(toolbar.GetGlobalRect(), Is.EqualTo(collapsed));
+        MovePointer(zoom.GetGlobalRect().GetCenter());
+        Assert.That(canvas.IsPointerOverInteractiveUi(), Is.False);
+        Capture(viewport, "hud-zoom", new Rect2I(viewport.Size.X - 200, 0, 200, 128));
+
         MovePointer(icon.GetCenter());
         Assert.That(viewport.GuiGetHoveredControl(), Is.SameAs(messages));
         Assert.That(toolbar.IsProcessing(), Is.True);

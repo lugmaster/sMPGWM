@@ -493,6 +493,7 @@ public partial class UiCanvas : CanvasLayer
     }
 
     internal void SetGameplayInputEnabled(bool enabled) => _playerHud.SetGameplayInputEnabled(enabled);
+    internal void ShowCameraZoom(float zoom) => _playerHud.ShowCameraZoom(zoom);
     internal void BindSensors(SensorSystem.ShipSensorController? sensors, NetworkSystem.NetworkManager? network)
     {
         _sensors = sensors;

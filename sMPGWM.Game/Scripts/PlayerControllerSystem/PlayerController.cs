@@ -13,7 +13,7 @@ namespace sMPGWM.Scripts.PlayerControllerSystem;
 public partial class PlayerController : Node
 {
     private static readonly ContextLogger Log = new(nameof(PlayerController));
-    private const float CameraZoomStep = .05f;
+    private const double CameraZoomStep = .02;
 
     public PlayerInputPolicy PlayerInputPolicy { get; } = new();
     public PlayerSession? PlayerSession { get; private set; }
@@ -30,6 +30,7 @@ public partial class PlayerController : Node
     private bool _shutdown;
     private ShipController? _ship;
     private Camera2D _camera = null!;
+    private double _cameraZoom;
     private VerticalCameraLookAhead _lookAhead;
     private Node _world = null!;
     private bool _respawnViewSuspended;
@@ -75,8 +76,9 @@ public partial class PlayerController : Node
         canvas.InventoryEditAvailabilityChanged += SetInventoryEditing;
         canvas.InventoryPreparationChanged += PlayerInputPolicy.SetPresentationPreparing;
         PlayerInputPolicy.CanControlPlayerChanged += ApplyAvailability;
+        _cameraZoom = GameConfig.DefaultCameraZoom;
         _camera = new Camera2D { Name = "LocalCamera", PositionSmoothingEnabled = true,
-            PositionSmoothingSpeed = 5f, Zoom = Vector2.One * GameConfig.DefaultCameraZoom };
+            PositionSmoothingSpeed = 5f, Zoom = Vector2.One * (float)_cameraZoom };
         world.AddChild(_camera);
         PlayerInputPolicy.SetHasBlockingWindow(canvas.HasBlockingWindow);
         ApplyAvailability(false);
@@ -150,14 +152,15 @@ public partial class PlayerController : Node
         if (_shutdown || _ship == null || !_authorityReady || !IsMultiplayerAuthority()) return;
         ShipSensorController?.SelectAt(_ship.GetCanvasTransform().AffineInverse() * viewportPosition);
     }
-    private static Vector2 ClampedZoom(double zoom) =>
-        Vector2.One * (float)Math.Clamp(zoom, GameConfig.MinCameraZoom, GameConfig.MaxCameraZoom);
-
     private void ZoomCamera(double steps)
     {
         if (_shutdown || _ship == null || !_authorityReady || !IsMultiplayerAuthority() || !_camera.Enabled) return;
-        _camera.Zoom = ClampedZoom(_camera.Zoom.X + steps * CameraZoomStep);
+        _cameraZoom = Math.Clamp(_cameraZoom + steps * CameraZoomStep, GameConfig.MinCameraZoom, GameConfig.MaxCameraZoom);
+        var zoom = (float)_cameraZoom;
+        if (_camera.Zoom.X == zoom) return;
+        _camera.Zoom = Vector2.One * zoom;
         ApplyCameraOffset();
+        _canvas.ShowCameraZoom(zoom);
     }
 
     private void ApplyCameraOffset()

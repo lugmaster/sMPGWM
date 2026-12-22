@@ -15,6 +15,8 @@ public partial class PlayerHud : Control
     internal event Action<int>? HotbarSlotPressed;
     internal event Action<UiWindowId>? MenuRequested;
     private MenuToolbarControl _toolbar = null!;
+    private Label _zoomLevel = null!;
+    private double _zoomSecondsLeft;
     internal void SetNavigationEnabled(bool enabled) => _toolbar.SetNavigationEnabled(enabled);
     internal void SetUnreadMessages(int count) => _toolbar.PresentNotification(NotificationKind.UnreadMessages, count);
     private void RequestMenu(UiWindowId id) => MenuRequested?.Invoke(id);
@@ -36,6 +38,7 @@ public partial class PlayerHud : Control
     {
         if (Log.IsEnabled(LogLevel.Debug)) Log.Debug("Resolving scene controls.");
         _toolbar = GetNode<MenuToolbarControl>("%MenuToolbar");
+        _zoomLevel = GetNode<Label>("%ZoomLevel");
         _hotbarControl = GetNode<HotbarControl>("%HotbarControl");
         _brackets = new TargetBracketControl { Name = "TargetBrackets", MouseFilter = MouseFilterEnum.Ignore };
         AddChild(_brackets);
@@ -45,6 +48,7 @@ public partial class PlayerHud : Control
 
     public override void _Ready()
     {
+        SetProcess(false);
         _toolbar.MenuRequested += RequestMenu;
         _hotbarControl.SlotPressed += OnHotbarSlotPressed;
         _hotbarControl.Resized += ApplyLayout;
@@ -52,6 +56,22 @@ public partial class PlayerHud : Control
         GetViewport().SizeChanged += ApplyLayout;
         ApplyLayout();
         if (Log.IsEnabled(LogLevel.Debug)) Log.Debug("Interface ready.");
+    }
+
+    internal void ShowCameraZoom(float zoom)
+    {
+        _zoomLevel.Text = $"Zoom {zoom:0.##%}";
+        _zoomLevel.Show();
+        _zoomSecondsLeft = 1;
+        SetProcess(true);
+    }
+
+    public override void _Process(double delta)
+    {
+        _zoomSecondsLeft -= delta;
+        if (_zoomSecondsLeft > 0) return;
+        _zoomLevel.Hide();
+        SetProcess(false);
     }
 
     public override void _ExitTree()

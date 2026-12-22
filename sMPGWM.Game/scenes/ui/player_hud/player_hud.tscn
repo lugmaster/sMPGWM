@@ -72,7 +72,7 @@ mouse_filter = 2
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="MenuToolbarAnchor" type="MarginContainer" parent="." unique_id=2110197295]
+[node name="MenuToolbarAnchor" type="VBoxContainer" parent="." unique_id=2110197295]
 layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
@@ -83,12 +83,22 @@ offset_right = -16.0
 offset_bottom = 16.0
 grow_horizontal = 0
 mouse_filter = 2
+theme_override_constants/separation = 6
 
 [node name="MenuToolbar" parent="MenuToolbarAnchor" unique_id=28515710 instance=ExtResource("5_emtwj")]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 8
 size_flags_vertical = 0
+
+[node name="ZoomLevel" type="Label" parent="MenuToolbarAnchor"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 8
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0.04, 0.06, 0.08, 1)
+theme_override_constants/outline_size = 3
 
 [node name="ScannerAnchor" type="Control" parent="." unique_id=1680171601]
 layout_mode = 1
