@@ -1,4 +1,4 @@
-Version: "5.41"
+Version: "5.47"
 SchemaVersion: "5.0"
 Items:
 - Id: ion_thruster
@@ -6,8 +6,8 @@ Items:
   Tier: 1
   CategoryId: engine
   Description: "The most basic thruster."
-  EnergyConsumption: 100
-  AfterBurnerEnergyConsumption: 15
+  EnergyConsumption: 110
+  AfterBurnerEnergyConsumption: 25
   Speed: 450
   AfterBurnerSpeed: 525
   RotationSpeed: 30

@@ -176,6 +176,8 @@ internal static class GameSessionFactory
         weapons.ResolveEntity = network.ResolveNetworkEntity;
         weapons.Accepted = network.StageShot;
         weapons.ProjectileChanged = network.StageProjectile;
+        weapons.WeaponHit = network.StageWeaponHit;
+        network.LocalWeaponHit += sensors.SelectFirstHit;
         network.VisitProjectiles = weapons.VisitProjectiles;
 #if DEBUG
         network.GameplaySimulation.ToolSimulation.MiningHit = network.LogMiningHit;

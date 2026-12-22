@@ -1,4 +1,4 @@
-Version: "5.41"
+Version: "5.47"
 SchemaVersion: "5.0"
 Ships:
 - Name: fighter
@@ -17,7 +17,7 @@ Ships:
   Description: "An agile combat ship with bonuses to speed, acceleration, and handling."
   PresentationId: fighter_m
   Mechanical: true
-  Mass: 232
+  Mass: 200
   Health: 200
   StatModifiers:
     Speed: 50

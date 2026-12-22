@@ -101,6 +101,48 @@ public sealed class ShipSensorControllerTests
     }
 
     [Test]
+    public void OnlyTheFirstScannableHitFromTheObserverFillsAnEmptySelection()
+    {
+        var first = Spawn(2, 400);
+        var nearer = Spawn(3, 100);
+        var dead = Spawn(4, 200);
+        dead.ShipRuntime.SetHealthCurrent(0);
+        var hidden = _world.SpawnHostileShip("alien_fighter", new(300, 0), 0, 2);
+        hidden.ShipRuntime.StartCloak("cloak", 1, 1, 0, 0, null);
+        var changes = 0;
+        _sensors.SelectionChanged += () => changes++;
+        _sensors.SelectFirstHit(nearer, first);
+        _sensors.SelectFirstHit(_observer, _observer);
+        _sensors.SelectFirstHit(_observer, dead);
+        _sensors.SelectFirstHit(_observer, hidden);
+        _sensors.SelectFirstHit(_observer, Spawn(5, RadarRange + 1));
+        Assert.That(_sensors.SelectedTarget, Is.Null);
+        _sensors.SelectFirstHit(_observer, first);
+        _sensors.SelectFirstHit(_observer, nearer);
+        Assert.That(_sensors.ScanTarget, Is.SameAs(first));
+        Assert.That(changes, Is.EqualTo(1));
+        _sensors.SelectAt(nearer.DisplayedPosition);
+        _sensors.SelectFirstHit(_observer, first);
+        Assert.That(_sensors.ScanTarget, Is.SameAs(nearer));
+        _sensors.SelectAt(new(0, 1000));
+        _sensors.SelectFirstHit(_observer, first);
+        Assert.That(_sensors.ScanTarget, Is.SameAs(first));
+    }
+
+    [Test]
+    public void WeaponHitsLeaveAsteroidSelectionIntactAndRequireAnOnlineScanner()
+    {
+        var (asteroid, hit) = InstallAsteroid();
+        var ship = Spawn(2, -500);
+        _sensors.SelectAt(hit);
+        _sensors.SelectFirstHit(_observer, ship);
+        Assert.That(_sensors.SelectedTarget?.Asteroid, Is.SameAs(asteroid));
+        Remove(SensorSlot);
+        _sensors.SelectFirstHit(_observer, ship);
+        Assert.That(_sensors.SelectedTarget, Is.Null);
+    }
+
+    [Test]
     public void DirectClicksReplaceShipsAndAsteroidsWithoutAddingAsteroidsToContacts()
     {
         var (asteroid, hit) = InstallAsteroid();

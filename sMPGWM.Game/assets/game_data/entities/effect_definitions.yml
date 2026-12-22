@@ -1,4 +1,4 @@
-Version: "5.41"
+Version: "5.47"
 SchemaVersion: "5.0"
 EffectDefinitions:
 - Id: revive
@@ -132,8 +132,6 @@ EffectDefinitions:
   Kind: ShieldBlock
   EnergyPerSec: 25
   Reduction: 0.7
-  AccelerationFactor: 0.5
-  RotationFactor: 0.5
 - Id: shortRangeTeleport
   DisplayName: Short-Range Teleport
   Description: "Jump to an empty position in range while preserving momentum."

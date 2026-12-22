@@ -143,8 +143,9 @@ public partial class NetworkManager
         PublishTrading();
         PublishCrafting();
         PublishItemChanges();
-        PublishWeaponStates(tick);
+        // A hit can break cloak. Apply visibility changes before the shooter checks the target.
         PublishGameplayDeltas();
+        PublishWeaponStates(tick);
         PublishConsumableUses();
         PublishPurges();
         PublishScannerSummaries();

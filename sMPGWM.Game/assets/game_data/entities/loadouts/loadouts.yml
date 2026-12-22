@@ -1,4 +1,4 @@
-Version: "5.41"
+Version: "5.47"
 SchemaVersion: "5.0"
 Loadouts:
 - Id: starter
@@ -11,8 +11,6 @@ Loadouts:
     ItemId: ion_thruster
   - Slot: hull
     ItemId: steel_hull
-  - Slot: shield_generator
-    ItemId: shield_blocker
   - Slot: reactor
     ItemId: neutron_reactor
   - Slot: battery
@@ -21,13 +19,14 @@ Loadouts:
     ItemId: basic_tool_fixture
   - Slot: weapon_1
     ItemId: vulcan_mk1
+  - Slot: radar_scanner
+    ItemId: basic_radar_scanner
+  - Slot: shield_generator
+    ItemId: electromagnetic_deflector
   PrimaryWeapons:
   - weapon_1
   SecondaryWeapons: []
-  SelectedAbilities:
-  - AbilityId: shieldBlock
-    Kind: Equipment
-    Key: shield_generator
+  SelectedAbilities: []
 - Id: development
   StartingCurrency: 10000
   StartingInventoryId: development

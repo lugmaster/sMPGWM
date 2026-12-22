@@ -1,4 +1,4 @@
-Version: "5.41"
+Version: "5.47"
 SchemaVersion: "5.0"
 AbilityDefinitions:
 - Id: salvageDrones
@@ -252,7 +252,8 @@ AbilityDefinitions:
   ActiveIcon: IconsOne.Media.EyeballVisionShown
 - Id: shieldBlock
   DisplayName: Shield Block
-  Description: "Reinforce your shield at the cost of maneuverability. Blocking pauses battery charging. Release to recharge."
+  Description: "Hold to reduce incoming damage by 70%. Drains 25 energy per second and pauses battery charging. Release to\
+    \ recharge."
   TargetingId: self
   Targets:
   - Self

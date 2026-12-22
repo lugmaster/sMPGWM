@@ -13,6 +13,9 @@ public sealed class StationTransportTests
     public Task RemoteThrustersShieldImpactAndHud() => Run("presentation");
 
     [Test, Explicit]
+    public Task OnlyRemoteShooterSelectsFirstOfTwoSimultaneousHits() => Run("first-hit");
+
+    [Test, Explicit]
     public Task RemotePlayerDeploysAndDetonatesOrb() => Run("orb");
 
     [Test, Explicit]
@@ -102,6 +105,7 @@ public sealed class StationTransportTests
         {
             "loot" => LootTransportScenario.Run(host, directory, role, port),
             "presentation" => PresentationTransportScenario.Run(host, directory, role, port),
+            "first-hit" => FirstHitTransportScenario.Run(host, directory, role, port),
             "orb" => OrbTransportScenario.Run(host, directory, role, port),
             "fine" => StationFineTransportScenario.Run(host, directory, role, port),
             "restore" => LanAccountRestorationScenario.Run(host, directory, role, port),

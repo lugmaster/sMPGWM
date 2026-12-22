@@ -30,6 +30,7 @@ public sealed class WeaponSimulation : IDisposable
     public Func<int, string?>? ResolveEntity { get; set; }
     public Action<AcceptedShot>? Accepted { get; set; }
     public Action<ProjectileEvent>? ProjectileChanged { get; set; }
+    internal Action<ShipController, ShipController>? WeaponHit { get; set; }
     public Func<Guid>? Session { get; set; }
     public long AcceptedCount { get; private set; }
 
@@ -123,6 +124,12 @@ public sealed class WeaponSimulation : IDisposable
             {
                 Shot = pending.Shot with { ShieldContact = shieldContact, ShieldImpact = impact }
             };
+            if (pending.Target is { } hit && !pending.Shot.IsTurret && pending.Shot.Generation > 0 &&
+                (pending.Shot.Item & ProjectileEvent.AbilityFlag) == 0 &&
+                pending.ShooterId != null && _world.Entities.TryGetValue(pending.ShooterId, out var shooter) &&
+                shooter.ShipInstanceId == pending.ShooterInstanceId &&
+                shooter.ControllingPlayer?.ControlGeneration == pending.Shot.Generation)
+                WeaponHit?.Invoke(shooter, hit);
         }
     }
 
@@ -209,7 +216,6 @@ public sealed class WeaponSimulation : IDisposable
         var selectedStationId = 0L;
         var enabled = ship.ShipRuntime.IsEnemy || input.WeaponRevision == ship.EquipmentController.Revision &&
             (input.WeaponTarget == 0 || !ProtectedSelection(ship, input.WeaponTarget, allowed, out selectedStationId));
-        var attackerAccountId = ship.ControllingPlayer?.Account?.RuntimeId ?? 0;
         TargetCategories? preparedTargets = null;
         var fixtures = ship.ShipRuntime.WeaponFixturePoints;
         var assigned = weapons.Groups?.AssignedCount ?? 1;
@@ -240,7 +246,7 @@ public sealed class WeaponSimulation : IDisposable
                 {
                     Definition = binding.Projectile,
                     ShooterInstanceId = ship.ShipInstanceId,
-                    AttackerAccountId = attackerAccountId,
+                    AttackerAccountId = ship.ControllingPlayer?.Account?.RuntimeId ?? 0,
                     AllowedTargets = allowed,
                     SelectedStationId = selectedStationId,
                     IgnoreShooterUntilClear = !selfOnly && (binding.Targets & TargetCategories.Self) != 0,
@@ -260,7 +266,7 @@ public sealed class WeaponSimulation : IDisposable
             var target = contact.Target;
             QueueHitscan(binding, EntityIndex!(ship.EntityId), ship.ControllingPlayer?.ControlGeneration ?? 0,
                 muzzle, origin, contact, target != null && targets.Allows(ship.ShipRuntime, target.ShipRuntime) ? target : null,
-                attackerAccountId, ship.ShipInstanceId);
+                ship);
         }
     }
 
@@ -310,8 +316,7 @@ public sealed class WeaponSimulation : IDisposable
             }
             var contact = _query.Cast(origin, origin + direction * (float)binding.Range);
             var owner = ship == null ? -station!.Id : EntityIndex!(ship.EntityId);
-            QueueHitscan(binding, AcceptedShot.TurretEntity - i, owner, muzzle, origin, contact, contact.Target,
-                ship?.ControllingPlayer?.Account?.RuntimeId ?? 0, ship?.ShipInstanceId ?? Guid.Empty);
+            QueueHitscan(binding, AcceptedShot.TurretEntity - i, owner, muzzle, origin, contact, contact.Target, ship);
         }
     }
 
@@ -327,15 +332,15 @@ public sealed class WeaponSimulation : IDisposable
     }
 
     private void QueueHitscan(in ShipWeaponController.Binding binding, int entity, long generation, int muzzle,
-        Vector2 origin, in HitscanContact contact, ShipController? target, long attackerAccountId, Guid shooterInstanceId)
+        Vector2 origin, in HitscanContact contact, ShipController? target, ShipController? shooter)
     {
         if (_hitCount == _hits.Length) Array.Resize(ref _hits, checked(_hits.Length * 2));
         AcceptedCount++;
         _hits[_hitCount++] = new(new(_session, _tick, binding.Id, entity, generation, binding.State.Sequence,
             binding.Profile, muzzle, origin, contact.Position, contact.Normal, contact.Hit, false)
             { TargetContact = IsTargetContact(contact) },
-            target, contact.StationInstanceId, binding.Values.DamageRequest, ShooterInstanceId: shooterInstanceId,
-            AttackerAccountId: attackerAccountId);
+            target, contact.StationInstanceId, binding.Values.DamageRequest, ShooterId: shooter?.EntityId,
+            ShooterInstanceId: shooter?.ShipInstanceId ?? Guid.Empty, AttackerAccountId: shooter?.ControllingPlayer?.Account?.RuntimeId ?? 0);
     }
 
     public static float Spread(ulong item, long sequence, double degrees)
@@ -350,7 +355,7 @@ public sealed class WeaponSimulation : IDisposable
 
     public void Dispose()
     {
-        Accepted = null; ProjectileChanged = null; EntityIndex = null; ResolveEntity = null; Session = null;
+        Accepted = null; ProjectileChanged = null; WeaponHit = null; EntityIndex = null; ResolveEntity = null; Session = null;
         Array.Clear(_shooters);
         Array.Clear(_hits);
         Array.Clear(_recipients);

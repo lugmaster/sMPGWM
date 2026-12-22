@@ -57,22 +57,50 @@ public sealed class ScannerSubscriptionTests
     }
 
     [Test]
+    public void FirstWeaponHitSelectsTheActualShipAndUpdatesTheScanner()
+    {
+        Sensors.SelectAt(new(0, 1000));
+        Assert.That(Sensors.SelectedTarget, Is.Null);
+        Network.SynchronizationCoordinator!.Activate();
+        _observer.GlobalRotation = 0;
+        _target.ShipRuntime.SetFaction(2);
+        _target.ShipRuntime.SetShieldCurrent(0);
+        var health = _target.ShipRuntime.Health.Current;
+        var origin = _observer.GlobalTransform * _observer.ShipRuntime.WeaponFixturePoints[0];
+        _target.GlobalPosition = origin + Vector2.Right * 200;
+        var shape = PhysicsServer2D.CircleShapeCreate();
+        try
+        {
+            PhysicsServer2D.ShapeSetData(shape, 30f);
+            PhysicsServer2D.BodySetMode(_target.GetRid(), PhysicsServer2D.BodyMode.Static);
+            PhysicsServer2D.BodyAddShape(_target.GetRid(), shape);
+            PhysicsServer2D.BodySetState(_target.GetRid(), PhysicsServer2D.BodyState.Transform, _target.GlobalTransform);
+            _observer.SetInput(new(Vector2.Zero, 0, false, false, false, false, 1, _observer.EquipmentController.Revision));
+            Network.GameplaySimulation.WeaponSimulation.Step(1, _ => true);
+            Assert.That(_target.ShipRuntime.Health.Current, Is.LessThan(health));
+            Assert.That(Sensors.ScanTarget, Is.SameAs(_target));
+            Assert.That(Network.ScannerSummary, Is.Not.Null);
+        }
+        finally { PhysicsServer2D.FreeRid(shape); }
+    }
+
+    [Test]
     public void TargetChangesAndRangeRefreshTheSummaryUntilSessionStop()
     {
         var initial = Network.ScannerSummary;
         _context.GameWorld.ApproveSpawn(3, PlayerStartupData.Create());
         var second = _context.GameWorld.Players[3].ControlledShip!;
         second.GlobalPosition = new Vector2(200, 0);
-        second.AbilitySelection.Replace([new("shieldRecharge", AbilitySourceKind.Equipment, "shield_generator")]);
+        second.AbilitySelection.Replace([new("shieldBlock", AbilitySourceKind.Equipment, "shield_generator")]);
 
         Network.UpdateScanTarget(second);
         Assert.That(Network.ScannerSummary, Is.Not.SameAs(initial));
-        Assert.That(Network.ScannerSummary!.AbilityDefinitionIds.ToArray(), Is.EqualTo(new[] { "shieldRecharge" }));
+        Assert.That(Network.ScannerSummary!.AbilityDefinitionIds.ToArray(), Is.EqualTo(new[] { "shieldBlock" }));
         var secondSummary = Network.ScannerSummary;
-        second.GlobalPosition = new Vector2(1500, 0);
+        second.GlobalPosition = new Vector2((float)Sensors.Range, 0);
         Network.UpdateScanTarget(second);
         Assert.That(Network.ScannerSummary, Is.SameAs(secondSummary));
-        second.GlobalPosition = new Vector2(1500.25f, 0);
+        second.GlobalPosition = new Vector2((float)Sensors.Range + .25f, 0);
         Network.UpdateScanTarget(second);
         Assert.That(Network.ScannerSummary, Is.Null);
         second.GlobalPosition = new Vector2(100, 0);
@@ -115,7 +143,7 @@ public sealed class ScannerSubscriptionTests
         Sensors.Changed += () => changes++;
         Sensors.SelectionChanged += () => changes++;
 
-        _target.AbilitySelection.Replace([new("shieldRecharge", AbilitySourceKind.Equipment, "shield_generator")]);
+        _target.AbilitySelection.Replace([new("shieldBlock", AbilitySourceKind.Equipment, "shield_generator")]);
         Sensors.Refresh();
         Assert.That(changes, Is.Zero);
         Network._PhysicsProcess(1d / 60);
@@ -123,6 +151,6 @@ public sealed class ScannerSubscriptionTests
         Network._PhysicsProcess(1d / 60);
         Assert.That(changes, Is.Zero);
         Assert.That(Network.ScannerSummary, Is.Not.SameAs(initial));
-        Assert.That(Network.ScannerSummary!.AbilityDefinitionIds.ToArray(), Is.EqualTo(new[] { "shieldRecharge" }));
+        Assert.That(Network.ScannerSummary!.AbilityDefinitionIds.ToArray(), Is.EqualTo(new[] { "shieldBlock" }));
     }
 }

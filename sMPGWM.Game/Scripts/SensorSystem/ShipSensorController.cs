@@ -178,6 +178,13 @@ public sealed class ShipSensorController : IDisposable
         WaypointChanged?.Invoke();
     }
 
+    internal void SelectFirstHit(ShipController shooter, ShipController target)
+    {
+        if (SelectedTarget != null || !ReferenceEquals(Observer, shooter) || !CanScan(shooter, target)) return;
+        Select(new SensorTarget(target));
+        Refresh();
+    }
+
     public void HandleSelection(bool allied, bool nearest)
     {
         Refresh();

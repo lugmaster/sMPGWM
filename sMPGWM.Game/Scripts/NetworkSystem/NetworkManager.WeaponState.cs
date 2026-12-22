@@ -13,6 +13,7 @@ public partial class NetworkManager
     {
         internal long Generation, EquipmentRevision;
         internal int Ship, Count;
+        internal (long Generation, int Target) FirstHit;
         internal readonly ulong[] Ids = new ulong[WeaponSlotPolicy.MaxSlots];
         internal readonly long[] Revisions = new long[WeaponSlotPolicy.MaxSlots];
     }
@@ -22,6 +23,22 @@ public partial class NetworkManager
     private readonly Godot.Collections.Array[] _weaponStateRows = CreateWeaponStateRows();
     private readonly ShipWeaponSyncState[] _capturedWeapons = new ShipWeaponSyncState[WeaponSlotPolicy.MaxSlots];
     private readonly ShipWeaponSyncState[] _decodedWeapons = new ShipWeaponSyncState[WeaponSlotPolicy.MaxSlots];
+    internal event Action<ShipController, ShipController>? LocalWeaponHit;
+
+    internal void StageWeaponHit(ShipController shooter, ShipController target)
+    {
+        if (shooter.ControllingPlayer is not { } player) return;
+        if (player == GameWorld.LocalParticipant)
+        {
+            LocalWeaponHit?.Invoke(shooter, target);
+            return;
+        }
+
+        // Keep contact order across both physics steps until the owner's reliable weapon update.
+        if (!_publishedWeaponStateTicks.TryGetValue(player.ControllingPeerId, out var published) ||
+            published.FirstHit.Generation == player.ControlGeneration || !ValidScanPair(shooter, target)) return;
+        published.FirstHit = (player.ControlGeneration, GetNetworkEntityIndex(target.EntityId));
+    }
 
     private static Godot.Collections.Array[] CreateWeaponStateRows()
     {
@@ -46,8 +63,9 @@ public partial class NetworkManager
             if (peer == 1 || !_joins.Is(peer, PeerJoinPhase.Ready) || !CanSendToPeer(peer) || player.ControlledShip is not { } ship) continue;
             var published = _publishedWeaponStateTicks[peer];
             var shipIndex = GetNetworkEntityIndex(ship.EntityId);
+            var firstHit = published.FirstHit.Generation == player.ControlGeneration ? published.FirstHit.Target : 0;
             var count = ship.CaptureWeaponSyncState(_capturedWeapons);
-            var changed = published.Count != count || published.Ship != shipIndex ||
+            var changed = firstHit != 0 || published.Count != count || published.Ship != shipIndex ||
                 published.Generation != player.ControlGeneration || published.EquipmentRevision != ship.EquipmentSyncRevision;
             for (var i = 0; i < count && !changed; i++)
                 changed = published.Ids[i] != _capturedWeapons[i].Item || published.Revisions[i] != _capturedWeapons[i].Revision;
@@ -63,7 +81,8 @@ public partial class NetworkManager
                 _weaponStatePayload.Add(row);
             }
             if (RpcId(peer, MethodName.ReceiveWeaponStates, (ReadOnlySpan<Variant>)[SynchronizationCoordinator!.SessionWireIdentity,
-                shipIndex, player.ControlGeneration, ship.EquipmentSyncRevision, tick, _weaponStatePayload]) != Error.Ok) continue;
+                shipIndex, player.ControlGeneration, ship.EquipmentSyncRevision, tick, firstHit, _weaponStatePayload]) != Error.Ok) continue;
+            published.FirstHit = default;
             published.Ship = shipIndex; published.Generation = player.ControlGeneration;
             published.EquipmentRevision = ship.EquipmentSyncRevision; published.Count = count;
             for (var i = 0; i < count; i++)
@@ -75,13 +94,14 @@ public partial class NetworkManager
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void ReceiveWeaponStates(string session, int shipIndex, long generation, long revision, long tick, Godot.Collections.Array rows)
+    private void ReceiveWeaponStates(string session, int shipIndex, long generation, long revision, long tick, int firstHit,
+        Godot.Collections.Array rows)
     {
         if (!IsHostMessage() || SynchronizationCoordinator == null || session != SynchronizationCoordinator.SessionWireIdentity || !ItemBaselineReady ||
             GameWorld.LocalParticipant is not { } player || player.ControlGeneration != generation ||
             player.ControlledShip is not { } ship || ship.EquipmentSyncRevision != revision || rows.Count > WeaponSlotPolicy.MaxSlots ||
             ResolveNetworkEntity(shipIndex) != ship.EntityId ||
-            tick < 0 || tick > SnapshotEnvelope.MaxTick) return;
+            tick < 0 || tick > SnapshotEnvelope.MaxTick || firstHit < 0) return;
         for (var i = 0; i < rows.Count; i++)
         {
             using var value = rows[i];
@@ -94,11 +114,15 @@ public partial class NetworkManager
             _decodedWeapons[i] = new((ulong)row[0].AsInt64(), row[1].AsInt64(), row[2].AsDouble(),
                 row[3].AsInt64(), row[4].AsInt64(), row[5].AsInt32(), row[6].AsInt64(), row[7].AsInt64());
         }
-        ship.ApplyWeaponSyncState(_decodedWeapons.AsSpan(0, rows.Count), revision, tick);
+        var result = ship.ApplyWeaponSyncState(_decodedWeapons.AsSpan(0, rows.Count), revision, tick);
+        if (firstHit > 0 && result is ShipSyncApplyResult.Applied or ShipSyncApplyResult.Stale &&
+            ResolveNetworkEntity(firstHit) is { } id && GameWorld.Entities.TryGetValue(id, out var target))
+            LocalWeaponHit?.Invoke(ship, target);
     }
 
     private void ClearWeaponStates()
     {
+        LocalWeaponHit = null;
         _publishedWeaponStateTicks.Clear();
         _weaponStatePayload.Dispose();
         foreach (var row in _weaponStateRows) row?.Dispose();
