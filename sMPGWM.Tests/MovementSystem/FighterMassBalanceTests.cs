@@ -22,7 +22,7 @@ public sealed class FighterMassBalanceTests
             double? mass = null;
             foreach (var item in _data.Items.All)
             {
-                if (item.CategoryId != size || item.Tier != tier) continue;
+                if (item.ItemKind != size || item.Tier != tier) continue;
                 mass ??= item.Mass;
                 Assert.That(item.Mass, Is.EqualTo(mass.Value), item.Id);
             }
@@ -51,16 +51,16 @@ public sealed class FighterMassBalanceTests
                 for (var i = 0; i < slots.Count; i++)
                 {
                     var slot = slots[i];
-                    if (!reinforced && slot.AcceptedCategory == "hightech_slot") continue;
-                    var category = slot.Key switch
+                    if (!reinforced && slot.AcceptedKind == "hightech_slot") continue;
+                    var kind = slot.Key switch
                     {
                         "hull" => hull,
                         "weapon_1" => first,
                         "weapon_2" => second,
-                        _ => slot.AcceptedCategory
+                        _ => slot.AcceptedKind
                     };
-                    var item = FindItem(slot.Key, category, tier);
-                    Assert.That(slot.Accepts(item.CategoryId), Is.True, $"{item.Id} in {slot.Key}");
+                    var item = FindItem(slot.Key, kind, tier);
+                    Assert.That(slot.Accepts(item.ItemKind), Is.True, $"{item.Id} in {slot.Key}");
                     equipment[i] = new ItemEntity(ItemEntityId.Create(), item, 1);
                 }
 
@@ -92,15 +92,15 @@ public sealed class FighterMassBalanceTests
         Assert.That(pairs, Is.EqualTo(reinforced ? 6 : 2));
     }
 
-    private ItemDefinition FindItem(string slot, string category, int tier)
+    private ItemDefinition FindItem(string slot, string kind, int tier)
     {
         foreach (var item in _data.Items.All)
         {
-            if (item.CategoryId != category || item.Tier != tier) continue;
+            if (item.ItemKind != kind || item.Tier != tier) continue;
             if (slot == "hightech_slot_1" && item is not HightechItemDefinition { Archetype: "ArmorReinforcement" }) continue;
             if (slot == "hightech_slot_2" && item is not HightechItemDefinition { Archetype: "HeavyWeaponUpgrade" }) continue;
             return item;
         }
-        throw new AssertionException($"Missing tier {tier} {category} for {slot}");
+        throw new AssertionException($"Missing tier {tier} {kind} for {slot}");
     }
 }

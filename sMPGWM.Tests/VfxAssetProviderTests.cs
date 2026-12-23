@@ -1,5 +1,7 @@
 using Godot;
+using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.VfxSystem;
 
 namespace sMPGWM.Tests;
@@ -32,6 +34,106 @@ public sealed class VfxAssetProviderTests
         Assert.That(assets.GetLootSprite("graphite_regolith").Tint.V * (189f / 255f), Is.GreaterThan(.6f));
         foreach (var hue in new[] { "pale_cyan", "cyan_white", "pitch_violet", "emerald_green", "amber_gold" })
             Assert.That(assets.GetLootSprite(hue + "_shard").Tint, Is.EqualTo(assets.GetLootSprite(hue + "_crystal").Tint));
+        Assert.That(assets.GetLootSprite("mixed_gases").Tint.V, Is.EqualTo(255f / 189f).Within(.001f));
+        Assert.That(assets.GetLootSprite("steel").Tint, Is.EqualTo(Colors.White));
+    }
+
+    [Test]
+    public void LoosePngCanReplaceOneCategoryAndOneGroupWithOrWithoutTint()
+    {
+        const string path = "user://item_drops/scrapyard/Old alloy.v2.PNG";
+        var local = ProjectSettings.GlobalizePath(path);
+        Directory.CreateDirectory(Path.GetDirectoryName(local)!);
+        using var image = Image.CreateEmpty(2, 1, false, Image.Format.Rgba8);
+        image.Fill(new Color("2a6f98"));
+        File.WriteAllBytes(local, image.SavePngToBuffer());
+        try
+        {
+            var data = GameplayTestData.Load(edit: (file, document) =>
+            {
+                if (file != "item_category_definitions.yml") return;
+                var categories = (JArray)document["Categories"]!;
+                GameplayTestData.Find(categories, "material")["DropTexturePath"] = path;
+                var resource = GameplayTestData.Find(categories, "resource");
+                resource["DropTexturePath"] = "res://assets/world/item_drops/shard_drop.png";
+                foreach (JObject group in resource["DropGroups"]!)
+                {
+                    if ((string?)group["DropTexturePath"] != "res://assets/world/item_drops/ore_drop.png") continue;
+                    group["DropTexturePath"] = path;
+                    foreach (JObject member in group["Members"]!)
+                        if ((string?)member["ItemId"] == "iron_ore") member.Remove("Tint");
+                }
+            });
+            var assets = new VfxAssetProvider([], [], []);
+            assets.PrepareLoot(data.ItemCategories, data.Items.All);
+            File.Delete(local);
+            var texture = assets.GetLootSprite("steel").Texture;
+            Assert.That(texture, Is.TypeOf<ImageTexture>());
+            using var decoded = texture.GetImage();
+            Assert.That(decoded.GetPixel(0, 0), Is.EqualTo(image.GetPixel(0, 0)));
+            foreach (var item in data.Items.All)
+                if (item.CategoryId == "material")
+                    Assert.That(assets.GetLootSprite(item.Id), Is.EqualTo((texture, Colors.White)), item.Id);
+            foreach (var metal in new[] { "iron", "copper", "titanium", "lithium", "aluminum", "uranium" })
+            {
+                var id = metal + "_ore";
+                var sprite = assets.GetLootSprite(id);
+                Assert.That(sprite.Texture, Is.SameAs(texture), id);
+                Assert.That(sprite.Tint, Is.EqualTo(metal == "iron" ? Colors.White : VfxAssetProvider.Current.GetLootSprite(id).Tint), id);
+            }
+            Assert.That(assets.GetLootSprite("mixed_gases").Texture, Is.SameAs(assets.GetLootSprite("pale_cyan_shard").Texture));
+            foreach (var id in new[] { "quartz_rock", "organic_regolith", "silicon_conductor", "purple_stardust" })
+                Assert.That(assets.GetLootSprite(id), Is.EqualTo(VfxAssetProvider.Current.GetLootSprite(id)), id);
+        }
+        finally { File.Delete(local); }
+    }
+
+    [TestCase("user://item_drops/test/../escaped.png")]
+    [TestCase("user://item_drops/test/..\\escaped.png")]
+    [TestCase("user://item_drops/file.png")]
+    [TestCase("user://item_drops/test/file.svg")]
+    [TestCase("user://item_drops/test/file.png\n")]
+    [TestCase("res://assets/world/outside.png")]
+    [TestCase("res://assets/world/item_drops/missing.png")]
+    [TestCase("user://item_drops/test/missing.png")]
+    public void EvenUnusedCategoryTexturesMustBeValid(string path)
+    {
+        var original = GameplayDefinitions.Current.ItemCategories;
+        var category = original.GetById("material") with { Id = "salvage", DropTexturePath = path };
+        var assets = new VfxAssetProvider([], [], []);
+        var categories = new ItemCategoryDefinitions([category], original.DefaultDropTexturePath);
+        var error = Assert.Throws<InvalidOperationException>(() => assets.PrepareLoot(categories, []));
+        Assert.That(error!.Message, Does.Contain("salvage").And.Contain(path));
+    }
+
+    [Test]
+    public void LoosePngsAreBoundedBeforeDecodeAndCorruptionFailsStartup()
+    {
+        const string path = "user://item_drops/test/invalid.png";
+        var local = ProjectSettings.GlobalizePath(path);
+        Directory.CreateDirectory(Path.GetDirectoryName(local)!);
+        using var wide = Image.CreateEmpty(1025, 1, false, Image.Format.Rgba8);
+        using var tall = Image.CreateEmpty(1, 1025, false, Image.Format.Rgba8);
+        using var valid = Image.CreateEmpty(1, 1, false, Image.Format.Rgba8);
+        var loader = new DropTextureLoader();
+        try
+        {
+            Reject(new byte[4 * 1024 * 1024 + 1], "bytes");
+            Reject(wide.SavePngToBuffer(), "dimensions");
+            Reject(tall.SavePngToBuffer(), "dimensions");
+            Reject(new byte[64], "signature");
+            var png = valid.SavePngToBuffer();
+            Reject(png[..^1], "IEND");
+            Reject([.. png[..33], .. png[^12..]], "decode");
+        }
+        finally { File.Delete(local); }
+
+        void Reject(byte[] bytes, string reason)
+        {
+            File.WriteAllBytes(local, bytes);
+            var error = Assert.Throws<InvalidOperationException>(() => loader.Load(path, "salvage"));
+            Assert.That(error!.Message, Does.Contain("salvage").And.Contain(path).And.Contain(reason));
+        }
     }
 
     [Test]

@@ -5,12 +5,34 @@ from .entity import Entity
 from .reference import Reference
 
 
-ITEM_FILES = (
-    'battery', 'consumable', 'engine', 'heavy_weapon', 'hull', 'light_weapon',
-    'materials', 'medium_weapon', 'mining_laser', 'products', 'radar_scanner',
-    'reactor', 'repairing_laser', 'resources', 'shield_generator', 'tool_fixture',
-    'hightech_slot', 'psionic_runtime', 'turrets',
-)
+CATEGORY_DOCUMENT = 'items/item_category_definitions.yml'
+ITEM_KINDS = {
+    'items/battery.yml': ['battery'],
+    'items/consumable.yml': ['drone', 'kit'],
+    'items/engine.yml': ['engine'],
+    'items/heavy_weapon.yml': ['heavy_weapon'],
+    'items/hull.yml': ['light_hull', 'medium_hull', 'heavy_hull'],
+    'items/light_weapon.yml': ['light_weapon'],
+    'items/materials.yml': ['material'],
+    'items/medium_weapon.yml': ['medium_weapon'],
+    'items/mining_laser.yml': ['mining_lasers'],
+    'items/products.yml': ['product'],
+    'items/radar_scanner.yml': ['radar_scanner'],
+    'items/reactor.yml': ['reactor'],
+    'items/repairing_laser.yml': ['repairing_lasers'],
+    'items/resources.yml': ['resource'],
+    'items/shield_generator.yml': ['shield_generator'],
+    'items/tool_fixture.yml': ['tool_fixture'],
+    'items/hightech_slot.yml': ['hightech_slot'],
+    'items/psionic_runtime.yml': ['psionic_runtime'],
+    'items/turrets.yml': ['turret'],
+    'items/shard_definitions.yml': ['shard'],
+    'items/stardust_definition.yml': ['stardust'],
+}
+ITEM_ROOTS = {
+    'items/shard_definitions.yml': 'ShardDefinitions',
+    'items/stardust_definition.yml': 'StardustDefinitions',
+}
 
 _ROOT_CATALOGUES = (
     ('modifier_definitions', 'modifier_definitions.schema', 'ModifierDefinitions', 'modifiers', 'Id'),
@@ -42,15 +64,13 @@ _COLLECTIONS = tuple(
     Collection(name + '.yml', (field,), kind, key)
     for name, _, field, kind, key in _ROOT_CATALOGUES
 ) + tuple(
-    Collection('items/' + name + '.yml', ('Items',), 'items', 'Id')
-    for name in ITEM_FILES
+    Collection(path, (ITEM_ROOTS.get(path, 'Items'),), 'items', 'Id')
+    for path in ITEM_KINDS
 ) + (
     Collection('weapon_presentations.yml', ('WeaponPresentations',), 'weapon_presentations', 'Id'),
     Collection('weapon_presentations.yml', ('ToolPresentations',), 'tool_presentations', 'Id'),
     Collection('items/equipment_category_definitions.yml', ('EquipmentCategoryDefinitions',), 'equipment_categories', 'Id'),
-    Collection('items/shard_definitions.yml', ('ShardDefinitions',), 'items', 'Id'),
-    Collection('items/stardust_definition.yml', ('StardustDefinitions',), 'items', 'Id'),
-    Collection('items/item_category_definitions.yml', ('Categories',), 'categories', 'Id'),
+    Collection(CATEGORY_DOCUMENT, ('Categories',), 'categories', 'Id'),
     Collection('items/tab_category_definition.yml', ('Tabs',), 'tabs', 'Id'),
     Collection('crafting/crafting_recipe_definitions.yml', ('CraftingRecipeDefinitions',), 'recipes', 'Id'),
     Collection('loadouts/loadouts.yml', ('Loadouts',), 'loadouts', 'Id'),
@@ -66,7 +86,7 @@ _COLLECTIONS = tuple(
 
 _SCHEMAS = {name + '.yml': schema + '.yml' for name, schema, _, _, _ in _ROOT_CATALOGUES}
 _SCHEMAS.update({
-    'items/item_category_definitions.yml': 'items/item_category_schema.yml',
+    CATEGORY_DOCUMENT: 'items/item_category_schema.yml',
     'items/tab_category_definition.yml': 'items/tab_category.schema.yml',
     'worlds/celestial_definitions.yml': 'worlds/celestial_definitions.schema.yml',
     'worlds/universe.yml': 'worlds/universe.schema.yml',
@@ -159,6 +179,17 @@ def schema_for_path(path: str) -> str | None:
     if path in _SCHEMAS:
         return _SCHEMAS[path]
     return path.removesuffix('.yml') + '.schema.yml'
+
+
+def bundle_path(document):
+    """Map entity paths to the game's CatalogueSource.UserPath directories."""
+    if document in ('ship_definitions.yml', 'ship_presentations.yml', 'enemies.yml'):
+        return 'config/ships/' + document
+    if '/' not in document and document != 'music.yml':
+        return 'config/gameplay/' + document
+    if document.startswith('worlds/asteroids/'):
+        document = document.removeprefix('worlds/')
+    return 'config/' + document
 
 
 def value_at(document, pointer):

@@ -1,4 +1,5 @@
 using Newtonsoft.Json.Linq;
+using sMPGWM.Scripts.FileLoadingSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem;
 
@@ -6,6 +7,40 @@ namespace sMPGWM.Tests.ItemSystem;
 
 public sealed class ItemCatalogueLoadingTests
 {
+    [Test]
+    public void AllCategoryIdsCanChangeWithoutChangingGameplayRules()
+    {
+        var data = GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file == ItemCatalogueLoader.CategorySource.FileName)
+                foreach (var category in (JArray)document["Categories"]!)
+                    category["Id"] = "custom_" + category["Id"];
+            foreach (var id in document.SelectTokens("$..CategoryId"))
+                ((JValue)id).Value = "custom_" + id;
+        });
+
+        var engine = data.Items.GetById("ion_thruster");
+        Assert.That(engine, Is.TypeOf<EngineItemDefinition>());
+        Assert.That(engine.CategoryId, Is.EqualTo("custom_engine"));
+        Assert.That(data.ItemCategories.FirstForKind("engine").Id, Is.EqualTo(engine.CategoryId));
+        Assert.That(data.Items.GetById("iron_ore"), Is.TypeOf<ResourceItemDefinition>());
+        Assert.That(data.Items.GetById("repair_drone").ItemKind, Is.EqualTo("drone"));
+        Assert.That(data.CraftingRecipes.GetById("steel_recipe").CategoryId, Is.EqualTo("custom_material"));
+    }
+
+    [Test]
+    public void InvalidGroupPathNamesTheOwningCategoryDuringSchemaValidation()
+    {
+        var source = ItemCatalogueLoader.CategorySource;
+        var document = Read(source);
+        var category = GameplayTestData.Find((JArray)document["Categories"]!, "resource");
+        category["DropGroups"]![0]!["DropTexturePath"] = "user://item_drops/../bad.png";
+        var schema = File.ReadAllText(Path.Combine(GameplayTestData.DirectoryPath, "schemas", "items", source.SchemaName));
+        var result = YamlParser.ValidateAndReturn(document.ToString(), schema,
+            source.UserPath, source.SchemaPath);
+        Assert.That(result.Error!.Message, Does.Contain("resource").And.Contain("DropTexturePath"));
+    }
+
     [Test]
     public void SourcesPreserveOrderAndProduceTypedDefinitionsWithoutMutatingDocuments()
     {

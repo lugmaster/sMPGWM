@@ -11,5 +11,5 @@ internal static class ItemHotbarPolicy
     }
 
     public static bool IsConsumable(ItemDefinition item) =>
-        item is ConsumableItemDefinition && item.CategoryId is "drone" or "kit";
+        item is ConsumableItemDefinition && item.ItemKind is "drone" or "kit";
 }

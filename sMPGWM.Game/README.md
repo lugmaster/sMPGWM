@@ -128,6 +128,23 @@ Idle turret tracking uses displayed positions. On the firing frame the host and 
 
 Stations and enemies start with full `EnergyStorage`. Their `EnergyRegenerationPerSecond` is the net rate before shots and normal shield regeneration. Station turrets have no additional passive draw. On `pirate_station_t2`, four lasers firing five pulses per second at two energy each use 40 energy per second. Normal shield regeneration uses another 10. The station gains 60 per second, leaving 10 per second to refill its 100-unit reserve.
 
+### Item categories and pickup sprites
+
+Each item references a category in [item_category_definitions.yml](assets/game_data/entities/items/item_category_definitions.yml). The category's `Id` controls inventory grouping, recipe matching and artwork. Its `ItemKind` selects the existing gameplay rules. For example, a new `salvage` category with `ItemKind: material` accepts items from `materials.yml`. A recipe for one of those items must also use `CategoryId: salvage`. Each item keeps its inventory `Icon` independently of the pickup sprite.
+
+In [Game Data Designer](../tools/game_data_designer/README.md), choose a bundled sprite or upload a PNG on the category. **Use default** removes its override. The game resolves a group's `DropTexturePath` first, then the category's, then `DefaultDropTexturePath` (the shared crate). Each item can appear in at most one group in its own category. An optional member `Tint` contains three RGB channels from 0 to 1. This applies the highlight correction for grayscale sprites. Omit the tint for full-color artwork.
+
+The game currently spawns and replicates only resource pickups. They glow orange. Other kinds appear with a red glow in rendering previews. Changing a sprite leaves pickup eligibility, pickup range and inventory behavior unchanged.
+
+#### Installing a Designer bundle
+
+1. Close the game and back up any local overrides. On Windows, `user://` is `%APPDATA%\Godot\app_userdata\sMPGWM\`.
+2. Keep `reload_config_on_start = false` under `[config]` in the packaged [config.cfg](config/config.cfg) and any existing `user://config/config.cfg`. The shipped default is false. Enabling it replaces user data with the packaged defaults on startup.
+3. Copy the contents of the versioned export directory into `user://`, merging `config/` and any `item_drops/` directory. Replace older development YAML with a complete current bundle or set it aside so the game can seed missing files. For later artwork-only edits to the same catalogue, updating `user://config/items/item_category_definitions.yml` and any referenced PNGs is sufficient.
+4. Restart the game after installing or changing artwork. Bundled textures use `res://assets/world/item_drops/<file>.png`. Loose PNGs go directly under `user://item_drops/<pack>/`, where pack names use letters, digits, underscores or hyphens. Each loose PNG may be up to 4 MiB and 1024 pixels per axis. The game decodes these files at startup without a Godot import or rebuild.
+
+Multiplayer compatibility checks include category YAML, including the paths and tints. Loose PNG bytes are excluded. Install the same bundle on each peer to see the same artwork.
+
 ### Music and volume
 
 Open **Settings → Audio** from the start menu or in game. Master controls the full mix. Music and Sound effects each feed Master. All three sliders preview immediately, and 0% mutes the bus. Save writes the levels to `user://config/config.cfg`. Closing Settings discards the preview.
@@ -142,7 +159,7 @@ The host marks direct contacts with live ships and stations in the existing shot
 
 [music.yml](assets/game_data/entities/music.yml) defines three shuffled, looping playlists. `Intro` plays in the menu and during loading. Gameplay starts with `Peaceful`. A confirmed shot or projectile launch near the local player starts `Combat` if a visible hostile ship or active hostile station is also within `combat_radius_px` (1,200 pixels). When the last hostile leaves, `combat_release_seconds` (4.5 seconds) elapse before the music returns to `Peaceful`. Audio settings and playlists are local to each player.
 
-**Development builds currently reload defaults on startup.** To keep saved levels and modded playlists, set `reload_config_on_start = false` in the packaged [config.cfg](config/config.cfg) and any existing `user://config/config.cfg`. Edit `user://config/music.yml` and restart. Each list accepts 1–64 unique paths to Ogg Vorbis tracks. Use the exact case of imported paths under `res://assets/audio/music/` or put custom tracks under `user://music/` and list them as `user://music/my_track.ogg`. The playlist handles looping. A broken playlist disables music and logs the error.
+Keep `reload_config_on_start = false` to preserve saved levels and modded playlists. Edit `user://config/music.yml` and restart. Each list accepts 1–64 unique paths to Ogg Vorbis tracks. Use the exact case of imported paths under `res://assets/audio/music/` or put custom tracks under `user://music/` and list them as `user://music/my_track.ogg`. The playlist handles looping. A broken playlist disables music and logs the error.
 
 ### Kits and drone swarms
 

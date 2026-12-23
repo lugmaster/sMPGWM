@@ -38,18 +38,30 @@ internal static class ItemCatalogueLoader
         }), TabSource);
     }
 
-    internal static DefinitionSet<ItemCategoryDefinition> LoadCategories(Func<CatalogueSource, JObject> read,
-        Func<string, IconDefinition> resolveIcon)
-    {
-        var catalogue = new Catalogue<ItemCategoryDefinition>(CategorySource,
-            row => ItemDefinitionParser.ParseCategory(row, resolveIcon));
-        return new DefinitionSet<ItemCategoryDefinition>(CatalogueParser.Load(catalogue, source =>
+    internal static ItemCategoryDefinitions LoadCategories(Func<CatalogueSource, JObject> read,
+        Func<string, IconDefinition> resolveIcon) =>
+        CatalogueParser.WithSource(CategorySource, () =>
         {
-            var document = read(source);
-            RequireVersion(document);
-            return document;
-        }), CategorySource);
-    }
+            var document = read(CategorySource);
+            var categories = CatalogueParser.Parse(document, CategorySource,
+                row => ItemDefinitionParser.ParseCategory(row, resolveIcon));
+            return new ItemCategoryDefinitions(categories, ItemDefinitionParser.DropPath(document, "DefaultDropTexturePath"));
+        });
+
+    internal static bool AcceptsKind(CatalogueSource source, string kind) => source.FileName switch
+    {
+        "hull.yml" => HullItemDefinition.IsHullKind(kind),
+        "consumable.yml" => kind is "drone" or "kit",
+        "resources.yml" => kind == "resource",
+        "materials.yml" => kind == "material",
+        "products.yml" => kind == "product",
+        "mining_laser.yml" => kind == "mining_lasers",
+        "repairing_laser.yml" => kind == "repairing_lasers",
+        "turrets.yml" => kind == "turret",
+        "shard_definitions.yml" => kind == "shard",
+        "stardust_definition.yml" => kind == "stardust",
+        _ => source.FileName == kind + ".yml"
+    };
 
     internal static DefinitionSet<ItemDefinition> LoadItems(Func<CatalogueSource, JObject> read,
         DefinitionSet<ItemCategoryDefinition> categories, Func<string, IconDefinition> resolveIcon,
@@ -61,14 +73,7 @@ internal static class ItemCatalogueLoader
         foreach (var source in ItemSources)
         {
             var catalogue = new Catalogue<ItemDefinition>(source,
-                row =>
-                {
-                    var item = ItemDefinitionParser.ParseItem(row, categories.GetById, resolveIcon, weapons);
-                    if (source.RootKey == "ShardDefinitions" && item is not ShardItemDefinition ||
-                        source.RootKey == "StardustDefinitions" && item is not StardustItemDefinition)
-                        throw new ArgumentException("CategoryId does not match the ingredient catalogue.");
-                    return item;
-                });
+                row => ItemDefinitionParser.ParseItem(row, categories.GetById, resolveIcon, weapons, source));
             var rows = CatalogueParser.Load(catalogue, current =>
             {
                 var document = read(current);
@@ -90,7 +95,23 @@ internal static class ItemCatalogueLoader
                 return true;
             });
         }
-        return new DefinitionSet<ItemDefinition>(definitions.ToArray(), "items", sources);
+        var items = new DefinitionSet<ItemDefinition>(definitions.ToArray(), "items", sources);
+        return CatalogueParser.WithSource(CategorySource, () =>
+        {
+            var members = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var category in categories.All)
+            foreach (var group in category.DropGroups)
+            foreach (var member in group.Members)
+            {
+                if (!items.TryGetById(member.ItemId, out var item))
+                    throw new ArgumentException($"Category '{category.Id}', DropGroups: unknown ItemId '{member.ItemId}'.");
+                if (item.CategoryId != category.Id)
+                    throw new ArgumentException($"Category '{category.Id}', DropGroups: '{member.ItemId}' belongs to '{item.CategoryId}'.");
+                if (!members.Add(member.ItemId))
+                    throw new ArgumentException($"Category '{category.Id}', DropGroups: duplicate ItemId '{member.ItemId}'.");
+            }
+            return items;
+        });
     }
 
     private static void RequireVersion(JObject document) => GameDataVersion.Require(document);

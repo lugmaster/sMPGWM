@@ -8,6 +8,6 @@ public sealed record HullItemDefinition(string id, string displayName, string ca
 {
     public required double Armor { get; init; }
 
-    internal static bool IsHullCategory(string categoryId) =>
-        categoryId is "light_hull" or "medium_hull" or "heavy_hull";
+    internal static bool IsHullKind(string itemKind) =>
+        itemKind is "light_hull" or "medium_hull" or "heavy_hull";
 }

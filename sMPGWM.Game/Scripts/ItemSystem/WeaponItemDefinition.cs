@@ -12,7 +12,7 @@ public sealed record WeaponItemDefinition(string id, string displayName, string 
     public required string Archetype { get; init; }
     public double SetBonusPercent { get; init; }
     public bool CanPairWith(WeaponItemDefinition other) =>
-        CategoryId is "light_weapon" or "medium_weapon" && other.CategoryId is "light_weapon" or "medium_weapon" &&
+        ItemKind is "light_weapon" or "medium_weapon" && other.ItemKind is "light_weapon" or "medium_weapon" &&
         Archetype == other.Archetype;
 
     public required WeaponDeliveryType DeliveryType { get; init; }

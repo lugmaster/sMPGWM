@@ -50,20 +50,14 @@ public sealed class AudioSettingsTests
     [Test]
     public void SavedMixReloadsWithoutChangingMultiplayerCompatibility()
     {
-        var path = ProjectSettings.GlobalizePath(FilePaths.SystemConfigPath);
+        var path = ProjectSettings.GlobalizePath(FilePaths.UserConfigPath);
         var original = File.ReadAllText(path);
-        var saved = AudioSettings.Current;
         var defaults = AudioSettings.Defaults;
         var config = ConfigLoader.Instance;
         try
         {
-            using var system = new ConfigFile();
-            Assert.That(system.Load(FilePaths.SystemConfigPath), Is.EqualTo(Error.Ok));
-            system.SetValue("config", "reload_config_on_start", false);
-            Assert.That(system.Save(FilePaths.SystemConfigPath), Is.EqualTo(Error.Ok));
             var checksum = GameConfig.ConfigDataChecksum;
             var draft = new AudioVolumes(0, 40, 93);
-            config.SetValue("config", "reload_config_on_start", false);
             config.SetValue("audio", "engine_gain_db", 3);
             config.SetValue("audio", "player_engine_trim_db", 1.5);
             config.SetValue("audio", "item_pickup_gain_db", 4.5);
@@ -93,7 +87,6 @@ public sealed class AudioSettingsTests
             File.WriteAllText(path, original);
             Assert.That(config.Load().error, Is.EqualTo(Error.Ok));
             GameConfig.Load();
-            Assert.That(AudioSettings.Save(saved), Is.EqualTo(Error.Ok));
         }
     }
 

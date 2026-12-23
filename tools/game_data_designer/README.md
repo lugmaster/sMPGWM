@@ -36,6 +36,22 @@ Choose **Expand** in a node header for a larger editor. Each entry shows its sca
 
 **Create entry** opens a schema-driven form. Required fields, enums, numeric bounds, nested values, and variants come from the YAML schemas. References use dropdowns. Submit saves the entry to SQLite immediately but does not export or refresh the board. Hit **Refresh** to fetch it. Settings-only documents, such as universe settings, are edited through their existing node.
 
+## Edit item categories and pickup sprites
+
+Open `items/item_category_definitions` and expand **Materials**. In **Pickup sprite**, select a bundled file or choose **Upload PNG**. The preview shows the effective image. Choose **Commit drafts** to export. The change applies to the whole category and leaves inventory `Icon` fields alone. Products continue to use their existing sprite. **Use default** removes the override from Materials. Change **Default pickup sprite** on the document settings node to replace the inherited crate everywhere.
+
+To add a category, choose **Create entry** in the same document. Set `Id` to `salvage`, `DisplayName` to Salvage, `ItemKind` to `material` and `TabCategoryId` to Crafting. Enter a description, optionally add `CanStack` and choose a sprite. Submit and **Refresh**. In `items/materials`, create `wreck_scrap` and choose Salvage as its `CategoryId`. Refresh and choose **Export current state**. The item category picker lists only categories compatible with that file. A category's kind determines gameplay rules. Recipes must still match the exact category of their primary output. Renaming a category through its node updates references on commit.
+
+Use the optional `DropGroups` list for exceptions. A group can override the category sprite for several members, such as the six ores in Resources. Each member needs an `ItemId` from that category and may specify three `Tint` channels between 0 and 1. List an item only once. The sprite comes from the group first, then the category, then the document default. A group without a sprite can supply tints alone, as in Shards and Stardust. Remove a member's `Tint` or choose **Clear group tints** for original PNG colors. Tinted previews include the highlight correction for the six-tone grayscale art.
+
+Bundled artwork uses `res://assets/world/item_drops/<name>.png`. Uploads are staged under `user://item_drops/designer/<name>.png`. The API also accepts a custom pack name made of ASCII letters, digits, underscores and hyphens. Choose a portable filename without directories. PNGs must be at most 4 MiB and 1024 pixels per axis. If an upload would replace a different staged PNG, the designer gives it a unique suffix. Uploads survive restarts and only referenced files are included in each bundle.
+
+### Install a bundle
+
+1. Close the game and back up any existing local overrides. Use a mod-enabled build with `reload_config_on_start = false` in the packaged `config/config.cfg`. Set the same value in an existing `user://config/config.cfg` so startup keeps your edits.
+2. Open the exported `game_data_v6.<minor>` folder. If only pickup artwork changed and the installed items match, copy just `config/items/item_category_definitions.yml` and any `item_drops/` into the corresponding locations under Godot's `user://` directory. This leaves every item file untouched. For item edits, install `config/items/` together to keep catalogue versions consistent. For renames affecting recipes, equipment, enemies or other references, install the entire `config/` folder as well. Keep the pack folder and filename case intact.
+3. Restart to load the new YAML and PNGs. Only resources currently spawn as live pickups. Preview the other categories in the designer. Give all peers the same bundle. Multiplayer compatibility checks include category YAML and exclude loose PNG bytes.
+
 ## Stat Browser
 
 Choose **Stat Browser** on the toolbar and select a player ship and loadout. **Include drafts** starts enabled and applies local ship, loadout, item, weapon archetype, projectile, damage source and mass class edits over the current board snapshot. Uncheck it to compare with the saved values. Close the dialog to edit the board, then reopen it to see the updated numbers. Use **Refresh** to fetch new entries or changes saved elsewhere.
@@ -373,8 +389,9 @@ To use a copied backup, place its complete version folder under `tools/game_data
 
 | Location | Purpose |
 | --- | --- |
-| Podman named volume `designer-data-v18` (prefixed by the Compose project) | SQLite database at `/data/designer-6.0.sqlite3` with format marker `19` |
+| Podman named volume `designer-data-v20` (prefixed by the Compose project) | SQLite database at `/data/designer-6.0.sqlite3` with format marker `20` and a separate table of staged PNG bytes |
 | `sMPGWM.Game/assets/game_data` → `/seed` | Read-only initial import source |
+| `sMPGWM.Game/assets/world/item_drops` → `/bundled-drops` | Read-only bundled PNGs for validation and previews |
 | `tools/game_data_designer/exports` → `/exports` | Exported version folders available on Windows |
 
 The database stores editable documents, indexed records and references, imported schemas, and original source bytes. Imported schemas are enforced by a SQLite `CHECK` calling the registered Python JSON Schema validator. Foreign keys and unique indices protect the reference index. Use the REST API for writes so document updates and reference index updates remain one transaction.
@@ -398,7 +415,9 @@ Run `.\tools\game_data_designer\start.ps1` and reload the page. Compose uses a s
 | PUT | `/records/{id}` | Replace a record; update known references if its public identifier changes |
 | DELETE | `/records/{id}` | Delete an unreferenced record |
 | GET | `/exports` | List successful exports |
-| POST | `/exports` | Explicitly generate a versioned YAML export |
+| POST | `/exports` | Generate a versioned bundle of YAML and referenced loose PNGs |
+| GET | `/designer/drop-texture?path=...` | Preview a bundled or staged PNG by its Godot path |
+| POST | `/designer/drop-texture?pack=scrapyard&filename=scrap.png` | Upload raw PNG bytes and receive the staged Godot path |
 | GET | `/designer/snapshot` | Consistent data revision, schemas, records, and reference metadata |
 | POST | `/designer/validate` | Validate a full document against schemas and catalogue constraints without saving |
 | POST | `/designer/commit` | Commit all drafts and export once, guarded by database identity/revision |
@@ -424,9 +443,11 @@ Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:8766/exports' `
     -ContentType 'application/json' -Body '{}'
 ```
 
-The bundled data starts at `6.0`. In the absence of previous 6.x exports, exports start at `game_data_v6.1` and increment the minor revision. Each exported document's `Version` matches its export revision. `SchemaVersion` must remain `"6.0"`. Older document formats and authoring databases are rejected. Regenerate development data instead of migrating it.
+In the absence of previous 6.x exports, exports start at `game_data_v6.1` and increment the minor revision. Each exported document's `Version` matches its export revision, including documents whose entries stayed unchanged. `SchemaVersion` must remain `"6.0"`. Older document formats and authoring databases are rejected. Regenerate development data instead of migrating it.
 
-Only entities are exported. Copy them into `assets/game_data/entities`. Schemas live in the mirrored `assets/game_data/schemas` tree and must be maintained manually alongside database constraints. Exports serialize YAML; comments and original formatting are not preserved. Recreate development databases when adopting this format; no migration is provided.
+Each version is a complete bundle. The `config/` directory arranges entity YAML by the game's local override paths, including `config/items/`, `config/ships/`, `config/gameplay/` and `config/asteroids/`. The `item_drops/` directory contains only the referenced loose PNGs. Export hashes cover both YAML and PNGs. Restore checks all references and stages the bundle's PNGs in the same transaction. A conflicting local PNG under the same name blocks restore. Exports omit schemas, comments and original formatting. The game reads universe and celestial definitions from bundled resources, so these two files require a development import for changes to take effect.
+
+For development, use `tools/Import-GameData.ps1` with the dependencies in `tools/gameplay-validation-requirements.txt` to map YAML back into `assets/game_data/entities`. Keep schemas in `assets/game_data/schemas`. Loose PNGs still need installation under `user://item_drops/`. Use the bundled artwork for a fresh seed and restore the complete version folder to recover a project with uploads. Compose starts a fresh authoring volume for this format. Previous databases and exports are left untouched.
 
 Exports never overwrite the game's source files or previous export folders. A failed export does not publish an incomplete version or advance the version counter. Review and copy the exported files into the game when ready.
 

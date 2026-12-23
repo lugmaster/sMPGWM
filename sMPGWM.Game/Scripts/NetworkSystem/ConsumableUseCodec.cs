@@ -15,7 +15,7 @@ internal static class ConsumableUseCodec
         use.Sequence is > 0 and < long.MaxValue && use.Caster > 0 && use.Target > 0 &&
         use.Origin.IsFinite() && (uint)use.ItemIndex < data.Items.All.Count &&
         data.Items.All[use.ItemIndex] is ConsumableItemDefinition item &&
-        (item.CategoryId == "drone" || item.CategoryId == "kit" && use.Caster == use.Target);
+        (item.ItemKind == "drone" || item.ItemKind == "kit" && use.Caster == use.Target);
 
     internal static void EncodeInto(Guid session, ReadOnlySpan<AcceptedConsumableUse> uses, Span<byte> bytes,
         GameplayCatalogues data)

@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Newtonsoft.Json.Schema;
@@ -273,13 +272,21 @@ public static class YamlParser
             if (token.IsValid(schema, out IList<ValidationError> errors))
                 return LoadResult<JToken>.Success(token);
 
-            var details = string.Join(
-                Environment.NewLine,
-                errors.Select(error =>
-                {
-                    var path = string.IsNullOrWhiteSpace(error.Path) ? "$" : error.Path;
-                    return $"- {path}: {error.Message}";
-                }));
+            var messages = new string[errors.Count];
+            for (var i = 0; i < errors.Count; i++)
+            {
+                var error = errors[i];
+                var path = string.IsNullOrWhiteSpace(error.Path) ? "$" : error.Path;
+                var start = path.IndexOf('[');
+                var end = path.IndexOf(']');
+                var owner = "";
+                if (start > 0 && end > start && token is JObject root && root[path[..start]] is JArray rows &&
+                    int.TryParse(path.AsSpan(start + 1, end - start - 1), out var index) && (uint)index < rows.Count &&
+                    rows[index] is JObject row && row["Id"]?.Type == JTokenType.String)
+                    owner = $" (Id '{row["Id"]}')";
+                messages[i] = $"- {path}{owner}: {error.Message}";
+            }
+            var details = string.Join(Environment.NewLine, messages);
 
             return LoadResult<JToken>.Failure(new DataLoadError(
                 "YAML schema validation failed",

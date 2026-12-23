@@ -604,7 +604,7 @@ def check_hull_creation(page):
     category = field(create, prefix + ['CategoryId'])
     choices = ['Light Hulls (light_hull)', 'Medium Hulls (medium_hull)', 'Heavy Hulls (heavy_hull)']
     expect(category.locator('option:enabled')).to_have_text(choices)
-    expect(category.locator('option:checked')).to_have_text(choices[0])
+    expect(category).to_have_value('')
     category.select_option(label=choices[1])
     for key, value in [('Id', 'test_alloy'), ('DisplayName', 'Test Alloy'), ('Description', 'Browser test'),
                        ('Armor', '13'), ('Mass', '23')]:
@@ -651,6 +651,83 @@ def check_stat_browser(page, afterburner_cost):
     expect(dialog.locator('th[aria-sort="ascending"]')).to_have_text('Total')
     page.keyboard.press('Escape')
     expect(page.locator('#draft-count')).to_have_text('1')
+
+
+def check_pickup_sprites(page):
+    page.goto('/')
+    select = page.locator('#entity-select')
+    categories = 'items/item_category_definitions.yml'
+    select.select_option(categories)
+    page.locator('#fit').click()
+    material = page.get_by_role('article', name='categories: Materials', exact=True)
+    product = page.get_by_role('article', name='categories: Products', exact=True)
+    crate = 'res://assets/world/item_drops/crate_drop.png'
+    soil = 'res://assets/world/item_drops/soil_drop.png'
+    loose = 'user://item_drops/designer/salvage.png'
+    shared = field(page, ['DefaultDropTexturePath'])
+    expect(shared).to_have_value(crate)
+    shared.select_option(soil)
+    for node in (material, product):
+        expect(node.locator('canvas.drop-preview')).to_have_attribute('title', soil)
+    shared.select_option(crate)
+    expect(page.locator('#draft-count')).to_have_text('0')
+
+    upload = page.request.get('/designer/drop-texture', params={'path': soil}).body()
+    material.locator('input[type=file]').set_input_files(dict(name='salvage.png', mimeType='image/png', buffer=upload))
+    expect(material.locator('.drop-picker select')).to_have_value(loose)
+    expect(product.locator('canvas.drop-preview')).to_have_attribute('title', crate)
+    page.wait_for_function("""path => [...document.querySelectorAll('canvas.drop-preview')].some(canvas =>
+        canvas.title === path && canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some(Boolean))""",
+                           arg=loose)
+    page.locator('#commit').click()
+    expect(page.locator('#draft-count')).to_have_text('0')
+    page.reload()
+    expect(material.locator('.drop-picker select')).to_have_value(loose)
+    material.get_by_role('button', name='Use default').press('Enter')
+    expect(material.locator('canvas.drop-preview')).to_have_attribute('title', crate)
+    page.locator('#commit').click()
+    expect(page.locator('#draft-count')).to_have_text('0')
+
+    page.locator('#create-open').click()
+    create = page.locator('#create-form')
+    for key, value in (('Id', 'salvage'), ('DisplayName', 'Salvage'), ('Description', 'Scrap from wrecks')):
+        field(create, ['Categories', 0, key]).fill(value)
+    field(create, ['Categories', 0, 'ItemKind']).select_option(label='material')
+    field(create, ['Categories', 0, 'TabCategoryId']).select_option(label='Crafting (crafting)')
+    field(create, ['Categories', 0, 'DropTexturePath']).select_option(loose)
+    page.locator('#create-submit').click()
+    expect(page.locator('#create-dialog')).not_to_be_visible()
+    page.locator('#refresh').click()
+    select.select_option('items/materials.yml')
+    page.locator('#create-open').click()
+    category = field(create, ['Items', 0, 'CategoryId'])
+    expect(category.locator('option:enabled')).to_have_text(['Materials (material)', 'Salvage (salvage)'])
+    category.select_option(label='Salvage (salvage)')
+    for key, value in (('Id', 'wreck_scrap'), ('DisplayName', 'Wreck Scrap'), ('Description', 'Scrap'), ('Mass', '10')):
+        field(create, ['Items', 0, key]).fill(value)
+    page.locator('#create-submit').click()
+    expect(page.locator('#create-dialog')).not_to_be_visible()
+    page.locator('#refresh').click()
+    select.select_option(categories)
+    salvage = page.get_by_role('article', name='categories: Salvage', exact=True)
+    salvage.locator('input[data-path$=\'"Id"]\']').fill('wreckage')
+    resources = page.get_by_role('article', name='categories: Resources', exact=True)
+    resources.get_by_role('button', name='Expand editor').press('Enter')
+    editor = page.locator('#editor-dialog')
+    editor.locator('.drop-picker select').nth(1).select_option(loose)
+    editor.get_by_role('button', name='Clear group tints').first.click()
+    expect(editor.locator('.drop-member canvas').nth(5)).to_have_attribute('title', loose)
+    editor.get_by_role('button', name='Done').click()
+    page.locator('#commit').click()
+    expect(page.locator('#draft-count')).to_have_text('0')
+    page.reload()
+    expect(salvage.locator('.drop-picker select')).to_have_value(loose)
+    saved = page.request.get('/document?path=' + categories).json()['Categories']
+    resource = next(row for row in saved if row['Id'] == 'resource')
+    assert all('Tint' not in row for row in resource['DropGroups'][0]['Members'])
+    assert resource['DropGroups'][0]['DropTexturePath'] == loose
+    items = page.request.get('/document?path=items/materials.yml').json()['Items']
+    assert next(item for item in items if item['Id'] == 'wreck_scrap')['CategoryId'] == 'wreckage'
 
 
 def check_draft_workflow(page):
@@ -762,6 +839,7 @@ def check_draft_workflow(page):
     expect(page.locator('#board-notice')).to_be_hidden()
     check_loadout_weapon_groups(page)
     check_effect_forms(page)
+    check_pickup_sprites(page)
 
 
 def run():

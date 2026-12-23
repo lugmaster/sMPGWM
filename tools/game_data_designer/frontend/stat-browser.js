@@ -122,7 +122,7 @@ function renderEquipment(container, result) {
   appendRow(body, ['ship', ship.Name, format(ship.Mass), percent(stats.Mass ? ship.Mass / stats.Mass : 0),
     format(stats.EnergyProduction ? ship.StatModifiers.EnergyProduction : null, '/s'), dashed, dashed]);
   for (const {slot, item, share, active} of equipment) {
-    const source = slot === 'hull' ? `${item.DisplayName} (${hullSizes[item.CategoryId]})` : item.DisplayName;
+    const source = slot === 'hull' ? `${item.DisplayName} (${hullSizes[item.ItemKind]})` : item.DisplayName;
     appendRow(body, [slot, source, format(item.Mass), percent(share), format(item.EnergyProduction, '/s'),
       format(item.EnergyConsumption, '/s'), format(active, '/s')]);
   }

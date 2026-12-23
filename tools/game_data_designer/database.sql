@@ -1,3 +1,9 @@
+CREATE TABLE IF NOT EXISTS drop_textures (
+    path TEXT PRIMARY KEY,
+    folded_path TEXT NOT NULL UNIQUE,
+    png BLOB NOT NULL
+) STRICT;
+
 CREATE TABLE IF NOT EXISTS files (
     path TEXT PRIMARY KEY,
     is_schema INTEGER NOT NULL CHECK (is_schema IN (0, 1)),

@@ -19,9 +19,17 @@ function loadoutEquipmentChoices(records, getDraft) {
     if (record.kind === 'equipment_categories') definitions.set(record.key, record);
   }
   const current = record => record && (getDraft?.(record.id) ?? record.value);
-  function definitionFor(category) {
-    const id = current(categories.get(category))?.EquipmentCategoryId;
-    return current(definitions.get(id));
+  function definitionFor(kind) {
+    for (const record of categories.values()) {
+      const category = current(record);
+      if (category.ItemKind !== kind) continue;
+      const definition = current(definitions.get(category.EquipmentCategoryId));
+      if (definition) return definition;
+    }
+  }
+  function weapon(id) {
+    const item = current(items.get(id));
+    return item && {...item, ItemKind: current(categories.get(item.CategoryId))?.ItemKind};
   }
 
   return (loadout, field, index) => {
@@ -32,7 +40,7 @@ function loadoutEquipmentChoices(records, getDraft) {
         value: Slot,
         get incompatible() {
           const partner = weapons.find(other => other.Slot !== Slot && loadout[field].includes(other.Slot));
-          return !!partner && !canPairWeapons(current(items.get(ItemId)), current(items.get(partner.ItemId)));
+          return !!partner && !canPairWeapons(weapon(ItemId), weapon(partner.ItemId));
         },
         get label() {
           const item = current(items.get(ItemId));
@@ -56,7 +64,8 @@ function loadoutEquipmentChoices(records, getDraft) {
     const matches = [];
     for (const [key, record] of items) {
       const item = current(record);
-      if (accepted.includes(item.CategoryId)) matches.push({key, item});
+      const category = current(categories.get(item.CategoryId));
+      if (accepted.includes(category?.ItemKind) && definitions.has(category.EquipmentCategoryId)) matches.push({key, item});
     }
     matches.sort((a, b) => a.item.Tier - b.item.Tier ||
       a.item.DisplayName.localeCompare(b.item.DisplayName) || a.key.localeCompare(b.key));
@@ -66,7 +75,7 @@ function loadoutEquipmentChoices(records, getDraft) {
   };
 }
 
-export function relationChoices(snapshot, document, prefix, getDraft) {
+export function relationChoices(snapshot, document, prefix, getDraft, creating = false) {
   const rules = snapshot.reference_rules.filter(rule => rule.document === document);
   const equipment = prefix[0] === 'Loadouts' && loadoutEquipmentChoices(snapshot.records, getDraft);
   return (path, formValue) => {
@@ -82,8 +91,14 @@ export function relationChoices(snapshot, document, prefix, getDraft) {
         continue;
       }
       const where = rule.target_where;
-      const targets = snapshot.records.filter(record => record.kind === rule.target_kind &&
-        (!where || (where.in ?? [where.equals]).includes(record.value[where.field])));
+      const member = prefix[0] === 'Categories' && path.at(-1) === 'ItemId';
+      const source = member && !creating && snapshot.records.find(row => row.kind === 'categories' && row.pointer[1] === prefix[1]);
+      const targets = snapshot.records.filter(record => {
+        if (record.kind !== rule.target_kind) return false;
+        const value = getDraft?.(record.id) ?? record.value;
+        if (member && value.CategoryId !== formValue.Id && value.CategoryId !== source?.key) return false;
+        return !where || (where.in ?? [where.equals]).includes(value[where.field]);
+      });
       if (rule.target_field) {
         const values = new Set(targets.map(record => record.value[rule.target_field]));
         return [...values].map(value => ({value, label: String(value)}));

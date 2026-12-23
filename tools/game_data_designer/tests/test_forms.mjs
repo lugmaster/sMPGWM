@@ -182,10 +182,10 @@ test('loadout slots use existing equipment definitions and keep the runtime slot
     const options = loadoutPicker([
         {kind: 'equipment_categories', key: 'radar_system', value: {DisplayName: 'Scanners'}},
         {kind: 'equipment_categories', key: 'repairing_tool', value: {DisplayName: 'Repairing Tools'}},
-        {kind: 'categories', key: 'radar_scanner', value: {EquipmentCategoryId: 'radar_system'}},
-        {kind: 'categories', key: 'repairing_lasers', value: {EquipmentCategoryId: 'repairing_tool'}},
-        {kind: 'categories', key: 'engine', value: {EquipmentCategoryId: 'missing'}},
-        {kind: 'items', key: 'scanner', value: {CategoryId: 'radar_scanner', DisplayName: 'Scanner', Tier: 1}},
+        {kind: 'categories', key: 'salvaged_radar', value: {ItemKind: 'radar_scanner', EquipmentCategoryId: 'radar_system'}},
+        {kind: 'categories', key: 'repairing_lasers', value: {ItemKind: 'repairing_lasers', EquipmentCategoryId: 'repairing_tool'}},
+        {kind: 'categories', key: 'engine', value: {ItemKind: 'engine', EquipmentCategoryId: 'missing'}},
+        {kind: 'items', key: 'scanner', value: {CategoryId: 'salvaged_radar', DisplayName: 'Scanner', Tier: 1}},
         {kind: 'items', key: 'laser', value: {CategoryId: 'repairing_lasers', DisplayName: 'Laser', Tier: 2}},
         {kind: 'items', key: 'thruster', value: {CategoryId: 'engine', DisplayName: 'Thruster', Tier: 1}},
     ], equipment);
@@ -205,7 +205,7 @@ test('loadout hulls sort by numeric tier then name and preserve reference keys a
     const options = loadoutPicker([
         {kind: 'equipment_categories', key: 'hull', value: {DisplayName: 'Hulls'}},
         ...['light_hull', 'medium_hull', 'heavy_hull'].map(key =>
-            ({kind: 'categories', key, value: {EquipmentCategoryId: 'hull'}})),
+            ({kind: 'categories', key, value: {ItemKind: key, EquipmentCategoryId: 'hull'}})),
         {id: 1, kind: 'items', key: 'heavy', value: {CategoryId: 'heavy_hull', DisplayName: 'Alloy', Tier: 5}},
         {id: 2, kind: 'items', key: 'medium', value: {CategoryId: 'medium_hull', DisplayName: 'Titanium', Tier: 2}},
         {id: 3, kind: 'items', key: 'light', value: {CategoryId: 'light_hull', DisplayName: 'Aluminum', Tier: 2}},
@@ -223,7 +223,7 @@ test('loadout weapon choices follow both high-tech slots and the current upgrade
         {kind: 'items', key: 'upgrade', value: {CategoryId: 'hightech_slot', HeavyWeaponUpgrade: true}},
     ];
     for (const [index, key] of ['light_weapon', 'medium_weapon', 'heavy_weapon'].entries()) {
-        records.push({kind: 'categories', key, value: {EquipmentCategoryId: 'weapon'}},
+        records.push({kind: 'categories', key, value: {ItemKind: key, EquipmentCategoryId: 'weapon'}},
             {kind: 'items', key, value: {CategoryId: key, DisplayName: key, Tier: index + 1}});
     }
     const options = loadoutPicker(records, equipment);
@@ -239,6 +239,8 @@ test('loadout weapon choices follow both high-tech slots and the current upgrade
 
 test('firing group checkboxes allow pairs with matching light or medium archetypes only', () => {
     const records = [
+        ...['light_weapon', 'medium_weapon', 'heavy_weapon'].map(key =>
+            ({kind: 'categories', key, value: {ItemKind: key}})),
         {id: 1, kind: 'items', key: 'first', value: {Archetype: 'Laser', CategoryId: 'light_weapon'}},
         {id: 2, kind: 'items', key: 'second', value: {Archetype: 'SMG', CategoryId: 'light_weapon'}},
     ];

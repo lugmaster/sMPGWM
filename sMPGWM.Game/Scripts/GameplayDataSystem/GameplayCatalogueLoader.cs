@@ -160,10 +160,10 @@ public static class GameplayCatalogueLoader
             {
                 if (category.TabCategoryId != null && !tabs.TryGetById(category.TabCategoryId, out _))
                     throw new ArgumentException($"Category '{category.Id}' references unknown TabCategoryId '{category.TabCategoryId}'.");
-                if ((category.Id is "drone" or "kit") != (category.TabCategoryId == "consumable"))
+                if ((category.ItemKind is "drone" or "kit") != (category.TabCategoryId == "consumable"))
                     throw new ArgumentException($"Category '{category.Id}', TabCategoryId '{category.TabCategoryId}': only drone and kit belong in consumable.");
-                if (category.Id == "psionic_runtime" && (category.TabCategoryId != "runtimes" || category.CanStack))
-                    throw new ArgumentException("Category 'psionic_runtime' requires TabCategoryId 'runtimes' and cannot stack.");
+                if (category.ItemKind == "psionic_runtime" && (category.TabCategoryId != "runtimes" || category.CanStack))
+                    throw new ArgumentException($"Category '{category.Id}' requires TabCategoryId 'runtimes' and cannot stack.");
             }
             return true;
         });

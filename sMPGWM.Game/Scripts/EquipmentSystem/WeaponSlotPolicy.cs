@@ -10,10 +10,10 @@ public static class WeaponSlotPolicy
     internal static int MuzzleIndex(int weaponCount, int bindingIndex, long sequence, int fixtureCount) =>
         weaponCount == 1 ? (int)((sequence - 1) % fixtureCount) : bindingIndex % fixtureCount;
 
-    public static bool IsWeaponCategory(string categoryId) =>
-        categoryId is "light_weapon" or "medium_weapon" or "heavy_weapon";
+    public static bool IsWeaponKind(string itemKind) =>
+        itemKind is "light_weapon" or "medium_weapon" or "heavy_weapon";
 
-    public static bool Accepts(string key, string categoryId, bool heavyUpgrade) => categoryId switch
+    public static bool Accepts(string key, string itemKind, bool heavyUpgrade) => itemKind switch
     {
         "light_weapon" => true,
         "medium_weapon" => key != "weapon_2" || heavyUpgrade,

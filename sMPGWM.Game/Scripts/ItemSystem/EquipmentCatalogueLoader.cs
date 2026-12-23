@@ -122,7 +122,7 @@ internal static class EquipmentCatalogueLoader
         {
             foreach (var category in data.ItemCategories.All)
             {
-                if (ItemDefinitionParser.IsEquipmentCategory(category.Id) != (category.EquipmentCategoryId != null))
+                if (ItemDefinitionParser.IsEquipmentKind(category.ItemKind) != (category.EquipmentCategoryId != null))
                     throw new ArgumentException($"Category '{category.Id}' must declare EquipmentCategoryId exactly when it is equipment.");
                 if (category.EquipmentCategoryId is { } id && !data.EquipmentCategories.TryGetById(id, out _))
                     throw new ArgumentException($"Category '{category.Id}' references unknown EquipmentCategoryId '{id}'.");

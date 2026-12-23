@@ -3,6 +3,7 @@ import shutil
 import unittest
 from unittest.mock import patch
 
+from tools.game_data_designer.catalog import bundle_path
 from tools.game_data_designer.errors import DesignerError
 from tools.game_data_designer.store import Store
 from tools.game_data_designer.tests.ability_mod import export_ability_mod
@@ -75,7 +76,7 @@ class DesignerBackendTests(StoreTest):
         self.assertEqual(len(bundled), export['file_count'])
         for path, data in bundled.items():
             with self.subTest(export=path):
-                self.assertEqual(dict(data, Version=export['version']), parse_yaml((folder / path).read_bytes()))
+                self.assertEqual(dict(data, Version=export['version']), parse_yaml((folder / bundle_path(path)).read_bytes()))
 
     def test_asteroid_generation_and_field_edits_export_together(self):
         snapshot = self.store.snapshot()
@@ -86,7 +87,7 @@ class DesignerBackendTests(StoreTest):
         generation['value']['Layers'] = 1
         field['value']['Coverage'] = 0.05
         result = self.commit(snapshot, [generation, field])
-        path = self.exports / result['export']['directory'] / field['document']
+        path = self.exports / result['export']['directory'] / bundle_path(field['document'])
         exported = parse_yaml(path.read_bytes())
         self.assertEqual(exported['Generation'], generation['value'])
         self.assertEqual(exported['Fields'], self.store.get_document(field['document'])['Fields'])
@@ -118,7 +119,7 @@ class DesignerBackendTests(StoreTest):
         resource = self.record(snapshot, 'items', scout['value']['Drops'][0]['ItemId'])
         resource['value']['Id'] = 'renamed_resource'
         result = self.commit(snapshot, [scout, resource, ability])
-        exported = parse_yaml((self.exports / result['export']['directory'] / 'enemies.yml').read_bytes())
+        exported = parse_yaml((self.exports / result['export']['directory'] / 'config/ships/enemies.yml').read_bytes())
         self.assertEqual(exported['Enemies'], self.store.get_document('enemies.yml')['Enemies'])
         original = next(row for row in exported['Enemies'] if row['Name'] == 'alien_fighter')
         self.assertEqual(original['Weapon'], alien['value']['Weapon'])
@@ -148,16 +149,16 @@ class DesignerBackendTests(StoreTest):
         result = self.commit(snapshot, [enemy, ship_profile, profile, explosion, sound])
         folder = self.exports / result['export']['directory']
         for record in (ship, enemy):
-            exported = parse_yaml((folder / record['document']).read_bytes())
+            exported = parse_yaml((folder / bundle_path(record['document'])).read_bytes())
             self.assertEqual(dict(record['value'], PresentationId='shared_fighter'), at_pointer(exported, record['pointer']))
-        stations = parse_yaml((folder / station['document']).read_bytes())['SpaceStations']
+        stations = parse_yaml((folder / bundle_path(station['document'])).read_bytes())['SpaceStations']
         for row in stations:
             expected = 'pirate_station' if row['Id'] in ('pirate_station_t1', 'pirate_station_t2') else 'updated_station'
             self.assertEqual(expected, row['PresentationId'])
         for record in (profile, ship_profile):
-            exported = parse_yaml((folder / record['document']).read_bytes())
+            exported = parse_yaml((folder / bundle_path(record['document'])).read_bytes())
             self.assertEqual('shared_blast', at_pointer(exported, record['pointer'])['ExplosionId'])
-        explosions = parse_yaml((folder / explosion['document']).read_bytes())
+        explosions = parse_yaml((folder / bundle_path(explosion['document'])).read_bytes())
         self.assertEqual('loud_blast', at_pointer(explosions, explosion['pointer'])['SoundId'])
 
     def test_ship_sound_settings_and_sound_group_renames_export_together(self):
@@ -171,11 +172,11 @@ class DesignerBackendTests(StoreTest):
         blast['value']['Id'] = 'custom_blast'
         result = self.commit(snapshot, [settings, blast])
         folder = self.exports / result['export']['directory']
-        sounds = parse_yaml((folder / 'sound_effects.yml').read_bytes())
+        sounds = parse_yaml((folder / 'config/gameplay/sound_effects.yml').read_bytes())
         for field in fields:
             self.assertEqual('custom_blast', sounds['ShipSounds'][field])
         self.assertEqual(blast['value'], at_pointer(sounds, blast['pointer']))
-        profile = at_pointer(parse_yaml((folder / rocket['document']).read_bytes()), rocket['pointer'])
+        profile = at_pointer(parse_yaml((folder / bundle_path(rocket['document'])).read_bytes()), rocket['pointer'])
         for field in ('MetalImpactSoundId', 'ShieldImpactSoundId'):
             self.assertEqual('custom_blast', profile[field])
 
@@ -194,7 +195,7 @@ class DesignerBackendTests(StoreTest):
         folder = self.exports / result['export']['directory']
 
         def exported(record):
-            return at_pointer(parse_yaml((folder / record['document']).read_bytes()), record['pointer'])
+            return at_pointer(parse_yaml((folder / bundle_path(record['document'])).read_bytes()), record['pointer'])
 
         self.assertEqual(['defense_laser'] * 4, exported(station)['TurretIds'])
         self.assertEqual('defenders', exported(station)['SpawningDefinitionId'])
@@ -211,7 +212,7 @@ class DesignerBackendTests(StoreTest):
         sprite['value']['Id'] = 'custom_turret'
         shot['value']['Id'] = 'custom_beam'
         result = self.commit(snapshot, [enemy, sprite, shot])
-        path = self.exports / result['export']['directory'] / enemy['document']
+        path = self.exports / result['export']['directory'] / bundle_path(enemy['document'])
         saved = at_pointer(parse_yaml(path.read_bytes()), enemy['pointer'])
         self.assertEqual([dict(turret, TurretPresentationId='custom_turret', PresentationId='custom_beam')
                           for turret in (first, second)], saved['Turrets'])
@@ -224,7 +225,7 @@ class DesignerBackendTests(StoreTest):
         definition = self.record(snapshot, 'spawning_definitions', 'pirate_t2')
         definition['value']['Id'] = 'defenders'
         result = self.commit(snapshot, [definition])
-        path = self.exports / result['export']['directory'] / station['document']
+        path = self.exports / result['export']['directory'] / bundle_path(station['document'])
         stations = parse_yaml(path.read_bytes())['SpaceStations']
         self.assertEqual({'pirate_station_t1': 'defenders', 'pirate_station_t2': 'defenders'},
                          {row['Id']: row['SpawningDefinitionId'] for row in stations if 'SpawningDefinitionId' in row})
@@ -245,10 +246,10 @@ class DesignerBackendTests(StoreTest):
         renamed['value']['Id'] = 'blue_smg'
         result = self.commit(snapshot, [renamed])
         folder = self.exports / result['export']['directory']
-        profiles = parse_yaml((folder / 'weapon_presentations.yml').read_bytes())['WeaponPresentations']
+        profiles = parse_yaml((folder / 'config/gameplay/weapon_presentations.yml').read_bytes())['WeaponPresentations']
         self.assertIn(renamed['value'], profiles)
         for record, path in ((item, ['PresentationId']), (enemy, ['Weapon', 'PresentationId'])):
-            document = parse_yaml((folder / record['document']).read_bytes())
+            document = parse_yaml((folder / bundle_path(record['document'])).read_bytes())
             self.assertEqual('blue_smg', at_pointer(document, record['pointer'] + path))
 
     def test_archetype_rename_updates_only_groupable_weapons_in_export(self):
@@ -256,10 +257,10 @@ class DesignerBackendTests(StoreTest):
         laser = self.record(snapshot, 'weapon_archetypes', 'Laser')
         laser['value'].update(Id='PulseLaser', SetBonusPercent=12.5)
         folder = self.exports / self.commit(snapshot, [laser])['export']['directory']
-        self.assertIn(laser['value'], parse_yaml((folder / laser['document']).read_bytes())['WeaponArchetypes'])
+        self.assertIn(laser['value'], parse_yaml((folder / bundle_path(laser['document'])).read_bytes())['WeaponArchetypes'])
         for path, key, expected in [('items/light_weapon.yml', 'laser_mk1', 'PulseLaser'),
                                     ('items/turrets.yml', 'laser_turret_mk1', 'Laser')]:
-            items = parse_yaml((folder / path).read_bytes())['Items']
+            items = parse_yaml((folder / bundle_path(path)).read_bytes())['Items']
             self.assertEqual(expected, next(item['Archetype'] for item in items if item['Id'] == key))
 
     def test_damage_source_rename_updates_weapons_and_effects_in_export(self):
@@ -273,7 +274,7 @@ class DesignerBackendTests(StoreTest):
 
         def exported(kind, key):
             record = self.record(snapshot, kind, key)
-            return at_pointer(parse_yaml((folder / record['document']).read_bytes()), record['pointer'])
+            return at_pointer(parse_yaml((folder / bundle_path(record['document'])).read_bytes()), record['pointer'])
 
         self.assertEqual(source['value'], exported('damage', 'explosive'))
         self.assertEqual('custom_explosive', exported('items', 'rocket_launcher_mk1')['DamageSource'])
@@ -299,8 +300,8 @@ class DesignerBackendTests(StoreTest):
             record['value']['Id'] = 'custom_' + record['key']
         result = self.commit(snapshot, [heavy, *records])
         folder = self.exports / result['export']['directory']
-        self.assertIn(heavy['value'], parse_yaml((folder / heavy['document']).read_bytes())['WeaponPresentations'])
-        projectiles = parse_yaml((folder / standard['document']).read_bytes())['ProjectileDefinitions']
+        self.assertIn(heavy['value'], parse_yaml((folder / bundle_path(heavy['document'])).read_bytes())['WeaponPresentations'])
+        projectiles = parse_yaml((folder / bundle_path(standard['document'])).read_bytes())['ProjectileDefinitions']
         self.assertIn(standard['value'], projectiles)
         self.assertIn(hazardous['value'], projectiles)
 
@@ -319,7 +320,7 @@ class DesignerBackendTests(StoreTest):
         area['value']['Id'] = 'custom_blast'
         behaviour['value']['Id'] = 'custom_disruption'
         result = self.commit(snapshot, [area, behaviour])
-        path = self.exports / result['export']['directory'] / effect['document']
+        path = self.exports / result['export']['directory'] / bundle_path(effect['document'])
         exported = at_pointer(parse_yaml(path.read_bytes()), effect['pointer'])
         self.assertEqual(dict(effect['value'], TargetingId='custom_blast', BehaviourId='custom_disruption'), exported)
 
@@ -329,7 +330,7 @@ class DesignerBackendTests(StoreTest):
 
         def exported(kind, key):
             record = self.record(snapshot, kind, key)
-            return at_pointer(parse_yaml((folder / record['document']).read_bytes()), record['pointer'])
+            return at_pointer(parse_yaml((folder / bundle_path(record['document'])).read_bytes()), record['pointer'])
 
         loadout = exported('loadouts', 'starter')
         self.assertEqual(loadout['Equipment'][-1]['RuntimeIds'], [None, 'custom_medic_program', None])
@@ -349,7 +350,7 @@ class DesignerBackendTests(StoreTest):
 
         cloak['value']['ActiveIcon'] = 'IconsTwo.Lorc.Teleport'
         result = self.commit(snapshot, [cloak])
-        path = self.exports / result['export']['directory'] / cloak['document']
+        path = self.exports / result['export']['directory'] / bundle_path(cloak['document'])
         self.assertEqual(at_pointer(parse_yaml(path.read_bytes()), cloak['pointer']), cloak['value'])
 
     def test_direct_and_collateral_categories_export_independently_per_source(self):
@@ -369,7 +370,7 @@ class DesignerBackendTests(StoreTest):
         result = self.commit(snapshot, records)
         folder = self.exports / result['export']['directory']
         for record in records:
-            document = parse_yaml((folder / record['document']).read_bytes())
+            document = parse_yaml((folder / bundle_path(record['document'])).read_bytes())
             self.assertEqual(at_pointer(document, record['pointer']), record['value'])
 
     def test_tool_presentation_renames_preserve_weapon_references(self):
@@ -472,7 +473,7 @@ class DesignerBackendTests(StoreTest):
         options = self.store.restore_options()
         self.assertEqual(options[0]["version"], "6.20")
         self.assertFalse(options[0]["verified_history"])
-        path = self.exports / "game_data_v6.20" / "ship_definitions.yml"
+        path = self.exports / "game_data_v6.20" / "config/ships/ship_definitions.yml"
         original = path.read_bytes()
         path.write_text("Ships: []", encoding="utf-8")
         for directory in ("game_data_v6.20", "../game_data_v6.1"):

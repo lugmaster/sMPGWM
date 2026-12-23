@@ -49,6 +49,7 @@ public class GodotIntegrationTests
     [TestCase("thruster")]
     [TestCase("drone")]
     [TestCase("kit")]
+    [TestCase("loot")]
     [TestCase("tracer")]
     [TestCase("mining")]
     [TestCase("orb")]
@@ -70,6 +71,7 @@ public class GodotIntegrationTests
         var staging = project.Root;
         project.StageIntegration();
         if (group is "gameplay" or "selected") GameplayTestData.StageGameplayFixtures(staging);
+        if (group == "loot") LootRenderingTests.Stage(staging);
         var report = Path.Combine(staging, "results.xml");
         var wasapi = group == "combat-profile" && CombatPresentationProfile.UseWasapi;
         if (wasapi && !OperatingSystem.IsWindows()) Assert.Fail("The WASAPI output check requires Windows.");

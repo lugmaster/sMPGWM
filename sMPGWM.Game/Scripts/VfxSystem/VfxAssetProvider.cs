@@ -36,11 +36,11 @@ public sealed class VfxAssetProvider
     {
         if (_current != null) return;
         var assets = new VfxAssetProvider(data.Explosions.All, data.WeaponPresentations.All, data.ToolPresentations.All);
-        assets.PrepareLoot(data.Items.All);
+        assets.PrepareLoot(data.ItemCategories, data.Items.All);
         assets._drones = DronePresentationProfile.Prepare(data);
         assets._kitColors = new Color?[data.Items.All.Count];
         for (var i = 0; i < assets._kitColors.Length; i++)
-            if (data.Items.All[i] is ConsumableItemDefinition { CategoryId: "kit" } kit)
+            if (data.Items.All[i] is ConsumableItemDefinition { ItemKind: "kit" } kit)
                 assets._kitColors[i] = kit.EffectColor;
         assets.PrepareSounds(data.SoundEffects);
         foreach (var turret in data.TurretPresentations.All) assets.Load<Texture2D>(turret.TexturePath);
@@ -132,26 +132,33 @@ public sealed class VfxAssetProvider
     public PreparedSoundEffect GetSound(SoundEffectDefinition definition) => _sounds[definition];
     internal Texture2D GetTurretTexture(TurretPresentationDefinition definition) => (Texture2D)_resources[definition.TexturePath];
 
-    private void PrepareLoot(IReadOnlyList<ItemDefinition> items)
+    internal void PrepareLoot(ItemCategoryDefinitions categories, IReadOnlyList<ItemDefinition> items)
     {
-        const string directory = "res://assets/world/item_drops/";
-        var crate = Load<Texture2D>(directory + "crate_drop.png");
-        var shard = Load<Texture2D>(directory + "shard_drop.png");
-        var stardust = Load<Texture2D>(directory + "stardust_drop.png");
-        foreach (var item in items)
+        var textures = new DropTextureLoader();
+        var fallback = textures.Load(categories.DefaultDropTexturePath, "DefaultDropTexturePath");
+        var defaults = new Dictionary<string, Texture2D>(categories.All.Count, StringComparer.Ordinal);
+        _lootSprites.EnsureCapacity(items.Count);
+        foreach (var category in categories.All)
         {
-            var (texture, color) = item switch
+            var texture = category.DropTexturePath == null ? fallback : textures.Load(category.DropTexturePath, category.Id);
+            defaults.Add(category.Id, texture);
+            foreach (var group in category.DropGroups)
             {
-                ResourceItemDefinition resource => (Load<Texture2D>(directory + resource.DropSprite + "_drop.png"), resource.DropColor),
-                ShardItemDefinition ingredient => (shard, ingredient.DropColor),
-                StardustItemDefinition dust => (stardust, dust.DropColor),
-                _ => (crate, Colors.White)
-            };
-            // The six-tone sprites peak at #BDBDBD. Lift dark deposits without changing their hue.
-            const float highlight = 189f / 255f;
-            var tint = Color.FromHsv(color.H, color.S, Mathf.Max(color.V, .65f) / highlight);
-            _lootSprites.Add(item.Id, (texture, tint));
+                var sprite = group.DropTexturePath == null ? texture : textures.Load(group.DropTexturePath, category.Id);
+                foreach (var member in group.Members)
+                    _lootSprites.Add(member.ItemId, (sprite, DropTint(member.Tint)));
+            }
         }
+        foreach (var item in items)
+            _lootSprites.TryAdd(item.Id, (defaults[item.CategoryId], Colors.White));
+    }
+
+    private static Color DropTint(Color? tint)
+    {
+        if (tint is not { } color) return Colors.White;
+        // The six-tone sprites peak at #BDBDBD. Lift dark deposits without changing their hue.
+        const float highlight = 189f / 255f;
+        return Color.FromHsv(color.H, color.S, Mathf.Max(color.V, .65f) / highlight);
     }
 
     internal void PrepareSounds(SoundEffectDefinitions sounds)

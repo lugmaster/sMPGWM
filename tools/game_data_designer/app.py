@@ -7,8 +7,10 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import Body, FastAPI, HTTPException, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, JSONResponse
 
+from .drop_textures import MAX_BYTES
 from .errors import DesignerError
 from .store import Store
 
@@ -113,6 +115,21 @@ def create_app(database_path=None, seed_path=None, export_path=None):
     @app.get("/designer/snapshot")
     def designer_snapshot():
         return app.state.store.snapshot()
+
+    @app.get("/designer/drop-texture")
+    def drop_texture(path: str):
+        return Response(app.state.store.drop_texture(path), media_type="image/png",
+                        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"})
+
+    @app.post("/designer/drop-texture", status_code=201)
+    async def upload_drop_texture(request: Request, filename: str, pack: str = 'designer'):
+        content = bytearray()
+        async for chunk in request.stream():
+            if len(content) + len(chunk) > MAX_BYTES:
+                raise DesignerError("Pickup PNG exceeds 4 MiB", 413)
+            content.extend(chunk)
+        path = await run_in_threadpool(app.state.store.upload_drop_texture, pack, filename, bytes(content))
+        return {"path": path}
 
     @app.post("/designer/validate")
     def designer_validate(body: dict[str, Any] = Body()):

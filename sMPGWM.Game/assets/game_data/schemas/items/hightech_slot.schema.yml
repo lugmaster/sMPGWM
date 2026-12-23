@@ -31,7 +31,8 @@ properties:
           type: string
           pattern: \S
         CategoryId:
-          const: hightech_slot
+          type: string
+          pattern: \S
         Archetype:
           type: string
           pattern: \S
@@ -157,7 +158,8 @@ properties:
               maximum: 3
               default: 3
             CategoryId:
-              const: psionic_runtime
+              type: string
+              pattern: \S
   SchemaVersion:
     type: string
     const: '6.0'

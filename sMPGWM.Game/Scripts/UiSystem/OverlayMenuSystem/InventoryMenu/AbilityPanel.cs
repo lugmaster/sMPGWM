@@ -44,7 +44,7 @@ public partial class AbilityPanel : ScrollContainer
                 var cell = AddCell(_tools, binding);
                 cell.SetDisplay(ItemIconResolver.Item(item), ItemDisplayFormatter.Create(module));
             }
-            var section = slot.IsToolSlot ? _tools : slot.AcceptedCategory == "hightech_slot" ? _hightech : _equipment;
+            var section = slot.IsToolSlot ? _tools : slot.AcceptedKind == "hightech_slot" ? _hightech : _equipment;
             foreach (var entry in item.Abilities)
                 AddAbility(section, slot, module, entry, snapshot.Revision);
             foreach (var runtime in module.RuntimeSlots)
@@ -78,7 +78,7 @@ public partial class AbilityPanel : ScrollContainer
             var entry = item.Abilities[0];
             if (!data.AbilityDefinitions.IsSupported(entry.AbilityId, out _)) continue;
             var fixture = fixtureCells[i];
-            var section = item.CategoryId == "kit" ? _kits : _drones;
+            var section = item.ItemKind == "kit" ? _kits : _drones;
             var binding = ItemCellBinding.Consumable(item.Id, snapshot.Revision, item.DisplayName);
             var cell = AddCell(section, binding);
             var ability = data.AbilityDefinitions.GetById(entry.AbilityId);

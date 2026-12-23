@@ -27,8 +27,8 @@ public class EquipmentMovementTests
         var player = world.Players[1].ControlledShip!;
         var equipment = player.EquipmentController;
         foreach (var item in GameplayDefinitions.Current.Items.All)
-            if (item.Tier == tier && item.CategoryId is "engine" or "reactor")
-                ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, equipment.FindSlot(item.CategoryId), item.Id);
+            if (item.Tier == tier && item.ItemKind is "engine" or "reactor")
+                ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, equipment.FindSlot(item.ItemKind), item.Id);
 
         var id = tier == 1 ? "alien_fighter" : $"alien_fighter_t{tier}";
         var fighter = world.AgentSpawner.Spawn(id, Vector2.Zero, 0, 2);

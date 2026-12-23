@@ -64,6 +64,10 @@ async () => {
                 if (Boolean(control.readOnly) !== Object.hasOwn(active, 'const')) fail('incorrect editability');
                 if (control.tagName === 'SELECT') {
                     if (!control.value || control.selectedOptions[0].disabled) fail('unavailable choice');
+                    if (['DropTexturePath', 'DefaultDropTexturePath'].includes(pointer.at(-1))) {
+                        if (control.value !== current || !snapshot.drop_textures.includes(current)) fail('incorrect pickup sprite');
+                        return;
+                    }
                     const options = choices(pointer, record.value)?.filter(option => validateDocument(active, option.value, schema).valid);
                     const selected = options ? options[control.value].value :
                         active.enum ? active.enum[control.value] : control.value === 'true';

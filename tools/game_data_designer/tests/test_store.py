@@ -39,7 +39,7 @@ class StoreTests(StoreTest):
         with self.assertRaises(DesignerError):
             self.store.delete_record(item["id"])
         result = self.store.export()
-        exported = parse_yaml((self.exports / result["directory"] / "loadouts/loadouts.yml").read_bytes())
+        exported = parse_yaml((self.exports / result["directory"] / "config/loadouts/loadouts.yml").read_bytes())
         self.assertEqual(exported, {**loadouts, "Version": "6.1"})
 
         self.store.close()
@@ -104,7 +104,7 @@ class StoreTests(StoreTest):
         drafts = [dict(id=row["id"], value=dict(row["value"], GameType="earthlike")) for row in definitions]
         result = self.store.commit_drafts(snapshot["database_id"], snapshot["revision"], drafts)
         self.assertEqual(resources["id"], self.record("celestial_resources", "earthlike")["id"])
-        exported = parse_yaml((self.exports / result["export"]["directory"] / resources["document"]).read_bytes())
+        exported = parse_yaml((self.exports / result["export"]["directory"] / "config" / resources["document"]).read_bytes())
         self.assertIn(dict(resources["value"], GameType="earthlike"), exported["Celestials"])
 
     def test_invalid_rename_leaves_record_and_references_intact(self):

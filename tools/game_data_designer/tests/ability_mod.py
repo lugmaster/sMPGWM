@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from tools.game_data_designer.catalog import bundle_path
 from tools.game_data_designer.store import Store
 
 
@@ -46,7 +47,7 @@ if __name__ == '__main__':
         designer = Store(Path(temp) / 'data.sqlite3', seed, Path(temp) / 'exports')
         try:
             folder = export_ability_mod(designer)
-            print(json.dumps({path.relative_to(folder).as_posix(): path.read_text(encoding='utf-8-sig')
-                              for path in folder.rglob('*.yml')}))
+            print(json.dumps({record['path']: (folder / bundle_path(record['path'])).read_text(encoding='utf-8-sig')
+                              for record in designer.list_documents() if not record['is_schema']}))
         finally:
             designer.close()

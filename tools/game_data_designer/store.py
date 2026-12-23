@@ -1,6 +1,7 @@
 import copy
 import hashlib
 import json
+import os
 import re
 import shutil
 import sqlite3
@@ -11,6 +12,8 @@ from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
 from .catalog import (
+    CATEGORY_DOCUMENT,
+    bundle_path,
     celestial_types,
     describe_collections,
     describe_entities,
@@ -18,13 +21,14 @@ from .catalog import (
     schema_for_path,
 )
 from .errors import DesignerError
+from .drop_textures import DropTextures, MAX_BYTES
 from .designer_metadata import reference_rules
 from .validation import schema_errors, validate_documents
 from .yaml_io import at_pointer, encode, parse_yaml, render_yaml, schema_valid, set_pointer
 
 
 class Store:
-    DATABASE_FORMAT = "19"
+    DATABASE_FORMAT = "20"
     EXPORT_MAJOR = 6
     EXPORT_DIRECTORY = re.compile(rf"game_data_v{EXPORT_MAJOR}\.([0-9]+)")
     COLLECTION_DOCUMENTS = frozenset(collection.document for collection in describe_collections())
@@ -37,6 +41,8 @@ class Store:
         self._lock = threading.RLock()
         self._db = sqlite3.connect(self.database_path, isolation_level=None, check_same_thread=False)
         self._db.row_factory = sqlite3.Row
+        bundled = Path(os.environ.get("DESIGNER_DROP_TEXTURES", Path(seed_path).parent / "world/item_drops"))
+        self._textures = DropTextures(self._db, bundled.resolve())
         self._db.execute("PRAGMA foreign_keys = ON")
         self._db.execute("PRAGMA journal_mode = WAL")
         self._db.execute("PRAGMA busy_timeout = 10000")
@@ -117,8 +123,7 @@ class Store:
             self._db.execute("INSERT INTO metadata VALUES ('version_floor', ?)", (encode((self.EXPORT_MAJOR, max(versions))),))
         self._db.execute("INSERT INTO metadata VALUES ('initialized', ?)", (self.DATABASE_FORMAT,))
 
-    @staticmethod
-    def _validate(documents, schemas):
+    def _validate(self, documents, schemas):
         try:
             encode(documents)
             errors = validate_documents(documents, schemas)
@@ -126,6 +131,15 @@ class Store:
             raise DesignerError(f"Invalid catalogue: {error}", 422) from error
         if errors:
             raise DesignerError("\n".join(errors[:30]), 422)
+        return self._textures.referenced_files(documents)
+
+    def drop_texture(self, path):
+        with self._lock:
+            return self._textures.read(path)
+
+    def upload_drop_texture(self, pack, filename, raw):
+        with self._lock, self._transaction():
+            return self._textures.stage(f"user://item_drops/{pack}/{filename}", raw, upload=True)
 
     def _documents(self, is_schema=False):
         return {
@@ -328,6 +342,8 @@ class Store:
 
     @staticmethod
     def _settings_pointer(document):
+        if document == CATEGORY_DOCUMENT:
+            return ['DefaultDropTexturePath']
         if document == 'sound_effects.yml':
             return ['ShipSounds']
         if document == 'worlds/asteroids/asteroid_fields.yml':
@@ -370,7 +386,8 @@ class Store:
                                                   "key_field": collection.key_field}
                                                  for collection in collections if collection.document == row["path"]]})
             return {**self._identity(), "status": self.status(), "documents": metadata, "records": records,
-                    "references": references, "reference_rules": reference_rules(documents)}
+                    "references": references, "reference_rules": reference_rules(documents),
+                    "drop_textures": self._textures.paths()}
 
     def validate_document(self, document, value):
         with self._lock:
@@ -380,7 +397,9 @@ class Store:
                 documents = self._documents()
                 documents[document] = value
                 errors = validate_documents(documents, self._documents(is_schema=True))
-            except (TypeError, ValueError) as error:
+                if not errors:
+                    self._textures.referenced_files(documents)
+            except (TypeError, ValueError, DesignerError) as error:
                 errors = [str(error)]
             return {"valid": not errors, "errors": errors[:30]}
 
@@ -393,9 +412,12 @@ class Store:
         renames = {}
         reference_renames = {}
         for draft in drafts:
-            if not isinstance(draft, dict) or set(draft) != {"id", "value"} or not isinstance(draft["value"], dict):
-                raise DesignerError("Each draft requires id and an object value", 422)
+            if not isinstance(draft, dict) or set(draft) != {"id", "value"}:
+                raise DesignerError("Each draft requires id and value", 422)
             record_id = draft["id"]
+            expected_type = str if record_id == "document:" + CATEGORY_DOCUMENT else dict
+            if not isinstance(draft["value"], expected_type):
+                raise DesignerError("Invalid draft value type", 422)
             if type(record_id) not in (str, int) or record_id in selected_ids:
                 raise DesignerError("Draft IDs must be unique record IDs", 422)
             selected_ids.add(record_id)
@@ -455,9 +477,8 @@ class Store:
             with self._transaction():
                 self._check_revision(database_id, revision)
                 documents, renames = self._draft_documents(drafts)
-                self._validate(documents, self._documents(is_schema=True))
-                files = self._export_files(documents)
-                export_id = self._reserve_export(files)
+                files = self._validate(documents, self._documents(is_schema=True))
+                export_id = self._reserve_export(documents, files)
                 self._db.execute("INSERT INTO export_changes VALUES (?, ?, ?, ?)",
                                  (export_id, encode(documents), encode(renames), revision))
             try:
@@ -475,7 +496,7 @@ class Store:
                 if not match or not directory.is_dir() or directory.is_symlink():
                     continue
                 info = known.get(directory.name, {"directory": directory.name, "version": f"{self.EXPORT_MAJOR}.{int(match[1])}",
-                                                  "file_count": sum(1 for path in directory.rglob('*.yml') if path.is_file()), "created_at": None})
+                                                  "file_count": sum(1 for path in directory.rglob('*') if path.is_file()), "created_at": None})
                 options.append({**info, "verified_history": directory.name in known})
             return sorted(options, key=lambda item: tuple(int(part) for part in item["version"].split('.')), reverse=True)
 
@@ -487,14 +508,17 @@ class Store:
             source = self._output_path(directory)
             if not source.is_dir():
                 raise DesignerError("Export directory not found", 404)
-            expected = {row["path"] for row in self._db.execute("SELECT path FROM files WHERE is_schema = 0")}
+            expected = {bundle_path(row["path"]): row["path"] for row in self._db.execute("SELECT path FROM files WHERE is_schema = 0")}
             files = {}
             for path in source.rglob('*'):
                 if path.is_symlink():
                     raise DesignerError("Export folders cannot contain symbolic links", 422)
                 if path.is_file():
-                    files[path.relative_to(source).as_posix()] = path.read_bytes()
-            if set(files) != expected:
+                    relative = path.relative_to(source).as_posix()
+                    if relative not in expected and (not relative.startswith("item_drops/") or path.stat().st_size > MAX_BYTES):
+                        raise DesignerError(f"Unexpected or oversized export file: {relative}", 422)
+                    files[relative] = path.read_bytes()
+            if not expected.keys() <= files.keys():
                 raise DesignerError("The export must contain the complete current set of game-data files", 422)
             existing = self._db.execute("SELECT * FROM exports WHERE directory = ? AND state = 'complete'", (directory,)).fetchone()
             if existing is not None:
@@ -503,16 +527,20 @@ class Store:
                     raise DesignerError("Export files differ from their recorded hashes", 422)
             documents = {}
             try:
-                for path, raw in files.items():
-                    documents[path] = parse_yaml(raw)
+                for relative, path in expected.items():
+                    documents[path] = parse_yaml(files[relative])
             except Exception as error:
                 raise DesignerError(f"Invalid export YAML: {error}", 422) from error
-            current_schemas = self._documents(is_schema=True)
-            self._validate(documents, current_schemas)
-            for path, raw in files.items():
+            textures = files.keys() - expected.keys()
+            for relative in textures:
+                self._textures.stage('user://' + relative, files[relative])
+            required = self._validate(documents, self._documents(is_schema=True))
+            if textures != required.keys():
+                raise DesignerError("The bundle must include exactly the referenced pickup PNGs", 422)
+            for relative, path in expected.items():
                 value = documents[path]
                 self._db.execute("UPDATE files SET original_bytes = ?, original_json = ?, body_json = ? WHERE path = ?",
-                                 (raw, encode(value), encode(value), path))
+                                 (files[relative], encode(value), encode(value), path))
             self._reindex(documents)
             self._bump_revision()
             version = tuple(int(part) for part in directory.removeprefix('game_data_v').split('.'))
@@ -570,14 +598,7 @@ class Store:
             self._db.execute("DELETE FROM export_changes WHERE export_id = ?", (export_id,))
         self._db.execute("UPDATE exports SET state = 'complete' WHERE id = ?", (export_id,))
 
-    def _export_files(self, documents=None):
-        files = {}
-        for row in self._db.execute("SELECT * FROM files WHERE is_schema = 0 ORDER BY path"):
-            body = encode(documents[row["path"]]) if documents is not None and not row["is_schema"] else row["body_json"]
-            files[row["path"]] = bytes(row["original_bytes"]) if body == row["original_json"] else render_yaml(json.loads(body))
-        return files
-
-    def _reserve_export(self, files):
+    def _reserve_export(self, documents, files):
         self._assert_writable()
         previous = self._db.execute("SELECT major, minor FROM exports ORDER BY major DESC, minor DESC LIMIT 1").fetchone()
         previous = tuple(previous) if previous else None
@@ -589,10 +610,8 @@ class Store:
         name = f"game_data_v{version[0]}.{version[1]}"
         if self._output_path(name).exists():
             raise DesignerError(f"Export already exists: {name}", 409)
-        for path, raw in files.items():
-            value = parse_yaml(raw)
-            value["Version"] = f"{version[0]}.{version[1]}"
-            files[path] = render_yaml(value)
+        for path, value in documents.items():
+            files[bundle_path(path)] = render_yaml(dict(value, Version=f"{version[0]}.{version[1]}"))
         manifest = {path: hashlib.sha256(raw).hexdigest() for path, raw in files.items()}
         staging_name = ".export-" + uuid.uuid4().hex
         cursor = self._db.execute("INSERT INTO exports(major, minor, state, directory, staging, manifest, created_at) VALUES (?, ?, 'pending', ?, ?, ?, ?)",
@@ -626,7 +645,7 @@ class Store:
     def export(self):
         with self._lock:
             with self._transaction():
-                self._validate(self._documents(), self._documents(is_schema=True))
-                files = self._export_files()
-                export_id = self._reserve_export(files)
+                documents = self._documents()
+                files = self._validate(documents, self._documents(is_schema=True))
+                export_id = self._reserve_export(documents, files)
             return self._publish_export(export_id, files)

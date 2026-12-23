@@ -13,6 +13,7 @@ internal static class ItemTestData
     {
         var source = ItemCatalogueLoader.CategorySource;
         ValidateFixture(document, source);
+        ItemDefinitionParser.DropPath(document, "DefaultDropTexturePath");
         var result = new Dictionary<string, ItemCategoryDefinition>(StringComparer.Ordinal);
         foreach (var definition in CatalogueParser.Parse(document, source,
                      row => ItemDefinitionParser.ParseCategory(row, resolveIcon)))
@@ -39,7 +40,8 @@ internal static class ItemTestData
     private static void ValidateFixture(JObject document, CatalogueSource source)
     {
         foreach (var property in document.Properties())
-            if (property.Name != "SchemaVersion" && property.Name != "Version" && property.Name != source.RootKey)
+            if (property.Name != "SchemaVersion" && property.Name != "Version" && property.Name != source.RootKey &&
+                !(source == ItemCatalogueLoader.CategorySource && property.Name == "DefaultDropTexturePath"))
                 throw new ArgumentException($"{source.FileName}: unexpected field '{property.Name}'.");
         GameDataVersion.Require(document);
         if (source.RootKey == "Categories" && document[source.RootKey] is JArray { Count: 0 })

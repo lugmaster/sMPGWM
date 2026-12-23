@@ -40,7 +40,7 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
             throw new ArgumentException("Invalid equipment layout.", nameof(definitions));
         if (ReferenceEquals(definitions, EquipmentSlotDefinition.Defaults))
         {
-            for (var i = 0; i < definitions.Count; i++) ValidateCategory(definitions[i].AcceptedCategory);
+            for (var i = 0; i < definitions.Count; i++) ValidateKind(definitions[i].AcceptedKind);
             Definitions = definitions;
         }
         else
@@ -55,11 +55,11 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
                 var definition = definitions[i];
                 if (definition == null || string.IsNullOrWhiteSpace(definition.Key) || definition.Key.Length > 64 || !keys.Add(definition.Key))
                     throw new ArgumentException("Invalid or duplicate equipment slot key.", nameof(definitions));
-                ValidateCategory(definition.AcceptedCategory);
-                if (definition.AcceptedCategory == "hightech_slot" && ++hightechSlots > 2 ||
+                ValidateKind(definition.AcceptedKind);
+                if (definition.AcceptedKind == "hightech_slot" && ++hightechSlots > 2 ||
                     definition.IsWeaponSlot && ++weaponSlots > WeaponSlotPolicy.MaxSlots)
                     throw new ArgumentException("Too many high-tech or weapon slots.", nameof(definitions));
-                var component = definition.ComponentCategory;
+                var component = definition.ComponentKind;
                 if (component is "mining_lasers" or "repairing_lasers" or "engine" or "hull" or "shield_generator" or "reactor" or "battery" or "tool_fixture" or "radar_scanner" &&
                     !singletonCategories.Add(component))
                     throw new ArgumentException("Duplicate singleton component category.", nameof(definitions));
@@ -68,7 +68,7 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
             Definitions = Array.AsReadOnly(copy);
         }
         ItemContainer = itemStore.CreateContainer(Definitions.Count, accepts: (index, definition, count) =>
-            index >= 0 && index < Definitions.Count && count == 1 && Definitions[index].Accepts(definition.CategoryId));
+            index >= 0 && index < Definitions.Count && count == 1 && Definitions[index].Accepts(definition.ItemKind));
         ItemContainer.PrepareChange = PrepareEquipmentChange;
         ItemContainer.ValidateState = ValidLayout;
         ItemContainer.PrepareTransfer = PrepareTransfer;
@@ -76,9 +76,9 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
         if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Equipment container created: slots={Definitions.Count}.");
     }
 
-    private static void ValidateCategory(string category)
+    private static void ValidateKind(string kind)
     {
-        if (category is not ("weapon" or "hull")) GameplayDefinitions.Current.ItemCategories.GetById(category);
+        if (kind is not ("weapon" or "hull")) GameplayDefinitions.Current.ItemCategories.FirstForKind(kind);
     }
 
     private bool ValidLayout(ItemEntity?[] slots)
@@ -94,7 +94,7 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
                 module = hightech.Archetype;
             }
             if (slots[i]?.ItemDefinition is WeaponItemDefinition weapon &&
-                (++weapons > WeaponSlotPolicy.MaxSlots || !WeaponSlotPolicy.Accepts(Definitions[i].Key, weapon.CategoryId, upgraded)))
+                (++weapons > WeaponSlotPolicy.MaxSlots || !WeaponSlotPolicy.Accepts(Definitions[i].Key, weapon.ItemKind, upgraded)))
                 return false;
         }
         return ToolSlotPolicy.Used(slots) <= ToolSlotPolicy.Capacity(slots);
@@ -266,7 +266,7 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
     public bool CanPlace(string key, string definitionId)
     {
         var index = FindSlot(key);
-        return index >= 0 && Definitions[index].Accepts(GameplayDefinitions.Current.Items.GetById(definitionId).CategoryId);
+        return index >= 0 && Definitions[index].Accepts(GameplayDefinitions.Current.Items.GetById(definitionId).ItemKind);
     }
 
     private void PrepareTransfer(Dictionary<ItemContainer, ItemEntity?[]> changes, ItemContainer storage)
@@ -285,7 +285,7 @@ public sealed class EquipmentController : IDisposable, IEquipmentView
             if (slots[index] is not { } item) continue;
             var slot = Definitions[index];
             if (shrinking && used > capacity && slot.IsToolSlot) used--;
-            else if (!downgrade || !slot.IsWeaponSlot || WeaponSlotPolicy.Accepts(slot.Key, item.ItemDefinition.CategoryId, false)) continue;
+            else if (!downgrade || !slot.IsWeaponSlot || WeaponSlotPolicy.Accepts(slot.Key, item.ItemDefinition.ItemKind, false)) continue;
             if (ReferenceEquals(storage, ItemContainer) || storage.Disposed || storage.Revision == long.MaxValue)
                 throw new InvalidOperationException("Cannot return equipment to inventory.");
             var destination = -1;

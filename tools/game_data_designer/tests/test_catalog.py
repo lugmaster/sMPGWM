@@ -5,7 +5,7 @@ from tools.game_data_designer.catalog import describe_collections, describe_enti
 from tools.game_data_designer.validation import schema_errors, validate_documents
 from tools.game_data_designer.designer_metadata import reference_rules
 from tools.game_data_designer.tests.database import SEED
-from tools.game_data_designer.yaml_io import encode, parse_yaml, schema_valid
+from tools.game_data_designer.yaml_io import encode, parse_yaml, schema_valid, set_pointer
 
 
 class CatalogTests(unittest.TestCase):
@@ -26,6 +26,38 @@ class CatalogTests(unittest.TestCase):
             self.assertEqual(entity.key, value_at(self.documents[entity.document], entity.pointer)[entity.key_field])
         for reference in describe_references(self.documents):
             self.assertEqual(reference.target_key, value_at(self.documents[reference.document], reference.pointer))
+
+    def test_all_kinds_allow_custom_categories_for_gameplay_and_require_exact_recipe_identity(self):
+        documents = copy.deepcopy(self.documents)
+        categories = documents['items/item_category_definitions.yml']['Categories']
+        for row in categories:
+            row['Id'] = 'custom_' + row['Id']
+        for ref in describe_references(documents):
+            if ref.target_kind == 'categories':
+                set_pointer(documents[ref.document], ref.pointer, 'custom_' + ref.target_key)
+        self.assertEqual([], validate_documents(documents, self.schemas))
+        rules = reference_rules(documents)
+        for path, target in (('items/materials.yml', ['material']), ('items/consumable.yml', ['drone', 'kit']),
+                             ('items/hull.yml', ['light_hull', 'medium_hull', 'heavy_hull'])):
+            rule = next(row for row in rules if row['document'] == path and row['path'] == ['Items', '*', 'CategoryId'])
+            self.assertEqual({'field': 'ItemKind', 'in': target}, rule['target_where'])
+        material = next(row for row in categories if row['ItemKind'] == 'material')
+        categories.append(dict(material, Id='salvage'))
+        recipes = documents['crafting/crafting_recipe_definitions.yml']['CraftingRecipeDefinitions']
+        next(row for row in recipes if row['Id'] == 'hydrogen_recipe')['CategoryId'] = 'salvage'
+        errors = validate_documents(documents, self.schemas)
+        self.assertTrue(any('hydrogen_recipe: CategoryId' in error for error in errors), errors)
+
+    def test_item_kind_restricts_targets_and_runtime_slot_category(self):
+        documents = copy.deepcopy(self.documents)
+        consumables = documents['items/consumable.yml']['Items']
+        del next(row for row in consumables if row['CategoryId'] == 'drone')['Targets']
+        next(row for row in consumables if row['CategoryId'] == 'kit')['AffectedTargets'] = ['Self']
+        equipment = documents['items/hightech_slot.yml']['Items']
+        next(row for row in equipment if row['Id'] == 'psionic_amplifier')['RuntimeSlots']['CategoryId'] = 'material'
+        errors = validate_documents(documents, self.schemas)
+        for expected in ('drone requires Targets', 'kit cannot define Targets', 'RuntimeSlots requires a psionic_runtime'):
+            self.assertTrue(any(expected in error for error in errors), errors)
 
     def test_mass_classes_require_unique_ids_and_increasing_thresholds_from_zero(self):
         for index, field, value in ((0, 'MinMass', 1), (2, 'MinMass', 450), (2, 'MinMass', 460.000001),
@@ -405,7 +437,7 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual('items', refs['Enemies', 0, 'Drops', 0, 'ItemId'])
         rule = next(rule for rule in reference_rules(self.documents)
                     if rule['document'] == 'enemies.yml' and rule['path'] == ['**', 'ItemId'])
-        self.assertEqual({'field': 'CategoryId', 'equals': 'resource'}, rule['target_where'])
+        self.assertEqual({'field': 'CategoryId', 'in': ['resource']}, rule['target_where'])
 
     def test_presentations_have_separate_pickers_and_references(self):
         ships = {'ship_definitions.yml', 'enemies.yml'}
@@ -460,7 +492,7 @@ class CatalogTests(unittest.TestCase):
                        if row['Id'] == 'pirate_station_t2')
         rule = next(rule for rule in reference_rules(documents) if rule['document'] == 'space_station_definitions.yml'
                     and rule['path'] == ['**', 'TurretIds', '*'])
-        self.assertEqual({'field': 'CategoryId', 'equals': 'turret'}, rule['target_where'])
+        self.assertEqual({'field': 'CategoryId', 'in': ['turret']}, rule['target_where'])
         station['TurretIds'] = ['laser_mk1']
         errors = validate_documents(documents, self.schemas)
         self.assertTrue(any('one turret per TurretPoint' in error for error in errors))

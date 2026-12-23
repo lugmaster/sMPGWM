@@ -22,7 +22,7 @@ public sealed class LoadoutValidationTests
 
         foreach (var item in _data.Items.All)
         {
-            if (item.CategoryId == "turret") continue;
+            if (item.ItemKind == "turret") continue;
             var minimum = item.CanStack ? 2L * item.StackLimit : 1L;
             Assert.That(quantities.GetValueOrDefault(item.Id), Is.GreaterThanOrEqualTo(minimum), item.Id);
         }

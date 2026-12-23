@@ -50,7 +50,7 @@ public class EquipmentTransferTests
     private TransferResult Move(ItemCellAddress source, ItemCellAddress destination) => _transfers.Transfer(Request(source, destination));
 
     [Test]
-    public void AllCategorySlotCombinations_UseCategoryIdentity()
+    public void AllCategorySlotCombinations_UseItemKind()
     {
         foreach (var category in GameplayDefinitions.Current.ItemCategories.All)
         foreach (var slot in EquipmentSlotDefinition.Defaults)
@@ -74,11 +74,11 @@ public class EquipmentTransferTests
                 ItemCellAddress.Equipment(slot.Key), null, inventory.Revision, equipment.Revision);
             var accepted = slot.Key switch
             {
-                "hull" => category.Id is "light_hull" or "medium_hull" or "heavy_hull",
-                "weapon_1" => category.Id is "light_weapon" or "medium_weapon",
-                "weapon_2" => category.Id == "light_weapon",
+                "hull" => category.ItemKind is "light_hull" or "medium_hull" or "heavy_hull",
+                "weapon_1" => category.ItemKind is "light_weapon" or "medium_weapon",
+                "weapon_2" => category.ItemKind == "light_weapon",
                 "tool_1" or "tool_2" => false,
-                _ => category.Id == slot.AcceptedCategory
+                _ => category.ItemKind == slot.AcceptedKind
             };
             Assert.That(transfers.Transfer(request), Is.EqualTo(accepted ? TransferResult.Success : TransferResult.IncompatiblePlacement),
                 $"{category.Id} -> {slot.Key}");
@@ -123,16 +123,17 @@ public class EquipmentTransferTests
     }
 
     [Test]
-    public void CategoryIdentityDoesNotDependOnDisplayNames()
+    public void EquipmentUsesItemKindIndependentlyOfCategoryIdsAndDisplayNames()
     {
         var categories = ItemTestData.ParseCategories(
             Newtonsoft.Json.Linq.JObject.Parse("""
                 {
                   "Version": "6.0",
                   "SchemaVersion": "6.0",
+                  "DefaultDropTexturePath": "res://assets/world/item_drops/crate_drop.png",
                   "Categories": [
-                    { "Id": "engine", "DisplayName": "Component", "Description": "Engine category", "TabCategoryId": "engine", "EquipmentCategoryId": "engine" },
-                    { "Id": "heavy_hull", "DisplayName": "Component", "Description": "Hull category", "TabCategoryId": "defense", "EquipmentCategoryId": "hull" }
+                    { "Id": "propulsion", "ItemKind": "engine", "DisplayName": "Component", "Description": "Engine category", "TabCategoryId": "modules", "EquipmentCategoryId": "engine" },
+                    { "Id": "plating", "ItemKind": "heavy_hull", "DisplayName": "Component", "Description": "Hull category", "TabCategoryId": "defense", "EquipmentCategoryId": "hull" }
                   ]
                 }
                 """), _ => null!);
@@ -146,7 +147,7 @@ public class EquipmentTransferTests
                       "Id": "custom_engine",
                       "Description": "Custom engine",
                       "DisplayName": "Engine",
-                      "CategoryId": "engine",
+                      "CategoryId": "propulsion",
                       "Tier": 1,
                       "Mass": 1,
                       "Speed": 300,
@@ -161,7 +162,7 @@ public class EquipmentTransferTests
                       "Id": "custom_hull",
                       "Description": "Custom hull",
                       "DisplayName": "Hull",
-                      "CategoryId": "heavy_hull",
+                      "CategoryId": "plating",
                       "Tier": 1,
                       "Mass": 1,
                       "Armor": 1
@@ -171,7 +172,7 @@ public class EquipmentTransferTests
                 """), categories, _ => null!);
         var slot = _equipmentImpl.FindSlot("engine");
         Assert.That(items["custom_engine"].CategoryName, Is.EqualTo(items["custom_hull"].CategoryName));
-        Assert.That(items["custom_engine"].CategoryId, Is.EqualTo("engine"));
+        Assert.That(items["custom_engine"].CategoryId, Is.EqualTo("propulsion"));
         Assert.That(_equipmentImpl.ItemContainer.Accepts(slot, items["custom_engine"], 1), Is.True);
         Assert.That(_equipmentImpl.ItemContainer.Accepts(slot, items["custom_hull"], 1), Is.False);
         Assert.That(_equipmentImpl.ItemContainer.Accepts(slot, items["custom_engine"], 2), Is.False);

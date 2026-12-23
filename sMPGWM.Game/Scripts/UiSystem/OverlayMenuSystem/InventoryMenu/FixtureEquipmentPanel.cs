@@ -46,7 +46,7 @@ public partial class FixtureEquipmentPanel : VBoxContainer
         var category = tools ? "tool_fixture" : "medium_weapon";
         var capacity = GetNode<Control>("Capacity");
         capacity.TooltipText = tools ? "Free tool slots / fixture capacity" : "Free weapon mounts / total mounts";
-        capacity.GetNode<TextureRect>("Icon").Texture = ItemIconResolver.Category(GameplayDefinitions.Current.ItemCategories.GetById(category));
+        capacity.GetNode<TextureRect>("Icon").Texture = ItemIconResolver.Category(GameplayDefinitions.Current.ItemCategories.FirstForKind(category));
         _mounts = new Label { HorizontalAlignment = HorizontalAlignment.Center, ThemeTypeVariation = "Subheading" };
         AddChild(_mounts);
         MoveChild(_mounts, _slots.GetIndex());

@@ -12,7 +12,7 @@ public sealed class EquipmentStatCalculatorTests
     public void SensorsContributeMassAndContinuousDemandWithoutAfterburnerSurcharge()
     {
         var sensor = new RadarScannerItemDefinition("sensor", "Radar Scanner", "radar_scanner", "", false, 1, null!)
-        { CategoryId = "radar_scanner", Range = 2500, EnergyConsumption = 50, Mass = 20 };
+        { CategoryId = "radar_scanner", ItemKind = "radar_scanner", Range = 2500, EnergyConsumption = 50, Mass = 20 };
         Assert.Throws<ArgumentOutOfRangeException>(() => _ = sensor with { Range = double.NaN });
         Assert.Throws<ArgumentOutOfRangeException>(() => _ = sensor with { Range = -1 });
         var slots = new[] { new EquipmentSlotDefinition("radar_scanner", "Radar Scanner", "radar_scanner") };
@@ -32,12 +32,12 @@ public sealed class EquipmentStatCalculatorTests
     {
         var engine = new EngineItemDefinition("engine", "engine", "engine", "", false, 1, new IconDefinition { IconTexture = null! })
         {
-            CategoryId = "engine", Speed = 200, Mass = 2, EnergyConsumption = 3, AfterBurnerEnergyConsumption = 9.5,
+            CategoryId = "engine", ItemKind = "engine", Speed = 200, Mass = 2, EnergyConsumption = 3, AfterBurnerEnergyConsumption = 9.5,
             AfterBurnerSpeed = 0, RotationSpeed = 0, Acceleration = 0, AfterBurnerAcceleration = 0
         };
         var weapon = new WeaponItemDefinition("weapon", "weapon", "light_weapon", "", false, 1, new IconDefinition { IconTexture = null! })
         {
-            CategoryId = "light_weapon", Mass = 4, EnergyConsumption = 5, Archetype = "SMG", Targets = TargetCategories.Enemy,
+            CategoryId = "light_weapon", ItemKind = "light_weapon", Mass = 4, EnergyConsumption = 5, Archetype = "SMG", Targets = TargetCategories.Enemy,
             DeliveryType = WeaponDeliveryType.HitScan, Presentation = GameplayTestData.LoadPresentations().Weapon("smg_standard"),
             DamageSource = "kinetic",
             AllowArmorPenetrationModifiers = true,
@@ -70,7 +70,7 @@ public sealed class EquipmentStatCalculatorTests
     public void EquipmentExplanationsRetainItemIdentityWithoutApplyingContributionsTwice()
     {
         var engine = new EngineItemDefinition("engine", "Engine", "engine", "", false, 1, null!)
-        { CategoryId = "engine", Speed = 200, AfterBurnerSpeed = 0, RotationSpeed = 0,
+        { CategoryId = "engine", ItemKind = "engine", Speed = 200, AfterBurnerSpeed = 0, RotationSpeed = 0,
             Acceleration = 0, AfterBurnerAcceleration = 0, EnergyConsumption = 3, AfterBurnerEnergyConsumption = 2, Mass = 2 };
         var equipment = new ItemEntity?[] { new(ItemEntityId.FromNetwork(42), engine, 1) };
         var slots = new[] { new EquipmentSlotDefinition("engine", "Engine", "engine") };
@@ -100,7 +100,7 @@ public sealed class EquipmentStatCalculatorTests
     {
         var shield = new ShieldGeneratorItemDefinition("shield", "shield", "shield_generator", "", false, 1, new IconDefinition { IconTexture = null! })
         {
-            CategoryId = "shield_generator", Mass = 0, ShieldCapacity = 100, ShieldRegenerationPerSecond = 100,
+            CategoryId = "shield_generator", ItemKind = "shield_generator", Mass = 0, ShieldCapacity = 100, ShieldRegenerationPerSecond = 100,
             ShieldRecoveryPerSecond = 175, EnergyPerShieldPoint = 1,
             DownTime = 0, EnergyConsumption = 0
         };

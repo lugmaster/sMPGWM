@@ -165,11 +165,22 @@ function editRecord(id, value) {
   updateControls();
 }
 
+function itemOptions() {
+  return {
+    itemKind: category => {
+      const record = snapshot.records.find(row => row.kind === 'categories' && row.key === category);
+      return record && recordValue(record.id).ItemKind;
+    },
+    textures: snapshot.drop_textures,
+    defaultTexture: () => recordValue('document:items/item_category_definitions.yml'),
+  };
+}
+
 function renderFields(container, record) {
   const definition = documentByPath(record.document);
   return createForm(container, {
     schema: recordSchema(record), rootSchema: definition.schema, value: recordValue(record.id),
-    pathPrefix: record.pointer, compact: true,
+    pathPrefix: record.pointer, compact: true, ...itemOptions(),
     relationOptions: relationChoices(snapshot, record.document, record.pointer, draftValue),
     onChange: value => editRecord(record.id, value),
   });
@@ -294,8 +305,9 @@ function buildCreateForm() {
   const pointer = [...createCollection.pointer, 0];
   const schema = schemaAtPointer(createDocument.schema, pointer);
   createFormView = createForm($('create-form'), {
+    ...itemOptions(),
     schema, rootSchema: createDocument.schema, value: defaultValue(schema, createDocument.schema), pathPrefix: pointer,
-    relationOptions: relationChoices(snapshot, createDocument.path, pointer, draftValue),
+    relationOptions: relationChoices(snapshot, createDocument.path, pointer, draftValue, true),
     onChange: validateCreate,
   });
   validateCreate();

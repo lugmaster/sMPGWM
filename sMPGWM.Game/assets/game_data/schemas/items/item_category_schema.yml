@@ -3,12 +3,16 @@ type: object
 additionalProperties: false
 required:
 - Version
+- DefaultDropTexturePath
 - Categories
 - SchemaVersion
 properties:
   Version:
     type: string
     pattern: ^6\.[0-9]+(?![\s\S])
+  DefaultDropTexturePath: &dropTexture
+    type: string
+    pattern: '^(?:res://assets/world/item_drops/|user://item_drops/[a-zA-Z0-9_-]+/)[^/\\:*?"<>|\x00-\x1f\x7f-\x9f]+\.[pP][nN][gG](?![\s\S])'
   Categories:
     type: array
     minItems: 1
@@ -17,11 +21,12 @@ properties:
       additionalProperties: false
       required:
       - Id
+      - ItemKind
       - DisplayName
       - Description
       if:
         properties:
-          Id: {const: turret}
+          ItemKind: {const: turret}
       then:
         not:
           anyOf:
@@ -40,6 +45,33 @@ properties:
         Id:
           type: string
           pattern: \S
+        ItemKind:
+          type: string
+          enum:
+          - engine
+          - light_hull
+          - medium_hull
+          - heavy_hull
+          - shield_generator
+          - reactor
+          - battery
+          - radar_scanner
+          - hightech_slot
+          - tool_fixture
+          - light_weapon
+          - mining_lasers
+          - repairing_lasers
+          - medium_weapon
+          - heavy_weapon
+          - psionic_runtime
+          - drone
+          - kit
+          - resource
+          - material
+          - product
+          - shard
+          - stardust
+          - turret
         TabCategoryId:
           type: string
           pattern: \S
@@ -62,6 +94,35 @@ properties:
           type: string
           pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
           maxLength: 64
+        DropTexturePath: *dropTexture
+        DropGroups:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [Members]
+            properties:
+              DropTexturePath: *dropTexture
+              Members:
+                type: array
+                minItems: 1
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [ItemId]
+                  properties:
+                    ItemId:
+                      type: string
+                      pattern: \S
+                    Tint:
+                      description: RGB channels from 0 to 1. Omit to keep the original PNG colors.
+                      type: array
+                      minItems: 3
+                      maxItems: 3
+                      items:
+                        type: number
+                        minimum: 0
+                        maximum: 1
   SchemaVersion:
     type: string
     const: '6.0'

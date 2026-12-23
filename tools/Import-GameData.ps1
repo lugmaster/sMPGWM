@@ -2,8 +2,6 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $exportsPath = Join-Path $PSScriptRoot 'game_data_designer\exports'
-$repositoryPath = Split-Path $PSScriptRoot -Parent
-$entitiesPath = Join-Path $repositoryPath 'sMPGWM.Game\assets\game_data\entities'
 
 $latest = Get-ChildItem -LiteralPath $exportsPath -Directory |
     Where-Object { $_.Name -match '^game_data_v6\.[0-9]+$' } |
@@ -14,8 +12,7 @@ if ($null -eq $latest) {
     throw "No game data 6.x export found in $exportsPath"
 }
 
-New-Item -ItemType Directory -Path $entitiesPath -Force | Out-Null
-Get-ChildItem -LiteralPath $latest.FullName -Force |
-    Copy-Item -Destination $entitiesPath -Recurse -Force
-
-Write-Host "Copied $($latest.Name) to $entitiesPath"
+python -B (Join-Path $PSScriptRoot 'import_game_data.py') $latest.FullName
+if ($LASTEXITCODE -ne 0) {
+    throw "Failed to import $($latest.Name)"
+}

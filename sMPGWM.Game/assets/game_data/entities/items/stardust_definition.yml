@@ -5,7 +5,6 @@ StardustDefinitions:
   DisplayName: Red Stardust
   Description: "Stardust capable of enhancing weapon and tool output."
   CategoryId: stardust
-  DropColor: [1, 0, 0]
   BaseValue: 10
   CanStack: false
   Mass: 10
@@ -19,7 +18,6 @@ StardustDefinitions:
   DisplayName: Orange Stardust
   Description: "Stardust capable of improving movement, projectile speed and mobility, ammunition handling and cargo capacity."
   CategoryId: stardust
-  DropColor: [1, 0.6471, 0]
   BaseValue: 10
   CanStack: false
   Mass: 10
@@ -39,7 +37,6 @@ StardustDefinitions:
   DisplayName: Yellow Stardust
   Description: "Stardust capable of enhancing energy systems, mining efficiency, radar range and projectile lifetime."
   CategoryId: stardust
-  DropColor: [1, 1, 0]
   BaseValue: 10
   CanStack: false
   Mass: 10
@@ -56,7 +53,6 @@ StardustDefinitions:
   DisplayName: Purple Stardust
   Description: "Stardust capable of enhancing defenses, energy storage and ability recovery."
   CategoryId: stardust
-  DropColor: [0.6275, 0.1255, 0.9412]
   BaseValue: 10
   CanStack: false
   Mass: 10

@@ -16,7 +16,7 @@ documents = {str(path.relative_to(root).as_posix()): yaml.safe_load(path.read_te
                           root / "projectile_definitions.yml", root / "damage_sources.yml",
                           root / "mass_classes.yml", root / "weapon_archetypes.yml", *root.glob("items/*.yml")]}
 records = [{"kind": r.kind, "id": i, "value": value_at(documents[r.document], r.pointer)}
-           for i, r in enumerate(describe_entities(documents)) if r.kind in ("ships", "items", "loadouts", "projectiles", "damage", "weapon_archetypes")]
+           for i, r in enumerate(describe_entities(documents)) if r.kind in ("ships", "items", "categories", "loadouts", "projectiles", "damage", "weapon_archetypes")]
 records.append({"kind": "settings", "id": "document:mass_classes.yml", "document": "mass_classes.yml",
                 "value": documents["mass_classes.yml"]})
 print(json.dumps(records))
@@ -463,4 +463,12 @@ test('high-tech modules apply flat bonuses before percentages and require distin
   equipment.at(-2).ItemId = 'armor_reinforcement';
   equipment.at(-1).ItemId = 'armor_reinforcement_mk2';
   assert.throws(() => preview(data), /Duplicate high-tech module/);
+});
+
+test('renaming equipment categories preserves the ship stat preview', () => {
+  const drafts = new Map(records.filter(r => r.kind === 'categories').map(record =>
+    [String(record.id), {value: {...record.value, Id: 'custom_' + record.value.Id}}]));
+  const renamed = preview(statCatalogue(records, drafts));
+  assert.deepEqual(renamed.stats, preview().stats);
+  assert.deepEqual(renamed.scenarios, preview().scenarios);
 });

@@ -39,7 +39,7 @@ public sealed class ToolDefinitionTests
         var data = GameplayTestData.Load();
         foreach (var category in data.ItemCategories.All)
         {
-            if (category.Id == "turret") Assert.That(category.TabCategoryId, Is.Null);
+            if (category.ItemKind == "turret") Assert.That(category.TabCategoryId, Is.Null);
             else Assert.That(data.ItemTabs.TryGetById(category.TabCategoryId!, out _), Is.True, category.Id);
         }
         Assert.That(data.ItemCategories.GetById("resource").TabCategoryId, Is.EqualTo("crafting"));
@@ -152,7 +152,7 @@ public sealed class ToolDefinitionTests
         var entities = new ItemEntity?[slots.Count];
         var mining = data.Items.GetById("mining_laser_mk2");
         for (var index = 0; index < slots.Count; index++)
-            if (slots[index].AcceptedCategory == "mining_lasers")
+            if (slots[index].AcceptedKind == "mining_lasers")
             {
                 var item = new ItemEntity(default, mining, 1);
                 Assert.That(((ToolItemDefinition)item.ItemDefinition).Presentation, Is.SameAs(data.ToolPresentations.GetById("shader")));

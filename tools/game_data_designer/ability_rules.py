@@ -7,7 +7,7 @@ from graphlib import CycleError, TopologicalSorter
 from .catalog import value_at
 
 
-def ability_errors(documents, entities):
+def ability_errors(documents, entities, item_kinds):
     rows = {node: value_at(documents[entity.document], entity.pointer)
             for node, entity in entities.items()}
     errors = []
@@ -56,6 +56,7 @@ def ability_errors(documents, entities):
                 if row[field] != supported:
                     errors.append(f"{owner}: unsupported {field} {row[field]!r}, expected {supported}")
         if kind in ('items', 'enemies', 'projectiles'):
+            item_kind = item_kinds[row['Id']] if kind == 'items' else None
             seen = set()
             for entry in row.get('Abilities', []):
                 skill = entry['AbilityId']
@@ -67,18 +68,17 @@ def ability_errors(documents, entities):
                 ability = rows['abilities', skill]
                 target = target_for(ability)
                 action = rows['effects', ability['EffectId']]['Kind']
-                if action == 'ShieldBlock' and (kind != 'items' or row['CategoryId'] != 'shield_generator'
+                if action == 'ShieldBlock' and (item_kind != 'shield_generator'
                                                 or entry['CooldownMs'] or entry['Costs']):
                     errors.append(f"{owner}: {skill} is incompatible with {row.get('CategoryId', kind)} "
                                   "unless it is a shield generator with no cooldown or upfront cost")
-                if kind == 'items' and row['CategoryId'] in ('drone', 'kit'):
-                    category = row['CategoryId']
+                if item_kind in ('drone', 'kit'):
                     if (target['Kind'] != 'Ship' or action in ('Teleport', 'Cloak')
-                            or category == 'kit' and (target['LifeState'] != 'Alive' or action == 'LaunchProjectile'
+                            or item_kind == 'kit' and (target['LifeState'] != 'Alive' or action == 'LaunchProjectile'
                                                       or 'AffectedTargets' in ability)):
                         errors.append(f"{owner}: {skill} targeting {target['Id']} with effect {ability['EffectId']} "
-                                      f"is incompatible with category {category}")
-                    elif category == 'drone':
+                                      f"is incompatible with category {row['CategoryId']}")
+                    elif item_kind == 'drone':
                         source = f'{owner}: drone ability {skill}'
                         check_targets(source, action, row['Targets'])
                         check_affected(source, row, 'AffectedTargets' in ability)
@@ -90,8 +90,7 @@ def ability_errors(documents, entities):
                     if (target['Kind'] != 'Ship' or set(ability['Targets']) - {'Self', 'Allied'}
                             or action in ('Teleport', 'Cloak')):
                         errors.append(f'{owner}: AI cannot select targets for {skill}')
-            if kind == 'enemies' or (kind == 'items' and row['CategoryId'] in
-                                     ('light_weapon', 'medium_weapon', 'heavy_weapon', 'turret')):
+            if kind == 'enemies' or item_kind in ('light_weapon', 'medium_weapon', 'heavy_weapon', 'turret'):
                 weapon = row['Weapon'] if kind == 'enemies' else row
                 check_affected(owner, weapon, has_blast(weapon))
                 sprite = 'Projectile' if weapon['DeliveryType'] == 'Projectile' else 'Tracer'

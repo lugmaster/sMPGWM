@@ -3,6 +3,7 @@ import {
     schemaAtPointer, validateDocument, variantIndex, variantLabel, variantValue,
 } from './schema.js';
 import {syncWeaponGroups, weaponGroups} from './equipment.js';
+import {effectiveTexture, previewTexture, texturePicker} from './drop-textures.js';
 
 export {defaultValue, schemaAtPointer, validateDocument};
 
@@ -35,7 +36,7 @@ function get(value, path) {
 
 export function createForm(container, {
     schema, rootSchema = schema, value, onChange = () => {}, relationOptions = () => null,
-    pathPrefix = [], compact = false,
+    pathPrefix = [], compact = false, textures, defaultTexture, itemKind,
 }) {
     let data = copy(value === undefined ? defaultValue(schema, rootSchema) : value);
     let destroyed = false;
@@ -45,6 +46,10 @@ export function createForm(container, {
     const enemyWeapon = pathPrefix[0] === 'Enemies' && schema.properties?.Weapon;
     const weaponItem = pathPrefix[0] === 'Items' && schema.properties?.DeliveryType;
     const loadout = pathPrefix[0] === 'Loadouts';
+    const category = pathPrefix[0] === 'Categories' && schema.properties?.ItemKind;
+    const sharedTexture = pathPrefix[0] === 'DefaultDropTexturePath';
+    const consumable = pathPrefix[0] === 'Items' && schema.properties?.EffectColor;
+    let inherited, textureCount;
     const effects = pathPrefix[0] === 'EffectDefinitions' && effectVariants(schema, rootSchema);
     const equipmentField = path => loadout && path[0] === 'Equipment' && path.length === 3
         && (path[2] === 'Slot' || path[2] === 'ItemId');
@@ -131,11 +136,14 @@ export function createForm(container, {
                     delete parent.AffectedTargets;
                 }
             }
-            if (path.at(-1) === 'CategoryId' && parent === data && schema.properties?.EffectColor) {
-                if (replacement === 'kit') {
+            if (category && parent === data && path[0] === 'ItemKind' && replacement === 'turret') {
+                for (const key of ['EquipmentCategoryId', 'TabCategoryId', 'CanStack', 'StackLimit']) delete parent[key];
+            }
+            if (path.at(-1) === 'CategoryId' && parent === data && consumable) {
+                if (itemKind(replacement) === 'kit') {
                     delete parent.Targets;
                     delete parent.AffectedTargets;
-                } else if (replacement === 'drone') {
+                } else if (itemKind(replacement) === 'drone') {
                     parent.Targets ??= defaultValue(schema.properties.Targets, rootSchema);
                 }
             }
@@ -258,7 +266,18 @@ export function createForm(container, {
         const current = get(data, path);
         const resolved = effectiveSchema(fieldSchema, current, rootSchema);
         const wrapper = element('div', 'schema-field');
-        const labelRow = labelFor(resolved.title ?? label, path, required, resolved.description);
+        const pickup = sharedTexture || (category && label === 'DropTexturePath');
+        const title = sharedTexture ? 'Default pickup sprite' : pickup ? 'Pickup sprite' : resolved.title ?? label;
+        const labelRow = labelFor(title, path, required, resolved.description);
+        if (pickup) {
+            const fallback = sharedTexture ? null : path.length === 1 ? inherited : effectiveTexture(inherited, data);
+            wrapper.append(labelRow);
+            const select = texturePicker(wrapper, textures, current, fallback,
+                value => value ? assign(path, value, true) : remove(path));
+            register(select, path);
+            parent.append(wrapper);
+            return;
+        }
         if (removable) labelRow.append(button('Remove', () => remove(path), 'schema-remove'));
         wrapper.append(labelRow);
         parent.append(wrapper);
@@ -336,7 +355,7 @@ export function createForm(container, {
         }
         refresh();
         if (pathPrefix[0] === 'SpawningDefinitions' && path.at(-1) === 'ShipId') liveChoices.push(refresh);
-        if (equipment) liveChoices.push(() => {
+        if (equipment || reference && (category || path.at(-1) === 'CategoryId')) liveChoices.push(() => {
             const next = relationOptions(pathPrefix.concat(path), data);
             if (next.length === choices.length && next.every((option, i) =>
                 option.value === choices[i].value && option.label === choices[i].label)) return;
@@ -437,8 +456,11 @@ export function createForm(container, {
         wrapper.append(body);
         const properties = resolved.properties ?? {};
         const required = new Set(resolved.required ?? []);
+        const kind = consumable && !path.length && itemKind(current.CategoryId);
+        if (kind === 'drone') required.add('Targets');
         const hideMagazine = enemyWeapon && current === data.Weapon && current.SupplyMode === 'Energy';
-        const names = [...Object.keys(properties).filter(key => Object.hasOwn(current, key) || required.has(key))];
+        const names = Object.keys(properties).filter(key => Object.hasOwn(current, key) || required.has(key)
+            || category && key === 'DropTexturePath');
         for (const key of Object.keys(current)) if (!names.includes(key)) names.push(key);
         if (effects && !path.length) {
             body.classList.add('schema-effect');
@@ -454,7 +476,26 @@ export function createForm(container, {
                 : properties[key] ?? (typeof resolved.additionalProperties === 'object' ? resolved.additionalProperties : {});
             renderNode(body, field, path.concat(key), key, required.has(key), !required.has(key));
         }
+        if (category && path.at(-2) === 'Members') {
+            const preview = element('div', 'drop-member');
+            const refresh = () => {
+                preview.replaceChildren();
+                previewTexture(preview, effectiveTexture(inherited, data, data.DropGroups[path[1]]), current.Tint);
+                preview.append(element('span', 'schema-hint', current.Tint ? 'Tinted' : 'Original colors'));
+            };
+            refresh();
+            body.addEventListener('input', refresh);
+            body.prepend(preview);
+        }
+        if (category && path.length === 2 && current.Members.some(member => member.Tint)) {
+            body.insertBefore(button('Clear group tints', () => {
+                for (const member of current.Members) delete member.Tint;
+                assign(path, current, true);
+            }, 'drop-clear-tints'), body.lastChild);
+        }
         const missing = Object.keys(properties).filter(key => !Object.hasOwn(current, key) && !required.has(key)
+            && !(category && key === 'DropTexturePath')
+            && !(kind === 'kit' && targetFields.includes(key))
             && allowsProperty(resolved, current, key, rootSchema)
             && !(hideMagazine && magazineFields.includes(key))
             && relationOptions(pathPrefix.concat(path, key), data)?.length !== 0);
@@ -535,11 +576,15 @@ export function createForm(container, {
             return;
         }
         const body = element('div', 'schema-array');
+        if (category && path.at(-1) === 'Tint') body.classList.add('drop-tint');
         wrapper.append(body);
         for (let index = 0; index < current.length; index++) {
             const itemSchema = Array.isArray(resolved.items) ? resolved.items[index] ?? resolved.additionalItems ?? {} : resolved.items ?? {};
             const runtime = path.at(-1) === 'RuntimeIds';
-            const label = runtime ? `Runtime slot ${index + 1}` : `[${index}]`;
+            const label = runtime ? `Runtime slot ${index + 1}`
+                : category && path.at(-1) === 'Tint' ? ['Red', 'Green', 'Blue'][index]
+                : category && path.at(-1) === 'DropGroups' ? `Group ${index + 1}`
+                : `[${index}]`;
             const removable = current.length > (resolved.minItems ?? 0) && (!runtime || index === current.length - 1);
             renderNode(body, itemSchema, path.concat(index), label, false, removable);
         }
@@ -555,6 +600,8 @@ export function createForm(container, {
 
     function render() {
         if (destroyed) return;
+        if (category) inherited = defaultTexture();
+        if (category || sharedTexture) textureCount = textures.length;
         controls = new Map();
         liveChoices.length = 0;
         fields.replaceChildren();
@@ -570,7 +617,10 @@ export function createForm(container, {
     return {
         getValue: () => copy(data),
         filterFields,
-        refreshRelations() { for (const refresh of liveChoices) refresh(); },
+        refreshRelations() {
+            if ((category || sharedTexture) && textureCount !== textures.length || category && inherited !== defaultTexture()) render();
+            for (const refresh of liveChoices) refresh();
+        },
         validate: () => updateValidation(true),
         setValue(next) { data = copy(next); render(); updateValidation(false); },
         destroy() { destroyed = true; host.remove(); controls.clear(); },

@@ -397,7 +397,7 @@ public sealed class InventoryOpeningTests
             Assert.That(inventory.ItemStore.CreateItems(temporary, "steel_hull", 1), Is.EqualTo(InventoryResult.Success));
             var slot = -1;
             for (var index = 0; index < equipment.Definitions.Count; index++)
-                if (equipment.Definitions[index].AcceptedCategory == "hull") slot = index;
+                if (equipment.Definitions[index].AcceptedKind == "hull") slot = index;
             Assert.That(slot, Is.GreaterThanOrEqualTo(0));
             Assert.That(inventory.ItemStore.TransferItem(temporary.Slots[0]!.Value,
                 new ItemLocation(temporary.Id, 0), new ItemLocation(equipment.ItemContainer.Id, slot),

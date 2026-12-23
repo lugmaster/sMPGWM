@@ -73,8 +73,8 @@ public partial class EquipmentContainer : TabContainer
         _weapons.Configure(false);
         _tools.Configure(true);
         SetTabIcon(0, IconsOne.Travel.SpaceshipJetShooter.IconTexture);
-        SetTabIcon(1, ItemIconResolver.Category(GameplayDefinitions.Current.ItemCategories.GetById("light_weapon")));
-        SetTabIcon(2, ItemIconResolver.Category(GameplayDefinitions.Current.ItemCategories.GetById("mining_lasers")));
+        SetTabIcon(1, ItemIconResolver.Category(GameplayDefinitions.Current.ItemCategories.FirstForKind("light_weapon")));
+        SetTabIcon(2, ItemIconResolver.Category(GameplayDefinitions.Current.ItemCategories.FirstForKind("mining_lasers")));
         SetTabIcon(3, IconsOne.Travel.PersonPeopleThree.IconTexture);
         SetTabIcon(4, IconsOne.Software.StatisticsStatsGraphsBars.IconTexture);
         SetTabIcon(5, IconsOne.Software.PowerElectricityBatteryThunderLightningBoltZap.IconTexture);
@@ -116,12 +116,12 @@ public partial class EquipmentContainer : TabContainer
             var heavy = definition.Key == "weapon_2" && upgraded;
             var label = heavy ? "Heavy weapon" : definition.DisplayName;
             visuals.Apply(icon, snapshot.Slots[index], label);
-            if (snapshot.Slots[index] == null && (definition.IsFixtureSlot || definition.AcceptedCategory == "hightech_slot"))
+            if (snapshot.Slots[index] == null && (definition.IsFixtureSlot || definition.AcceptedKind == "hightech_slot"))
             {
                 var category = definition.IsWeaponSlot
                     ? weaponIndex == 0 ? "medium_weapon" : heavy ? "heavy_weapon" : "light_weapon"
-                    : definition.AcceptedCategory;
-                var texture = ItemIconResolver.Category(GameplayDefinitions.Current.ItemCategories.GetById(category));
+                    : definition.AcceptedKind;
+                var texture = ItemIconResolver.Category(GameplayDefinitions.Current.ItemCategories.FirstForKind(category));
                 icon.SetDisplay(texture, new IconDisplayData(label));
                 icon.DisplayModulate = icon.Modulate = new Color(.65f, .8f, 1f, .5f);
             }
@@ -210,7 +210,7 @@ public partial class EquipmentContainer : TabContainer
             itemName = slot.GetNode<Label>("Content/ItemName");
             _cells.Add(slot.GetNode<ClickableIcon>("Content/Icon"));
             _shipSlots.AddChild(slot);
-            if (definition.AcceptedCategory == "hightech_slot")
+            if (definition.AcceptedKind == "hightech_slot")
                 _shipSlots.MoveChild(slot, definition.Key == "hightech_slot_1" ? 0 : 1);
         }
         _itemNames.Add(itemName);

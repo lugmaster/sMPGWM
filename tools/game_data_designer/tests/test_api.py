@@ -1,10 +1,13 @@
 import re
 import unittest
+from io import BytesIO
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from tools.game_data_designer.app import create_app, mount_frontend
+from tools.game_data_designer.catalog import bundle_path
 from tools.game_data_designer.tests.database import DatabaseTest, SEED
 from tools.game_data_designer.yaml_io import parse_yaml
 
@@ -68,6 +71,53 @@ class ApiTests(DatabaseTest):
         record = next(row for row in records if row["id"] == "document:mass_classes.yml")
         self.assertEqual(record["value"], document)
 
+    def test_browse_and_upload_pngs_without_overwriting_other_drafts(self):
+        snapshot = self.client.get('/designer/snapshot').json()
+        endpoint = '/designer/drop-texture'
+        crate = 'res://assets/world/item_drops/crate_drop.png'
+        self.assertIn(crate, snapshot['drop_textures'])
+        png = self.client.get(endpoint, params={'path': crate})
+        self.assertEqual('image/png', png.headers['content-type'])
+        self.assertTrue(png.content.startswith(b'\x89PNG'))
+        params = dict(pack='scrapyard', filename='Wreck scrap.PNG')
+        first = self.client.post(endpoint, params=params, content=png.content)
+        self.assertEqual(201, first.status_code, first.text)
+        path = first.json()['path']
+        self.assertEqual('user://item_drops/scrapyard/Wreck scrap.PNG', path)
+        image = BytesIO()
+        Image.new('RGB', (12, 8), 'red').save(image, 'PNG')
+        second = self.client.post(endpoint, params=params, content=image.getvalue())
+        self.assertEqual(201, second.status_code)
+        new_path = second.json()['path']
+        self.assertNotEqual(path, new_path)
+        self.assertEqual(png.content, self.client.get(endpoint, params={'path': path}).content)
+        self.assertEqual(image.getvalue(), self.client.get(endpoint, params={'path': new_path}).content)
+        current = self.client.get('/designer/snapshot').json()
+        self.assertEqual(snapshot['revision'], current['revision'])
+        self.assertIn(path, current['drop_textures'])
+        self.assertIn(new_path, current['drop_textures'])
+
+    def test_png_endpoints_reject_bad_paths_truncation_wrong_format_and_oversize(self):
+        endpoint = '/designer/drop-texture'
+        crate = 'res://assets/world/item_drops/crate_drop.png'
+        png = self.client.get(endpoint, params={'path': crate}).content
+        for path in ('C:/temp/file.png', 'user://item_drops/../file.png', crate + '/other.png',
+                     'res://assets/world/item_drops/../other.png', 'user://item_drops/pack/file.png:foo.png'):
+            with self.subTest(path=path):
+                self.assertEqual(422, self.client.get(endpoint, params={'path': path}).status_code)
+        for pack, filename in (('../', 'file.png'), ('pack', 'sub/file.png'), ('pack', '..\\file.png'),
+                               ('pack', 'file.jpg'), ('', 'file.png'), ('pack', '.png')):
+            with self.subTest(pack=pack, filename=filename):
+                response = self.client.post(endpoint, params=dict(pack=pack, filename=filename), content=png)
+                self.assertEqual(422, response.status_code)
+        wide = BytesIO()
+        Image.new('RGB', (1025, 1)).save(wide, 'PNG')
+        for invalid, status in ((b'not png', 422), (png[:-1], 422), (png[:len(png)//2], 422), (wide.getvalue(), 422),
+                                (bytes(4 * 1024 * 1024 + 1), 413)):
+            self.assertEqual(status, self.client.post(endpoint, params={'filename': 'bad.png'}, content=invalid).status_code)
+        paths = self.client.get('/designer/snapshot').json()['drop_textures']
+        self.assertFalse(any(path.startswith('user://') for path in paths))
+
     def test_explicit_export_matches_seed_after_a_create_edit_delete_cycle(self):
         self.assertEqual(self.client.get("/health").status_code, 200)
         response = self.client.get("/records", params={"document": "ship_definitions.yml"})
@@ -93,7 +143,7 @@ class ApiTests(DatabaseTest):
         source_files = sorted((SEED / 'entities').rglob("*.yml"))
         self.assertEqual(len(list(output.rglob("*.yml"))), len(source_files))
         for source in source_files:
-            self.assertEqual(parse_yaml((output / source.relative_to(SEED / 'entities')).read_bytes()),
+            self.assertEqual(parse_yaml((output / bundle_path(source.relative_to(SEED / 'entities').as_posix())).read_bytes()),
                              {**parse_yaml(source.read_bytes()), 'Version': '6.1'}, source)
 
     def test_invalid_export_and_record_requests_leave_state_unchanged(self):

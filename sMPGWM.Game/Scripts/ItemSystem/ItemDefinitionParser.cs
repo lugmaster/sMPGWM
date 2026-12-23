@@ -12,10 +12,11 @@ public static class ItemDefinitionParser
 {
     private static readonly string[] CommonFields =
         ["Id", "DisplayName", "CategoryId", "Description", "Icon", "CanStack", "StackLimit", "Mass", "Tier", "Abilities", "RuntimeSlots", "BehaviourGrants"];
-    private static readonly string[] CategoryFields = ["Id", "DisplayName", "Description", "Icon", "CanStack", "StackLimit", "TabCategoryId", "EquipmentCategoryId"];
+    private static readonly string[] CategoryFields = ["Id", "DisplayName", "Description", "Icon", "CanStack", "StackLimit",
+        "TabCategoryId", "EquipmentCategoryId", "ItemKind", "DropTexturePath", "DropGroups"];
     private static readonly string[] TabFields = ["Id", "DisplayName", "Description", "Icon"];
-    private static readonly string[] IngredientFields = ["BaseValue", "OfferedModifierIds", "DropColor"];
-    private static readonly string[] ResourceFields = ["BaseValue", "DropSprite", "DropColor"];
+    private static readonly string[] IngredientFields = ["BaseValue", "OfferedModifierIds"];
+    private static readonly string[] ResourceFields = ["BaseValue"];
     private static readonly string[] EngineFields = ["Speed", "AfterBurnerSpeed", "RotationSpeed", "Acceleration",
         "AfterBurnerAcceleration", "EnergyConsumption", "AfterBurnerEnergyConsumption"];
     private static readonly string[] HullFields = ["Armor"];
@@ -42,14 +43,19 @@ public static class ItemDefinitionParser
     {
         CheckFields((JObject)row, CategoryFields);
         var id = RequiredString(row, "Id");
+        var kind = RequiredString(row, "ItemKind");
+        FieldsFor(kind);
         var (canStack, limit) = ResolveStacking(row, false, 1);
-        if (id == "turret" && (row["TabCategoryId"] != null || canStack))
+        if (kind == "turret" && (row["TabCategoryId"] != null || canStack))
             throw new ArgumentException("Turrets cannot stack or have a TabCategoryId.");
         return new ItemCategoryDefinition(id, RequiredString(row, "DisplayName"),
             resolveIcon(row["Icon"] is null ? "IconsOne.Software.WarningSignCircleQuestionMarkHelp" : IconKey(row)))
         {
+            ItemKind = kind,
+            DropTexturePath = row["DropTexturePath"] == null ? null : DropPath(row, "DropTexturePath"),
+            DropGroups = ReadDropGroups(row),
             Description = RequiredString(row, "Description"),
-            TabCategoryId = id == "turret" ? null : RequiredString(row, "TabCategoryId"),
+            TabCategoryId = kind == "turret" ? null : RequiredString(row, "TabCategoryId"),
             EquipmentCategoryId = row["EquipmentCategoryId"] is null ? null : RequiredString(row, "EquipmentCategoryId"),
             CanStack = canStack,
             StackLimit = limit
@@ -65,7 +71,7 @@ public static class ItemDefinitionParser
 
     internal static ItemDefinition ParseItem(JToken row,
         Func<string, ItemCategoryDefinition> resolveCategory, Func<string, IconDefinition> resolveIcon,
-        WeaponCatalogues weapons)
+        WeaponCatalogues weapons, CatalogueSource? source = null)
     {
         var categoryId = RequiredString(row, "CategoryId");
         ItemCategoryDefinition category;
@@ -74,7 +80,10 @@ public static class ItemDefinitionParser
         {
             throw new ArgumentException($"CategoryId: unknown category '{categoryId}'.", error);
         }
-        CheckFields((JObject)row, CommonFields, FieldsFor(categoryId));
+        var kind = category.ItemKind;
+        if (source != null && !ItemCatalogueLoader.AcceptsKind(source, kind))
+            throw new ArgumentException($"CategoryId '{categoryId}' has incompatible ItemKind '{kind}' for {source.FileName}.");
+        CheckFields((JObject)row, CommonFields, FieldsFor(kind));
         var (canStack, limit) = ResolveStacking(row, category.CanStack, category.StackLimit);
         var id = RequiredString(row, "Id");
         var name = RequiredString(row, "DisplayName");
@@ -83,7 +92,7 @@ public static class ItemDefinitionParser
             ? category.Icon!
             : resolveIcon(IconKey(row));
         var activeIcon = row["ActiveIcon"] == null ? null : resolveIcon(IconKey(row, "ActiveIcon"));
-        var equipment = IsEquipmentCategory(categoryId);
+        var equipment = IsEquipmentKind(kind);
         if (equipment && category.EquipmentCategoryId is null)
             throw new ArgumentException($"CategoryId: equipment category '{categoryId}' requires EquipmentCategoryId.");
         if (!equipment && (row["Tier"] != null || category.EquipmentCategoryId != null))
@@ -94,11 +103,11 @@ public static class ItemDefinitionParser
         var mass = BoundedNumber(row, "Mass", float.MaxValue / 2);
         var abilities = GameplayDefinitionParser.Abilities(row["Abilities"]);
         if (equipment && canStack) throw new ArgumentException("Equipment cannot stack.");
-        if (categoryId is "drone" or "kit" or "psionic_runtime")
+        if (kind is "drone" or "kit" or "psionic_runtime")
         {
             if (abilities.Length != 1 || abilities[0].CooldownMs <= 0)
                 throw new ArgumentException($"Item '{id}' requires one ability with a positive cooldown.");
-            if (categoryId == "psionic_runtime")
+            if (kind == "psionic_runtime")
             {
                 var paid = false;
                 foreach (var cost in abilities[0].Costs)
@@ -116,12 +125,19 @@ public static class ItemDefinitionParser
                 throw new ArgumentException($"Item '{id}' cannot define RuntimeSlots.");
             CheckFields(slots, ["Count", "CategoryId"], prefix: "RuntimeSlots.");
             var accepted = RequiredString(slots, "CategoryId");
-            if (accepted != "psionic_runtime" || resolveCategory(accepted).Id != accepted)
-                throw new ArgumentException($"Item '{id}' invalid RuntimeSlots.CategoryId '{accepted}'.");
+            try
+            {
+                if (resolveCategory(accepted).ItemKind != "psionic_runtime")
+                    throw new ArgumentException($"Item '{id}' invalid RuntimeSlots.CategoryId '{accepted}'.");
+            }
+            catch (KeyNotFoundException error)
+            {
+                throw new ArgumentException($"Item '{id}' unknown RuntimeSlots.CategoryId '{accepted}'.", error);
+            }
             runtimeSlots = new(Integer(slots, "Count", 1, RuntimeSlotDefinition.Maximum), accepted);
         }
         var grants = ReadGrants(row);
-        ItemDefinition item = categoryId switch
+        ItemDefinition item = kind switch
         {
             "engine" => new EngineItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             {
@@ -131,7 +147,7 @@ public static class ItemDefinitionParser
                 EnergyConsumption = Number(row, "EnergyConsumption"),
                 AfterBurnerEnergyConsumption = Number(row, "AfterBurnerEnergyConsumption")
             },
-            _ when HullItemDefinition.IsHullCategory(categoryId) =>
+            _ when HullItemDefinition.IsHullKind(kind) =>
                 new HullItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
                 {
                     Mass = mass, Armor = Number(row, "Armor")
@@ -197,12 +213,12 @@ public static class ItemDefinitionParser
             "light_weapon" or "medium_weapon" or "heavy_weapon" or "turret" => ReadWeapon(),
             "shard" => new ShardItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             {
-                Mass = mass, BaseValue = ReadBaseValue(row), DropColor = GameplayDefinitionParser.Tint(row, "DropColor"),
+                Mass = mass, BaseValue = ReadBaseValue(row),
                 OfferedModifierIds = EquipmentCatalogueLoader.Strings(row, "OfferedModifierIds")
             },
             "stardust" => new StardustItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             {
-                Mass = mass, BaseValue = ReadBaseValue(row), DropColor = GameplayDefinitionParser.Tint(row, "DropColor"),
+                Mass = mass, BaseValue = ReadBaseValue(row),
                 OfferedModifierIds = EquipmentCatalogueLoader.Strings(row, "OfferedModifierIds")
             },
             "psionic_runtime" => new PsionicRuntimeItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon) { Mass = mass },
@@ -210,17 +226,16 @@ public static class ItemDefinitionParser
             {
                 Mass = mass,
                 EffectColor = GameplayDefinitionParser.Tint(row, "EffectColor"),
-                Targets = categoryId == "kit" ? TargetCategories.Self : TargetCategoryParser.Read(row, "Targets"),
+                Targets = kind == "kit" ? TargetCategories.Self : TargetCategoryParser.Read(row, "Targets"),
                 AffectedTargets = row["AffectedTargets"] == null ? null : TargetCategoryParser.Read(row, "AffectedTargets", allowEmpty: true)
             },
             "resource" => new ResourceItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             {
-                Mass = mass, BaseValue = ReadBaseValue(row), DropSprite = ReadDropSprite(row),
-                DropColor = GameplayDefinitionParser.Tint(row, "DropColor")
+                Mass = mass, BaseValue = ReadBaseValue(row)
             },
             "material" => new MaterialItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon) { Mass = mass },
             "product" => new ProductItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon) { Mass = mass },
-            _ => throw new ArgumentException($"CategoryId: unsupported category '{categoryId}'.")
+            _ => throw new ArgumentException($"ItemKind: unsupported kind '{kind}'.")
         };
         if (item is MiningLaserItemDefinition { Targets: not TargetCategories.Neutral })
             throw new ArgumentException("Targets: mining lasers require Neutral for asteroids.");
@@ -228,7 +243,7 @@ public static class ItemDefinitionParser
             (!double.IsFinite(tool.EnergyConsumption + tool.EnergyPerSec) || tool.Range > float.MaxValue / 4 ||
              tool is RepairingLaserItemDefinition repair && !double.IsFinite(repair.Repaired * tool.PulseInterval)))
             throw new ArgumentException("Tool values exceed runtime numeric bounds.");
-        return item with { Tier = tier, CategoryId = category.Id, Abilities = abilities, RuntimeSlots = runtimeSlots, BehaviourGrants = grants };
+        return item with { Tier = tier, CategoryId = category.Id, ItemKind = kind, Abilities = abilities, RuntimeSlots = runtimeSlots, BehaviourGrants = grants };
 
         WeaponItemDefinition ReadWeapon()
         {
@@ -240,13 +255,13 @@ public static class ItemDefinitionParser
             var targets = TargetCategoryParser.Read(row, "Targets");
             var supply = ReadSupply(row);
             var turret = GameplayDefinitionParser.OptionalReference(row, "TurretPresentationId", weapons.TurretPresentations);
-            if (categoryId == "turret" && (turret == null || canStack || delivery != WeaponDeliveryType.HitScan ||
+            if (kind == "turret" && (turret == null || canStack || delivery != WeaponDeliveryType.HitScan ||
                 targets != TargetCategories.Enemy || supply is not EnergySupplyDefinition))
                 throw new ArgumentException("Turrets require TurretPresentationId, Enemy targeting and energy-powered hitscan delivery.");
             return new WeaponItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             {
                 Mass = mass, Archetype = RequiredString(row, "Archetype"), DeliveryType = delivery,
-                SetBonusPercent = categoryId is "light_weapon" or "medium_weapon"
+                SetBonusPercent = kind is "light_weapon" or "medium_weapon"
                     ? GameplayDefinitionParser.RequiredReference(row, "Archetype", weapons.Archetypes).SetBonusPercent : 0,
                 Targets = targets, AffectedTargets = affectedTargets, TurretPresentation = turret,
                 Projectile = projectile,
@@ -262,15 +277,15 @@ public static class ItemDefinitionParser
         }
     }
 
-    internal static bool IsEquipmentCategory(string categoryId) => HullItemDefinition.IsHullCategory(categoryId) || categoryId is
+    internal static bool IsEquipmentKind(string kind) => HullItemDefinition.IsHullKind(kind) || kind is
         "engine" or "shield_generator" or "reactor" or "battery" or "radar_scanner" or
         "hightech_slot" or "tool_fixture" or "mining_lasers" or "repairing_lasers" or
         "light_weapon" or "medium_weapon" or "heavy_weapon";
 
-    private static string[] FieldsFor(string categoryId) => categoryId switch
+    private static string[] FieldsFor(string kind) => kind switch
     {
         "engine" => EngineFields,
-        _ when HullItemDefinition.IsHullCategory(categoryId) => HullFields,
+        _ when HullItemDefinition.IsHullKind(kind) => HullFields,
         "shield_generator" => ShieldFields,
         "reactor" => ReactorFields,
         "battery" => BatteryFields,
@@ -286,15 +301,40 @@ public static class ItemDefinitionParser
         "drone" => DroneFields,
         "kit" => ConsumableFields,
         "psionic_runtime" or "material" or "product" => Array.Empty<string>(),
-        _ => throw new ArgumentException($"CategoryId: unsupported category '{categoryId}'.")
+        _ => throw new ArgumentException($"ItemKind: unsupported kind '{kind}'.")
     };
 
-    private static string ReadDropSprite(JToken row)
+    internal static string DropPath(JToken row, string field)
     {
-        var sprite = RequiredString(row, "DropSprite");
-        if (sprite is not ("crate" or "ore" or "soil" or "crystal"))
-            throw new ArgumentException($"DropSprite: unsupported value '{sprite}'.");
-        return sprite;
+        var path = RequiredString(row, field);
+        if (!VfxSystem.DropTextureLoader.IsValidPath(path))
+            throw new ArgumentException($"{field}: invalid pickup PNG path '{path}'.");
+        return path;
+    }
+
+    private static IReadOnlyList<ItemDropGroup> ReadDropGroups(JToken row)
+    {
+        if (row["DropGroups"] == null) return [];
+        if (row["DropGroups"] is not JArray groups) throw new ArgumentException("DropGroups: expected an array.");
+        var result = new ItemDropGroup[groups.Count];
+        for (var i = 0; i < groups.Count; i++)
+        {
+            if (groups[i] is not JObject group || group["Members"] is not JArray { Count: > 0 } members)
+                throw new ArgumentException($"DropGroups[{i}].Members: expected a nonempty array.");
+            CheckFields(group, ["DropTexturePath", "Members"], prefix: $"DropGroups[{i}].");
+            var path = group["DropTexturePath"] == null ? null : DropPath(group, "DropTexturePath");
+            var entries = new ItemDropMember[members.Count];
+            for (var j = 0; j < entries.Length; j++)
+            {
+                if (members[j] is not JObject member)
+                    throw new ArgumentException($"DropGroups[{i}].Members[{j}]: expected an object.");
+                CheckFields(member, ["ItemId", "Tint"], prefix: $"DropGroups[{i}].Members[{j}].");
+                entries[j] = new ItemDropMember(RequiredString(member, "ItemId"),
+                    member["Tint"] == null ? null : GameplayDefinitionParser.Tint(member, "Tint"));
+            }
+            result[i] = new ItemDropGroup(path, Array.AsReadOnly(entries));
+        }
+        return Array.AsReadOnly(result);
     }
 
     private static long ReadBaseValue(JToken row)
