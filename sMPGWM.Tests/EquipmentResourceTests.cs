@@ -10,7 +10,7 @@ public sealed class EquipmentResourceTests
     public void EnergySupplyAndBatteryIdentityFollowTheEquipment()
     {
         var state = ShipRuntimeFixture.WithShield(0, 0);
-        var stats = new ResolvedShipStats(200, 300, 2, 100, 150, 10, 20, 100, 100, 100, 120, 60, 100);
+        var stats = new ResolvedShipStats(200, 300, 2, 100, 150, 10, 20, 100, 100, 200, 100, 120, 60, 100);
         state.ApplyTestStats(stats, 1);
         state.InitializeResources();
         Assert.That(state.Shield.Current, Is.EqualTo(100));
@@ -42,7 +42,7 @@ public sealed class EquipmentResourceTests
     public void EqualityWithoutBatteryPowersSystemsAndDeficitNeverOscillates()
     {
         var state = ShipRuntimeFixture.WithShield(0, 0);
-        var stats = new ResolvedShipStats(200, 300, 2, 100, 150, 10, 0, 100, 100, 100, 60, 60, 0);
+        var stats = new ResolvedShipStats(200, 300, 2, 100, 150, 10, 0, 100, 100, 200, 100, 60, 60, 0);
         state.ApplyTestStats(stats, 0);
         state.InitializeResources();
         state.AdvanceResources(1);
@@ -62,7 +62,7 @@ public sealed class EquipmentResourceTests
     public void ShieldDowntimeSurvivesReplacementAndStartsOnlyOnTransition()
     {
         var state = ShipRuntimeFixture.WithShield(0, 0);
-        var stats = new ResolvedShipStats(0, 0, 0, 0, 0, 1, 0, 60, 60, 100, 0, 60, 0);
+        var stats = new ResolvedShipStats(0, 0, 0, 0, 0, 1, 0, 60, 60, 120, 100, 0, 60, 0);
         state.ApplyTestStats(stats, 0);
         state.InitializeResources();
         for (var tick = 1; tick <= 60; tick++) state.AdvanceResources(tick);
@@ -78,7 +78,7 @@ public sealed class EquipmentResourceTests
         Assert.That(state.Shield.Current, Is.EqualTo(2));
         Assert.That(state.ShieldProtectionAvailable, Is.True);
         Assert.That(state.AdvanceResources(66), Is.False);
-        state.ApplyTestStats(stats with { ShieldCapacity = 0, ShieldRegenerationPerSecond = 0, }, 0);
+        state.ApplyTestStats(stats with { ShieldCapacity = 0, ShieldRegenerationPerSecond = 0, ShieldRecoveryPerSecond = 0 }, 0);
         Assert.That(state.Shield.Current, Is.Zero);
         state.ApplyTestStats(stats, 0);
         Assert.That(state.Shield.Current, Is.Zero);
@@ -88,17 +88,17 @@ public sealed class EquipmentResourceTests
     public void OwnedModifiersSurviveMissingSystemAndUseAllFlatValues()
     {
         var statsController = new StatsController();
-        statsController.SetBaseStats(new(0, 0, 0, 0, 0, 0, 0, 200, 5000, 0, 0, 0, 0), RuntimeTestConfiguration.ForStats(new(0, 0, 0, 0, 0, 0, 0, 200, 5000, 0, 0, 0, 0)));
+        statsController.SetBaseStats(new(0, 0, 0, 0, 0, 0, 0, 200, 5000, 10000, 0, 0, 0, 0), RuntimeTestConfiguration.ForStats(new(0, 0, 0, 0, 0, 0, 0, 200, 5000, 10000, 0, 0, 0, 0)));
         statsController.SetSource(new(StatContributionKind.Effect, 1), [new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 50), new(ShipStat.ShieldCapacity, StatModifierOperation.Increased, .2)]);
         Assert.That(statsController.ResolvedShipStats.ShieldCapacity, Is.EqualTo(300));
-        statsController.SetBaseStats(new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) { ShieldFlatModifier = 0 }, RuntimeTestConfiguration.ForStats(new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) { ShieldFlatModifier = 0 }));
+        statsController.SetBaseStats(new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) { ShieldFlatModifier = 0 }, RuntimeTestConfiguration.ForStats(new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) { ShieldFlatModifier = 0 }));
         Assert.That(statsController.ResolvedShipStats.ShieldCapacity, Is.Zero);
-        statsController.SetBaseStats(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 0, 0, 0, 0) { ShieldFlatModifier = 0 }, RuntimeTestConfiguration.ForStats(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 0, 0, 0, 0) { ShieldFlatModifier = 0 }));
+        statsController.SetBaseStats(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 10000, 0, 0, 0, 0) { ShieldFlatModifier = 0 }, RuntimeTestConfiguration.ForStats(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 10000, 0, 0, 0, 0) { ShieldFlatModifier = 0 }));
         Assert.That(statsController.ResolvedShipStats.ShieldCapacity, Is.EqualTo(180));
         Assert.That(statsController.BaseStats.ShieldCapacity, Is.EqualTo(100));
         statsController.RemoveSource(new(StatContributionKind.Effect, 1));
         Assert.That(statsController.ResolvedShipStats.ShieldCapacity, Is.EqualTo(100));
-        statsController.SetBaseStats(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 0, 0, 0, 0) { ShieldFlatModifier = -150 }, RuntimeTestConfiguration.ForStats(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 0, 0, 0, 0) { ShieldFlatModifier = -150 }));
+        statsController.SetBaseStats(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 10000, 0, 0, 0, 0) { ShieldFlatModifier = -150 }, RuntimeTestConfiguration.ForStats(new(0, 0, 0, 0, 0, 0, 0, 100, 5000, 10000, 0, 0, 0, 0) { ShieldFlatModifier = -150 }));
         Assert.That(statsController.ResolvedShipStats.ShieldCapacity, Is.Zero);
         statsController.SetSource(new(StatContributionKind.Effect, 2), [new(ShipStat.ShieldCapacity, StatModifierOperation.Flat, 100), new(ShipStat.ShieldCapacity, StatModifierOperation.Increased, 0)]);
         Assert.That(statsController.ResolvedShipStats.ShieldCapacity, Is.EqualTo(50));
@@ -109,7 +109,7 @@ public sealed class EquipmentResourceTests
     {
         const int count = 10;
         var states = new ShipRuntime[count];
-        var stats = new ResolvedShipStats(200, 300, 2, 100, 150, 10, 0, 100, 100, 500, 120, 60, 100);
+        var stats = new ResolvedShipStats(200, 300, 2, 100, 150, 10, 0, 100, 100, 200, 500, 120, 60, 100);
         for (var i = 0; i < count; i++)
         {
             states[i] = new();

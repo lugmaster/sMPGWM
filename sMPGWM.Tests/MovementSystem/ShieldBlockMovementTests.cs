@@ -13,7 +13,7 @@ public sealed class ShieldBlockMovementTests
     [Test]
     public void BlockingPreservesMomentumAndHalvesChangesToVelocity()
     {
-        using var context = new TestWorldContext(new StartLoadout());
+        using var context = new TestWorldContext(new DevelopmentLoadout());
         context.GameWorld.ApproveSpawn(1, new("fighter_m"));
         var ship = context.GameWorld.Players[1].ControlledShip!;
         var stats = ship.MovementConfiguration;
@@ -30,6 +30,7 @@ public sealed class ShieldBlockMovementTests
         var stoppingDistance = ship.ComputeBrakingDistance();
 
         using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
+        ship.AbilitySelection.Replace([new("shieldBlock", AbilitySourceKind.Equipment, "shield_generator")]);
         Assert.That(ship.AbilitySelection.TryGetSource("shieldBlock", out var source), Is.True);
         Assert.That(ship.RequestAbility(abilities, "shieldBlock", source, ship, 1), Is.EqualTo(AbilityActivationResult.Accepted));
         Assert.That(ship.Velocity, Is.EqualTo(cruise));

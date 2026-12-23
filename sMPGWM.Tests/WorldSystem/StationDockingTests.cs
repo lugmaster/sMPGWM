@@ -209,6 +209,19 @@ public sealed class StationDockingTests
     }
 
     [Test]
+    public void DockedProtectionRequiresStationPowerEvenWhileShieldChargeRemains()
+    {
+        Dock();
+        var runtime = _station.Runtime;
+        Assert.That(_ship.ShipRuntime.StationProtectionAvailable, Is.True);
+        Assert.That(runtime.TrySpendEnergy(runtime.Energy), Is.True);
+        Assert.That(runtime.Shield, Is.Positive);
+        Assert.That(_ship.ShipRuntime.StationProtectionAvailable, Is.False);
+        runtime.Refresh(runtime.LastRefreshTime + SimulationTiming.DeltaSeconds);
+        Assert.That(_ship.ShipRuntime.StationProtectionAvailable, Is.True);
+    }
+
+    [Test]
     public void DockedProtectionTracksStationShieldAndDestructionForcesRelease()
     {
         Dock();

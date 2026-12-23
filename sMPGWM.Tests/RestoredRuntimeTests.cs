@@ -12,7 +12,7 @@ public sealed class RestoredRuntimeTests
         var definitions = GameplayTestData.Load();
         using var abilities = new AbilityRuntime(definitions);
         using var source = new ShipRuntime();
-        var inputs = new ResolvedShipStats(200, 300, 2, 100, 150, 10, 20, 100, 1000, 100, 120, 60, 100);
+        var inputs = new ResolvedShipStats(200, 300, 2, 100, 150, 10, 20, 100, 1000, 2000, 100, 120, 60, 100);
         source.ApplyTestStats(inputs, 23);
         source.InitializeResources();
         source.SetShieldCurrent(30);

@@ -8,7 +8,7 @@ internal static class ShipRuntimeFixture
     internal static ShipRuntime WithCombatSystems()
     {
         var runtime = new ShipRuntime(100);
-        runtime.ApplyConfiguration(new ResolvedShipStats(100, 150, 1, 1, 1, 1, 0, 50, 10, 0, 20, 5, 100)
+        runtime.ApplyConfiguration(new ResolvedShipStats(100, 150, 1, 1, 1, 1, 0, 50, 10, 20, 0, 20, 5, 100)
             { HealthCapacity = 100 }, new(true, false, true, true, true, 1));
         runtime.InitializeResources();
         return runtime;
@@ -17,7 +17,7 @@ internal static class ShipRuntimeFixture
     internal static ShipRuntime WithShield(double capacity, double current)
     {
         var runtime = new ShipRuntime();
-        runtime.ApplyConfiguration(new ResolvedShipStats(0, 0, 0, 0, 0, 0, 0, capacity, 10, 0, 0, 0, 0),
+        runtime.ApplyConfiguration(new ResolvedShipStats(0, 0, 0, 0, 0, 0, 0, capacity, 10, 20, 0, 0, 0, 0),
             new InstalledShipConfiguration(false, false, true, false, false));
         runtime.SetShieldCurrent(current);
         return runtime;

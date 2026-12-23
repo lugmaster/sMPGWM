@@ -130,7 +130,7 @@ public sealed class SourceBehaviourTests
     private static ShipRuntime Create(double shield = 0, double armor = 0, bool initialize = true)
     {
         var ship = new ShipRuntime(1000);
-        ship.ApplyConfiguration(new ResolvedShipStats(0, 0, 0, 0, 0, 1, armor, shield, 1000, 1000, 120, 0, 100)
+        ship.ApplyConfiguration(new ResolvedShipStats(0, 0, 0, 0, 0, 1, armor, shield, 1000, 2000, 1000, 120, 0, 100)
             { HealthCapacity = 1000 }, new(false, true, true, true, true, 1));
         if (initialize) ship.InitializeResources();
         return ship;

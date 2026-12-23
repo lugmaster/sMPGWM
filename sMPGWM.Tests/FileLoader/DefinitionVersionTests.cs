@@ -17,7 +17,7 @@ public sealed class DefinitionVersionTests
         {
             var path = Path.GetRelativePath(schemas, file);
             var schema = ReadSchema(path);
-            Assert.That((string?)schema["Version"], Is.EqualTo("5.0"), path);
+            Assert.That((string?)schema["Version"], Is.EqualTo("6.0"), path);
             foreach (var field in new[] { "Version", "SchemaVersion" })
             {
                 Assert.That((JArray)schema["required"]!, Does.Contain(new JValue(field)), path);
@@ -30,21 +30,21 @@ public sealed class DefinitionVersionTests
     public void SchemaAndLoaderAcceptMinorUpdatesOnlyForTheDataVersion()
     {
         var document = GameplayTestData.Read("ship_definitions.yml", ShipSchema);
-        document["Version"] = "5.12";
+        document["Version"] = "6.12";
         AssertSchema(document, ShipSchema, true);
         GameDataVersion.Require(document);
 
         document.Remove("Version");
         AssertRejected(document);
-        foreach (var invalid in new JToken[] { 5.0, "4.0", "5", "5.1.0", "5.1\n" })
+        foreach (var invalid in new JToken[] { 6.0, "5.0", "6", "6.1.0", "6.1\n" })
         {
             document["Version"] = invalid;
             AssertRejected(document);
         }
-        document["Version"] = "5.12";
-        document["SchemaVersion"] = "4.0";
+        document["Version"] = "6.12";
+        document["SchemaVersion"] = "5.0";
         AssertRejected(document);
-        document["SchemaVersion"] = "5.1";
+        document["SchemaVersion"] = "6.1";
         AssertRejected(document);
     }
 

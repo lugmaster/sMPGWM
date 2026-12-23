@@ -1,16 +1,16 @@
 $schema: http://json-schema.org/draft-07/schema#
 title: Music playlists
-Version: "5.0"
+Version: "6.0"
 type: object
 additionalProperties: false
 required: [Version, SchemaVersion, Music]
 properties:
   Version:
     type: string
-    pattern: ^5\.[0-9]+(?![\s\S])
+    pattern: ^6\.[0-9]+(?![\s\S])
   SchemaVersion:
     type: string
-    const: "5.0"
+    const: "6.0"
   Music:
     type: object
     additionalProperties: false

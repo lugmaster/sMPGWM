@@ -138,6 +138,27 @@ export function variantLabel(schema, rootSchema, index) {
     return resolved.type ?? `Variant ${index + 1}`;
 }
 
+export function effectVariants(schema, rootSchema) {
+    const kinds = new Map();
+    for (const variant of schema.oneOf) {
+        const fields = resolveSchema(variant, rootSchema);
+        const kind = defaultValue(fields.properties.Kind, rootSchema);
+        kinds.set(kind, fields);
+    }
+    return kinds;
+}
+
+export function variantValue(chosen, current, rootSchema) {
+    const replacement = defaultValue(chosen, rootSchema);
+    if (replacement && typeof replacement === 'object' && !Array.isArray(replacement)) {
+        for (const key of Object.keys(current ?? {})) {
+            if (chosen.properties?.[key] && validateDocument(chosen.properties[key], current[key], rootSchema).valid)
+                replacement[key] = clone(current[key]);
+        }
+    }
+    return replacement;
+}
+
 export function schemaAtPointer(rootSchema, pointer) {
     let current = rootSchema;
     for (const part of pointer) {

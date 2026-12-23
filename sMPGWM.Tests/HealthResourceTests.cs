@@ -106,7 +106,7 @@ public sealed class HealthResourceTests
         var definitions = GameplayTestData.Load();
         using var abilities = new AbilityRuntime(definitions);
         using var ship = new ShipRuntime(150);
-        var inputs = new ResolvedShipStats(200, 300, 2, 100, 150, 10, 20, 100, 1000, 100, 120, 60, 100) { HealthCapacity = 150 };
+        var inputs = new ResolvedShipStats(200, 300, 2, 100, 150, 10, 20, 100, 1000, 2000, 100, 120, 60, 100) { HealthCapacity = 150 };
         ship.ApplyTestStats(inputs, 1);
         ship.InitializeResources();
         ship.SetHealthCurrent(74);

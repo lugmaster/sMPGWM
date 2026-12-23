@@ -6,17 +6,18 @@
       "RotationSpeed": 32.0,
       "Acceleration": 1.3,
       "AfterBurnerAcceleration": 1.8,
-      "Mass": 513.0,
+      "Mass": 521.0,
       "Armor": 10.0,
       "ShieldCapacity": 100.0,
-      "ShieldRegenerationPerSecond": 5.0,
+      "ShieldRegenerationPerSecond": 4.0,
+      "ShieldRecoveryPerSecond": 8.0,
       "EnergyPerShieldPoint": 1.0,
       "DownTime": 3000.0,
-      "EnergyProduction": 225.0,
-      "EnergyConsumption": 171.0,
+      "EnergyProduction": 240.0,
+      "EnergyConsumption": 230.0,
       "EnergyStorage": 100.0,
       "HealthCapacity": 150.0,
-      "AfterBurnerEnergyConsumption": 4.0
+      "AfterBurnerEnergyConsumption": 25.0
     },
     "development": {
       "Speed": 500.0,
@@ -24,17 +25,18 @@
       "RotationSpeed": 32.0,
       "Acceleration": 1.3,
       "AfterBurnerAcceleration": 1.8,
-      "Mass": 485.0,
+      "Mass": 481.0,
       "Armor": 7.0,
       "ShieldCapacity": 100.0,
       "ShieldRegenerationPerSecond": 5.0,
+      "ShieldRecoveryPerSecond": 10.0,
       "EnergyPerShieldPoint": 1.0,
       "DownTime": 3000.0,
-      "EnergyProduction": 225.0,
-      "EnergyConsumption": 184.0,
+      "EnergyProduction": 240.0,
+      "EnergyConsumption": 230.0,
       "EnergyStorage": 100.0,
       "HealthCapacity": 150.0,
-      "AfterBurnerEnergyConsumption": 4.0
+      "AfterBurnerEnergyConsumption": 25.0
     }
   },
   "fighter_m": {
@@ -44,17 +46,18 @@
       "RotationSpeed": 32.0,
       "Acceleration": 1.3,
       "AfterBurnerAcceleration": 1.8,
-      "Mass": 545.0,
+      "Mass": 521.0,
       "Armor": 10.0,
       "ShieldCapacity": 100.0,
-      "ShieldRegenerationPerSecond": 5.0,
+      "ShieldRegenerationPerSecond": 4.0,
+      "ShieldRecoveryPerSecond": 8.0,
       "EnergyPerShieldPoint": 1.0,
       "DownTime": 3000.0,
-      "EnergyProduction": 225.0,
-      "EnergyConsumption": 171.0,
+      "EnergyProduction": 240.0,
+      "EnergyConsumption": 230.0,
       "EnergyStorage": 100.0,
       "HealthCapacity": 200.0,
-      "AfterBurnerEnergyConsumption": 4.0
+      "AfterBurnerEnergyConsumption": 25.0
     },
     "development": {
       "Speed": 500.0,
@@ -62,17 +65,18 @@
       "RotationSpeed": 32.0,
       "Acceleration": 1.3,
       "AfterBurnerAcceleration": 1.8,
-      "Mass": 517.0,
+      "Mass": 481.0,
       "Armor": 7.0,
       "ShieldCapacity": 100.0,
       "ShieldRegenerationPerSecond": 5.0,
+      "ShieldRecoveryPerSecond": 10.0,
       "EnergyPerShieldPoint": 1.0,
       "DownTime": 3000.0,
-      "EnergyProduction": 225.0,
-      "EnergyConsumption": 184.0,
+      "EnergyProduction": 240.0,
+      "EnergyConsumption": 230.0,
       "EnergyStorage": 100.0,
       "HealthCapacity": 200.0,
-      "AfterBurnerEnergyConsumption": 4.0
+      "AfterBurnerEnergyConsumption": 25.0
     }
   },
   "allied_fighter": {
@@ -82,17 +86,18 @@
       "RotationSpeed": 32.0,
       "Acceleration": 1.3,
       "AfterBurnerAcceleration": 1.8,
-      "Mass": 513.0,
+      "Mass": 521.0,
       "Armor": 10.0,
       "ShieldCapacity": 100.0,
-      "ShieldRegenerationPerSecond": 5.0,
+      "ShieldRegenerationPerSecond": 4.0,
+      "ShieldRecoveryPerSecond": 8.0,
       "EnergyPerShieldPoint": 1.0,
       "DownTime": 3000.0,
-      "EnergyProduction": 225.0,
-      "EnergyConsumption": 171.0,
+      "EnergyProduction": 240.0,
+      "EnergyConsumption": 230.0,
       "EnergyStorage": 100.0,
       "HealthCapacity": 150.0,
-      "AfterBurnerEnergyConsumption": 4.0
+      "AfterBurnerEnergyConsumption": 25.0
     },
     "development": {
       "Speed": 500.0,
@@ -100,17 +105,18 @@
       "RotationSpeed": 32.0,
       "Acceleration": 1.3,
       "AfterBurnerAcceleration": 1.8,
-      "Mass": 485.0,
+      "Mass": 481.0,
       "Armor": 7.0,
       "ShieldCapacity": 100.0,
       "ShieldRegenerationPerSecond": 5.0,
+      "ShieldRecoveryPerSecond": 10.0,
       "EnergyPerShieldPoint": 1.0,
       "DownTime": 3000.0,
-      "EnergyProduction": 225.0,
-      "EnergyConsumption": 184.0,
+      "EnergyProduction": 240.0,
+      "EnergyConsumption": 230.0,
       "EnergyStorage": 100.0,
       "HealthCapacity": 150.0,
-      "AfterBurnerEnergyConsumption": 4.0
+      "AfterBurnerEnergyConsumption": 25.0
     }
   }
 }

@@ -8,6 +8,7 @@ public sealed record ShieldGeneratorItemDefinition(string id, string displayName
 {
     public required double ShieldCapacity { get; init; }
     public required double ShieldRegenerationPerSecond { get; init; }
+    public required double ShieldRecoveryPerSecond { get; init; }
     public required double EnergyPerShieldPoint { get; init; }
     public required double DownTime { get; init; }
     public required double EnergyConsumption { get; init; }

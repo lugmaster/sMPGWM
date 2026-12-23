@@ -4,7 +4,7 @@ namespace sMPGWM.Tests;
 
 public sealed class StatsControllerTests
 {
-    private static ResolvedShipStats Inputs => new(100, 150, 2, 50, 75, 10, 20, 100, 1000, 500,
+    private static ResolvedShipStats Inputs => new(100, 150, 2, 50, 75, 10, 20, 100, 1000, 2000, 500,
         100, 20, 80) { AfterBurnerEnergyConsumption = 2.5, ShieldFlatModifier = 10 };
 
     [Test]

@@ -29,7 +29,7 @@ public sealed class WeaponDamageTests
     {
         var ship = new ShipRuntime(health);
         ship.ApplyTestStats(new ResolvedShipStats(10, 20, 1, 1, 1, 10, armor, shield,
-            1000, 1000, 120, 0, 100) { HealthCapacity = health }, 1);
+            1000, 2000, 1000, 120, 0, 100) { HealthCapacity = health }, 1);
         ship.InitializeResources();
         return ship;
     }

@@ -30,7 +30,7 @@ public sealed class PlayerStatsPanelTests
         world.BindLocalPeer(1);
         world.ApproveSpawn(1, new("fighter"));
         var state = world.LocalParticipant!.ControlledShip!.ShipRuntime;
-        state.ApplyTestStats(new(0, 0, 0, 0, 0, 0, 0, 100, 10, 3400, 1, 0, 0)
+        state.ApplyTestStats(new(0, 0, 0, 0, 0, 0, 0, 100, 10, 20, 3400, 1, 0, 0)
             { HealthCapacity = state.Health.Capacity }, 0);
         state.InitializeResources();
         state.SetShieldCurrent(100);
@@ -114,7 +114,7 @@ public sealed class PlayerStatsPanelTests
         world.ApproveSpawn(1, new("fighter"));
         var ship = world.LocalParticipant!.ControlledShip!;
         var state = ship.ShipRuntime;
-        state.ApplyTestStats(new(200, 320, 1, 50, 80, 10, 100, 100, 20, 3000, 25, 20, 100)
+        state.ApplyTestStats(new(200, 320, 1, 50, 80, 10, 100, 100, 20, 40, 3000, 25, 20, 100)
             { HealthCapacity = ship.Definition.Health, AfterBurnerEnergyConsumption = 3, EnergyPerShieldPoint = 1 },
             state.InstalledShipConfiguration.BatteryIdentity);
         state.InitializeResources();
@@ -227,7 +227,7 @@ public sealed class PlayerStatsPanelTests
             world.ApproveSpawn(1, new("fighter"));
             var owner = world.Players[1];
             var ship = owner.ControlledShip!;
-            ship.ShipRuntime.ApplyTestStats(new(0, 0, 0, 0, 0, 0, 0, 100, 20, 3000, 0, 0, 0) { HealthCapacity = ship.Definition.Health }, 0);
+            ship.ShipRuntime.ApplyTestStats(new(0, 0, 0, 0, 0, 0, 0, 100, 20, 40, 3000, 0, 0, 0) { HealthCapacity = ship.Definition.Health }, 0);
             ship.ShipRuntime.InitializeResources();
             ship.ShipRuntime.SetShieldCurrent(28);
             if (bindBeforeReady) panel.Bind(network);

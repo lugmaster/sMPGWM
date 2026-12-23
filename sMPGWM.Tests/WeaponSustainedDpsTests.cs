@@ -256,7 +256,9 @@ public sealed class WeaponSustainedDpsTests
     {
         var data = GameplayTestData.Load();
         var ship = data.Ships.GetById("alien_fighter");
-        using var runtime = new ShipRuntime(ship);
+        var stats = ship.Enemy!.Stats with
+            { EnergyProduction = 40, EnergyStorage = 20, ShieldRegenerationPerSecond = 4, ShieldRecoveryPerSecond = 9 };
+        using var runtime = new ShipRuntime(ship with { Enemy = ship.Enemy with { Stats = stats } });
         runtime.InitializeResources();
         runtime.SetEnemyCombat(true);
         runtime.ResolveDamage(recovery ? runtime.Shield.Current : runtime.Shield.Current / 2);
@@ -264,7 +266,7 @@ public sealed class WeaponSustainedDpsTests
         var start = runtime.ShieldDowntimeDeadline;
         var end = start + 150;
         runtime.CommitConfiguration(start);
-        Assert.That(runtime.ShieldRegenerationPerSecond, Is.EqualTo(recovery ? 8 : 4));
+        Assert.That(runtime.ShieldRegenerationPerSecond, Is.EqualTo(recovery ? 9 : 4));
         Assert.That(runtime.ShieldRechargeEnergyPerSecond, Is.EqualTo(recovery ? 0 : 4).Within(1e-9));
         var binding = runtime.BindEnemyWeapon(ship.Enemy!.Weapon);
         Assert.That(data.AbilityDefinitions.TryGetBehaviour("energyProductionPenalty", out var penalty), Is.True);
@@ -290,7 +292,7 @@ public sealed class WeaponSustainedDpsTests
         if (recovery)
         {
             Assert.That(binding.State.Sequence, Is.EqualTo(38));
-            Assert.That(runtime.Shield.Current, Is.EqualTo(20).Within(1e-9));
+            Assert.That(runtime.Shield.Current, Is.EqualTo(22.5).Within(1e-9));
         }
         else Assert.That(binding.State.Sequence, Is.LessThan(38));
         runtime.CommitConfiguration(end);

@@ -9,8 +9,8 @@ internal static class GameDataVersion
     internal static void Require(JToken document)
     {
         if (document["Version"]?.Type != JTokenType.String ||
-            !Regex.IsMatch((string)document["Version"]!, @"\A5\.[0-9]+\z") ||
-            document["SchemaVersion"]?.Type != JTokenType.String || (string?)document["SchemaVersion"] != "5.0")
-            throw new ArgumentException("Version must be 5.x and SchemaVersion must be 5.0.");
+            !Regex.IsMatch((string)document["Version"]!, @"\A6\.[0-9]+\z") ||
+            document["SchemaVersion"]?.Type != JTokenType.String || (string?)document["SchemaVersion"] != "6.0")
+            throw new ArgumentException("Version must be 6.x and SchemaVersion must be 6.0.");
     }
 }

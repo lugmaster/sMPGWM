@@ -108,10 +108,12 @@ public class ShipDefinitionTests
         var document = GameplayTestData.Read("ship_definitions.yml", "ship_schema.yml");
         var row = document["Ships"]![0]!["StatModifiers"]!;
         row["ShieldRegenerationPerSecond"] = 2.5;
+        row["ShieldRecoveryPerSecond"] = 3.75;
         row["EnergyPerShieldPoint"] = -.25;
         AssertSchema(document, "ship_schema.yml", true);
         var modifiers = GameplayTestData.LoadShips(document).GetById("fighter").StatModifiers;
         Assert.That(modifiers.ShieldRegenerationPerSecond, Is.EqualTo(2.5));
+        Assert.That(modifiers.ShieldRecoveryPerSecond, Is.EqualTo(3.75));
         Assert.That(modifiers.EnergyPerShieldPoint, Is.EqualTo(-.25));
     }
 

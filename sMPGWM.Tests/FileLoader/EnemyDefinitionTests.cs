@@ -35,6 +35,8 @@ public sealed class EnemyDefinitionTests
             Assert.That(enemy.Stats.Acceleration, Is.EqualTo(source.Value<float>("Acceleration")));
             Assert.That(enemy.Stats.ShieldCapacity, Is.EqualTo(source.Value<double>("ShieldCapacity")));
             Assert.That(enemy.Stats.ShieldRegenerationPerSecond, Is.EqualTo(source.Value<double>("ShieldRegenerationPerSecond")));
+            Assert.That(enemy.Stats.ShieldRecoveryPerSecond, Is.EqualTo(source.Value<double>("ShieldRecoveryPerSecond")));
+            Assert.That(enemy.Stats.ShieldRecoveryPerSecond, Is.EqualTo(enemy.Stats.ShieldRegenerationPerSecond * 2));
             Assert.That(enemy.Stats.EnergyPerShieldPoint, Is.EqualTo(source.Value<double>("EnergyPerShieldPoint")));
             Assert.That(enemy.Stats.DownTime, Is.EqualTo(source.Value<double>("DownTime")));
             Assert.That(enemy.Stats.EnergyProduction, Is.EqualTo(source.Value<double>("EnergyRegenerationPerSecond")));
@@ -220,7 +222,8 @@ public sealed class EnemyDefinitionTests
     {
         var data = Edit(row =>
         {
-            row["ShieldCapacity"] = row["ShieldRegenerationPerSecond"] = row["EnergyPerShieldPoint"] = row["DownTime"] = 0;
+            row["ShieldCapacity"] = row["ShieldRegenerationPerSecond"] = row["ShieldRecoveryPerSecond"] =
+                row["EnergyPerShieldPoint"] = row["DownTime"] = 0;
             row["Mass"] = 85.5;
             row["PresentationId"] = "fighter";
             row["Abilities"] = ShieldBoost();
@@ -261,6 +264,7 @@ public sealed class EnemyDefinitionTests
     {
         Reject(row => row["Drops"]![0]!["Quantity"] = int.MaxValue, "excessive loot");
         Reject(row => row["ShieldRegenerationPerSecond"] = 0, "shield regeneration");
+        Reject(row => row["ShieldRecoveryPerSecond"] = 0, "shield recovery");
         Reject(row => row["EnergyPerShieldPoint"] = -1, "negative shield cost");
         Reject(row => row["EnergyRegenerationPerSecond"] = -1, "negative energy regeneration");
         Reject(row => row["Weapon"]!["DeliveryType"] = "Projectile", "missing projectile");
@@ -278,7 +282,7 @@ public sealed class EnemyDefinitionTests
     {
         Reject(row =>
         {
-            row["ShieldCapacity"] = row["ShieldRegenerationPerSecond"] = row["DownTime"] = 0;
+            row["ShieldCapacity"] = row["ShieldRegenerationPerSecond"] = row["ShieldRecoveryPerSecond"] = row["DownTime"] = 0;
             row["EnergyPerShieldPoint"] = 1;
         }, "energy cost without shields");
     }

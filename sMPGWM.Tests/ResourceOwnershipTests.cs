@@ -24,11 +24,11 @@ public sealed class ResourceOwnershipTests
     public void ReactorWithoutBatteryCanCoverExactContinuousDemand()
     {
         var energy = new sMPGWM.Scripts.EnergySystem.EnergySystem();
-        energy.Advance(0, 20, 20, new SimulationStep(1));
+        energy.Advance(0, 20, 20, SimulationTiming.DeltaSeconds);
         Assert.That(energy.Depleted, Is.False);
         Assert.That(energy.Current, Is.Zero);
         Assert.That(energy.CanSpend(1), Is.False);
-        energy.Advance(0, 0, 0, new SimulationStep(2));
+        energy.Advance(0, 0, 0, SimulationTiming.DeltaSeconds);
         Assert.That(energy.Depleted, Is.False);
     }
 
@@ -36,7 +36,7 @@ public sealed class ResourceOwnershipTests
     public void ClampingChargeDoesNotStartOrReplaceShieldDowntime()
     {
         var shield = new sMPGWM.Scripts.ShieldSystem.ShieldSystem();
-        var stats = new ResolvedShipStats(0, 0, 0, 0, 0, 0, 0, 100, 1000, 1000, 0, 0, 0);
+        var stats = new ResolvedShipStats(0, 0, 0, 0, 0, 0, 0, 100, 1000, 2000, 1000, 0, 0, 0);
         shield.Install(100, 0);
         shield.Reconcile(0);
         Assert.That(shield.DowntimeDeadline, Is.Zero);
@@ -45,10 +45,10 @@ public sealed class ResourceOwnershipTests
         Assert.That(shield.DowntimeDeadline, Is.EqualTo(65));
         shield.Reconcile(0);
         shield.Reconcile(100);
-        Assert.That(shield.RechargePerStep(stats, 64), Is.EqualTo((0d, 0d)));
+        Assert.That(shield.Recharge(stats, 64, SimulationTiming.DeltaSeconds), Is.EqualTo((0d, 0d)));
         Assert.That(shield.Current, Is.Zero);
         Assert.That(shield.DowntimeDeadline, Is.EqualTo(65));
-        Assert.That(shield.RechargePerStep(stats, 65).Normal, Is.GreaterThan(0));
+        Assert.That(shield.Recharge(stats, 65, SimulationTiming.DeltaSeconds).Normal, Is.GreaterThan(0));
     }
 
     [Test]
@@ -68,7 +68,7 @@ public sealed class ResourceOwnershipTests
     public void ShieldAbsorptionPrecedesArmorWithoutDoubleDamage()
     {
         using var runtime = new ShipRuntime(100);
-        var stats = runtime.BaseStats with { Armor = 100, ShieldCapacity = 20, ShieldRegenerationPerSecond = 1000 };
+        var stats = runtime.BaseStats with { Armor = 100, ShieldCapacity = 20, ShieldRegenerationPerSecond = 1000, ShieldRecoveryPerSecond = 2000 };
         runtime.ApplyConfiguration(stats, new InstalledShipConfiguration(false, true, true, false, false));
         runtime.InitializeResources();
         var result = runtime.ResolveDamage(60);

@@ -139,7 +139,7 @@ public sealed class GameplayDeltaTests
         var definitions = GameplayTestData.Load();
         using var host = new ShipRuntime(100);
         host.ApplyTestStats(new ResolvedShipStats(10, 20, 1, 1, 1, 10, 0, 100,
-            1000, 1000, 120, 0, 100) { HealthCapacity = 100 }, 1);
+            1000, 2000, 1000, 120, 0, 100) { HealthCapacity = 100 }, 1);
         host.InitializeResources();
         Assert.That(host.TrySpendEnergy(5), Is.True);
         host.SetFaction(7);
@@ -174,7 +174,7 @@ public sealed class GameplayDeltaTests
         using var receiver = new GameplayDeltaReceiver();
         using var host = new ShipRuntime(100);
         host.ApplyTestStats(new ResolvedShipStats(10, 20, 1, 1, 1, 10, 0, 100,
-            6, 1000, 60, 0, 100) { HealthCapacity = 100, EnergyPerShieldPoint = 1 }, 1);
+            6, 15, 1000, 60, 0, 100) { HealthCapacity = 100, EnergyPerShieldPoint = 1 }, 1);
         host.InitializeResources();
         Assert.That(host.TrySpendEnergy(5), Is.True);
         try
@@ -209,6 +209,7 @@ public sealed class GameplayDeltaTests
             host.ResolveDamage(1);
             Assert.That(receiver.Apply(new() { publisher.Encode(1, host.CaptureForSync())! }, world, definitions, Resolve), Is.True);
             Assert.That(ship.ShipRuntime.ShieldRecoveryRestored, Is.EqualTo(host.ShieldRecoveryRestored));
+            Assert.That(ship.ShipRuntime.ShieldRegenerationPerSecond, Is.EqualTo(15));
             Assert.That(ship.ShipRuntime.ShieldRecoveryRestored, Is.GreaterThan(ship.ShipRuntime.Shield.Current));
 
             host.SetFaction(7);

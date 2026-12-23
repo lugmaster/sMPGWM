@@ -83,7 +83,7 @@ Player loadouts select their starting cargo through two YAML catalogues.
 
 Set `config.reload_config_on_start` to `false` before modifying user overrides; when enabled, startup replaces them with packaged defaults. Missing files are copied from the packaged defaults. The adjacent schema files document the supported fields. Both catalogues participate in normal gameplay compatibility checks, so multiplayer peers need matching content.
 
-Player spawners select a loadout ID. The default `starter` loadout equips one Vulcan Mk1 and a blocking shield generator with Shield Block in the first hotbar slot. Its inventory starts empty. The `development` loadout uses the `development` inventory. To give starter ships development cargo, set `StartingInventoryId` to `development` on the starter loadout.
+Player spawners select a loadout ID. The default `starter` loadout equips one Vulcan Mk1 and an Electromagnetic Deflector with Shield Recharge. Its inventory starts empty. The `development` loadout equips a Shield Blocker Mk1 and uses the `development` inventory. To give starter ships development cargo, set `StartingInventoryId` to `development` on the starter loadout.
 
 An equipment entry uses `Slot` and `ItemId`, weapon groups list slot keys, and a selected ability specifies `AbilityId`, `Kind`, and `Key`. Starting inventory entries use `ItemId` and `Quantity`. Several loadouts can reference the same inventory definition. Missing or unknown inventory references fail during definition loading.
 
@@ -122,7 +122,7 @@ Each turret tracks the nearest living, uncloaked hostile ship in range. The host
 
 Idle turret tracking uses displayed positions. On the firing frame the host and clients use the accepted shot direction for that mount, including weapon spread. Shots identify the firing ship or station and the mount index.
 
-Stations start with a full `EnergyStorage` reserve. Each second, `pirate_station_t2` produces 60 energy, spends 10 on base consumption and spends 5 per mounted turret. The remaining 30 charges the shared reserve up to 100. Each laser pulse costs another 2 energy. Sustained fire from all four lasers draws 40 per second, so the battery drains and turrets must wait for enough charge to fire.
+Stations and enemies start with full `EnergyStorage`. Their `EnergyRegenerationPerSecond` is the net rate before shots and normal shield regeneration. Station turrets have no additional passive draw. On `pirate_station_t2`, four lasers firing five pulses per second at two energy each use 40 energy per second. Normal shield regeneration uses another 10. The station gains 60 per second, leaving 10 per second to refill its 100-unit reserve.
 
 ### Music and volume
 
@@ -273,14 +273,14 @@ Each enemy defines its own health, armor, mass, movement and shield values. The 
 
 Each enemy has one built-in weapon that alternates between the fixture points in its ship presentation. `Range` limits when the agent will fire. `HitScan` weapons resolve immediately. `Projectile` weapons use `ProjectileId` for flight and impact behavior. Guided rockets follow the agent’s target. Projectiles with a blast radius require `AffectedTargets` for collateral damage.
 
-`AttackSpeed` sets shots per second. `Weapon.PresentationId` selects the weapon effects and `DamageSource` identifies the damage type. Agents have no equipment or cargo containers. Their definitions set `EnergyProduction`, `EnergyConsumption` and `EnergyStorage` directly. Mounted turrets add their passive demand and shot costs. Both supply modes charge `Weapon.EnergyPerShot` on each shot.
+`AttackSpeed` sets shots per second. `Weapon.PresentationId` selects the weapon effects and `DamageSource` identifies the damage type. Agents have no equipment or cargo containers. Their definitions set `EnergyRegenerationPerSecond` and `EnergyStorage` directly. Both supply modes charge `Weapon.EnergyPerShot` on each shot. Mounted turrets draw their shot costs from the same reserve.
 
 | Weapon.SupplyMode | Magazine settings | Behavior |
 |---|---|---|
 | `Ammunition` | Positive integer `AmmoCapacity` and positive `ReloadDuration` in milliseconds | The weapon automatically reloads after the last round. |
 | `Energy` | Omit both magazine fields or set them to zero | The weapon can fire without reloading while it has enough charge. |
 
-Hostile fighters fire 15 laser pulses per second at 2 energy each. Damage per pulse rises from 1.42 at tier 1 to 5.6 at tier 5. A tier 1 fighter has 50 shield points and takes 3000 ms to recharge fully. Fighters at tiers 2 through 5 regenerate about 33 shield points per second. Shield recharge and downtime use milliseconds.
+The tier 1 alien fighter can fire 15 laser pulses per second at two energy each while its reserve lasts. Its 55-point shield restores 3 points per second normally or 6 during free recovery after 3000 ms of downtime.
 
 Alien fighter top speeds are 535, 585, 635, 685 and 735 px/s from tier 1 to 5. Each can catch a player using a standard engine of the same tier at cruise speed. Sustained afterburner lets the player pull away. Only fighters use `BrakeRelativeToTarget` to account for a fleeing target's speed when braking.
 
@@ -339,13 +339,13 @@ The host simulates each ship's and station's energy reserve. Player ship equipme
 
 **Responsibility:** Balance reactor production against equipment consumption, charge or drain the battery, and determine whether powered ship systems can operate. Stored energy stays between zero and the installed battery's capacity.
 
-**Contribution to gameplay:** Reactor output supports the ship's continuous equipment demand. Surplus energy charges the battery, while a shortfall draws from stored energy. While boosting, the engine adds the fixed `AfterBurnerEnergyConsumption` rate from [engine.yml](assets/game_data/entities/items/engine.yml) to its passive `EnergyConsumption`. Upgrades to passive draw leave this extra cost unchanged. If demand exceeds production and the battery is empty, thrust, turning, braking, and shield protection become unavailable. The ship continues drifting, and its shields lose charge while unpowered. Releasing afterburner can restore power if production then covers demand. An empty battery alone does not disable systems when production meets demand. The HUD shows current energy, storage capacity, and net energy production per second.
+**Contribution to gameplay:** Reactor output supports the ship's continuous equipment demand. Surplus energy charges the battery, while a shortfall draws from stored energy. While boosting, the engine adds the fixed `AfterBurnerEnergyConsumption` rate from [engine.yml](assets/game_data/entities/items/engine.yml) to its passive `EnergyConsumption`. Upgrades to passive draw leave this extra cost unchanged. If demand exceeds production and the battery is empty, thrust, turning, braking, and shield protection become unavailable. The ship continues drifting, and its shields lose charge while unpowered. Releasing afterburner can restore power if production then covers demand. An empty battery also disables weapons and shield protection until the first positive charge. The HUD shows current energy, storage capacity, and net energy production per second.
 
 **Synced: Yes.** The host updates energy during the 60 Hz gameplay simulation. Changes to stored energy, production, consumption, capacity, afterburner state, and depletion are sent through reliable gameplay snapshots on the 30 Hz network cadence. Clients use the confirmed state for their energy display and powered-system availability. Joining players receive the current state during initial synchronization.
 
 Player ships start and respawn with a full battery. Enemy ships and stations also start fully charged. Restored ships and stations recover their saved reserves. Clients receive the host's initial resource state before gameplay becomes ready.
 
-A tier 1 reactor produces 225 energy per second. The starter consumes 171 while idle. Adding a scanner, a second weapon and both tools brings that to 185. At every tier a full set of matching equipment without high-tech modules leaves 40 energy per second. Each powered upgrade to the next tier adds 15 or 20 to the draw. Two upgrades fit that budget and a third starts draining the battery. Each reactor upgrade supplies another 150 energy per second.
+The starter reactor produces 240 energy per second. Equipped systems draw 230 while idle. The Electromagnetic Deflector uses another 4 per second during normal regeneration, leaving 6 per second for the battery. During free recovery, the full 10 per second goes to the battery.
 
 **Responsibilities during GamePlay Phase:** Update energy as production, equipment demand, and afterburner use change. Recalculate depletion and make the resulting power availability available to movement and shields. Equipment changes update the energy balance and storage limit; replacing or removing the battery clears the ship's stored charge. Keep the HUD and other players informed through the shared gameplay state.
 
@@ -393,7 +393,7 @@ Firing, switching weapon power, using an ability or tool, or changing installed 
 
 Each tier offers two shield generators with equal mass, capacity and passive draw. A Shield Blocker grants **Shield Block**. Hold its shortcut to reduce incoming damage by 70%, including damage that reaches the hull. Blocking diverts surplus reactor power and drains the battery by 25 energy per second even without incoming fire. A full tier 1 battery lasts four seconds under normal load. Releasing the shortcut, losing the shield or exhausting the battery ends the block. A deflector grants **Shield Recharge**, which restores up to half of an active shield for 20 energy and has a five-second cooldown.
 
-Both types regenerate passively, even under fire. A full refill takes 10, 9.5, 9, 8.5 or 8 seconds at tiers 1 through 5, plus downtime if the shield broke. Hold **Q** on the default starter hotbar to block. The shield flashes on activation and stays visible while you move and fire.
+Both types regenerate passively, even under fire. On a tier 1 deflector, normal regeneration restores 4 points per second and free recovery restores 8. The tier 1 blocker restores 5 and 10 respectively. The shield flashes on activation and stays visible while you move and fire.
 
 The Short Range Teleporter previews the ship's hull at the destination. The cursor and outline indicate when the hull would overlap an obstacle. Aiming at a new position or turning the ship refreshes the check immediately. With a stationary aim, the preview checks for moving obstacles every two physics ticks. Click to jump or cancel with right-click or Escape. Placement is checked again on click and by the host. A blocked or out-of-range destination costs no energy or cooldown.
 
@@ -467,7 +467,7 @@ Keep the ID file private. Players who share the same user directory share a LAN 
 
 #### World resource replication
 
-Network protocol 42 uses world resource schema 6. The reliable packet contains `[version, session, batch, baseline, index, chunks, loot, removed, stations, motion]`. A baseline carries full stacks. Subsequent batches send a full stack for each new or changed item, removed drop IDs for pickups, and a flat array of `[dropId, dropRevision, containerRevision, x, y, driftX, driftY]` groups for motion alone. Clients validate the complete batch and reuse existing items and containers when only the position and drift have changed.
+Network protocol 44 uses world resource schema 7. Each station row ends with cumulative shield points restored during recovery, or `-1` outside recovery. The reliable packet contains `[version, session, batch, baseline, index, chunks, loot, removed, stations, motion]`. A baseline carries full stacks. Subsequent batches send a full stack for each new or changed item, removed drop IDs for pickups, and a flat array of `[dropId, dropRevision, containerRevision, x, y, driftX, driftY]` groups for motion alone. Clients validate the complete batch and reuse existing items and containers when only the position and drift have changed.
 
 ### Sessions
 
@@ -485,13 +485,17 @@ Network protocol 42 uses world resource schema 6. The reliable packet contains `
 
 ### ShieldSystem
 
-Each ship owns its shield charge, capacity, and recovery downtime. Player equipment or an enemy definition sets the base values. Temporary effects can modify them. The host controls shield changes and clients receive the confirmed state.
+Ships and stations share the same shield rules. Player equipment, enemy definitions and station definitions supply the base values. Temporary effects can modify ship stats. The host controls shield changes and clients receive the confirmed state.
 
 **Responsibility:** Maintain shield charge within its capacity, recharge it when powered, drain it when power is unavailable, and track the recovery delay after depletion. Determine whether shield protection is available from the installed generator, power supply, remaining charge, and recovery state.
 
 **Contribution to gameplay**
 
-A powered shield generator absorbs damage and restores charge over its configured recharge time. Losing power immediately makes protection unavailable and drains remaining charge at the same rate used for recharge. When charge drops to zero, the generator's downtime must elapse before powered recharge resumes. Equipment and temporary abilities can change maximum capacity. Added capacity fills through normal recharge, while a reduced maximum caps the remaining charge. Removing the generator clears shield capacity and charge, so reinstalling it requires recharging. The HUD shows current and maximum shields and dims the shield display when protection is unavailable.
+A powered shield absorbs damage and restores `ShieldRegenerationPerSecond` points per second. Each point costs `EnergyPerShieldPoint`. Losing power immediately disables protection and drains charge according to `unpowered_drain_percent_per_second`.
+
+When charge reaches zero, regeneration pauses for `DownTime` milliseconds. With an energy surplus at the deadline, free recovery restores `ShieldRecoveryPerSecond` points per second until one full capacity has been restored in total. Further hits do not subtract from this total. A new break restarts downtime. Without a surplus at the deadline, the shield waits for one and resumes at its normal rate. Bundled recovery rates start at twice the normal rates. Each rate can be changed independently.
+
+Equipment and temporary abilities can change maximum capacity. Added capacity fills through normal recharge, while a reduced maximum caps the remaining charge. Removing the generator clears shield capacity and charge, so reinstalling it requires recharging. The HUD shows current and maximum shields and dims the shield display when protection is unavailable.
 
 The shield briefly lights up in a clockwise sweep when protection comes online. Direct weapon hits reveal the field and send ripples out from the contact point, including the hit that depletes it. The host includes the target ship index and ship-local hit position in weapon events so ripples follow the ship on each client.
 
@@ -499,7 +503,7 @@ Set `outline_padding_px` in the `[shield]` section of [config.cfg](config/config
 
 **Synced: Yes.** The host advances shield resources during the 60 Hz gameplay simulation. Changed shield charge, capacity, protection availability, recovery timing and relevant ship stats are included in reliable gameplay updates at 30 Hz. The latest direct shield contact in each update carries a revision and a ship-local point. Clients use it to recover the ripple if a shot is lost, and suppress duplicate contacts from the live shot and reliable update. Joining players receive the current shield state without replaying old hits. Earlier contacts in the same interval, individual tracers and tool pulses can still be lost.
 
-**Responsibilities during Initialization Phase:** Establish each ship's shield resource and derive its capacity, recharge time, and downtime from equipment and modifiers. Newly initialized ships start with full shields at their initial capacity, although protection still depends on power availability. In-memory session restoration recovers shield charge and recovery timing with the ship's state. Joining clients apply the host's initial shield state before gameplay becomes ready.
+**Responsibilities during Initialization Phase:** Establish each ship's shield resource and derive its capacity, regeneration rate, recovery rate and downtime from equipment and modifiers. Newly initialized ships start with full shields at their initial capacity, although protection still depends on power availability. In-memory session restoration recovers shield charge and recovery timing with the ship's state. Joining clients apply the host's initial shield state before gameplay becomes ready.
 
 **Responsibilities during GamePlay Phase:** Recharge or drain shields according to power availability, enforce depletion downtime, and update protection readiness. Apply capacity changes from equipment and temporary effects without granting an immediate refill. Keep shield values within the current maximum and publish changes through the ship's shared gameplay state so the HUD and other players remain up to date.
 

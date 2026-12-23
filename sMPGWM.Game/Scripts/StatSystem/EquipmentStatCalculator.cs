@@ -14,7 +14,8 @@ public static class EquipmentStatCalculator
     private sealed class Values
     {
         internal readonly double Speed, AfterBurnerSpeed, RotationSpeed, Acceleration, AfterBurnerAcceleration, AfterBurnerEnergyConsumption;
-        internal readonly double Mass, Armor, ShieldCapacity, ShieldRegenerationPerSecond, EnergyPerShieldPoint, DownTime, EnergyProduction, EnergyConsumption, EnergyStorage;
+        internal readonly double Mass, Armor, EnergyProduction, EnergyConsumption, EnergyStorage;
+        internal readonly double ShieldCapacity, ShieldRegenerationPerSecond, ShieldRecoveryPerSecond, EnergyPerShieldPoint, DownTime;
         internal Values(ItemDefinition item)
         {
             Mass = item.Mass;
@@ -35,6 +36,7 @@ public static class EquipmentStatCalculator
                 case ShieldGeneratorItemDefinition shield:
                     ShieldCapacity = shield.ShieldCapacity;
                     ShieldRegenerationPerSecond = shield.ShieldRegenerationPerSecond;
+                    ShieldRecoveryPerSecond = shield.ShieldRecoveryPerSecond;
                     EnergyPerShieldPoint = shield.EnergyPerShieldPoint;
                     DownTime = shield.DownTime;
                     EnergyConsumption = shield.EnergyConsumption;
@@ -121,6 +123,7 @@ public static class EquipmentStatCalculator
             mass, Resolve(hull, hull?.Armor ?? 0, armorFlat, armorFraction),
             shield?.ShieldCapacity ?? 0,
             Resolve(shield, shield?.ShieldRegenerationPerSecond ?? 0, modifiers.ShieldRegenerationPerSecond),
+            Resolve(shield, shield?.ShieldRecoveryPerSecond ?? 0, modifiers.ShieldRecoveryPerSecond),
             Resolve(shield, shield?.DownTime ?? 0, modifiers.DownTime),
             Resolve(reactor, reactor?.EnergyProduction ?? 0, productionFlat, productionFraction), demand,
             Resolve(battery, battery?.EnergyStorage ?? 0, storageFlat, storageFraction))
@@ -188,6 +191,7 @@ public static class EquipmentStatCalculator
                 case ShieldGeneratorItemDefinition:
                     Add(ShipStat.ShieldCapacity, value.ShieldCapacity);
                     Add(ShipStat.ShieldRegenerationPerSecond, value.ShieldRegenerationPerSecond);
+                    Add(ShipStat.ShieldRecoveryPerSecond, value.ShieldRecoveryPerSecond);
                     Add(ShipStat.EnergyPerShieldPoint, value.EnergyPerShieldPoint);
                     Add(ShipStat.DownTime, value.DownTime);
                     break;

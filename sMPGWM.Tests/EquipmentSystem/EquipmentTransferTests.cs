@@ -128,8 +128,8 @@ public class EquipmentTransferTests
         var categories = ItemTestData.ParseCategories(
             Newtonsoft.Json.Linq.JObject.Parse("""
                 {
-                  "Version": "5.0",
-                  "SchemaVersion": "5.0",
+                  "Version": "6.0",
+                  "SchemaVersion": "6.0",
                   "Categories": [
                     { "Id": "engine", "DisplayName": "Component", "Description": "Engine category", "TabCategoryId": "engine", "EquipmentCategoryId": "engine" },
                     { "Id": "heavy_hull", "DisplayName": "Component", "Description": "Hull category", "TabCategoryId": "defense", "EquipmentCategoryId": "hull" }
@@ -139,8 +139,8 @@ public class EquipmentTransferTests
         var items = ItemTestData.ParseItems(
             Newtonsoft.Json.Linq.JObject.Parse("""
                 {
-                  "Version": "5.0",
-                  "SchemaVersion": "5.0",
+                  "Version": "6.0",
+                  "SchemaVersion": "6.0",
                   "Items": [
                     {
                       "Id": "custom_engine",

@@ -20,7 +20,9 @@ def check_enemy_energy(page):
     page.locator('#entity-select').select_option('enemies.yml')
     node = page.get_by_role('article', name='enemies: alien_fighter', exact=True)
     prefix = ['Enemies', 0]
-    energy = {'EnergyRegenerationPerSecond': '40', 'EnergyStorage': '20'}
+    records = page.request.get('/records?document=enemies.yml').json()
+    fighter = next(record['value'] for record in records if record['key'] == 'alien_fighter')
+    energy = {key: str(fighter[key]) for key in ('EnergyRegenerationPerSecond', 'EnergyStorage')}
     for key, value in energy.items():
         control = field(node, prefix + [key])
         expect(control).to_have_value(value)
@@ -62,20 +64,105 @@ def check_enemy_energy(page):
         expect(field(create, prefix + [key])).to_be_editable()
     expect(field(create, prefix + ['Weapon', 'ProjectileId'])).to_have_count(0)
     capacity = field(create, prefix + ['ShieldCapacity'])
-    regen = field(create, prefix + ['ShieldRegenerationPerSecond'])
-    expect(regen).not_to_be_editable()
+    rates = ('ShieldRegenerationPerSecond', 'ShieldRecoveryPerSecond')
+    for key in rates:
+        expect(field(create, prefix + [key])).not_to_be_editable()
     capacity.fill('60')
     capacity.blur()
-    expect(regen).to_have_attribute('aria-invalid', 'true')
-    for key in ('ShieldRegenerationPerSecond', 'EnergyPerShieldPoint', 'DownTime'):
+    for key in rates:
+        expect(field(create, prefix + [key])).to_have_attribute('aria-invalid', 'true')
+    for key in (*rates, 'EnergyPerShieldPoint', 'DownTime'):
         field(create, prefix + [key]).fill('2')
-    expect(regen).not_to_have_attribute('aria-invalid', 'true')
+    for key in rates:
+        expect(field(create, prefix + [key])).not_to_have_attribute('aria-invalid', 'true')
     capacity.fill('0')
     capacity.blur()
-    for key in ('ShieldRegenerationPerSecond', 'EnergyPerShieldPoint', 'DownTime'):
+    for key in (*rates, 'EnergyPerShieldPoint', 'DownTime'):
         expect(field(create, prefix + [key])).to_have_value('0')
         expect(field(create, prefix + [key])).not_to_be_editable()
     page.keyboard.press('Escape')
+
+
+def check_effect_forms(page):
+    def effects():
+        return {row['key']: row for row in page.request.get('/records?document=effect_definitions.yml').json()}
+
+    def check_block(container, pointer, values):
+        expect(field(container, pointer + ['Kind'])).to_have_value('ShieldBlock')
+        for key, value in values.items():
+            control = field(container, pointer + [key])
+            expect(control).to_be_in_viewport(ratio=0.9)
+            expect(control).to_be_editable()
+            expect(control).to_have_value(str(value))
+
+    page.locator('#entity-select').select_option('effect_definitions.yml')
+    page.locator('#fit').click()
+    records = effects()
+    prefix = ['EffectDefinitions', 0]
+    create = page.locator('#create-form')
+    kind = field(create, prefix + ['Kind'])
+    cloak = records['cloak']
+    source = page.locator(f'.graph-node[data-record-id="{cloak["id"]}"]')
+    drain = field(source, cloak['pointer'] + ['EnergyPerSec'])
+    drain.fill('32.5')
+    source.get_by_role('button', name='Create from this entry').click()
+    expect(kind).to_have_value('Cloak')
+    expect(field(create, prefix + ['EnergyPerSec'])).to_have_value('32.5')
+    kind.select_option(label='Teleport')
+    expect(field(create, prefix + ['Range'])).to_be_editable()
+    expect(field(create, prefix + ['EnergyPerSec'])).to_have_count(0)
+    page.keyboard.press('Escape')
+    drain.fill(str(cloak['value']['EnergyPerSec']))
+    expect(page.locator('#draft-count')).to_have_text('0')
+
+    block = records['shieldBlock']
+    node = page.locator(f'.graph-node[data-record-id="{block["id"]}"]')
+    updated = {'EnergyPerSec': 30, 'Reduction': 0.8, 'AccelerationFactor': 0.6, 'RotationFactor': 0.4}
+    check_block(node, block['pointer'], {key: block['value'][key] for key in updated})
+    node.get_by_role('button', name='Expand editor').click()
+    editor = page.locator('#editor-dialog')
+    reduction = field(editor, block['pointer'] + ['Reduction'])
+    reduction.fill('1.1')
+    reduction.blur()
+    expect(reduction).to_have_attribute('aria-invalid', 'true')
+    expect(page.locator('#commit')).to_be_disabled()
+    for key, value in updated.items():
+        field(editor, block['pointer'] + [key]).fill(str(value))
+    check_block(editor, block['pointer'], updated)
+    editor.get_by_role('button', name='Done').click()
+    page.locator('#commit').click()
+    expect(page.locator('#draft-count')).to_have_text('0')
+    saved = effects()['shieldBlock']['value']
+    assert saved == block['value'] | updated
+
+    node.get_by_role('button', name='Create from this entry').click()
+    check_block(create, prefix, updated)
+    field(create, prefix + ['Id']).fill('testBlockClone')
+    field(create, prefix + ['RotationFactor']).fill('0.2')
+    page.locator('#create-submit').click()
+    expect(page.locator('#create-dialog')).not_to_be_visible()
+    clone = effects()['testBlockClone']['value']
+    assert clone == dict(saved, Id='testBlockClone', RotationFactor=0.2)
+    page.locator('#refresh').click()
+    expect(page.locator('#board-notice')).to_be_hidden()
+
+    page.locator('#create-open').click()
+    kind.select_option(label='DeployOrb')
+    expect(field(create, prefix + ['Speed'])).to_be_editable()
+    expect(field(create, prefix + ['BehaviourId'])).to_be_enabled()
+    kind.select_option(label='RestoreResource')
+    expect(field(create, prefix + ['Speed'])).to_have_count(0)
+    expect(field(create, prefix + ['Amount', 'Value'])).to_be_editable()
+    kind.select_option(label='ShieldBlock')
+    expect(field(create, prefix + ['Amount', 'Value'])).to_have_count(0)
+    defaults = {'EnergyPerSec': 25, 'Reduction': 0.7, 'AccelerationFactor': 0.5, 'RotationFactor': 0.5}
+    check_block(create, prefix, defaults)
+    identity = {'Id': 'testBlock', 'DisplayName': 'Test block', 'Description': 'Browser test'}
+    for key, value in identity.items():
+        field(create, prefix + [key]).fill(value)
+    page.locator('#create-submit').click()
+    expect(page.locator('#create-dialog')).not_to_be_visible()
+    assert effects()['testBlock']['value'] == dict(identity, Kind='ShieldBlock', **defaults)
 
 
 def check_stacking_policy(page):
@@ -478,7 +565,9 @@ def check_engine_forms(page):
     page.locator('#entity-select').select_option('items/engine.yml')
     engine = page.get_by_role('article', name='items: Ion Thruster', exact=True)
     pointer = ['Items', 0, 'AfterBurnerEnergyConsumption']
-    expect(field(engine, pointer)).to_have_value('4')
+    records = page.request.get('/records?document=items/engine.yml').json()
+    cost_before = str(next(record['value'][pointer[-1]] for record in records if record['key'] == 'ion_thruster'))
+    expect(field(engine, pointer)).to_have_value(cost_before)
     engine.get_by_role('button', name='Expand editor').click()
     editor = page.locator('#editor-dialog')
     field(editor, pointer).fill('7.5')
@@ -492,7 +581,7 @@ def check_engine_forms(page):
     field(create, ['Items', 0, 'Id']).fill('test_engine')
     expect(page.locator('#create-submit')).to_be_enabled()
     page.keyboard.press('Escape')
-    field(engine, pointer).fill('4')
+    field(engine, pointer).fill(cost_before)
     expect(page.locator('#draft-count')).to_have_text('0')
 
     page.locator('#create-open').click()
@@ -504,6 +593,7 @@ def check_engine_forms(page):
     cost.fill('8')
     expect(cost).not_to_have_attribute('aria-invalid', 'true')
     page.keyboard.press('Escape')
+    return cost_before
 
 
 def check_hull_creation(page):
@@ -538,7 +628,7 @@ def check_hull_creation(page):
     assert by_id['test_heavy'] == dict(by_id['test_alloy'], Id='test_heavy', CategoryId='heavy_hull')
 
 
-def check_stat_browser(page):
+def check_stat_browser(page, afterburner_cost):
     page.locator('#stats-open').click()
     dialog = page.locator('#stats-dialog')
     dialog.locator('#stats-ship').select_option('fighter')
@@ -552,7 +642,9 @@ def check_stat_browser(page):
     dialog.locator('#stats-loadout').select_option('development')
     expect(dialog.get_by_role('cell', name='Steel Alloy Hull (Medium)', exact=True)).to_be_visible()
     boost = dialog.get_by_role('row').filter(has_text='Extra afterburner consumption')
-    expect(boost.locator('td').last).to_have_text('4/s')
+    expect(boost.locator('td').last).to_have_text(f'{afterburner_cost}/s')
+    recovery = dialog.get_by_role('row').filter(has_text='Shield recovery').filter(has=page.locator('summary'))
+    expect(recovery.locator('td').last).to_have_text('10/s')
     dialog.locator('summary').filter(has_text='Passive consumption').click()
     expect(dialog.locator('details[open]')).to_contain_text('Radar Scanner')
     dialog.get_by_role('button', name='Total').click()
@@ -566,11 +658,11 @@ def check_draft_workflow(page):
     expect(page.locator('#entity-select')).to_be_enabled()
     page.evaluate(Path(__file__).with_name('check_entity_forms.js').read_text(encoding='utf-8'))
     check_enemy_energy(page)
-    check_engine_forms(page)
+    afterburner_cost = check_engine_forms(page)
     page.locator('#entity-select').select_option('ship_definitions.yml')
     assert page.request.post('/exports', data={}).status == 201
     page.locator('#refresh').click()
-    expect(page.locator('#version-label')).to_contain_text('v5.1')
+    expect(page.locator('#version-label')).to_contain_text('v6.1')
     snapshot = page.request.get('/designer/snapshot').json()
     ship_count = sum(record['kind'] == 'ships' for record in snapshot['records'])
     expect(page.locator('.graph-node')).to_have_count(ship_count)
@@ -579,7 +671,7 @@ def check_draft_workflow(page):
     health = field(fighter_node, ['Ships', 0, 'Health'])
     health.fill('200')
     expect(page.locator('#draft-count')).to_have_text('1')
-    check_stat_browser(page)
+    check_stat_browser(page, afterburner_cost)
     expect(page.locator('#commit')).to_be_enabled()
     page.reload()
     expect(page.locator('#draft-count')).to_have_text('1')
@@ -601,7 +693,7 @@ def check_draft_workflow(page):
     expect(page.locator('.graph-node')).to_have_count(ship_count + 1)
     expect(page.locator('#draft-count')).to_have_text('1')
     page.locator('#commit').click()
-    expect(page.locator('#version-label')).to_contain_text('v5.2')
+    expect(page.locator('#version-label')).to_contain_text('v6.2')
     expect(page.locator('#draft-count')).to_have_text('0')
 
     page.locator('#entity-select').select_option('crafting/crafting_recipe_definitions.yml')
@@ -645,10 +737,10 @@ def check_draft_workflow(page):
     expect(page.locator('.draft-comparison')).to_have_count(1)
     page.get_by_role('button', name='Keep my draft', exact=True).click()
     page.get_by_role('button', name='Commit all drafts', exact=True).click()
-    expect(page.locator('#version-label')).to_contain_text('v5.3')
+    expect(page.locator('#version-label')).to_contain_text('v6.3')
 
     page.locator('#restore-open').click()
-    page.locator('#restore-version').select_option('game_data_v5.1')
+    page.locator('#restore-version').select_option('game_data_v6.1')
     page.locator('#restore-confirm').check()
     page.locator('#restore-submit').click()
     expect(page.locator('#restore-dialog')).not_to_be_visible()
@@ -657,7 +749,7 @@ def check_draft_workflow(page):
     expect(page.locator('.graph-node')).to_have_count(ship_count)
     expect(health).to_have_value('150')
     exports = page.request.get('/exports').json()
-    assert [item['version'] for item in exports] == ['5.1', '5.2', '5.3']
+    assert [item['version'] for item in exports] == ['6.1', '6.2', '6.3']
     check_expanded_editor(page)
     check_stacking_policy(page)
     check_world_forms(page)
@@ -669,6 +761,7 @@ def check_draft_workflow(page):
     page.locator('#refresh').click()
     expect(page.locator('#board-notice')).to_be_hidden()
     check_loadout_weapon_groups(page)
+    check_effect_forms(page)
 
 
 def run():

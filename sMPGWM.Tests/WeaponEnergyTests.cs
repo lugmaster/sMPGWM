@@ -8,7 +8,7 @@ public sealed class WeaponEnergyTests
     public void ExactCostSpendsOnceAndFailurePreservesRevision()
     {
         using var runtime = new ShipRuntime();
-        runtime.ApplyTestStats(new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 240, 0, 10), 1);
+        runtime.ApplyTestStats(new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 240, 0, 10), 1);
         runtime.InitializeResources();
         Assert.That(runtime.TrySpendEnergy(10), Is.True);
         Assert.That(runtime.TrySpendEnergy(4), Is.False);

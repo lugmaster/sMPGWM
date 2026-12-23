@@ -18,7 +18,7 @@ If a Compose provider is already available, the equivalent command is:
 podman compose -f tools/game_data_designer/compose.yml up --build -d --wait
 ```
 
-The build installs the Python dependencies inside the image. Startup creates the SQLite database and imports current YAML from `sMPGWM.Game/assets/game_data/entities` and `schemas` only when the database is empty. Each entity document must have its mapped schema. YAML outside these directories is rejected. All imported schemas must declare `Version: "5.0"` and conform to JSON Schema draft-07. Restarting or rebuilding preserves existing edits and export versions.
+The build installs the Python dependencies inside the image. Startup creates the SQLite database and imports current YAML from `sMPGWM.Game/assets/game_data/entities` and `schemas` only when the database is empty. Each entity document must have its mapped schema. YAML outside these directories is rejected. All imported schemas must declare `Version: "6.0"` and conform to JSON Schema draft-07. Restarting or rebuilding preserves existing edits and export versions.
 
 Open the designer at **http://127.0.0.1:8766/**. Interactive REST documentation remains at **http://127.0.0.1:8766/docs**. Both are bound to the local machine. Frontend assets and the schema validator are bundled locally; the browser needs no CDN or internet access.
 
@@ -50,11 +50,11 @@ In `items/hull.yml`, choose `light_hull`, `medium_hull` or `heavy_hull` for `Cat
 
 When either firing group contains a pair, the preview assumes you use that group. The **Weapons** table shows each weapon’s damage with its set bonus and the pair’s shared rate. Sustained DPS assumes both magazines start full and both weapons wait for each reload. When both reload together, only the longer delay counts. For unequal magazine sizes with two long reloads, the estimate averages these delays over a full cycle and ignores fractional tick rounding between reloads.
 
-Energy scenarios estimate all equipped weapons firing at their displayed rates or all tools active. The shield generator’s **Active** column shows its additional draw during normal regeneration. During double-speed recovery, firing uses the same energy as firing with full shields. Add any simultaneous tool costs when checking peak demand. Battery times use the full capacity and average energy flow. They do not predict whether the battery can cover each individual shot.
+Energy scenarios estimate all equipped weapons firing at their displayed rates or all tools active. The shield generator’s **Active** column shows its additional draw during normal regeneration. During recovery, firing uses the same energy as firing with full shields. Add any simultaneous tool costs when checking peak demand. Battery times use the full capacity and average energy flow. They do not predict whether the battery can cover each individual shot.
 
-The starter carries a Vulcan Mk1 and a blocking shield generator with Shield Block selected. It draws 171 energy per second from a 225-unit reactor. A matching tier 1 scanner, mining laser, repair laser and second weapon bring that draw to 185. Holding Shield Block drains 25 energy per second from the battery even when the ship is idle. A full tier 1 battery lasts four seconds under those conditions. A deflector of the same tier has the same mass and passive draw and grants Shield Recharge instead.
+Compare the two tier 1 shield generators in the Stat Browser. The `starter` loadout’s Electromagnetic Deflector grants Shield Recharge and restores 8 points per second during recovery. The `development` loadout’s Shield Blocker Mk1 grants Shield Block and restores 10 points per second during recovery. Both generators have the same mass and passive draw. Holding Shield Block drains 25 energy per second from the battery even when the ship is idle.
 
-At every tier, filling all slots except high-tech with matching gear leaves 40 energy per second before firing, regenerating shields or using tools. Each reactor upgrade adds 150 energy per second. A scanner or battery upgrade adds 15 to the passive draw, and each engine, shield generator, tool or weapon upgrade adds 20. A fully equipped ship can power two of those upgrades. A third draws on the battery until the player upgrades the reactor or frees up power elsewhere.
+The starter reactor produces 240 energy per second and the loadout draws 230 while idle. The Electromagnetic Deflector spends 4 energy per second during normal regeneration, leaving 6 per second for the battery. Free recovery leaves the full 10 per second available. Check the energy scenarios after changing equipment or rates.
 
 ## Configure engine energy use
 
@@ -66,7 +66,9 @@ Open `items/shield_generator` for player shields. `EnergyConsumption` is the gen
 
 After full depletion, regeneration stops for `DownTime` milliseconds. When downtime ends, the ship qualifies for recovery only if current energy production **exceeds** continuous demand before shield regeneration. Individual shots spend energy when fired, so their average draw in the browser does not count toward this check. A zero or negative balance keeps the shield at zero and forfeits recovery for that cycle. Once the balance turns positive, normal regeneration resumes at the configured cost.
 
-If the ship qualifies, recovery restores shields at twice the normal rate for **no additional energy**. The generator still draws its fixed amount. The surplus is required only to start recovery. The browser’s recovery scenarios show the cost while recovery is running. Recovery ends once the total points restored equal the current maximum shield capacity. Further hits do not subtract from this total. If the shield still needs points, normal regeneration resumes. For example, a tier 1 generator normally restores 5 points per second for 5 extra energy per second. During recovery it restores 10 points per second for zero extra energy.
+Set `ShieldRecoveryPerSecond` to the total points restored each second during recovery for **no additional energy**. The generator still draws its fixed amount. Both rates must be positive. Bundled generators start with recovery at twice the normal rate. For example, the Electromagnetic Deflector restores 4 points per second normally and 8 during recovery. You can edit either rate independently.
+
+The surplus is required only to start recovery. The browser’s recovery scenarios show the cost while recovery is running. Recovery ends once the total points restored equal the current maximum shield capacity. Further hits do not subtract from this total. If the shield still needs points, normal regeneration resumes.
 
 An empty battery disables weapons and shields. Any positive charge restores power. Shots still require their full energy cost and shield downtime still applies. While unpowered, the shield loses a percentage of maximum capacity each second. Set `unpowered_drain_percent_per_second` under `[shield]` in `config.cfg` to change the default of 100%.
 
@@ -129,7 +131,9 @@ Open `space_station_definitions` and select `pirate_station_t2` for a working ex
 3. In `items/turrets`, choose the sprite via `TurretPresentationId` and the firing effects via `PresentationId`. The current turrets are energy-powered hitscan weapons. They target hostile ships automatically.
 4. Assign one `TurretIds` entry per mount in the station or player ship definition, in point order. You can repeat an item. Enemies define their own [inline turrets](#configure-enemies). Omit the list or leave it empty to keep all mounts unarmed.
 
-The station starts with a full `EnergyStorage` reserve. Each second it receives `EnergyProduction` and spends its base `EnergyConsumption` plus the passive consumption of each turret. Each accepted shot also spends its `Supply.EnergyPerShot`.
+Stations start with full `EnergyStorage`. Set `EnergyRegenerationPerSecond` to the net energy gained each second. Stations have no passive draw, including from mounted turrets. Each shot costs the turret’s `Supply.EnergyPerShot`. Configure [shield settings](#configure-ship-shields) directly on the station. Normal regeneration costs `EnergyPerShieldPoint` per point. After downtime, recovery uses `ShieldRecoveryPerSecond` and costs no energy.
+
+For example, `pirate_station_t2` stores 100 energy and gains 60 per second. Its four laser turrets each fire five shots per second at two energy per shot, spending 40 per second together. Normal regeneration restores 10 points per second at one energy per point. That leaves 10 energy per second while firing and regenerating, or 20 while firing during recovery.
 
 ## Configure station spawning
 
@@ -241,7 +245,9 @@ A drone's categories override the shared ability's categories. Range, visibility
 
 Consumables require a ship target. They cannot place areas, teleport or cloak. A kit cannot target a wreck, aim a projectile or trigger an area effect.
 
-Only a shield generator can grant `ShieldBlock`. Use `Activation: Hold`, zero cooldown and an empty cost list. Holding the shield drains `EnergyPerSec`, pauses battery charging and prevents firing weapons or using other abilities. In the effect definition, `AccelerationFactor` scales normal thrust, afterburner thrust and braking. `RotationFactor` scales turn speed. Both accept values greater than 0 and up to 1. The default of 0.5 halves each rate without changing current velocity or top speed.
+Open `effect_definitions` or expand an ability’s `EffectId` link to edit its effect. Choose **Kind** at the top of the node or creation form to see its settings. Switching kinds keeps compatible values, drops fields that no longer apply and fills new required fields from the schema. **Create from this entry** copies the current values, including local edits. Give the copy a unique `Id`.
+
+Only a shield generator can grant `ShieldBlock`. Use `Activation: Hold`, zero cooldown and an empty cost list. Holding the shield drains `EnergyPerSec` (default 25), pauses battery charging and prevents firing weapons or using other abilities. `Reduction` is the fraction of damage blocked (default 0.7 for 70%). `AccelerationFactor` scales normal thrust, afterburner thrust and braking. `RotationFactor` scales turn speed. The default of 0.5 halves each rate without changing current velocity or top speed. Reduction and both factors must be greater than 0 and at most 1.
 
 For a reusable skill, create an item in `items/psionic_runtime.yml` with category `psionic_runtime`, one skill, a positive cooldown and a positive energy cost. This category has its own `runtimes` inventory tab and cannot stack. Set `RuntimeSlots.Count` on equipment to 1–3 and `RuntimeSlots.CategoryId` to `psionic_runtime`. The bundled `psionic_amplifier` has three positions. A loadout equipment entry can use `RuntimeIds: [null, psionic_runtime_infection, null]` to preinstall Infection in the second position. Use **Empty slot** to keep an unused position. Duplicate skills are invalid even when runtime IDs differ. Select the skill using the equipment slot key in `SelectedAbilities`.
 
@@ -301,9 +307,9 @@ Enable `BrakeRelativeToTarget` to delay braking when a target is flying away. On
 
 The `enemyStandby` condition keeps shields lowered and automatic turrets idle on patrol and during the reaction delay. Configure the reaction and aiming delays in the `[enemies]` section of `config.cfg`. Its `damage_alert_ms` setting gives the latest visible attacker a temporary exception to both distance limits after dealing hull or shield damage. Set it to zero to disable the exception. Weapon ranges still apply.
 
-Use the [ship shield settings](#configure-ship-shields) directly on the enemy. Set `ShieldCapacity`, `ShieldRegenerationPerSecond`, `EnergyPerShieldPoint` and `DownTime` to zero for an unshielded ship. Set `Mechanical` on ships and enemies for mechanical-only abilities.
+Use the [ship shield settings](#configure-ship-shields) directly on the enemy. Set `ShieldCapacity`, `ShieldRegenerationPerSecond`, `ShieldRecoveryPerSecond`, `EnergyPerShieldPoint` and `DownTime` to zero for an unshielded ship. Set `Mechanical` on ships and enemies for mechanical-only abilities.
 
-Enemies start with full `EnergyStorage`, which abilities can drain. Set `EnergyRegenerationPerSecond` to the net energy gained each second before shots and normal shield regeneration. Include the primary weapon and every turret when budgeting for sustained fire. For example, a tier 1 fighter produces 40 energy per second and fires 15 shots per second at 2 energy each. Normal regeneration restores 4 shield points per second at 1 energy each, leaving 6 energy per second to spare. Free recovery restores 8 points per second and leaves 10 energy per second to spare. The designer also accepts lower rates for enemies that should run out of energy.
+Enemies start with full `EnergyStorage`, which abilities can drain. Set `EnergyRegenerationPerSecond` to the net energy gained each second before shots and normal shield regeneration. Include the primary weapon and every turret when budgeting for sustained fire. For example, `alien_fighter` can fire 15 shots per second at 2 energy each. Normal regeneration restores 3 shield points per second at 1 energy each. Sustaining both requires 33 energy per second. During recovery the shield restores 6 points per second for free, so sustained fire requires 30 energy per second. The bundled fighter gains only 7 energy per second and will exhaust its battery under sustained fire.
 
 To arm enemy mounts, add one entry to `Turrets` per `TurretPoints` location in order. Choose `TurretPresentationId` for the sprite, `PresentationId` for a hitscan effect with a tracer and `DamageSource` for the damage profile. Enter `Damage`, `AttackSpeed` in shots per second, `Range` in pixels and `EnergyPerShot` on each turret. Turrets fire automatically.
 
@@ -355,9 +361,9 @@ Commit publishes a complete export before atomically applying its candidate data
 
 ## Restore a fallback
 
-Choose **Restore export**, select a `game_data_v5.<minor>` folder, and confirm replacement of the currently saved data. Restore validates the complete file set, current schemas, identifiers, and references before making changes. Known exports are also checked against their recorded hashes. Invalid or incomplete folders leave the database untouched.
+Choose **Restore export**, select a `game_data_v6.<minor>` folder, and confirm replacement of the currently saved data. Restore validates the complete file set, current schemas, identifiers, and references before making changes. Known exports are also checked against their recorded hashes. Invalid or incomplete folders leave the database untouched.
 
-Restore replaces authored data and advances the dataset revision. It does not create an export or rewind export history. For example, restoring `5.1` after exporting `5.2` means the next commit exports `5.3`. Browser drafts remain local. Refresh afterward to load restored entries and resolve any conflicts. Export folders must use the current schema format.
+Restore replaces authored data and advances the dataset revision. It does not create an export or rewind export history. For example, restoring `6.1` after exporting `6.2` means the next commit exports `6.3`. Browser drafts remain local. Refresh afterward to load restored entries and resolve any conflicts. Export folders must use the current schema format.
 
 To use a copied backup, place its complete version folder under `tools/game_data_designer/exports`. It appears in the restore picker even if this database has no export-history record for it. Restoring a copied higher version establishes a version floor so subsequent exports advance beyond it. This restores game data, not the database's internal record IDs or local browser drafts.
 
@@ -365,17 +371,17 @@ To use a copied backup, place its complete version folder under `tools/game_data
 
 | Location | Purpose |
 | --- | --- |
-| Podman named volume `designer-data-v17` (prefixed by the Compose project) | SQLite database at `/data/designer.sqlite3` with format marker `17` |
+| Podman named volume `designer-data-v18` (prefixed by the Compose project) | SQLite database at `/data/designer-6.0.sqlite3` with format marker `19` |
 | `sMPGWM.Game/assets/game_data` → `/seed` | Read-only initial import source |
 | `tools/game_data_designer/exports` → `/exports` | Exported version folders available on Windows |
 
 The database stores editable documents, indexed records and references, imported schemas, and original source bytes. Imported schemas are enforced by a SQLite `CHECK` calling the registered Python JSON Schema validator. Foreign keys and unique indices protect the reference index. Use the REST API for writes so document updates and reference index updates remain one transaction.
 
-Validation covers the imported version 5 schemas, duplicate identifiers, and known references. Integer fields reject fractional, string, and boolean values. Numeric values must be finite. The same schema validator protects API writes and SQLite document constraints. Validation also checks ability dependencies and targeting, runtime slots, mass class thresholds at movement precision, equipment category/tier requirements, unique quality slot tiers, total slot capacity, ingredient modifier operations, and modifier tier coverage.
+Validation covers the imported version 6 schemas, duplicate identifiers, and known references. Integer fields reject fractional, string, and boolean values. Numeric values must be finite. The same schema validator protects API writes and SQLite document constraints. Validation also checks ability dependencies and targeting, runtime slots, mass class thresholds at movement precision, equipment category/tier requirements, unique quality slot tiers, total slot capacity, ingredient modifier operations, and modifier tier coverage.
 
 The designer checks crafting outputs and ingredients, starting cargo duplicates and capacity, equipment stacking, station loadout IDs, trading rates and provided ship polygons. Starting inventories can hold up to 4,096 stacks and must list each item ID once. Keep the `basic`, `advanced` and `superior` station loadouts. Set the trader buy rate at or below the sell rate.
 
-Authoring database format 17 uses a fresh volume seeded with the weapon archetype catalogue and set bonuses. Run `.\tools\game_data_designer\start.ps1` and reload the page. Earlier volumes stay untouched. Edits and browser drafts remain tied to their original database. A fresh database reserves existing `game_data_v5.<minor>` folder numbers so the first export uses the next available revision after the highest existing one.
+Run `.\tools\game_data_designer\start.ps1` and reload the page. Compose uses a separate database file for the 6.0 schema. The first launch seeds it from the bundled game data and leaves earlier databases untouched. Edits and browser drafts remain tied to their original database. A fresh database reserves existing `game_data_v6.<minor>` folder numbers so the first export uses the next available revision after the highest existing one.
 
 ## REST operations
 
@@ -416,7 +422,7 @@ Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:8766/exports' `
     -ContentType 'application/json' -Body '{}'
 ```
 
-With an empty export directory, exports start at `game_data_v5.1` and increment the minor revision. Each exported document's `Version` matches its export revision. `SchemaVersion` must remain `"5.0"`. Older document formats and authoring databases are rejected. Regenerate development data instead of migrating it.
+The bundled data starts at `6.0`. In the absence of previous 6.x exports, exports start at `game_data_v6.1` and increment the minor revision. Each exported document's `Version` matches its export revision. `SchemaVersion` must remain `"6.0"`. Older document formats and authoring databases are rejected. Regenerate development data instead of migrating it.
 
 Only entities are exported. Copy them into `assets/game_data/entities`. Schemas live in the mirrored `assets/game_data/schemas` tree and must be maintained manually alongside database constraints. Exports serialize YAML; comments and original formatting are not preserved. Recreate development databases when adopting this format; no migration is provided.
 
@@ -441,7 +447,7 @@ Pure frontend logic tests use Node's built-in runner (Node is not required by th
 node --test tools/game_data_designer/tests/*.mjs
 ```
 
-The ship stat tests use Python with PyYAML to read the bundled definitions. Set `PYTHON` to the interpreter path if needed. The C# test `DesignerShipStatsTests` checks the same `tests/ship_stats_expected.json` against the runtime. When gameplay values change, run the C# test, review the new file it reports in its work directory, update the fixture, and rerun both suites.
+The form and ship stat tests use Python with PyYAML to read the bundled schemas and definitions. Set `PYTHON` to the interpreter path if needed. The C# test `DesignerShipStatsTests` checks the same `tests/ship_stats_expected.json` against the runtime. When gameplay values change, run the C# test, review the new file it reports in its work directory, update the fixture, and rerun both suites.
 
 For a browser check, install the application requirements, Playwright and its Chromium browser, then run `python -m tools.game_data_designer.tests.browser_smoke` from the repository root. This opens every entity file, checks rendered values and controls against the imported schemas, then exercises editing, conditional fields, draft conflicts, export and restore against an isolated database on a local ephemeral port. Set `DESIGNER_SEED` to use an alternate game data directory.
 

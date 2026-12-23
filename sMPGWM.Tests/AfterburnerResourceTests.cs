@@ -9,7 +9,7 @@ public sealed class AfterburnerResourceTests
     [Test]
     public void BatteryDrainAndRecoveryPreserveEquipmentStats()
     {
-        var stats = new ResolvedShipStats(0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 9, 8, 10) { AfterBurnerEnergyConsumption = 2 };
+        var stats = new ResolvedShipStats(0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 9, 8, 10) { AfterBurnerEnergyConsumption = 2 };
         var state = new ShipRuntime();
         state.ApplyTestStats(stats, 1);
         state.InitializeResources();
@@ -45,7 +45,7 @@ public sealed class AfterburnerResourceTests
     [Test]
     public void RemovingEngineClearsAfterburnerAndRejectsFurtherRequests()
     {
-        var stats = new ResolvedShipStats(0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 8.5, 8, 0) { AfterBurnerEnergyConsumption = 1 };
+        var stats = new ResolvedShipStats(0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 8.5, 8, 0) { AfterBurnerEnergyConsumption = 1 };
         var state = new ShipRuntime();
         state.ApplyTestStats(stats, 0);
         state.SetAfterburner(true);
@@ -65,7 +65,7 @@ public sealed class AfterburnerResourceTests
     [Test]
     public void InvalidAfterburnerConsumptionIsRejected()
     {
-        var baseline = new ResolvedShipStats(0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 8, 0) { AfterBurnerEnergyConsumption = 9 };
+        var baseline = new ResolvedShipStats(0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 8, 0) { AfterBurnerEnergyConsumption = 9 };
         Assert.That(baseline.IsValid, Is.True);
         foreach (var demand in new[] { -1d, double.NaN, double.PositiveInfinity })
         {
@@ -80,7 +80,7 @@ public sealed class AfterburnerResourceTests
     [Test]
     public void TogglingAtFullBatteryPublishesWithoutChangingStats()
     {
-        var stats = new ResolvedShipStats(0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 20, 8, 1) { AfterBurnerEnergyConsumption = 1 };
+        var stats = new ResolvedShipStats(0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 20, 8, 1) { AfterBurnerEnergyConsumption = 1 };
         var state = new ShipRuntime();
         state.ApplyTestStats(stats, 1);
         state.InitializeResources();

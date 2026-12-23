@@ -9,7 +9,7 @@ public sealed class ShieldRecoveryTests
     private static ShipRuntime Create(double production = 0, double cost = 1)
     {
         var ship = new ShipRuntime(100);
-        ship.ApplyTestStats(new ResolvedShipStats(1, 1, 1, 1, 1, 1, 0, 60, 6, 1000, production, 0, 100)
+        ship.ApplyTestStats(new ResolvedShipStats(1, 1, 1, 1, 1, 1, 0, 60, 6, 12, 1000, production, 0, 100)
             { HealthCapacity = 100, EnergyPerShieldPoint = cost }, 1);
         ship.InitializeResources();
         return ship;
@@ -35,7 +35,7 @@ public sealed class ShieldRecoveryTests
     }
 
     [Test]
-    public void IncomingHitsDoNotExtendDoubleRechargeAndProgressSurvivesRestore()
+    public void IncomingHitsDoNotExtendFreeRecoveryAndProgressSurvivesRestore()
     {
         using var ship = Create(production: 1);
         ship.ResolveDamage(60);

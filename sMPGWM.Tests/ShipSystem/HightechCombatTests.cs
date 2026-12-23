@@ -12,7 +12,7 @@ public sealed class HightechCombatTests
     {
         var ship = new ShipRuntime(100);
         ship.ApplyTestStats(new ResolvedShipStats(100, 150, 1, 1, 1, 100, armor, 10,
-            10, 1000, 65, 5, 100) { HealthCapacity = 100 }, 1);
+            10, 20, 1000, 65, 5, 100) { HealthCapacity = 100 }, 1);
         if (initialize)
         {
             ship.InitializeResources();

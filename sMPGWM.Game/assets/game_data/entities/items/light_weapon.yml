@@ -1,5 +1,5 @@
-Version: "5.47"
-SchemaVersion: "5.0"
+Version: "6.5"
+SchemaVersion: "6.0"
 Items:
 - Id: vulcan_mk1
   DisplayName: Vulcan Mk1
@@ -42,7 +42,7 @@ Items:
   DamageSource: laser
   Damage: 6
   AttackSpeed: 5
-  Range: 1200
+  Range: 655
   EnergyConsumption: 5
   Supply:
     Mode: Energy

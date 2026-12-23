@@ -8,7 +8,7 @@ required:
 properties:
   Version:
     type: string
-    pattern: ^5\.[0-9]+(?![\s\S])
+    pattern: ^6\.[0-9]+(?![\s\S])
   Items:
     type: array
     items:
@@ -160,5 +160,5 @@ properties:
               const: psionic_runtime
   SchemaVersion:
     type: string
-    const: '5.0'
-Version: '5.0'
+    const: '6.0'
+Version: '6.0'

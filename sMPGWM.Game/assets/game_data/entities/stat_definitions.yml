@@ -1,5 +1,5 @@
-Version: "5.47"
-SchemaVersion: "5.0"
+Version: "6.5"
+SchemaVersion: "6.0"
 StatDefinitions:
 - Id: health
   DisplayName: Health
@@ -69,10 +69,14 @@ StatDefinitions:
   Description: "Total equipped passive energy demand per second, including idle and unpowered systems."
 - Id: shield_regeneration_per_second
   DisplayName: Shield Regeneration
-  Description: "Shield points restored per second while powered and outside downtime."
+  Description: "Shield points restored per second during normal regeneration."
+- Id: shield_recovery_per_second
+  DisplayName: Shield Recovery
+  Description: "Shield points restored per second at no extra energy cost after downtime. Recovery ends after restoring one\
+    \ full shield capacity."
 - Id: energy_per_shield_point
   DisplayName: Energy Per Shield Point
-  Description: "Additional energy spent for each shield point regenerated."
+  Description: "Additional energy spent per shield point during normal regeneration."
 - Id: shield_down_time
   DisplayName: Shield Down Time
   Description: "Local shield downtime in milliseconds after shield charge reaches zero; protection and regeneration are unavailable\

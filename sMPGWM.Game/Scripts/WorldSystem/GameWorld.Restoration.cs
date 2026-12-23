@@ -116,8 +116,7 @@ public partial class GameWorld
                 if (station.DefinitionIndex >= GameplayDefinitions.Current.SpaceStations.All.Count)
                     throw new ArgumentException("Unknown restored station definition.");
                 var definition = GameplayDefinitions.Current.SpaceStations.All[station.DefinitionIndex];
-                if (station.Health > definition.Health || station.Shield > definition.ShieldCapacity ||
-                    station.Energy > definition.EnergyStorage || station.ShieldDowntimeRemaining > definition.DownTime / 1000)
+                if (!station.FitsDefinition(definition))
                     throw new ArgumentException("Restored station resources exceed definition capacities.");
                 var planetFound = false;
                 foreach (var body in state.Universe.Bodies)

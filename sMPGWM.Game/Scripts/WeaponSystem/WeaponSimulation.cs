@@ -326,9 +326,8 @@ public sealed class WeaponSimulation : IDisposable
         var speed = binding.Values.AttackSpeed;
         if (!tracking || !state.CanAccept(_tick, speed)) return state.TryAccept(_tick, speed, tracking);
         state.ValidateAcceptance(_tick, speed);
-        if (!station.Runtime.TrySpendEnergy(binding.EnergyPerShot)) return state.TryAccept(_tick, speed, false);
-        if (binding.EnergyPerShot > 0) station.Revision = checked(station.Revision + 1);
-        return state.TryAccept(_tick, speed, true);
+        var powered = _world.TrySpendStationEnergy(station, binding.EnergyPerShot);
+        return state.TryAccept(_tick, speed, powered);
     }
 
     private void QueueHitscan(in ShipWeaponController.Binding binding, int entity, long generation, int muzzle,

@@ -32,7 +32,7 @@ class DesignerBackendTests(StoreTest):
             self.assertEqual(at_pointer(records[relation["source_id"]]["value"], relation["pointer"]),
                              key)
 
-    def test_snapshot_covers_bundled_data_and_exports_only_enemy_energy_edits(self):
+    def test_snapshot_covers_bundled_data_and_exports_only_energy_and_shield_edits(self):
         snapshot = self.store.snapshot()
         source = SEED / 'entities'
         bundled = {path.relative_to(source).as_posix(): parse_yaml(path.read_bytes())
@@ -58,12 +58,19 @@ class DesignerBackendTests(StoreTest):
                     else:
                         self.assertEqual(value, records[path, (key,)])
 
-        enemy = self.record(snapshot, 'enemies', 'alien_fighter')
-        expected = at_pointer(bundled['enemies.yml'], enemy['pointer'])
-        for field in ('EnergyRegenerationPerSecond', 'EnergyStorage'):
-            expected[field] += 0.25
-            enemy['value'][field] = expected[field]
-        export = self.commit(snapshot, [enemy])['export']
+        changes = []
+        for kind, key in (('enemies', 'alien_fighter'), ('stations', 'pirate_station_t2'),
+                          ('items', 'electromagnetic_deflector')):
+            record = self.record(snapshot, kind, key)
+            expected = at_pointer(bundled[record['document']], record['pointer'])
+            fields = ['ShieldRecoveryPerSecond']
+            if kind != 'items':
+                fields.extend(['EnergyRegenerationPerSecond', 'EnergyStorage'])
+            for field in fields:
+                expected[field] += 0.25
+                record['value'][field] = expected[field]
+            changes.append(record)
+        export = self.commit(snapshot, changes)['export']
         folder = self.exports / export['directory']
         self.assertEqual(len(bundled), export['file_count'])
         for path, data in bundled.items():
@@ -386,7 +393,7 @@ class DesignerBackendTests(StoreTest):
 
         second["value"]["Health"] = 190
         result = self.commit(snapshot, [first, second])
-        self.assertEqual(result["export"]["version"], "5.1")
+        self.assertEqual(result["export"]["version"], "6.1")
         self.assertEqual(result["revision"], snapshot["revision"] + 1)
         ships = self.store.get_document("ship_definitions.yml")["Ships"]
         self.assertEqual([ship["Health"] for ship in ships[:2]], [180, 190])
@@ -434,7 +441,7 @@ class DesignerBackendTests(StoreTest):
         self.store.close()
         self.store = Store(self.database, SEED, self.exports)
         self.assertEqual(self.store.get_document("ship_definitions.yml")["Ships"][0]["Health"], 180)
-        self.assertEqual(self.store.status()["last_export"], "5.1")
+        self.assertEqual(self.store.status()["last_export"], "6.1")
         self.assertEqual(self.store.snapshot()["revision"], snapshot["revision"] + 1)
 
     def test_restore_keeps_history_and_next_export_advances(self):
@@ -444,34 +451,34 @@ class DesignerBackendTests(StoreTest):
         ship["value"]["Health"] = 180
         self.commit(snapshot, [ship])
         current = self.store.snapshot()
-        restored = self.store.restore("game_data_v5.1", current["database_id"], current["revision"])
+        restored = self.store.restore("game_data_v6.1", current["database_id"], current["revision"])
         self.assertEqual(restored["revision"], current["revision"] + 1)
         self.assertEqual(self.store.get_document("ship_definitions.yml")["Ships"][0]["Health"], 150)
         self.assertEqual(len(self.store.list_exports()), 2)
         result = self.store.export()
-        self.assertEqual(result["version"], "5.3")
-        for source in (self.exports / "game_data_v5.1").rglob('*.yml'):
-            self.assertEqual(source.read_bytes().replace(b'Version: "5.1"', b'Version: "5.3"'), (self.exports / "game_data_v5.3" / source.relative_to(self.exports / "game_data_v5.1")).read_bytes())
+        self.assertEqual(result["version"], "6.3")
+        for source in (self.exports / "game_data_v6.1").rglob('*.yml'):
+            self.assertEqual(source.read_bytes().replace(b'Version: "6.1"', b'Version: "6.3"'), (self.exports / "game_data_v6.3" / source.relative_to(self.exports / "game_data_v6.1")).read_bytes())
         with self.assertRaises(DesignerError):
             self.commit(current, [ship])
 
     def test_restore_unverified_export_validates_data_and_advances_version_floor(self):
         self.store.export()
-        shutil.copytree(self.exports / "game_data_v5.1", self.exports / "game_data_v5.20")
+        shutil.copytree(self.exports / "game_data_v6.1", self.exports / "game_data_v6.20")
         snapshot = self.store.snapshot()
         options = self.store.restore_options()
-        self.assertEqual(options[0]["version"], "5.20")
+        self.assertEqual(options[0]["version"], "6.20")
         self.assertFalse(options[0]["verified_history"])
-        path = self.exports / "game_data_v5.20" / "ship_definitions.yml"
+        path = self.exports / "game_data_v6.20" / "ship_definitions.yml"
         original = path.read_bytes()
         path.write_text("Ships: []", encoding="utf-8")
-        for directory in ("game_data_v5.20", "../game_data_v5.1"):
+        for directory in ("game_data_v6.20", "../game_data_v6.1"):
             with self.subTest(directory=directory), self.assertRaises(DesignerError):
                 self.store.restore(directory, snapshot["database_id"], snapshot["revision"])
         self.assertEqual(self.store.snapshot()["revision"], snapshot["revision"])
         path.write_bytes(original)
-        self.store.restore("game_data_v5.20", snapshot["database_id"], snapshot["revision"])
-        self.assertEqual(self.store.export()["version"], "5.21")
+        self.store.restore("game_data_v6.20", snapshot["database_id"], snapshot["revision"])
+        self.assertEqual(self.store.export()["version"], "6.21")
 
     def test_singleton_settings_can_be_drafted_and_validation_is_read_only(self):
         snapshot = self.store.snapshot()

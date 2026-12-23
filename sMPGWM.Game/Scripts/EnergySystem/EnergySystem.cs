@@ -1,5 +1,4 @@
 using System;
-using sMPGWM.Scripts.GamePlaySystem;
 
 namespace sMPGWM.Scripts.EnergySystem;
 
@@ -28,19 +27,12 @@ public sealed class EnergySystem
     internal void RefreshPower(double production, double demand) => Depleted = IsDepleted(Current, production, demand);
 
     // Spend this step's production before clamping to storage so a full battery can fund recharge.
-    internal double Advance(double capacity, double production, double demand, SimulationStep step, double requested = 0)
+    internal double Advance(double capacity, double production, double demand, double elapsed, double requested = 0)
     {
-        var available = Math.Max(0, Current + (production - demand) * step.DeltaSeconds);
+        var available = Math.Max(0, Current + (production - demand) * elapsed);
         var paid = Math.Min(requested, available);
         Current = Math.Min(capacity, available - paid);
         return paid;
-    }
-
-    internal void Advance(double capacity, double production, double demand, double elapsed)
-    {
-        var delta = (production - demand) * elapsed;
-        Current = delta >= 0 ? Current + Math.Min(delta, capacity - Current) : Math.Max(0, Current + delta);
-        RefreshPower(production, demand);
     }
 
     internal bool CanSpend(double cost) => double.IsFinite(cost) && cost >= 0 && Current >= cost;

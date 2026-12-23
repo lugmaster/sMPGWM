@@ -18,7 +18,7 @@ properties:
     const: smpgwm_asteroid_atlas
   SchemaVersion:
     type: string
-    const: '5.0'
+    const: '6.0'
   AtlasId:
     $ref: '#/definitions/identifier'
   CellSize:
@@ -77,7 +77,7 @@ properties:
                   $ref: '#/definitions/appearance'
   Version:
     type: string
-    pattern: ^5\.[0-9]+(?![\s\S])
+    pattern: ^6\.[0-9]+(?![\s\S])
 definitions:
   archetype_identifier:
     description: Atlas-local visual identity; different archetypes must not be mixed in a field.
@@ -149,4 +149,4 @@ definitions:
         - 90
         - 180
         - 270
-Version: '5.0'
+Version: '6.0'

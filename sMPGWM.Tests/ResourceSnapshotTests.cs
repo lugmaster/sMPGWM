@@ -14,7 +14,7 @@ public sealed class ResourceSnapshotTests
     {
         var definitions = GameplayTestData.Load();
         var host = ShipRuntimeFixture.WithShield(0, 0);
-        var stats = new ResolvedShipStats(200, 300, 4, 100, 200, 10, 20, 100, 10, 1000, 5, 10, 100) { EnergyPerShieldPoint = 2 };
+        var stats = new ResolvedShipStats(200, 300, 4, 100, 200, 10, 20, 100, 10, 17.5, 1000, 5, 10, 100) { EnergyPerShieldPoint = 2 };
         host.ApplyTestStats(stats, 1);
         host.InitializeResources();
         Assert.That(host.TrySpendEnergy(host.Energy.Capacity), Is.True);
@@ -39,7 +39,8 @@ public sealed class ResourceSnapshotTests
         Assert.That(decoded[0].ShieldDowntimeDeadline, Is.EqualTo(host.ShieldDowntimeDeadline));
         Assert.That(decoded[0].ShieldRecoveryRestored, Is.Zero);
         Assert.That(decoded[0].Stats.EnergyPerShieldPoint, Is.EqualTo(2));
-        foreach (var mode in new[] { "energy", "protection", "presence", "numeric", "revision", "condition", "rate", "recovery", "cost" })
+        Assert.That(decoded[0].Stats.ShieldRecoveryPerSecond, Is.EqualTo(17.5));
+        foreach (var mode in new[] { "energy", "protection", "presence", "numeric", "revision", "condition", "rate", "recoveryRate", "recovery", "cost" })
         {
             var row = GameplaySnapshotCodec.Encode(Guid.NewGuid().ToString("N"), host.CaptureForSync());
             if (mode == "energy") row[8] = 101d;
@@ -47,6 +48,7 @@ public sealed class ResourceSnapshotTests
             else if (mode == "presence") row[7] = 0;
             else if (mode == "revision") row[9] = -1L;
             else if (mode == "rate") { var rateValues = row[6].AsFloat64Array(); rateValues[8] = 0; row[6] = rateValues; }
+            else if (mode == "recoveryRate") { var values = row[6].AsFloat64Array(); values[16] = 0; row[6] = values; }
             else if (mode == "cost") { var statsValues = row[6].AsFloat64Array(); statsValues[15] = -1; row[6] = statsValues; }
             else if (mode == "recovery") row[22] = 101d;
             else if (mode == "condition") row[5] = new Godot.Collections.Array();
@@ -65,7 +67,7 @@ public sealed class ResourceSnapshotTests
     public void AfterburnerDemandAndStateRoundTripAndRejectMalformedValues()
     {
         var definitions = GameplayTestData.Load();
-        var stats = new ResolvedShipStats(0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 8.5, 8, 0) { AfterBurnerEnergyConsumption = 9 };
+        var stats = new ResolvedShipStats(0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 8.5, 8, 0) { AfterBurnerEnergyConsumption = 9 };
         var host = new ShipRuntime();
         host.ApplyTestStats(stats, 0);
         host.SetAfterburner(true);

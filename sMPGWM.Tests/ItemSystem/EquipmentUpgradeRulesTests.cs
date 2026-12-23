@@ -50,6 +50,7 @@ public sealed class EquipmentUpgradeRulesTests
         Assert.That(EquipmentUpgradeRules.TryApply(generator, [shard, regen, efficiency], out var result, _data), Is.True);
         var upgraded = (ShieldGeneratorItemDefinition)result;
         Assert.That(upgraded.ShieldRegenerationPerSecond, Is.EqualTo(17.51).Within(1e-10));
+        Assert.That(upgraded.ShieldRecoveryPerSecond, Is.EqualTo(generator.ShieldRecoveryPerSecond));
         Assert.That(upgraded.EnergyPerShieldPoint, Is.EqualTo(.97).Within(1e-10));
         Assert.That(upgraded.ShieldCapacity, Is.EqualTo(generator.ShieldCapacity));
         Assert.That(EquipmentUpgradeRules.IsCompatible(_data.Items.GetById("lithium_graphite_battery"),

@@ -613,13 +613,33 @@ class CatalogTests(unittest.TestCase):
         enemy = next(row for row in documents['enemies.yml']['Enemies'] if row['Name'] == 'alien_frigate')
         enemy.update(EnergyRegenerationPerSecond=0, EnergyPerShieldPoint=0)
         self.assertEqual([], validate_documents(documents, self.schemas))
-        enemy.update(ShieldCapacity=0, ShieldRegenerationPerSecond=0, DownTime=0)
+        enemy.update(ShieldCapacity=0, ShieldRegenerationPerSecond=0, ShieldRecoveryPerSecond=0, DownTime=0)
         self.assertEqual([], validate_documents(documents, self.schemas))
         enemy['Turrets'][0]['EnergyPerShot'] = -1
         enemy['EnergyRegenerationPerSecond'] = -1
         errors = validate_documents(documents, self.schemas)
         for field in ('EnergyPerShot', 'EnergyRegenerationPerSecond'):
             self.assertTrue(any('alien_frigate' in error and field in error for error in errors), errors)
+
+    def test_station_uses_net_energy_and_independent_shield_rates(self):
+        path = 'space_station_definitions.yml'
+        schema = self.schemas[schema_for_path(path)]
+        document = copy.deepcopy(self.documents[path])
+        station = next(row for row in document['SpaceStations'] if row['Id'] == 'pirate_station_t2')
+        station.update(EnergyRegenerationPerSecond=0, ShieldRecoveryPerSecond=17.5, EnergyPerShieldPoint=0)
+        self.assertEqual([], schema_errors(document, schema, path))
+        station.update(EnergyRegenerationPerSecond=-1, EnergyStorage=-1, ShieldRegenerationPerSecond=0,
+                       ShieldRecoveryPerSecond=0, EnergyPerShieldPoint=-1)
+        errors = schema_errors(document, schema, path)
+        for field in ('EnergyRegenerationPerSecond', 'EnergyStorage', 'ShieldRegenerationPerSecond',
+                      'ShieldRecoveryPerSecond', 'EnergyPerShieldPoint'):
+            self.assertTrue(any(field in error for error in errors), errors)
+        station.update(EnergyRegenerationPerSecond=0, EnergyStorage=0, ShieldCapacity=0, EnergyPerShieldPoint=0, DownTime=0)
+        self.assertEqual([], schema_errors(document, schema, path))
+        station.update(EnergyProduction=1, EnergyConsumption=0, RechargeTime=1000, ShieldRecoveryPerSecond=1)
+        errors = schema_errors(document, schema, path)
+        for field in ('EnergyProduction', 'EnergyConsumption', 'RechargeTime', 'ShieldRecoveryPerSecond'):
+            self.assertTrue(any(field in error for error in errors), errors)
 
     def test_engine_requires_a_nonnegative_afterburner_cost(self):
         path = 'items/engine.yml'
@@ -639,24 +659,27 @@ class CatalogTests(unittest.TestCase):
         schema = self.schemas[schema_for_path(path)]
         document = copy.deepcopy(self.documents[path])
         generator = document['Items'][0]
-        generator['EnergyPerShieldPoint'] = 0
+        generator.update(EnergyPerShieldPoint=0, ShieldRecoveryPerSecond=12.5)
         self.assertEqual([], schema_errors(document, schema, path))
-        generator.update(ShieldRegenerationPerSecond=0, EnergyPerShieldPoint=-1)
+        generator.update(ShieldRegenerationPerSecond=0, ShieldRecoveryPerSecond=0, EnergyPerShieldPoint=-1)
         errors = schema_errors(document, schema, path)
-        for field in ('ShieldRegenerationPerSecond', 'EnergyPerShieldPoint'):
+        for field in ('ShieldRegenerationPerSecond', 'ShieldRecoveryPerSecond', 'EnergyPerShieldPoint'):
             self.assertTrue(any(field in error for error in errors), errors)
+        del generator['ShieldRecoveryPerSecond']
+        self.assertTrue(any('ShieldRecoveryPerSecond' in error for error in schema_errors(document, schema, path)))
 
     def test_enemy_schema_reports_invalid_stats_abilities_drops_and_weapon(self):
         document = copy.deepcopy(self.documents['enemies.yml'])
         enemy = document['Enemies'][0]
         del enemy['Mass']
-        enemy.update(ShieldCapacity=0, ShieldRegenerationPerSecond=1, EnergyPerShieldPoint=1, DownTime=1, Equipment=[])
+        enemy.update(ShieldCapacity=0, ShieldRegenerationPerSecond=1, ShieldRecoveryPerSecond=1,
+                     EnergyPerShieldPoint=1, DownTime=1, Equipment=[])
         enemy['Abilities'] = [dict(Costs=[], AbilityId='shieldCapacityBoost', CooldownMs=-1)]
         enemy['Drops'][0]['Quantity'] = 1.5
         enemy['Weapon'].update(AttackSpeed=0, SpreadDegrees=181)
         errors = schema_errors(document, self.schemas['enemies.schema.yml'], 'enemies.yml')
-        for field in ('Mass', 'DownTime', 'ShieldRegenerationPerSecond', 'EnergyPerShieldPoint', 'Equipment', 'CooldownMs',
-                      'Quantity', 'AttackSpeed', 'SpreadDegrees'):
+        for field in ('Mass', 'DownTime', 'ShieldRegenerationPerSecond', 'ShieldRecoveryPerSecond',
+                      'EnergyPerShieldPoint', 'Equipment', 'CooldownMs', 'Quantity', 'AttackSpeed', 'SpreadDegrees'):
             self.assertTrue(any(field in error for error in errors), errors)
 
     def test_spawning_limits_allow_a_shared_cap_and_require_distinct_ids(self):
@@ -724,9 +747,10 @@ class CatalogTests(unittest.TestCase):
     def test_only_export_version_can_advance_within_the_current_major(self):
         path = 'items/engine.yml'
         schema = self.schemas[schema_for_path(path)]
-        document = dict(self.documents[path], Version='5.12')
+        document = dict(self.documents[path], Version='6.12')
         self.assertEqual([], schema_errors(document, schema, path))
-        for field, value in (('Version', '4.0'), ('Version', '6.0'), ('Version', '5.0\n'), ('Version', 5), ('SchemaVersion', '5.12')):
+        for field, value in (('Version', '5.0'), ('Version', '7.0'), ('Version', '6.0\n'), ('Version', 6),
+                             ('SchemaVersion', '5.0'), ('SchemaVersion', '6.12')):
             with self.subTest(field=field, value=value):
                 errors = schema_errors(dict(document, **{field: value}), schema, path)
                 self.assertTrue(any(field in error for error in errors), errors)
@@ -767,7 +791,7 @@ class CatalogTests(unittest.TestCase):
         path = 'items/item_schema.yml'
         invalid = copy.deepcopy(self.schemas[path])
         invalid['properties']['Version']['type'] = 'invalid_type'
-        for schema in (dict(self.schemas[path], Version='5.1'), invalid,
+        for schema in (dict(self.schemas[path], Version='5.0'), dict(self.schemas[path], Version='6.1'), invalid,
                        {**self.schemas[path], '$schema': 'https://json-schema.org/draft/2020-12/schema'}):
             errors = validate_documents({}, {path: schema})
             self.assertTrue(any(path in error for error in errors), errors)

@@ -15,10 +15,11 @@ public sealed record SpaceStationDefinition : GameplayDefinition
     public double Health { get; }
     public double HealthRegeneration { get; }
     public double ShieldCapacity { get; }
-    public double RechargeTime { get; }
+    public double ShieldRegenerationPerSecond { get; internal init; }
+    public double ShieldRecoveryPerSecond { get; internal init; }
+    public double EnergyPerShieldPoint { get; internal init; }
     public double DownTime { get; }
-    public double EnergyProduction { get; internal init; }
-    public double EnergyConsumption { get; internal init; }
+    public double EnergyRegenerationPerSecond { get; internal init; }
     public double EnergyStorage { get; internal init; }
     public SpawningDefinition? SpawningDefinition { get; internal init; }
     public IReadOnlyList<WeaponItemDefinition> Turrets { get; internal init; } = Array.Empty<WeaponItemDefinition>();
@@ -62,14 +63,17 @@ public sealed record SpaceStationDefinition : GameplayDefinition
 
     internal SpaceStationDefinition(string id, string name, string description, IconDefinition icon,
         SpaceStationPresentationDefinition presentation, double mass, double health, double regeneration,
-        double shield, double rechargeTime, double downTime, string[] craftingRecipeIds) : base(id, name, description, icon)
+        double shield, double shieldRegenerationPerSecond, double shieldRecoveryPerSecond, double energyPerShieldPoint,
+        double downTime, string[] craftingRecipeIds) : base(id, name, description, icon)
     {
         Presentation = presentation;
         Mass = mass;
         Health = health;
         HealthRegeneration = regeneration;
         ShieldCapacity = shield;
-        RechargeTime = rechargeTime;
+        ShieldRegenerationPerSecond = shieldRegenerationPerSecond;
+        ShieldRecoveryPerSecond = shieldRecoveryPerSecond;
+        EnergyPerShieldPoint = energyPerShieldPoint;
         DownTime = downTime;
         CraftingRecipeIds = Array.AsReadOnly((string[])craftingRecipeIds.Clone());
     }

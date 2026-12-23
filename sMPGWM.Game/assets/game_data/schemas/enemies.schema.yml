@@ -9,7 +9,7 @@ required:
 properties:
   Version:
     type: string
-    pattern: ^5\.[0-9]+(?![\s\S])
+    pattern: ^6\.[0-9]+(?![\s\S])
   Enemies:
     type: array
     items:
@@ -30,6 +30,7 @@ properties:
       - Acceleration
       - ShieldCapacity
       - ShieldRegenerationPerSecond
+      - ShieldRecoveryPerSecond
       - EnergyPerShieldPoint
       - DownTime
       - Weapon
@@ -46,6 +47,8 @@ properties:
         properties:
           ShieldRegenerationPerSecond:
             const: 0
+          ShieldRecoveryPerSecond:
+            const: 0
           EnergyPerShieldPoint:
             const: 0
           DownTime:
@@ -53,6 +56,8 @@ properties:
       else:
         properties:
           ShieldRegenerationPerSecond:
+            exclusiveMinimum: 0
+          ShieldRecoveryPerSecond:
             exclusiveMinimum: 0
       properties:
         Name:
@@ -141,7 +146,12 @@ properties:
           type: number
           minimum: 0
         ShieldRegenerationPerSecond:
-          description: Shield points restored per second outside downtime.
+          description: Shield points restored per second during normal regeneration.
+          type: number
+          minimum: 0
+          maximum: 1.7976931348623157e+308
+        ShieldRecoveryPerSecond:
+          description: Shield points restored per second during free recovery after downtime.
           type: number
           minimum: 0
           maximum: 1.7976931348623157e+308
@@ -333,5 +343,5 @@ properties:
                       maximum: 1.7976931348623157e+308
   SchemaVersion:
     type: string
-    const: '5.0'
-Version: '5.0'
+    const: '6.0'
+Version: '6.0'

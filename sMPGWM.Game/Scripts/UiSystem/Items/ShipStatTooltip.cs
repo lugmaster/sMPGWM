@@ -63,11 +63,11 @@ internal static class ShipStatTooltip
                 if (runtime.AuthoritativeTick >= runtime.ShieldDowntimeDeadline && runtime.ShieldWaitingForSurplus)
                     text.Append("\n\nWaiting for an energy surplus. Normal regeneration will resume.");
                 else if (runtime.ShieldRegenerationPerSecond == 0) text.Append("\n\nRegeneration paused");
-                else if (runtime.ShieldRegenerationPerSecond > runtime.ResolvedShipStats.ShieldRegenerationPerSecond)
-                    text.Append("\n\nRecovery after downtime   ×2 at no extra energy cost");
+                else if (runtime.ShieldRecoveryRestored.HasValue)
+                    text.Append("\n\nRecovery after downtime restores shields at no extra energy cost.");
             }
             if (row.Stat == ShipStat.EnergyPerShieldPoint)
-                text.Append("\n\nApplies only to normal regeneration. Double-speed recovery is free.");
+                text.Append("\n\nApplies only to normal regeneration. Recovery after downtime is free.");
             if (row.Stat is ShipStat.Acceleration or ShipStat.RotationSpeed)
             {
                 var massClass = data.MassClasses.Resolve((float)runtime.ResolvedShipStats.Mass);
@@ -138,6 +138,7 @@ internal static class ShipStatTooltip
             ShipStat.Armor => values.Armor,
             ShipStat.ShieldCapacity => values.ShieldCapacity,
             ShipStat.ShieldRegenerationPerSecond => values.ShieldRegenerationPerSecond,
+            ShipStat.ShieldRecoveryPerSecond => values.ShieldRecoveryPerSecond,
             ShipStat.EnergyPerShieldPoint => values.EnergyPerShieldPoint,
             ShipStat.DownTime => values.DownTime,
             ShipStat.EnergyProduction => values.EnergyProduction,

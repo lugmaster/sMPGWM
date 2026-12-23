@@ -1,11 +1,10 @@
-Version: "5.47"
-SchemaVersion: "5.0"
+Version: "6.5"
+SchemaVersion: "6.0"
 SpaceStations:
 - Id: trading_station
   FactionId: 0
-  EnergyProduction: 0
-  EnergyConsumption: 0
-  EnergyStorage: 0
+  EnergyRegenerationPerSecond: 200
+  EnergyStorage: 1000
   ToleratedHits: 2
   HitResetTime: 5000
   LandingFine: 100
@@ -19,13 +18,14 @@ SpaceStations:
   Health: 1500
   HealthRegeneration: 50
   ShieldCapacity: 1000
-  RechargeTime: 5000
+  ShieldRegenerationPerSecond: 200
+  ShieldRecoveryPerSecond: 400
+  EnergyPerShieldPoint: 1
   DownTime: 8000
 - Id: manufacturing_station
   FactionId: 0
-  EnergyProduction: 0
-  EnergyConsumption: 0
-  EnergyStorage: 0
+  EnergyRegenerationPerSecond: 200
+  EnergyStorage: 1000
   ToleratedHits: 2
   HitResetTime: 5000
   LandingFine: 100
@@ -63,13 +63,14 @@ SpaceStations:
   Health: 1500
   HealthRegeneration: 50
   ShieldCapacity: 1000
-  RechargeTime: 5000
+  ShieldRegenerationPerSecond: 200
+  ShieldRecoveryPerSecond: 400
+  EnergyPerShieldPoint: 1
   DownTime: 8000
 - Id: refinery_station
   FactionId: 0
-  EnergyProduction: 0
-  EnergyConsumption: 0
-  EnergyStorage: 0
+  EnergyRegenerationPerSecond: 200
+  EnergyStorage: 1000
   ToleratedHits: 2
   HitResetTime: 5000
   LandingFine: 100
@@ -107,13 +108,14 @@ SpaceStations:
   Health: 1500
   HealthRegeneration: 50
   ShieldCapacity: 1000
-  RechargeTime: 5000
+  ShieldRegenerationPerSecond: 200
+  ShieldRecoveryPerSecond: 400
+  EnergyPerShieldPoint: 1
   DownTime: 8000
 - Id: armory_station
   FactionId: 0
-  EnergyProduction: 0
-  EnergyConsumption: 0
-  EnergyStorage: 0
+  EnergyRegenerationPerSecond: 200
+  EnergyStorage: 1000
   ToleratedHits: 2
   HitResetTime: 5000
   LandingFine: 100
@@ -130,12 +132,13 @@ SpaceStations:
   Health: 1500
   HealthRegeneration: 50
   ShieldCapacity: 1000
-  RechargeTime: 5000
+  ShieldRegenerationPerSecond: 200
+  ShieldRecoveryPerSecond: 400
+  EnergyPerShieldPoint: 1
   DownTime: 8000
 - Id: pirate_station_t2
   FactionId: 2
-  EnergyProduction: 60
-  EnergyConsumption: 10
+  EnergyRegenerationPerSecond: 60
   EnergyStorage: 100
   ToleratedHits: 0
   HitResetTime: 5000
@@ -156,12 +159,13 @@ SpaceStations:
   Health: 600
   HealthRegeneration: 0
   ShieldCapacity: 200
-  RechargeTime: 20000
+  ShieldRegenerationPerSecond: 10
+  ShieldRecoveryPerSecond: 20
+  EnergyPerShieldPoint: 1
   DownTime: 8000
 - Id: pirate_station_t1
   FactionId: 2
-  EnergyProduction: 60
-  EnergyConsumption: 10
+  EnergyRegenerationPerSecond: 60
   EnergyStorage: 100
   ToleratedHits: 0
   HitResetTime: 5000
@@ -178,5 +182,7 @@ SpaceStations:
   Health: 600
   HealthRegeneration: 0
   ShieldCapacity: 200
-  RechargeTime: 20000
+  ShieldRegenerationPerSecond: 10
+  ShieldRecoveryPerSecond: 20
+  EnergyPerShieldPoint: 1
   DownTime: 8000

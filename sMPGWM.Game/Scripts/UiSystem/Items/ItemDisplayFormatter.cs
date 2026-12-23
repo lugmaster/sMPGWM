@@ -131,6 +131,7 @@ internal static class ItemDisplayFormatter
             case ShieldGeneratorItemDefinition shield:
                 AppendNumber(tooltip, nameof(shield.ShieldCapacity), shield.ShieldCapacity);
                 AppendNumber(tooltip, "Shield regeneration", shield.ShieldRegenerationPerSecond, " /s");
+                AppendNumber(tooltip, "Shield recovery", shield.ShieldRecoveryPerSecond, " /s");
                 AppendNumber(tooltip, "Energy per shield point", shield.EnergyPerShieldPoint);
                 AppendNumber(tooltip, nameof(shield.DownTime), shield.DownTime, " ms");
                 AppendNumber(tooltip, nameof(shield.EnergyConsumption), shield.EnergyConsumption, " /s");

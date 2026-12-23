@@ -62,8 +62,8 @@ def validate_documents(documents: dict, schemas: dict) -> list[str]:
     errors = []
 
     for path, schema in schemas.items():
-        if not isinstance(schema, dict) or schema.get('Version') != '5.0':
-            errors.append(f'{path}: schema Version must be 5.0')
+        if not isinstance(schema, dict) or schema.get('Version') != '6.0':
+            errors.append(f'{path}: schema Version must be 6.0')
             continue
         if schema.get('$schema', 'http://json-schema.org/draft-07/schema#') != 'http://json-schema.org/draft-07/schema#':
             errors.append(f'{path}: expected a draft-07 schema')

@@ -49,7 +49,7 @@ public sealed class SpaceStationReplicationTests
     }
 
     [Test]
-    public void PirateStationEnergySurvivesJoinAndHostRestorationAndRejectsOvercharge()
+    public void PirateStationEnergyAndShieldRecoverySurviveJoinAndHostRestoration()
     {
         var host = new GameWorld { AuthoritativeItems = true };
         var client = new GameWorld();
@@ -61,7 +61,11 @@ public sealed class SpaceStationReplicationTests
             var definitions = GameplayDefinitions.Current.SpaceStations;
             var index = definitions.GetIndexById("pirate_station_t2");
             var pirate = definitions.All[index];
-            var row = initial with { DefinitionIndex = index, Health = pirate.Health, Energy = 13.5 };
+            var row = initial with
+            {
+                DefinitionIndex = index, Health = pirate.Health, Energy = 13.5, Shield = 10, ShieldDowntimeRemaining = 0,
+                ShieldRecoveryRestored = pirate.ShieldCapacity - pirate.ShieldRecoveryPerSecond / 2
+            };
             Assert.That(host.ApplySpaceStations([row], true), Is.True);
             var publisher = new WorldResourceReplication();
             publisher.PrepareBaseline(host);
@@ -69,11 +73,24 @@ public sealed class SpaceStationReplicationTests
             Assert.That(WorldResourceCodec.TryDecode(wire, "session", out var packet), Is.True);
             Assert.That(new WorldResourceReplication().Apply(packet, client), Is.EqualTo(WorldResourceAdmission.Complete));
             Assert.That(client.SpaceStations[0].Runtime.Energy, Is.EqualTo(13.5));
+            Assert.That(client.SpaceStations[0].Runtime.ShieldRecoveryRestored, Is.EqualTo(row.ShieldRecoveryRestored));
             var invalid = row with { Revision = 2, Energy = pirate.EnergyStorage + 1 };
             Assert.That(client.ApplySpaceStations([invalid], false), Is.False);
-            Assert.That(client.SpaceStations[0].Runtime.Energy, Is.EqualTo(13.5));
+            invalid = row with { Revision = 2, ShieldRecoveryRestored = pirate.ShieldCapacity };
+            Assert.That(client.ApplySpaceStations([invalid], false), Is.False);
+            invalid = row with { Revision = 2, LastRefreshTime = double.MaxValue };
+            Assert.That(client.ApplySpaceStations([invalid], false), Is.False);
+            Assert.That(client.CaptureSpaceStations()[0], Is.EqualTo(row));
             restored.RestoreState(host.CaptureState(120, 0));
-            Assert.That(restored.SpaceStations[0].Runtime.Energy, Is.EqualTo(13.5));
+            var runtime = restored.SpaceStations[0].Runtime;
+            Assert.That(runtime.Energy, Is.EqualTo(13.5));
+            Assert.That(runtime.ShieldRecoveryRestored, Is.EqualTo(row.ShieldRecoveryRestored));
+            runtime.Refresh(row.LastRefreshTime + 1);
+            Assert.That(runtime.ShieldRecoveryRestored, Is.Null);
+            var restoredPoints = (pirate.ShieldRecoveryPerSecond + pirate.ShieldRegenerationPerSecond) / 2;
+            Assert.That(runtime.Shield, Is.EqualTo(row.Shield + restoredPoints).Within(1e-9));
+            Assert.That(runtime.Energy, Is.EqualTo(row.Energy + pirate.EnergyRegenerationPerSecond -
+                pirate.ShieldRegenerationPerSecond * pirate.EnergyPerShieldPoint / 2).Within(1e-9));
         }
         finally
         {

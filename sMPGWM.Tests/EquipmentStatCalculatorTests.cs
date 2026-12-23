@@ -100,14 +100,19 @@ public sealed class EquipmentStatCalculatorTests
     {
         var shield = new ShieldGeneratorItemDefinition("shield", "shield", "shield_generator", "", false, 1, new IconDefinition { IconTexture = null! })
         {
-            CategoryId = "shield_generator", Mass = 0, ShieldCapacity = 100, ShieldRegenerationPerSecond = 100, EnergyPerShieldPoint = 1,
+            CategoryId = "shield_generator", Mass = 0, ShieldCapacity = 100, ShieldRegenerationPerSecond = 100,
+            ShieldRecoveryPerSecond = 175, EnergyPerShieldPoint = 1,
             DownTime = 0, EnergyConsumption = 0
         };
         var slots = new[] { new EquipmentSlotDefinition("shield", "shield", "shield_generator") };
         var equipment = new EquipmentSnapshot(1, new ItemEntity?[] { new(ItemEntityId.FromNetwork(1), shield, 1) });
         Assert.Throws<ArgumentException>(() => EquipmentStatCalculator.Calculate(new ShipStatModifiersDefinition { ShieldRegenerationPerSecond = -1000 }, 1, equipment, slots));
+        Assert.Throws<ArgumentException>(() => EquipmentStatCalculator.Calculate(new ShipStatModifiersDefinition { ShieldRecoveryPerSecond = -175 }, 1, equipment, slots));
         Assert.Throws<InvalidOperationException>(() => StatValueCalculator.Calculate(double.MaxValue, double.MaxValue, 0));
         Assert.Throws<InvalidOperationException>(() => StatValueCalculator.Calculate(100, 0, double.MaxValue));
-        Assert.That(new ResolvedShipStats(0, 0, 0, 0, 0, 1, 0, 100, double.MaxValue, 0, 0, 0, 0).IsValid, Is.False);
+        var stats = EquipmentStatCalculator.Calculate(new() { ShieldRecoveryPerSecond = 5 }, 1, equipment, slots);
+        Assert.That(stats.ShieldRecoveryPerSecond, Is.EqualTo(180));
+        Assert.That((stats with { ShieldRecoveryPerSecond = double.PositiveInfinity }).IsValid, Is.False);
+        Assert.That((stats with { ShieldRegenerationPerSecond = double.MaxValue, EnergyPerShieldPoint = 2 }).IsValid, Is.False);
     }
 }

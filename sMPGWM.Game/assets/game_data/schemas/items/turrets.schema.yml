@@ -6,10 +6,10 @@ required: [Version, SchemaVersion, Items]
 properties:
   Version:
     type: string
-    pattern: ^5\.[0-9]+(?![\s\S])
+    pattern: ^6\.[0-9]+(?![\s\S])
   SchemaVersion:
     type: string
-    const: '5.0'
+    const: '6.0'
   Items:
     type: array
     items:
@@ -91,4 +91,4 @@ properties:
           properties:
             Mode: {const: Energy}
             EnergyPerShot: {type: number, exclusiveMinimum: 0, maximum: 1.7976931348623157e+308}
-Version: '5.0'
+Version: '6.0'

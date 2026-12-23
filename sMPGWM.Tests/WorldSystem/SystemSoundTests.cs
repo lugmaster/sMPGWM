@@ -246,6 +246,32 @@ public sealed class SystemSoundTests
     }
 
     [Test]
+    public void SpendingTheLastStationEnergyDropsShieldProtectionOnHostAndReplica()
+    {
+        using var host = new TestWorldContext();
+        using var client = new TestWorldContext(authoritative: false);
+        var world = host.GameWorld;
+        TestWorldContext.InstallPirateStations(world, 1);
+        var station = world.SpaceStations[0];
+        var replica = client.GameWorld;
+        replica.InstallUniverse(world.Universe!);
+        Assert.That(replica.ApplySpaceStations(world.CaptureSpaceStations(), true), Is.True);
+        var hostStates = new List<ShieldSoundState>();
+        var clientStates = new List<ShieldSoundState>();
+        world.ShieldStateChanged += (_, _, state) => hostStates.Add(state);
+        replica.ShieldStateChanged += (_, _, state) => clientStates.Add(state);
+        var revision = station.Revision;
+        Assert.That(world.TrySpendStationEnergy(station, station.Runtime.Energy), Is.True);
+        Assert.That(world.TrySpendStationEnergy(station, 1), Is.False);
+        Assert.That(station.Revision, Is.EqualTo(revision + 1));
+        Assert.That(station.Runtime.Shield, Is.Positive);
+        Assert.That(replica.ApplySpaceStations(world.CaptureSpaceStations(), false), Is.True);
+        Assert.That(replica.SpaceStations[0].Runtime.ShieldProtectionAvailable, Is.False);
+        Assert.That(hostStates, Is.EqualTo(new[] { ShieldSoundState.Down }));
+        Assert.That(clientStates, Is.EqualTo(hostStates));
+    }
+
+    [Test]
     public void StationCooldownIsPositionalAndStopsWhenTheStationLeavesTheActiveArea()
     {
         using var host = new TestWorldContext();

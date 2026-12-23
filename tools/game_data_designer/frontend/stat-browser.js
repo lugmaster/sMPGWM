@@ -110,7 +110,7 @@ function renderEnergy(container, result) {
   if (result.stats.ShieldCapacity > 0) {
     note.after(
       element('p', 'Recovery rows assume recovery has started. At the end of downtime, production must exceed continuous demand before shield regeneration. Individual shots are excluded. Otherwise the shield stays empty until a surplus returns, then regenerates normally.', 'muted'),
-      element('p', 'The generator’s active draw applies to normal regeneration. Recovery restores one shield capacity at double speed for no extra energy, even across hits. Passive draw still applies.', 'muted'),
+      element('p', `The generator’s active draw applies to normal regeneration. Recovery restores ${format(result.stats.ShieldRecoveryPerSecond)} points per second for no extra energy until it has restored one full shield, even across hits. Passive draw still applies.`, 'muted'),
     );
   }
 }

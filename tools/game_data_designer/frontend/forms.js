@@ -1,6 +1,6 @@
 import {
-    allowsProperty, defaultValue, effectiveSchema, fieldType, mergeSchemas, resolveSchema,
-    schemaAtPointer, validateDocument, variantIndex, variantLabel,
+    allowsProperty, defaultValue, effectiveSchema, effectVariants, fieldType, mergeSchemas, resolveSchema,
+    schemaAtPointer, validateDocument, variantIndex, variantLabel, variantValue,
 } from './schema.js';
 import {syncWeaponGroups, weaponGroups} from './equipment.js';
 
@@ -45,6 +45,7 @@ export function createForm(container, {
     const enemyWeapon = pathPrefix[0] === 'Enemies' && schema.properties?.Weapon;
     const weaponItem = pathPrefix[0] === 'Items' && schema.properties?.DeliveryType;
     const loadout = pathPrefix[0] === 'Loadouts';
+    const effects = pathPrefix[0] === 'EffectDefinitions' && effectVariants(schema, rootSchema);
     const equipmentField = path => loadout && path[0] === 'Equipment' && path.length === 3
         && (path[2] === 'Slot' || path[2] === 'ItemId');
     const instanceId = `schema-form-${++formSequence}`;
@@ -287,15 +288,7 @@ export function createForm(container, {
             select.value = String(selected);
             select.addEventListener('change', () => {
                 const chosen = variantFields(Number(select.value));
-                const replacement = defaultValue(chosen, rootSchema);
-                if (replacement && typeof replacement === 'object' && !Array.isArray(replacement)) {
-                    for (const key of Object.keys(current ?? {})) {
-                        if (chosen.properties?.[key] && validateDocument(chosen.properties[key], current[key], rootSchema).valid) {
-                            replacement[key] = copy(current[key]);
-                        }
-                    }
-                }
-                assign(path, replacement, true);
+                assign(path, variantValue(chosen, current, rootSchema), true);
             });
             wrapper.append(select);
             renderValue(wrapper, variantFields(selected), path, label);
@@ -372,7 +365,12 @@ export function createForm(container, {
             ? relation.filter(option => validateDocument(resolved, option.value, rootSchema).valid)
             : resolved.enum?.map(option => ({value: option, label: String(option)}));
         let control;
-        if (Object.hasOwn(resolved, 'const')) {
+        if (effects && path.length === 1 && path[0] === 'Kind') {
+            control = element('select', 'schema-input');
+            for (const kind of effects.keys()) control.add(new Option(kind, kind));
+            control.value = current;
+            control.addEventListener('change', () => assign([], variantValue(effects.get(control.value), data, rootSchema), true));
+        } else if (Object.hasOwn(resolved, 'const')) {
             control = element('input', 'schema-input schema-constant');
             control.type = 'text';
             control.value = current === undefined ? String(resolved.const) : String(current);
@@ -442,7 +440,11 @@ export function createForm(container, {
         const hideMagazine = enemyWeapon && current === data.Weapon && current.SupplyMode === 'Energy';
         const names = [...Object.keys(properties).filter(key => Object.hasOwn(current, key) || required.has(key))];
         for (const key of Object.keys(current)) if (!names.includes(key)) names.push(key);
-        if (!path.length) {
+        if (effects && !path.length) {
+            body.classList.add('schema-effect');
+            const order = key => key === 'Kind' ? 0 : key === 'Description' ? 2 : 1;
+            names.sort((a, b) => order(a) - order(b));
+        } else if (!path.length) {
             const nested = key => current[key] != null && typeof current[key] === 'object';
             names.sort((a, b) => nested(a) - nested(b));
         }
@@ -556,7 +558,8 @@ export function createForm(container, {
         controls = new Map();
         liveChoices.length = 0;
         fields.replaceChildren();
-        const resolved = effectiveSchema(schema, data, rootSchema);
+        const active = effects ? effects.get(data.Kind) ?? schema.oneOf[0] : schema;
+        const resolved = effectiveSchema(active, data, rootSchema);
         if (fieldType(resolved, data) === 'object' && !resolved.oneOf && !resolved.anyOf) renderObject(fields, resolved, []);
         else renderNode(fields, schema, [], 'Value');
         if (filter) filterFields(filter);

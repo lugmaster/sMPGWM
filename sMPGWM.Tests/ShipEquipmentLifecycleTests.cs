@@ -15,7 +15,8 @@ public sealed class ShipEquipmentLifecycleTests
 
     private static ItemEntity Generator() => new(ItemEntityId.FromNetwork(2),
         new ShieldGeneratorItemDefinition("shield", "Shield", "shield_generator", "", false, 1, null!)
-        { Mass = 0, CategoryId = "shield_generator", ShieldCapacity = 100, ShieldRegenerationPerSecond = 100, EnergyPerShieldPoint = 0,
+        { Mass = 0, CategoryId = "shield_generator", ShieldCapacity = 100, ShieldRegenerationPerSecond = 100,
+            ShieldRecoveryPerSecond = 200, EnergyPerShieldPoint = 0,
             DownTime = 1000, EnergyConsumption = 0 }, 1);
 
     private static void Install(ShipRuntime ship, ItemEntity?[] equipment)

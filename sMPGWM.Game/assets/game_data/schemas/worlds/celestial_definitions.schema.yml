@@ -7,10 +7,10 @@ required:
 properties:
   Version:
     type: string
-    pattern: ^5\.[0-9]+(?![\s\S])
+    pattern: ^6\.[0-9]+(?![\s\S])
   SchemaVersion:
     type: string
-    const: '5.0'
+    const: '6.0'
   Celestials:
     type: array
     minItems: 1
@@ -102,4 +102,4 @@ properties:
           type: number
           exclusiveMinimum: 0
           maximum: 1000000
-Version: '5.0'
+Version: '6.0'

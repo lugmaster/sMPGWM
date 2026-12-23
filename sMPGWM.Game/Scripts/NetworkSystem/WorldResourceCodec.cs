@@ -11,9 +11,9 @@ namespace sMPGWM.Scripts.NetworkSystem;
 
 internal static class WorldResourceCodec
 {
-    internal const int Version = 6, RowsPerChunk = 32;
+    internal const int Version = 7, RowsPerChunk = 32;
     internal const int MaxChunks = WorldLootStore.MaxDrops / RowsPerChunk;
-    private const int HeaderLength = 10, LootLength = 11, StationLength = 13, MotionStride = 7;
+    private const int HeaderLength = 10, LootLength = 11, StationLength = 14, MotionStride = 7;
 
     internal static Array Encode(string session, long batch, bool baseline, int index, int chunks,
         IReadOnlyList<WorldLootSnapshot> loot, IReadOnlyList<long> removed, IReadOnlyList<SpaceStationSnapshot> stations,
@@ -40,7 +40,7 @@ internal static class WorldResourceCodec
             using var row = new Array { station.Id, station.DefinitionIndex, station.PlanetId,
                 station.Position.X, station.Position.Y, station.Health, station.Shield, station.Energy,
                 station.ShieldDowntimeRemaining, station.LastRefreshTime, station.Active,
-                station.Destroyed, station.Revision };
+                station.Destroyed, station.Revision, station.ShieldRecoveryRestored ?? -1d };
             stationRows.Add(row);
         }
         var moving = Math.Clamp(motion.Count - offset, 0, RowsPerChunk);
@@ -115,9 +115,10 @@ internal static class WorldResourceCodec
                 !Number(row[5], out var health) || !Number(row[6], out var shield) ||
                 !Number(row[7], out var energy) || !Number(row[8], out var downtime) || !Number(row[9], out var refreshTime) ||
                 row[10].VariantType != Variant.Type.Bool || row[11].VariantType != Variant.Type.Bool ||
-                !Int(row[12], 1, long.MaxValue - 1, out var revision)) return false;
+                !Int(row[12], 1, long.MaxValue - 1, out var revision) || !Number(row[13], out var restored)) return false;
             var station = new SpaceStationSnapshot(id, (int)definition, (int)planet, new Vector2((float)x, (float)y),
-                health, shield, energy, downtime, refreshTime, row[10].AsBool(), row[11].AsBool(), revision);
+                health, shield, energy, downtime, refreshTime, row[10].AsBool(), row[11].AsBool(), revision)
+                { ShieldRecoveryRestored = restored == -1 ? null : restored };
             if (!station.IsValid) return false;
             stations[i] = station;
         }

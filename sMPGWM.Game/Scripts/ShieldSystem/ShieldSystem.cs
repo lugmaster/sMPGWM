@@ -33,7 +33,7 @@ public sealed class ShieldSystem
         if (RecoveryRestored >= capacity) RecoveryRestored = null;
     }
 
-    internal void Change(double current, ResolvedShipStats stats, bool installed, long tick)
+    internal void Change(double current, in ResolvedShipStats stats, bool installed, long tick)
     {
         if (!IsValid(current, stats.ShieldCapacity, DowntimeDeadline)) throw new ArgumentOutOfRangeException(nameof(current));
         var depleted = Current > 0 && current == 0 && installed && stats.ShieldCapacity > 0;
@@ -48,17 +48,32 @@ public sealed class ShieldSystem
         DowntimeDeadline = deadline;
     }
 
-    internal void ForfeitRecovery() => RecoveryRestored = null;
+    internal bool WaitingForSurplus(double production, double demand) =>
+        Current == 0 && DowntimeDeadline > 0 && production <= demand;
 
-    internal (double Recovery, double Normal) RechargePerStep(in ResolvedShipStats stats, long tick)
+    internal void Advance(in ResolvedShipStats stats, EnergySystem.EnergySystem energy, double demand,
+        bool enabled, long tick, double elapsed)
+    {
+        var waiting = WaitingForSurplus(stats.EnergyProduction, demand);
+        if (waiting && tick >= DowntimeDeadline) RecoveryRestored = null;
+        var (recovery, normal) = enabled && !waiting ? Recharge(stats, tick, elapsed) : default;
+        var cost = normal * stats.EnergyPerShieldPoint;
+        var paid = energy.Advance(stats.EnergyStorage, stats.EnergyProduction, demand, elapsed, cost);
+        var charge = recovery + (paid < cost ? paid / stats.EnergyPerShieldPoint : normal);
+        if (charge > 0) Change(Math.Min(stats.ShieldCapacity, Current + charge), stats, true, tick);
+    }
+
+    internal (double Recovery, double Normal) Recharge(in ResolvedShipStats stats, long tick, double elapsed)
     {
         if (tick < DowntimeDeadline || Current >= stats.ShieldCapacity) return default;
-        var normal = stats.ShieldRegenerationPerSecond * SimulationTiming.DeltaSeconds;
         var missing = stats.ShieldCapacity - Current;
-        if (RecoveryRestored is not { } restored) return (0, Math.Min(normal, missing));
+        if (RecoveryRestored is not { } restored) return (0, Math.Min(stats.ShieldRegenerationPerSecond * elapsed, missing));
         // A step can finish free recovery and spend its remaining time on normal regeneration.
-        var recovery = Math.Min(2 * normal, stats.ShieldCapacity - restored);
-        return (recovery, Math.Min(normal - recovery / 2, missing - recovery));
+        var remaining = stats.ShieldCapacity - restored;
+        var recovery = stats.ShieldRecoveryPerSecond * elapsed;
+        if (recovery <= remaining) return (recovery, 0);
+        var normalTime = Math.Max(0, elapsed - remaining / stats.ShieldRecoveryPerSecond);
+        return (remaining, Math.Min(stats.ShieldRegenerationPerSecond * normalTime, missing - remaining));
     }
 
     internal void Drain(in ResolvedShipStats stats, bool unpowered, long tick)

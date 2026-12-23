@@ -22,6 +22,7 @@ internal sealed class ShipStatOverview
     private long _sourceRevision;
     private double _energyDemand;
     private double _shieldRegeneration;
+    private bool _shieldRecovering;
     private double _shieldEnergyPerPoint;
     private double _shieldDraw;
     private double _firingDemand;
@@ -52,6 +53,7 @@ internal sealed class ShipStatOverview
             _stats == runtime.ResolvedShipStats && _configuration == runtime.InstalledShipConfiguration &&
             _sourceRevision == runtime.StatSourceRevision && _energyDemand == runtime.EnergyConsumption &&
             _shieldRegeneration == shieldRegeneration && _shieldDraw == shieldDraw && _shieldEnergyPerPoint == runtime.ShieldEnergyPerPoint &&
+            _shieldRecovering == runtime.ShieldRecoveryRestored.HasValue &&
             _firingDemand == firingDemand && _boosting == runtime.AfterburnerActive && _docked == runtime.StationDocked &&
             _weaponsEnabled == runtime.WeaponSystemsEnabled) return false;
 
@@ -65,6 +67,7 @@ internal sealed class ShipStatOverview
         _sourceRevision = runtime.StatSourceRevision;
         _energyDemand = runtime.EnergyConsumption;
         _shieldRegeneration = shieldRegeneration;
+        _shieldRecovering = runtime.ShieldRecoveryRestored.HasValue;
         _shieldEnergyPerPoint = runtime.ShieldEnergyPerPoint;
         _shieldDraw = shieldDraw;
         _firingDemand = firingDemand;
@@ -102,6 +105,7 @@ internal sealed class ShipStatOverview
         AddShipStat("Defense", ShipStat.Armor, "armor");
         AddShipStat("Defense", ShipStat.ShieldCapacity, "shield", label: "Max shield");
         AddShipStat("Defense", ShipStat.ShieldRegenerationPerSecond, "shield_regeneration_per_second", "/s", "Shield regen");
+        AddShipStat("Defense", ShipStat.ShieldRecoveryPerSecond, "shield_recovery_per_second", "/s", "Shield recovery");
         AddShipStat("Defense", ShipStat.EnergyPerShieldPoint, "energy_per_shield_point", label: "Energy per point");
         AddShipStat("Defense", ShipStat.DownTime, "shield_down_time", " ms", "Down time");
 

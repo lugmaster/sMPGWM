@@ -8,7 +8,7 @@ required:
 properties:
   Version:
     type: string
-    pattern: ^5\.[0-9]+(?![\s\S])
+    pattern: ^6\.[0-9]+(?![\s\S])
   Items:
     type: array
     items:
@@ -36,7 +36,7 @@ properties:
       - $ref: '#/definitions/psionic_runtime'
   SchemaVersion:
     type: string
-    const: '5.0'
+    const: '6.0'
 definitions:
   engine:
     type: object
@@ -235,6 +235,7 @@ definitions:
     - CategoryId
     - ShieldCapacity
     - ShieldRegenerationPerSecond
+    - ShieldRecoveryPerSecond
     - EnergyPerShieldPoint
     - DownTime
     - EnergyConsumption
@@ -296,9 +297,15 @@ definitions:
         minimum: 0
         maximum: 1.7976931348623157e+308
       ShieldRegenerationPerSecond:
-        description: Shield points restored per second while powered and outside downtime.
+        description: Shield points restored per second during normal regeneration.
         type: number
         default: 5
+        exclusiveMinimum: 0
+        maximum: 1.7976931348623157e+308
+      ShieldRecoveryPerSecond:
+        description: Shield points restored per second during free recovery after downtime.
+        type: number
+        default: 10
         exclusiveMinimum: 0
         maximum: 1.7976931348623157e+308
       EnergyPerShieldPoint:
@@ -2234,4 +2241,4 @@ definitions:
         default: 3
       CategoryId:
         const: psionic_runtime
-Version: '5.0'
+Version: '6.0'

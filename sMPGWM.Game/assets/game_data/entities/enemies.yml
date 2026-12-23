@@ -1,5 +1,5 @@
-Version: "5.47"
-SchemaVersion: "5.0"
+Version: "6.5"
+SchemaVersion: "6.0"
 Enemies:
 - Name: alien_fighter
   Tier: 1
@@ -15,6 +15,7 @@ Enemies:
   Acceleration: 1.2
   ShieldCapacity: 55
   ShieldRegenerationPerSecond: 3
+  ShieldRecoveryPerSecond: 6
   EnergyPerShieldPoint: 1
   DownTime: 3000
   Mechanical: true
@@ -28,8 +29,8 @@ Enemies:
     SupplyMode: Energy
     PresentationId: laser_standard
     DamageSource: laser
-    Damage: 1.5
-    AttackSpeed: 15
+    Damage: 2.3
+    AttackSpeed: 10
     EnergyPerShot: 2
     Range: 650
     SpreadDegrees: 0
@@ -50,6 +51,7 @@ Enemies:
   Acceleration: 1.35
   ShieldCapacity: 65
   ShieldRegenerationPerSecond: 5
+  ShieldRecoveryPerSecond: 10
   EnergyPerShieldPoint: 1
   DownTime: 2000
   Mechanical: true
@@ -85,6 +87,7 @@ Enemies:
   Acceleration: 1.4
   ShieldCapacity: 85
   ShieldRegenerationPerSecond: 7
+  ShieldRecoveryPerSecond: 14
   EnergyPerShieldPoint: 1
   DownTime: 2000
   Mechanical: true
@@ -120,6 +123,7 @@ Enemies:
   Acceleration: 1.45
   ShieldCapacity: 110
   ShieldRegenerationPerSecond: 9
+  ShieldRecoveryPerSecond: 18
   EnergyPerShieldPoint: 1
   DownTime: 2000
   Mechanical: true
@@ -155,6 +159,7 @@ Enemies:
   Acceleration: 1.5
   ShieldCapacity: 140
   ShieldRegenerationPerSecond: 12
+  ShieldRecoveryPerSecond: 24
   EnergyPerShieldPoint: 1
   DownTime: 2000
   Mechanical: true
@@ -198,6 +203,7 @@ Enemies:
   Acceleration: 0.95
   ShieldCapacity: 90
   ShieldRegenerationPerSecond: 6
+  ShieldRecoveryPerSecond: 12
   EnergyPerShieldPoint: 1
   DownTime: 2500
   Mechanical: true
@@ -244,6 +250,7 @@ Enemies:
   Acceleration: 1
   ShieldCapacity: 120
   ShieldRegenerationPerSecond: 8
+  ShieldRecoveryPerSecond: 16
   EnergyPerShieldPoint: 1
   DownTime: 2500
   Mechanical: true
@@ -290,6 +297,7 @@ Enemies:
   Acceleration: 1.05
   ShieldCapacity: 150
   ShieldRegenerationPerSecond: 11
+  ShieldRecoveryPerSecond: 22
   EnergyPerShieldPoint: 1
   DownTime: 2500
   Mechanical: true
@@ -336,6 +344,7 @@ Enemies:
   Acceleration: 1.1
   ShieldCapacity: 190
   ShieldRegenerationPerSecond: 15
+  ShieldRecoveryPerSecond: 30
   EnergyPerShieldPoint: 1
   DownTime: 2500
   Mechanical: true
@@ -382,6 +391,7 @@ Enemies:
   Acceleration: 1.15
   ShieldCapacity: 240
   ShieldRegenerationPerSecond: 20
+  ShieldRecoveryPerSecond: 40
   EnergyPerShieldPoint: 1
   DownTime: 2500
   Mechanical: true
@@ -435,6 +445,7 @@ Enemies:
   Acceleration: 0.65
   ShieldCapacity: 135
   ShieldRegenerationPerSecond: 8
+  ShieldRecoveryPerSecond: 16
   EnergyPerShieldPoint: 1
   DownTime: 3000
   Mechanical: true
@@ -490,6 +501,7 @@ Enemies:
   Acceleration: 0.7
   ShieldCapacity: 165
   ShieldRegenerationPerSecond: 11
+  ShieldRecoveryPerSecond: 22
   EnergyPerShieldPoint: 1
   DownTime: 3000
   Mechanical: true
@@ -545,6 +557,7 @@ Enemies:
   Acceleration: 0.75
   ShieldCapacity: 200
   ShieldRegenerationPerSecond: 15
+  ShieldRecoveryPerSecond: 30
   EnergyPerShieldPoint: 1
   DownTime: 3000
   Mechanical: true
@@ -600,6 +613,7 @@ Enemies:
   Acceleration: 0.8
   ShieldCapacity: 250
   ShieldRegenerationPerSecond: 20
+  ShieldRecoveryPerSecond: 40
   EnergyPerShieldPoint: 1
   DownTime: 3000
   Mechanical: true
@@ -655,6 +669,7 @@ Enemies:
   Acceleration: 0.85
   ShieldCapacity: 310
   ShieldRegenerationPerSecond: 26
+  ShieldRecoveryPerSecond: 52
   EnergyPerShieldPoint: 1
   DownTime: 3000
   Mechanical: true

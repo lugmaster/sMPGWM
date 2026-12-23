@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
 import test from 'node:test';
 
 import {defaultValue, schemaAtPointer, validateDocument} from '../frontend/forms.js';
 import {relationChoices} from '../frontend/relations.js';
 import {syncWeaponGroups} from '../frontend/equipment.js';
-import {allowsProperty, effectiveSchema, variantIndex} from '../frontend/schema.js';
+import {allowsProperty, effectiveSchema, effectVariants, variantIndex, variantValue} from '../frontend/schema.js';
 
 const recipeSchema = {
     type: 'object', additionalProperties: false, required: ['Recipes'],
@@ -91,6 +92,39 @@ test('variants remain selected while their required fields are incomplete', () =
     assert.equal(invalid.valid, false);
     assert.deepEqual(invalid.errors.map(error => error.path), ['/Fraction', '']);
     assert.equal(validateDocument({oneOf: variants}, {Kind: 'Fraction', Fraction: 0.5}).valid, true);
+});
+
+test('every effect kind exposes its required fields and retains only compatible values when switching', () => {
+    const root = JSON.parse(execFileSync(process.env.PYTHON || 'python', ['-c', `
+import json, yaml
+from pathlib import Path
+print(json.dumps(yaml.safe_load(Path("effect_definition_schema.yml").read_text(encoding="utf-8-sig"))))
+`], {cwd: new URL('../../../sMPGWM.Game/assets/game_data/schemas/', import.meta.url)}));
+    const schema = schemaAtPointer(root, ['EffectDefinitions', 0]);
+    const effects = effectVariants(schema, root);
+    assert.equal(effects.size, schema.oneOf.length);
+    const identity = {Id: 'testEffect', DisplayName: 'Test', Description: 'Test effect'};
+    let value = identity;
+    for (const [kind, fields] of effects) {
+        value = variantValue(fields, value, root);
+        assert.equal(value.Kind, kind);
+        assert.equal(value.Id, identity.Id);
+        for (const key of fields.required) assert.ok(Object.hasOwn(value, key), kind + '.' + key);
+        for (const key of Object.keys(value)) assert.ok(Object.hasOwn(fields.properties, key), kind + '.' + key);
+    }
+
+    const shield = variantValue(effects.get('ShieldBlock'), value, root);
+    assert.deepEqual(shield, {...identity, Kind: 'ShieldBlock', EnergyPerSec: 25, Reduction: 0.7,
+        AccelerationFactor: 0.5, RotationFactor: 0.5});
+    assert.equal(validateDocument(schema, shield, root).valid, true);
+    for (const key of ['EnergyPerSec', 'Reduction', 'AccelerationFactor', 'RotationFactor']) {
+        const invalid = validateDocument(schema, {...shield, [key]: 0}, root);
+        assert.ok(invalid.errors.some(error => error.path === '/' + key));
+    }
+    shield.EnergyPerSec = 42;
+    assert.deepEqual(variantValue(effects.get('Cloak'), shield, root), {...identity, Kind: 'Cloak', EnergyPerSec: 42});
+    const damage = variantValue(effects.get('DealDamage'), {...identity, Amount: {Kind: 'Flat', Value: 5}}, root);
+    assert.equal(typeof damage.Amount, 'number');
 });
 
 test('tuple values preserve individual item constraints', () => {

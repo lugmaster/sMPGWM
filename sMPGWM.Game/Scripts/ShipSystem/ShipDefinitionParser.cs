@@ -40,7 +40,7 @@ internal static class ShipDefinitionParser
                 "StatModifiers" or "TurretIds" => !enemy,
                 "BrakeRelativeToTarget" => enemy && property.Value.Type == JTokenType.Boolean,
                 "Tier" or "engage_range" or "retreat_range" or "Speed" or "RotationSpeed" or "Acceleration" or "Armor" or "ShieldCapacity" or
-                    "ShieldRegenerationPerSecond" or "EnergyPerShieldPoint" or "DownTime" or "Weapon" or "Turrets" or
+                    "ShieldRegenerationPerSecond" or "ShieldRecoveryPerSecond" or "EnergyPerShieldPoint" or "DownTime" or "Weapon" or "Turrets" or
                     "Drops" or "Abilities" or "EnergyStorage" or "EnergyRegenerationPerSecond" => enemy,
                 _ => false
             }, property.Name);
@@ -74,8 +74,8 @@ internal static class ShipDefinitionParser
         var modifiers = (JObject)row["StatModifiers"]!;
         foreach (var property in modifiers.Properties())
             Require(property.Name is "ShieldCapacity" or "Speed" or "AfterBurnerSpeed" or "RotationSpeed" or
-                "Acceleration" or "AfterBurnerAcceleration" or "Armor" or "ShieldRegenerationPerSecond" or "EnergyPerShieldPoint" or "DownTime" or
-                "EnergyProduction" or "EnergyStorage", "StatModifiers." + property.Name);
+                "Acceleration" or "AfterBurnerAcceleration" or "Armor" or "ShieldRegenerationPerSecond" or "ShieldRecoveryPerSecond" or
+                "EnergyPerShieldPoint" or "DownTime" or "EnergyProduction" or "EnergyStorage", "StatModifiers." + property.Name);
         double Modifier(string field) => modifiers.TryGetValue(field, out var value) ? Number(value, field) : 0;
         var stats = new ShipStatModifiersDefinition
         {
@@ -84,6 +84,7 @@ internal static class ShipDefinitionParser
             AfterBurnerSpeed = Modifier("AfterBurnerSpeed"), RotationSpeed = Modifier("RotationSpeed"),
             Acceleration = Modifier("Acceleration"), AfterBurnerAcceleration = Modifier("AfterBurnerAcceleration"),
             Armor = Modifier("Armor"), ShieldRegenerationPerSecond = Modifier("ShieldRegenerationPerSecond"),
+            ShieldRecoveryPerSecond = Modifier("ShieldRecoveryPerSecond"),
             EnergyPerShieldPoint = Modifier("EnergyPerShieldPoint"), DownTime = Modifier("DownTime"),
             EnergyProduction = Modifier("EnergyProduction"), EnergyStorage = Modifier("EnergyStorage")
         };
@@ -102,11 +103,12 @@ internal static class ShipDefinitionParser
         var speed = (float)Number(row, "Speed");
         var acceleration = (float)Number(row, "Acceleration");
         var stats = new ResolvedShipStats(speed, speed, (float)Number(row, "RotationSpeed"), acceleration, acceleration,
-            mass, Number(row, "Armor"), Number(row, "ShieldCapacity"), Number(row, "ShieldRegenerationPerSecond"), Number(row, "DownTime"),
+            mass, Number(row, "Armor"), Number(row, "ShieldCapacity"), Number(row, "ShieldRegenerationPerSecond"),
+            Number(row, "ShieldRecoveryPerSecond"), Number(row, "DownTime"),
             Number(row, "EnergyRegenerationPerSecond"), 0, Number(row, "EnergyStorage"))
             { HealthCapacity = health, EnergyPerShieldPoint = Number(row, "EnergyPerShieldPoint") };
-        if (!stats.IsValid || (stats.ShieldCapacity > 0 ? stats.ShieldRegenerationPerSecond == 0 :
-                stats.ShieldRegenerationPerSecond != 0 || stats.EnergyPerShieldPoint != 0 || stats.DownTime != 0))
+        if (!stats.IsValid || (stats.ShieldCapacity > 0 ? stats.ShieldRegenerationPerSecond == 0 || stats.ShieldRecoveryPerSecond == 0 :
+                stats.ShieldRegenerationPerSecond != 0 || stats.ShieldRecoveryPerSecond != 0 || stats.EnergyPerShieldPoint != 0 || stats.DownTime != 0))
             throw new ArgumentException("Enemy stats or shield regeneration settings are invalid.");
         if (row["Weapon"] is not JObject weapon || row["Drops"] is not JArray drops || row["Abilities"] is not JArray abilities)
             throw new ArgumentException("Enemies require Weapon, Drops and Abilities.");

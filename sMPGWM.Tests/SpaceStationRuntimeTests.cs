@@ -1,16 +1,14 @@
+using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.SpaceStationSystem;
-using sMPGWM.Scripts.UtilitySystem.UiComponents;
 
 namespace sMPGWM.Tests;
 
 public class SpaceStationRuntimeTests
 {
-    private static SpaceStationRuntime Create() => new(new SpaceStationDefinition("station", "Station", "Station",
-        new IconDefinition(), GameplayTestData.LoadStationPresentations().All[0], 1000, 1500, 50, 1000, 5000, 8000,
-        Array.Empty<string>()), 0);
+    private static SpaceStationRuntime Create() => new(GameplayTestData.Load().SpaceStations.GetById("trading_station"), 0);
 
     [Test]
-    public void TurretsShareStoredEnergyAndPayPassiveDemandDuringElapsedTime()
+    public void TurretsShareTheStationReserveAndRegenerateAtTheConfiguredNetRate()
     {
         var pirate = GameplayTestData.Load().SpaceStations.GetById("pirate_station_t2");
         var station = new SpaceStationRuntime(pirate, 0);
@@ -20,7 +18,7 @@ public class SpaceStationRuntimeTests
         Assert.That(station.TrySpendEnergy(2), Is.False);
         Assert.That(station.Energy, Is.Zero);
         station.Refresh(1);
-        var expected = pirate.EnergyProduction - pirate.EnergyConsumption - pirate.Turrets.Count * pirate.Turrets[0].EnergyConsumption;
+        var expected = pirate.EnergyRegenerationPerSecond;
         Assert.That(station.Energy, Is.EqualTo(expected));
         station.Refresh(1);
         Assert.That(station.Energy, Is.EqualTo(expected));
@@ -31,14 +29,76 @@ public class SpaceStationRuntimeTests
     }
 
     [Test]
-    public void PassiveDemandCanDepleteStationAndCannotOverdrawBattery()
+    public void EmptyReserveDisablesProtectionAndDrainsTheShield()
     {
-        var pirate = GameplayTestData.Load().SpaceStations.GetById("pirate_station_t2") with { EnergyProduction = 0 };
+        var pirate = GameplayTestData.Load().SpaceStations.GetById("pirate_station_t2") with { EnergyRegenerationPerSecond = 0 };
         var station = new SpaceStationRuntime(pirate, 0);
+        Assert.That(station.TrySpendEnergy(station.Energy), Is.True);
+        Assert.That(station.ShieldProtectionAvailable, Is.False);
+        Assert.That(station.Damage(1, 0).HealthDamage, Is.EqualTo(1));
+        station.Refresh(.5);
+        Assert.That(station.Shield, Is.EqualTo(pirate.ShieldCapacity / 2).Within(1e-9));
         station.Refresh(100);
         Assert.That(station.Energy, Is.Zero);
+        Assert.That(station.Shield, Is.Zero);
+        Assert.That(station.ShieldRecoveryRestored, Is.Null);
         Assert.That(station.TrySpendEnergy(1), Is.False);
         Assert.That(station.TrySpendEnergy(-1), Is.False);
+    }
+
+    [Test]
+    public void StoredEnergyWithoutRegenerationCannotStartRecovery()
+    {
+        var pirate = GameplayTestData.Load().SpaceStations.GetById("pirate_station_t2") with { EnergyRegenerationPerSecond = 0 };
+        var station = new SpaceStationRuntime(pirate, 0);
+        station.Damage(pirate.ShieldCapacity, 0);
+        station.Refresh(8);
+        Assert.That(station.ShieldRecoveryRestored, Is.Null);
+        station.Refresh(3600);
+        Assert.That(station.Shield, Is.Zero);
+        Assert.That(station.Energy, Is.EqualTo(pirate.EnergyStorage));
+    }
+
+    [Test]
+    public void StationAndEnemyMatchThroughDowntimeFreeRecoveryAndPaidRegeneration()
+    {
+        var data = GameplayTestData.Load();
+        var definition = data.SpaceStations.GetById("pirate_station_t2") with
+            { ShieldRecoveryPerSecond = 18, EnergyRegenerationPerSecond = 2 };
+        var station = new SpaceStationRuntime(definition, 0);
+        var fighter = data.Ships.GetById("alien_fighter");
+        var stats = fighter.Enemy!.Stats with
+        {
+            EnergyProduction = definition.EnergyRegenerationPerSecond, EnergyStorage = definition.EnergyStorage,
+            ShieldCapacity = definition.ShieldCapacity, DownTime = definition.DownTime,
+            ShieldRegenerationPerSecond = definition.ShieldRegenerationPerSecond,
+            ShieldRecoveryPerSecond = definition.ShieldRecoveryPerSecond, EnergyPerShieldPoint = definition.EnergyPerShieldPoint
+        };
+        using var enemy = new ShipRuntime(fighter with { Enemy = fighter.Enemy with { Stats = stats } });
+        enemy.InitializeResources();
+        enemy.SetEnemyCombat(true);
+        enemy.ResolveDamage(stats.ShieldCapacity);
+        station.Damage(stats.ShieldCapacity, 0);
+        for (var tick = 1; tick <= 1206; tick++)
+        {
+            enemy.AdvanceResources(tick);
+            station.Refresh(tick / 60d);
+            if (tick == 800)
+            {
+                enemy.ResolveDamage(50);
+                station.Damage(50, tick / 60d);
+            }
+            if (tick is not (479 or 480 or 800 or 1145 or 1146 or 1206)) continue;
+            Assert.That(station.ShieldProtectionAvailable, Is.EqualTo(enemy.ShieldProtectionAvailable));
+            Assert.That(station.Shield, Is.EqualTo(enemy.Shield.Current).Within(1e-9));
+            Assert.That(station.ShieldRecoveryRestored, Is.EqualTo(enemy.ShieldRecoveryRestored));
+            Assert.That(station.Energy, Is.EqualTo(enemy.Energy.Current).Within(1e-9));
+            if (tick == 480) Assert.That(station.Shield, Is.EqualTo(.3).Within(1e-9));
+            if (tick == 1145) Assert.That(station.Energy, Is.EqualTo(100));
+        }
+        Assert.That(station.ShieldRecoveryRestored, Is.Null);
+        Assert.That(station.Shield, Is.EqualTo(160 + 10d / 180).Within(1e-9));
+        Assert.That(station.Energy, Is.EqualTo(92 + 2d / 60 - 10d / 180).Within(1e-9));
     }
 
     [Test]
@@ -48,9 +108,9 @@ public class SpaceStationRuntimeTests
         station.Damage(1200, 0);
         station.Refresh(9);
         Assert.That(station.Health, Is.EqualTo(1500));
-        Assert.That(station.Shield, Is.EqualTo(200).Within(0.001));
+        Assert.That(station.Shield, Is.EqualTo(400 * 61d / 60).Within(0.001));
         station.Refresh(9);
-        Assert.That(station.Shield, Is.EqualTo(200).Within(0.001));
+        Assert.That(station.Shield, Is.EqualTo(400 * 61d / 60).Within(0.001));
     }
 
     [Test]

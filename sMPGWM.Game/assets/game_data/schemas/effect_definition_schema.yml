@@ -8,7 +8,7 @@ required:
 properties:
   Version:
     type: string
-    pattern: ^5\.[0-9]+(?![\s\S])
+    pattern: ^6\.[0-9]+(?![\s\S])
   EffectDefinitions:
     type: array
     items:
@@ -58,8 +58,17 @@ properties:
           DisplayName: {type: string, pattern: '\S'}
           Description: {type: string, pattern: '\S'}
           Kind: {const: ShieldBlock}
-          EnergyPerSec: {type: number, exclusiveMinimum: 0}
-          Reduction: {type: number, exclusiveMinimum: 0, maximum: 1}
+          EnergyPerSec:
+            type: number
+            exclusiveMinimum: 0
+            default: 25
+            description: Energy drained per second while blocking.
+          Reduction:
+            type: number
+            exclusiveMinimum: 0
+            maximum: 1
+            default: 0.7
+            description: Fraction of incoming damage blocked. A value of 0.7 blocks 70%.
           AccelerationFactor:
             type: number
             exclusiveMinimum: 0
@@ -389,5 +398,5 @@ properties:
     minItems: 1
   SchemaVersion:
     type: string
-    const: '5.0'
-Version: '5.0'
+    const: '6.0'
+Version: '6.0'

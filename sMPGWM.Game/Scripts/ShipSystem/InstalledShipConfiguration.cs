@@ -14,8 +14,9 @@ public readonly record struct InstalledShipConfiguration(
         (HasEngine || stats.Speed == 0 && stats.AfterBurnerSpeed == 0 && stats.RotationSpeed == 0 &&
             stats.Acceleration == 0 && stats.AfterBurnerAcceleration == 0 && stats.AfterBurnerEnergyConsumption == 0) &&
         (HasHull || stats.Armor == 0) &&
-        (HasShieldGenerator ? stats.ShieldRegenerationPerSecond > 0 : stats.ShieldCapacity == 0 && stats.ShieldFlatModifier == 0 &&
-            stats.ShieldRegenerationPerSecond == 0 && stats.EnergyPerShieldPoint == 0 && stats.DownTime == 0) &&
+        (HasShieldGenerator ? stats.ShieldRegenerationPerSecond > 0 && stats.ShieldRecoveryPerSecond > 0 :
+            stats.ShieldCapacity == 0 && stats.ShieldFlatModifier == 0 && stats.ShieldRegenerationPerSecond == 0 &&
+            stats.ShieldRecoveryPerSecond == 0 && stats.EnergyPerShieldPoint == 0 && stats.DownTime == 0) &&
         (HasReactor || stats.EnergyProduction == 0) && (HasBattery || stats.EnergyStorage == 0);
 
     public static InstalledShipConfiguration FromEquipment(IReadOnlyList<ItemEntity?> slots)

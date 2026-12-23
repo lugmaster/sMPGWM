@@ -44,10 +44,11 @@ public static class SpaceStationPreparation
                 inputs.Add(prefix + ":health", definition.Health.ToString("R", CultureInfo.InvariantCulture));
                 inputs.Add(prefix + ":regeneration", definition.HealthRegeneration.ToString("R", CultureInfo.InvariantCulture));
                 inputs.Add(prefix + ":shield", definition.ShieldCapacity.ToString("R", CultureInfo.InvariantCulture));
-                inputs.Add(prefix + ":recharge", definition.RechargeTime.ToString("R", CultureInfo.InvariantCulture));
+                inputs.Add(prefix + ":shieldRegeneration", definition.ShieldRegenerationPerSecond.ToString("R", CultureInfo.InvariantCulture));
+                inputs.Add(prefix + ":shieldRecovery", definition.ShieldRecoveryPerSecond.ToString("R", CultureInfo.InvariantCulture));
+                inputs.Add(prefix + ":energyPerShieldPoint", definition.EnergyPerShieldPoint.ToString("R", CultureInfo.InvariantCulture));
                 inputs.Add(prefix + ":downtime", definition.DownTime.ToString("R", CultureInfo.InvariantCulture));
-                inputs.Add(prefix + ":energyProduction", definition.EnergyProduction.ToString("R", CultureInfo.InvariantCulture));
-                inputs.Add(prefix + ":energyConsumption", definition.EnergyConsumption.ToString("R", CultureInfo.InvariantCulture));
+                inputs.Add(prefix + ":energyRegeneration", definition.EnergyRegenerationPerSecond.ToString("R", CultureInfo.InvariantCulture));
                 inputs.Add(prefix + ":energyStorage", definition.EnergyStorage.ToString("R", CultureInfo.InvariantCulture));
                 inputs.Add(prefix + ":faction", definition.FactionId.ToString(CultureInfo.InvariantCulture));
                 inputs.Add(prefix + ":toleratedHits", definition.ToleratedHits.ToString(CultureInfo.InvariantCulture));
@@ -62,7 +63,7 @@ public static class SpaceStationPreparation
                     var mount = weapon.TurretPresentation!;
                     var shotCost = weapon.Supply is EnergySupplyDefinition supply ? supply.EnergyPerShot : 0;
                     inputs.Add(key, string.Create(CultureInfo.InvariantCulture,
-                        $"{weapon.Id},{weapon.DamageSource},{weapon.Damage:R},{weapon.AttackSpeed:R},{weapon.Range:R},{weapon.SpreadDegrees:R},{weapon.EnergyConsumption:R},{shotCost:R}"));
+                        $"{weapon.Id},{weapon.DamageSource},{weapon.Damage:R},{weapon.AttackSpeed:R},{weapon.Range:R},{weapon.SpreadDegrees:R},{shotCost:R}"));
                     inputs.Add(key + ":presentation", string.Create(CultureInfo.InvariantCulture,
                         $"{mount.Id},{mount.TexturePath},{mount.Pivot.X:R},{mount.Pivot.Y:R}"));
                     AddPoints(inputs, key + ":muzzle:", mount.MuzzlePoints);

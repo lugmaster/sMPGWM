@@ -75,6 +75,20 @@ public sealed class ItemDefinitionSchemaTests
     }
 
     [Test]
+    public void ShieldRecoveryRateIsRequiredAndIndependentOfNormalRegeneration()
+    {
+        var document = OneItem("shield_generator");
+        var row = (JObject)document["Items"]![0]!;
+        row.Remove("ShieldRecoveryPerSecond");
+        AssertRejected(document, "shield_generator");
+        row["ShieldRecoveryPerSecond"] = 0;
+        AssertRejected(document, "shield_generator");
+        row["ShieldRecoveryPerSecond"] = 13.75;
+        var generator = (ShieldGeneratorItemDefinition)AssertAccepted(document, "shield_generator")[(string)row["Id"]!];
+        Assert.That(generator.ShieldRecoveryPerSecond, Is.EqualTo(13.75));
+    }
+
+    [Test]
     public void SupplyConstructorsRequirePositiveFiniteAmounts()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new AmmunitionSupplyDefinition(0, 1500));

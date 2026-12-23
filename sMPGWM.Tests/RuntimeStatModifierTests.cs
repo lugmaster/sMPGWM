@@ -9,7 +9,7 @@ namespace sMPGWM.Tests;
 public sealed class RuntimeStatModifierTests
 {
     private static ResolvedShipStats Equipment => new(200, 300, 2, 100, 150, 10, 20,
-        100, 1000, 100, 120, 60, 100);
+        100, 1000, 2000, 100, 120, 60, 100);
 
     [Test]
     public void SourceReplacementUpdatesResourcesAndMovementWithoutRefilling()

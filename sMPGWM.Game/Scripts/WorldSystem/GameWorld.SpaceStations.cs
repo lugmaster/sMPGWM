@@ -64,7 +64,18 @@ public partial class GameWorld
         var runtime = station.Runtime;
         if (!station.Active || runtime.Destroyed || station.Definition.ShieldCapacity <= 0) return ShieldSoundState.Silent;
         if (runtime.ShieldDowntimeRemaining > 0) return ShieldSoundState.Recharging;
-        return runtime.Shield > 0 ? ShieldSoundState.Up : ShieldSoundState.Down;
+        return runtime.ShieldProtectionAvailable ? ShieldSoundState.Up : ShieldSoundState.Down;
+    }
+
+    internal bool TrySpendStationEnergy(SpaceStationInstance station, double cost)
+    {
+        if (!AuthoritativeItems || !station.Active) return false;
+        var previousShield = StationShieldState(station);
+        if (!station.Runtime.TrySpendEnergy(cost)) return false;
+        if (cost == 0) return true;
+        station.Revision = checked(station.Revision + 1);
+        PresentShieldChange(station, station.Position, previousShield, StationShieldState(station), true);
+        return true;
     }
 
     public DamageResult DamageSpaceStation(long id, DamageRequest request, double simulationTime, long attackerAccountId = 0)
@@ -108,9 +119,10 @@ public partial class GameWorld
                 var shield = runtime.Shield;
                 var energy = runtime.Energy;
                 var downtime = runtime.ShieldDowntimeRemaining;
+                var recovery = runtime.ShieldRecoveryRestored;
                 runtime.Refresh(time);
                 changed |= health != runtime.Health || shield != runtime.Shield || energy != runtime.Energy ||
-                    downtime != runtime.ShieldDowntimeRemaining;
+                    downtime != runtime.ShieldDowntimeRemaining || recovery != runtime.ShieldRecoveryRestored;
             }
             reconcile |= active != station.Active;
             station.Active = active;
@@ -143,8 +155,7 @@ public partial class GameWorld
                 if (body.Id == snapshot.PlanetId && body.Role == UniverseBodyRole.Planet) { planetFound = true; break; }
             if (!planetFound) return false;
             var definition = definitions[snapshot.DefinitionIndex];
-            if (snapshot.Health > definition.Health || snapshot.Shield > definition.ShieldCapacity ||
-                snapshot.Energy > definition.EnergyStorage || snapshot.ShieldDowntimeRemaining > definition.DownTime / 1000) return false;
+            if (!snapshot.FitsDefinition(definition)) return false;
             try { _ = UniverseChunkCoordinator.ChunkAt(snapshot.Position); }
             catch (ArgumentOutOfRangeException) { return false; }
             if (_stationById.TryGetValue(snapshot.Id, out var current))
@@ -178,7 +189,8 @@ public partial class GameWorld
             if (!baseline && !station.Runtime.Destroyed && snapshot.Destroyed && station.Definition.Presentation.Explosion is { } explosion)
                 ExplosionRequested?.Invoke(station.Position, explosion);
             var previousShield = StationShieldState(station);
-            station.Runtime.Restore(snapshot.Health, snapshot.Shield, snapshot.Energy, snapshot.ShieldDowntimeRemaining, snapshot.LastRefreshTime);
+            station.Runtime.Restore(snapshot.Health, snapshot.Shield, snapshot.Energy, snapshot.ShieldDowntimeRemaining,
+                snapshot.LastRefreshTime, snapshot.ShieldRecoveryRestored);
             station.Active = snapshot.Active;
             station.Revision = snapshot.Revision;
             PresentShieldChange(station, station.Position, previousShield, StationShieldState(station), !baseline);

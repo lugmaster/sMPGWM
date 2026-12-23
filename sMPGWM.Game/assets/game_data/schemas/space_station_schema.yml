@@ -8,7 +8,7 @@ required:
 properties:
   Version:
     type: string
-    pattern: ^5\.[0-9]+(?![\s\S])
+    pattern: ^6\.[0-9]+(?![\s\S])
   SpaceStations:
     type: array
     items:
@@ -23,11 +23,12 @@ properties:
       - Mass
       - Health
       - HealthRegeneration
-      - EnergyProduction
-      - EnergyConsumption
+      - EnergyRegenerationPerSecond
       - EnergyStorage
       - ShieldCapacity
-      - RechargeTime
+      - ShieldRegenerationPerSecond
+      - ShieldRecoveryPerSecond
+      - EnergyPerShieldPoint
       - DownTime
       - FactionId
       - ToleratedHits
@@ -35,6 +36,26 @@ properties:
       - LandingFine
       - CraftingRecipeIds
       - UpgradeEquipmentCategoryIds
+      if:
+        properties:
+          ShieldCapacity:
+            const: 0
+      then:
+        properties:
+          ShieldRegenerationPerSecond:
+            const: 0
+          ShieldRecoveryPerSecond:
+            const: 0
+          EnergyPerShieldPoint:
+            const: 0
+          DownTime:
+            const: 0
+      else:
+        properties:
+          ShieldRegenerationPerSecond:
+            exclusiveMinimum: 0
+          ShieldRecoveryPerSecond:
+            exclusiveMinimum: 0
       properties:
         Id:
           type: string
@@ -95,28 +116,38 @@ properties:
           type: number
           minimum: 0
           description: Health restored per second, including elapsed inactive simulation time on activation.
-        EnergyProduction:
+        EnergyRegenerationPerSecond:
           type: number
           minimum: 0
-          description: Energy generated per second.
-        EnergyConsumption:
-          type: number
-          minimum: 0
-          description: Base energy consumed per second before mounted turret costs.
+          maximum: 1.7976931348623157e+308
+          description: Net energy gained each second before firing and shield regeneration.
         EnergyStorage:
           type: number
           minimum: 0
+          maximum: 1.7976931348623157e+308
           description: Shared energy capacity and starting charge for the station.
         ShieldCapacity:
           type: number
           minimum: 0
-        RechargeTime:
+        ShieldRegenerationPerSecond:
           type: number
           minimum: 0
-          description: Milliseconds required to recharge an empty shield after downtime.
+          maximum: 1.7976931348623157e+308
+          description: Shield points restored per second during normal regeneration.
+        ShieldRecoveryPerSecond:
+          type: number
+          minimum: 0
+          maximum: 1.7976931348623157e+308
+          description: Shield points restored per second at no energy cost during recovery after downtime.
+        EnergyPerShieldPoint:
+          type: number
+          minimum: 0
+          maximum: 1.7976931348623157e+308
+          description: Energy spent per shield point during normal regeneration.
         DownTime:
           type: number
           minimum: 0
+          maximum: 1.5372286728091293e+17
           description: Milliseconds without protection or recharge after shield depletion.
         FactionId:
           type: integer
@@ -137,18 +168,9 @@ properties:
           minimum: 1
           maximum: 2147483647
           description: Credits required to restore access to landing clearance.
-      allOf:
-      - if:
-          properties:
-            ShieldCapacity:
-              exclusiveMinimum: 0
-        then:
-          properties:
-            RechargeTime:
-              exclusiveMinimum: 0
     maxItems: 16384
   SchemaVersion:
     type: string
-    const: '5.0'
+    const: '6.0'
 title: Space station definitions
-Version: '5.0'
+Version: '6.0'

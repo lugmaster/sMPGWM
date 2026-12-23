@@ -89,6 +89,23 @@ public sealed class WorldResourceCodecTests
     }
 
     [Test]
+    public void StationRecoveryProgressCannotFallBelowTheRemainingShield()
+    {
+        var station = new SpaceStationSnapshot(12, 0, 8, Vector2.Zero, 1200, 10, 15, 0, 21.5, true, false, 44)
+            { ShieldRecoveryRestored = 21.25 };
+        using var packet = WorldResourceCodec.Encode("session", 1, false, 0, 1, [], [], [station], []);
+        Assert.That(WorldResourceCodec.TryDecode(packet, "session", out var decoded), Is.True);
+        Assert.That(decoded.Stations[0], Is.EqualTo(station));
+        using var rows = packet[8].AsGodotArray();
+        using var row = rows[0].AsGodotArray();
+        foreach (var invalid in new[] { -2, 9.5, double.NaN, double.PositiveInfinity })
+        {
+            row[13] = invalid;
+            Assert.That(WorldResourceCodec.TryDecode(packet, "session", out _), Is.False);
+        }
+    }
+
+    [Test]
     public void StationUpdatesRejectNegativeFieldsAndMissingRevision()
     {
         var station = new SpaceStationSnapshot(12, 0, 8, Vector2.Zero, 1200, 0, 15, 6, 21.5, false, false, 44);

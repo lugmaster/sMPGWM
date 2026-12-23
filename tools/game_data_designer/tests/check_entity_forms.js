@@ -57,6 +57,10 @@ async () => {
                 }
                 const control = controls.get(key);
                 if (!control?.checkVisibility() || control.disabled || !control.checkValidity()) fail('missing or invalid control');
+                if (record.kind === 'effects' && pointer.length === record.pointer.length + 1 && pointer.at(-1) === 'Kind') {
+                    if (control.tagName !== 'SELECT' || control.value !== current) fail('incorrect effect kind');
+                    return;
+                }
                 if (Boolean(control.readOnly) !== Object.hasOwn(active, 'const')) fail('incorrect editability');
                 if (control.tagName === 'SELECT') {
                     if (!control.value || control.selectedOptions[0].disabled) fail('unavailable choice');

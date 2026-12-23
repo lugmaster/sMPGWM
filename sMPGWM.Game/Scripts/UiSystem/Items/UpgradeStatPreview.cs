@@ -100,6 +100,7 @@ internal static class UpgradeStatPreview
             case (ShieldGeneratorItemDefinition a, ShieldGeneratorItemDefinition b):
                 Row("Shield capacity", a.ShieldCapacity, b.ShieldCapacity);
                 Row("Shield regeneration", a.ShieldRegenerationPerSecond, b.ShieldRegenerationPerSecond, "/s");
+                Row("Shield recovery", a.ShieldRecoveryPerSecond, b.ShieldRecoveryPerSecond, "/s");
                 Row("Energy per shield point", a.EnergyPerShieldPoint, b.EnergyPerShieldPoint);
                 Row("Downtime", a.DownTime, b.DownTime, " ms");
                 Row("Passive energy", a.EnergyConsumption, b.EnergyConsumption, "/s");

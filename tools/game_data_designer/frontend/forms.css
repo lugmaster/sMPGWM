@@ -1,6 +1,12 @@
 .schema-form { color: var(--text, #e0e6f0); font-size: 0.875rem; line-height: 1.4; }
 .schema-form *, .schema-form *::before, .schema-form *::after { box-sizing: border-box; }
 .schema-object, .schema-array { display: grid; gap: 12px; min-width: 0; }
+.schema-effect { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.schema-effect > .schema-field:has(> select, > textarea, > .schema-object, > .schema-array),
+.schema-effect > .schema-add-row { grid-column: 1 / -1; }
+@media (max-width: 450px) {
+    #create-form .schema-effect { grid-template-columns: 1fr; }
+}
 .schema-field { min-width: 0; }
 .schema-field > .schema-object, .schema-field > .schema-array { padding: 10px 0 0 12px; border-left: 1px solid var(--border, #334055); margin-left: 3px; }
 .schema-label-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 23px; margin-bottom: 5px; }

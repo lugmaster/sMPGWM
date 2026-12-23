@@ -7,8 +7,7 @@ public sealed partial class ShipRuntime
     private SpaceStationRuntime? _dockingStation;
     public bool DockingControlsLocked { get; private set; }
     public bool StationDocked { get; private set; }
-    public bool StationProtectionAvailable => StationDocked && _dockingStation is
-        { Destroyed: false, Shield: > 0, ShieldDowntimeRemaining: <= 0 };
+    public bool StationProtectionAvailable => StationDocked && _dockingStation is { ShieldProtectionAvailable: true };
 
     internal void SetStationDocking(bool controlsLocked, bool docked, SpaceStationRuntime? station)
     {

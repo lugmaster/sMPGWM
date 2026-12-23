@@ -107,16 +107,21 @@ public sealed class ShipStatOverviewTests
     {
         var ship = Data.Ships.GetById("fighter");
         var slots = new ItemEntity?[EquipmentSlotDefinition.Defaults.Count];
-        slots[Slot("shield_generator")] = new(ItemEntityId.Create(), Data.Items.GetById("shield_blocker"), 1);
+        var generator = (ShieldGeneratorItemDefinition)Data.Items.GetById("shield_blocker") with { ShieldRecoveryPerSecond = 3 };
+        slots[Slot("shield_generator")] = new(ItemEntityId.Create(), generator, 1);
         slots[Slot("reactor")] = new(ItemEntityId.Create(), Data.Items.GetById("neutron_reactor"), 1);
         var snapshot = new EquipmentSnapshot(1, slots);
         using var runtime = CreateRuntime(ship, snapshot);
         var view = new ShipStatOverview();
         view.Refresh(ship, runtime, snapshot, default);
         var regen = Find(view, "shield_regeneration_per_second");
+        var recovery = Find(view, "shield_recovery_per_second");
         var consumption = Find(view, "energy_consumption");
         var passive = runtime.EnergyConsumption;
         Assert.That(view.Rows[regen].Value, Is.EqualTo("5/s"));
+        Assert.That(view.Rows[recovery].Value, Is.EqualTo("3/s"));
+        Assert.That(view.Tooltip(recovery), Does.Contain("Shield Blocker Mk1   3/s"));
+        Assert.That(ItemDisplayFormatter.Create(slots[Slot("shield_generator")]).Tooltip, Does.Contain("Shield recovery: 3 /s"));
         Assert.That(view.Rows[Find(view, "energy_per_shield_point")].Value, Is.EqualTo("1"));
         Assert.That(view.Rows[consumption].Value, Is.EqualTo($"{passive}/s"));
 
@@ -130,11 +135,33 @@ public sealed class ShipStatOverviewTests
         Assert.That(view.Rows[consumption].Value, Is.EqualTo($"{passive}/s"));
         runtime.AdvanceResources(runtime.ShieldDowntimeDeadline);
         Assert.That(view.Refresh(ship, runtime, snapshot, default), Is.True);
-        Assert.That(view.Rows[regen].Value, Is.EqualTo("10/s"));
-        Assert.That(view.Tooltip(regen), Does.Contain("Recovery after downtime").And.Contain("×2"));
+        Assert.That(view.Rows[regen].Value, Is.EqualTo("3/s"));
+        Assert.That(view.Tooltip(regen), Does.Contain("Recovery after downtime").And.Contain("no extra energy cost"));
         Assert.That(view.Rows[consumption].Value, Is.EqualTo($"{passive}/s"));
         Assert.That(view.Rows[Find(view, "energy_per_shield_point")].Value, Is.EqualTo("0"));
         Assert.That(view.Refresh(ship, runtime, snapshot, default), Is.False);
+    }
+
+    [Test]
+    public void RecoveryTooltipRefreshesWhenNormalAndRecoveryRatesAndCostsMatch()
+    {
+        var ship = Data.Ships.GetById("fighter");
+        var slots = new ItemEntity?[EquipmentSlotDefinition.Defaults.Count];
+        var generator = (ShieldGeneratorItemDefinition)Data.Items.GetById("shield_blocker");
+        slots[Slot("shield_generator")] = new(ItemEntityId.Create(), generator with
+            { ShieldRecoveryPerSecond = generator.ShieldRegenerationPerSecond, EnergyPerShieldPoint = 0 }, 1);
+        slots[Slot("reactor")] = new(ItemEntityId.Create(), Data.Items.GetById("neutron_reactor"), 1);
+        var snapshot = new EquipmentSnapshot(1, slots);
+        using var runtime = CreateRuntime(ship, snapshot);
+        var view = new ShipStatOverview();
+        runtime.SetShieldCurrent(0);
+        runtime.AdvanceResources(runtime.ShieldDowntimeDeadline);
+        view.Refresh(ship, runtime, snapshot, default);
+        var regen = Find(view, "shield_regeneration_per_second");
+        Assert.That(view.Tooltip(regen), Does.Contain("Recovery after downtime"));
+        runtime.SetShieldCurrent(runtime.Shield.Capacity);
+        Assert.That(view.Refresh(ship, runtime, snapshot, default), Is.True);
+        Assert.That(view.Tooltip(regen), Does.Not.Contain("Recovery after downtime"));
     }
 
     [Test]
@@ -293,7 +320,7 @@ public sealed class ShipStatOverviewTests
         view.Refresh(ship, equipped, snapshot, default);
         Assert.That(view.Rows[radar].Value, Is.EqualTo("3850"));
         Assert.That(view.Tooltip(radar), Does.Contain("Basic Radar Scanner").And.Contain("Total   3850"));
-        Assert.That(view.Tooltip(Find(view, "energy_consumption")), Does.Contain("Basic Radar Scanner   5/s"));
+        Assert.That(view.Tooltip(Find(view, "energy_consumption")), Does.Contain("Basic Radar Scanner   15/s"));
     }
 
     [Test]
@@ -353,7 +380,8 @@ public sealed class ShipStatOverviewTests
     {
         var ship = Data.Ships.GetById("fighter");
         var slots = new ItemEntity?[EquipmentSlotDefinition.Defaults.Count];
-        slots[Slot("engine")] = new(ItemEntityId.Create(), Data.Items.GetById("ion_thruster"), 1);
+        var engine = (EngineItemDefinition)Data.Items.GetById("ion_thruster");
+        slots[Slot("engine")] = new(ItemEntityId.Create(), engine with { EnergyConsumption = 16, AfterBurnerEnergyConsumption = 4 }, 1);
         var snapshot = new EquipmentSnapshot(1, slots);
         using var runtime = CreateRuntime(ship, snapshot);
         var view = new ShipStatOverview();
@@ -363,6 +391,7 @@ public sealed class ShipStatOverviewTests
         Assert.That(view.Tooltip(current), Does.Contain("Idle   16/s").And.Contain("Afterburner   20/s")
             .And.Contain("Ion Thruster   16/s (+4/s boosting)"));
         Assert.That(view.Rows[Find(view, "shield")].Available, Is.False);
+        Assert.That(view.Rows[Find(view, "shield_recovery_per_second")].Available, Is.False);
         Assert.That(view.Refresh(ship, runtime, snapshot, default), Is.False);
         var before = GC.GetAllocatedBytesForCurrentThread();
         for (var i = 0; i < 1000; i++) view.Refresh(ship, runtime, snapshot, default);

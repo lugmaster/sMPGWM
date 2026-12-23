@@ -232,8 +232,8 @@ export function previewShip(catalogue, shipKey, loadoutKey) {
     }
     const available = !!entries.length || field === 'Mass' || field === 'Range' || key === 'EnergyConsumption' || key === 'HealthCapacity';
     total = available ? Math.max(0, total) : 0;
-    if (available && key === 'ShieldRegenerationPerSecond' && total <= 0)
-      throw new Error('An installed shield generator needs a resolved regeneration rate above zero.');
+    if (available && total <= 0 && (key === 'ShieldRegenerationPerSecond' || key === 'ShieldRecoveryPerSecond'))
+      throw new Error(`${name} must be above zero for an installed shield generator.`);
     if (movement) total = Math.fround(total);
     if (!Number.isFinite(total)) throw new Error(`${name} exceeds the game’s numeric range.`);
     if (key) stats[key] = total;
@@ -254,6 +254,7 @@ export function previewShip(catalogue, shipKey, loadoutKey) {
   component('hull', 'Armor', 'Armor');
   component('shield_generator', 'ShieldCapacity', 'Shield capacity');
   component('shield_generator', 'ShieldRegenerationPerSecond', 'Normal shield regeneration', '/s');
+  component('shield_generator', 'ShieldRecoveryPerSecond', 'Shield recovery', '/s');
   component('shield_generator', 'EnergyPerShieldPoint', 'Energy per shield point (normal)');
   component('shield_generator', 'DownTime', 'Shield downtime', ' ms');
   component('engine', 'Speed', 'Speed');
@@ -288,11 +289,10 @@ export function previewShip(catalogue, shipKey, loadoutKey) {
     ['Active tools', tools], ['Tools + afterburner', tools + boost], ['Weapons + tools', firing + tools],
   ];
   const shieldDraw = stats.ShieldRegenerationPerSecond * stats.EnergyPerShieldPoint;
-  if (!Number.isFinite(2 * stats.ShieldRegenerationPerSecond)) throw new Error('Shield recovery rate exceeds the game’s numeric range.');
   if (!Number.isFinite(shieldDraw)) throw new Error('Shield energy demand exceeds the game’s numeric range.');
   if (stats.ShieldCapacity > 0) {
     bySlot.get('shield_generator').active = shieldDraw;
-    projections.push(['Shield regeneration', shieldDraw], ['Shield recovery (2× rate, free)', 0]);
+    projections.push(['Shield regeneration', shieldDraw], ['Free shield recovery', 0]);
     if (firing > 0) projections.push(['Firing + shield regeneration', firing + shieldDraw], ['Firing + free shield recovery', firing]);
   }
   const scenarios = projections.map(([label, extra]) => {

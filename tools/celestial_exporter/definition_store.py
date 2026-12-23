@@ -146,8 +146,8 @@ def validate_definition(value):
     if len(name) > 120 or name != name.strip():
         raise ValueError("Definition names must contain at most 120 characters without surrounding spaces")
     definition_key(name)
-    if not isinstance(value["version"], str) or not re.fullmatch(r"5\.[0-9]+", value["version"]):
-        raise ValueError("Version must be 5 followed by a period and a numeric revision, such as 5.0")
+    if not isinstance(value["version"], str) or not re.fullmatch(r"6\.[0-9]+", value["version"]):
+        raise ValueError("Version must be 6 followed by a period and a numeric revision, such as 6.0")
     entries = value["celestials"]
     if not isinstance(entries, list) or not 1 <= len(entries) <= 256:
         raise ValueError("A definition requires 1..256 celestials")
@@ -256,7 +256,7 @@ class DefinitionStore:
     def export(self, key):
         with self.lock:
             document = self._read(key)
-            exported = {"version": document["version"], "schema_version": "5.0", "celestials": document["celestials"]}
+            exported = {"version": document["version"], "schema_version": "6.0", "celestials": document["celestials"]}
             self._write(self.root / "export" / "celestial_definitions.yml", exported)
             return {"path": "export/celestial_definitions.yml", "version": document["version"],
                     "count": len(document["celestials"])}

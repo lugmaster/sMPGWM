@@ -8,7 +8,7 @@ required:
 properties:
   Version:
     type: string
-    pattern: ^5\.[0-9]+(?![\s\S])
+    pattern: ^6\.[0-9]+(?![\s\S])
   Categories:
     type: array
     minItems: 1
@@ -64,5 +64,5 @@ properties:
           maxLength: 64
   SchemaVersion:
     type: string
-    const: '5.0'
-Version: '5.0'
+    const: '6.0'
+Version: '6.0'

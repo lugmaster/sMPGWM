@@ -10,6 +10,7 @@ public sealed record ShipStatModifiersDefinition
     public double AfterBurnerAcceleration { get; init; }
     public double Armor { get; init; }
     public double ShieldRegenerationPerSecond { get; init; }
+    public double ShieldRecoveryPerSecond { get; init; }
     public double EnergyPerShieldPoint { get; init; }
     public double DownTime { get; init; }
     public double EnergyProduction { get; init; }

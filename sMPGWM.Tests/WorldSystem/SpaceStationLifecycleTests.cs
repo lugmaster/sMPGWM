@@ -80,6 +80,8 @@ public sealed class SpaceStationLifecycleTests
             world.InstallUniverse(UniverseGenerator.GenerateDefault());
             world.GenerateSpaceStations();
             Assert.That(world.SpaceStations, Is.Not.Empty);
+            foreach (var generated in world.SpaceStations)
+                Assert.That(generated.Runtime.Energy, Is.EqualTo(generated.Definition.EnergyStorage).And.Positive);
             var station = world.SpaceStations[0];
             var nearby = station.Position + new Vector2(400, 0);
             world.Spawn(new ShipSpawnRecord(1, Guid.NewGuid().ToString("N"), "fighter", nearby, 0, Vector2.Zero));
@@ -100,9 +102,11 @@ public sealed class SpaceStationLifecycleTests
             world.StepSpaceStations(new SimulationStep(600));
             Assert.That(station.Active, Is.True);
             Assert.That(station.Runtime.Health, Is.EqualTo(1500));
-            Assert.That(station.Runtime.Shield, Is.EqualTo(400).Within(.00001));
+            var recovered = 121 * SimulationTiming.DeltaSeconds * station.Definition.ShieldRecoveryPerSecond;
+            Assert.That(station.Runtime.Shield, Is.EqualTo(recovered).Within(.00001));
+            Assert.That(station.Runtime.ShieldRecoveryRestored, Is.EqualTo(recovered).Within(.00001));
             world.StepSpaceStations(new SimulationStep(600));
-            Assert.That(station.Runtime.Shield, Is.EqualTo(400).Within(.00001));
+            Assert.That(station.Runtime.Shield, Is.EqualTo(recovered).Within(.00001));
             world.DamageSpaceStation(station.Id, 2500, 10);
             Assert.That(station.Runtime.Destroyed, Is.True);
             Assert.That(station.Active, Is.False);

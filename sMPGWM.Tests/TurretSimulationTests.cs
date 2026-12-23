@@ -118,6 +118,29 @@ public sealed class TurretSimulationTests
     }
 
     [Test]
+    public void PirateStationT2SustainsAllFourLasersWhileRegeneratingShields()
+    {
+        using var context = new TestWorldContext(new DevelopmentLoadout());
+        var world = context.GameWorld;
+        var target = InstallTarget(world);
+        var station = world.SpaceStations[0];
+        var shots = new List<AcceptedShot>();
+        using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var weapons = CreateSimulation(world, abilities, shots);
+        Assert.That(station.Definition.Id, Is.EqualTo("pirate_station_t2"));
+        station.Runtime.Damage(180, 0);
+        for (var tick = 1; tick <= 900; tick++)
+        {
+            station.Runtime.Refresh(tick / 60d);
+            target.ShipRuntime.SetShieldCurrent(target.ShipRuntime.Shield.Capacity);
+            weapons.Step(tick, _ => true);
+        }
+        Assert.That(shots, Has.Count.EqualTo(4 * 5 * 15));
+        Assert.That(station.Runtime.Shield, Is.EqualTo(170).Within(1e-9));
+        Assert.That(station.Runtime.Energy, Is.EqualTo(station.Definition.EnergyStorage).Within(1e-9));
+    }
+
+    [Test]
     public void TurretsOnlyEngageLivingHostileShipsInRangeOnTheHost()
     {
         using var context = new TestWorldContext(new DevelopmentLoadout());

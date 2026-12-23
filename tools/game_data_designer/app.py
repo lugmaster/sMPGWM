@@ -52,7 +52,7 @@ def create_app(database_path=None, seed_path=None, export_path=None):
         finally:
             app.state.store.close()
 
-    app = FastAPI(title="sMPGWM Game Data Designer", version="5.0", lifespan=lifespan)
+    app = FastAPI(title="sMPGWM Game Data Designer", version="6.0", lifespan=lifespan)
 
     @app.exception_handler(DesignerError)
     async def designer_error(_request: Request, error: DesignerError):

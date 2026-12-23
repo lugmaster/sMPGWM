@@ -141,10 +141,56 @@ public class SpaceStationDefinitionTests
         Assert.That(SpaceStationPresentationDefinition.Parse(row, _ => true, GameplayTestData.LoadExplosions()).HubPoints, Has.Count.EqualTo(1));
     }
 
-    [TestCase("RechargeTime", 0)]
+    [Test]
+    public void BundledStationsSetNetEnergyAndFlatShieldRates()
+    {
+        foreach (var station in GameplayTestData.Load().SpaceStations.All)
+        {
+            var pirate = station.FactionId == 2;
+            Assert.That(station.EnergyRegenerationPerSecond, Is.EqualTo(pirate ? 60 : 200));
+            Assert.That(station.EnergyStorage, Is.EqualTo(pirate ? 100 : 1000));
+            Assert.That(station.ShieldRegenerationPerSecond, Is.EqualTo(pirate ? 10 : 200));
+            Assert.That(station.ShieldRecoveryPerSecond, Is.EqualTo(2 * station.ShieldRegenerationPerSecond));
+            Assert.That(station.EnergyPerShieldPoint, Is.EqualTo(1));
+        }
+    }
+
+    [Test]
+    public void StationsCanSetIndependentShieldRatesAndFreeNormalRegeneration()
+    {
+        var row = Row();
+        row["ShieldRegenerationPerSecond"] = 2.5;
+        row["ShieldRecoveryPerSecond"] = 7;
+        row["EnergyPerShieldPoint"] = 0;
+        var station = Parse(row);
+        Assert.That(station.ShieldRegenerationPerSecond, Is.EqualTo(2.5));
+        Assert.That(station.ShieldRecoveryPerSecond, Is.EqualTo(7));
+        Assert.That(station.EnergyPerShieldPoint, Is.Zero);
+    }
+
+    [Test]
+    public void UnshieldedStationsRequireZeroShieldSettings()
+    {
+        var row = Row();
+        string[] fields = ["ShieldRegenerationPerSecond", "ShieldRecoveryPerSecond", "EnergyPerShieldPoint", "DownTime"];
+        row["ShieldCapacity"] = 0;
+        foreach (var field in fields) row[field] = 0;
+        Assert.That(Parse(row).ShieldCapacity, Is.Zero);
+        foreach (var field in fields)
+        {
+            row[field] = 1;
+            Assert.Throws<ArgumentException>(() => Parse(row), field);
+            row[field] = 0;
+        }
+    }
+
+    [TestCase("ShieldRegenerationPerSecond", 0)]
+    [TestCase("ShieldRecoveryPerSecond", 0)]
+    [TestCase("EnergyPerShieldPoint", -1)]
+    [TestCase("EnergyPerShieldPoint", double.MaxValue)]
+    [TestCase("DownTime", double.MaxValue)]
     [TestCase("HealthRegeneration", -1)]
-    [TestCase("EnergyProduction", -1)]
-    [TestCase("EnergyConsumption", -1)]
+    [TestCase("EnergyRegenerationPerSecond", -1)]
     [TestCase("EnergyStorage", double.PositiveInfinity)]
     [TestCase("FactionId", -1)]
     [TestCase("ToleratedHits", 1.5)]

@@ -58,15 +58,15 @@ public sealed partial class ShipRuntime : IDisposable
     public long ShieldDowntimeDeadline => _shieldSystem.DowntimeDeadline;
     public double? ShieldRecoveryRestored => _shieldSystem.RecoveryRestored;
     private double ContinuousEnergyDemand => StationDocked ? 0 : EnergyConsumption;
-    internal bool ShieldWaitingForSurplus => _shieldSystem.Current == 0 && ShieldDowntimeDeadline > 0 &&
-        ResolvedShipStats.EnergyProduction <= ContinuousEnergyDemand;
-    private bool CanRegenerateShield => !IsCloaked && ShieldsAvailable && InstalledShipConfiguration.HasShieldGenerator &&
-        !ShieldWaitingForSurplus;
-    public double ShieldRegenerationPerSecond => CanRegenerateShield && AuthoritativeTick >= ShieldDowntimeDeadline
-        ? ResolvedShipStats.ShieldRegenerationPerSecond * (ShieldRecoveryRestored.HasValue ? 2 : 1) : 0;
+    internal bool ShieldWaitingForSurplus => _shieldSystem.WaitingForSurplus(ResolvedShipStats.EnergyProduction, ContinuousEnergyDemand);
+    private bool ShieldRechargeEnabled => !IsCloaked && ShieldsAvailable && InstalledShipConfiguration.HasShieldGenerator;
+    private bool CanRegenerateShield => ShieldRechargeEnabled && !ShieldWaitingForSurplus && AuthoritativeTick >= ShieldDowntimeDeadline;
+    public double ShieldRegenerationPerSecond => CanRegenerateShield
+        ? ShieldRecoveryRestored.HasValue ? ResolvedShipStats.ShieldRecoveryPerSecond : ResolvedShipStats.ShieldRegenerationPerSecond
+        : 0;
     internal double ShieldEnergyPerPoint => ShieldRecoveryRestored.HasValue ? 0 : ResolvedShipStats.EnergyPerShieldPoint;
     public double ShieldRechargeEnergyPerSecond => CanRegenerateShield && !ShieldRecoveryRestored.HasValue
-        ? _shieldSystem.RechargePerStep(ResolvedShipStats, AuthoritativeTick).Normal * SimulationTiming.StepsPerSecond *
+        ? _shieldSystem.Recharge(ResolvedShipStats, AuthoritativeTick, SimulationTiming.DeltaSeconds).Normal * SimulationTiming.StepsPerSecond *
             ResolvedShipStats.EnergyPerShieldPoint : 0;
     public long AuthoritativeTick { get; private set; }
     public long ConfigurationRevision { get; private set; } = 1;
@@ -323,13 +323,7 @@ public sealed partial class ShipRuntime : IDisposable
         var beforeMovement = MovementAvailable;
         var previousDeadline = ShieldDowntimeDeadline;
         var previousRecovery = ShieldRecoveryRestored;
-        var stats = ResolvedShipStats;
-        if (tick >= ShieldDowntimeDeadline && ShieldWaitingForSurplus) _shieldSystem.ForfeitRecovery();
-        var (recovery, normal) = CanRegenerateShield ? _shieldSystem.RechargePerStep(stats, tick) : default;
-        var cost = normal * stats.EnergyPerShieldPoint;
-        var paid = _energySystem.Advance(stats.EnergyStorage, stats.EnergyProduction, ContinuousEnergyDemand, step, cost);
-        var charge = recovery + (paid < cost ? paid / stats.EnergyPerShieldPoint : normal);
-        if (charge > 0) ChangeShield(Math.Min(stats.ShieldCapacity, beforeShield + charge));
+        _shieldSystem.Advance(ResolvedShipStats, _energySystem, ContinuousEnergyDemand, ShieldRechargeEnabled, tick, step.DeltaSeconds);
         RefreshPower();
         if (!IsCloaked && !ShieldsAvailable) _shieldSystem.Drain(ResolvedShipStats, EnergyDepleted || BatteryEmpty, tick);
         if (beforeMovement != MovementAvailable) ConfigurationRevision = checked(ConfigurationRevision + 1);

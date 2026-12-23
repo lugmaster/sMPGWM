@@ -179,8 +179,8 @@ public partial class PlayerStatsPanel : PanelContainer
                 tick < state.ShieldDowntimeDeadline ? "Recharge paused during downtime." :
                 state.ShieldWaitingForSurplus ? "Waiting for an energy surplus.\nNormal regeneration will resume." :
                 !state.ShieldsAvailable ? "Recharge unavailable." :
-                rate > state.ResolvedShipStats.ShieldRegenerationPerSecond
-                    ? "Recovery   ×2 regeneration at no extra cost\nRestores one full shield capacity in total,\neven if you take more damage."
+                rate > 0 && state.ShieldRecoveryRestored.HasValue
+                    ? "Recovery costs no extra energy.\nRestores one full shield capacity in total,\neven if you take more damage."
                     : "Recharge pauses during downtime.";
         }
         if (_recharge == (rate, cost, draw, status)) return;

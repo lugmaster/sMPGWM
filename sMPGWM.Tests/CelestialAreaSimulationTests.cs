@@ -479,7 +479,7 @@ public static class CelestialAreaSimulationTests
 
     private static void ConfigureDamage(ShipController ship)
     {
-        ship.ShipRuntime.ApplyConfiguration(new ResolvedShipStats(0, 0, 0, 0, 0, 1, 0, 0, 1000, 1000, 120, 0, 100)
+        ship.ShipRuntime.ApplyConfiguration(new ResolvedShipStats(0, 0, 0, 0, 0, 1, 0, 0, 1000, 2000, 1000, 120, 0, 100)
             { HealthCapacity = 1000 }, new(false, true, true, true, true, 1));
         ship.ShipRuntime.InitializeResources();
         ship.ShipRuntime.SetHealthCurrent(1000);

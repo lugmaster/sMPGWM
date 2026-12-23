@@ -40,7 +40,7 @@ public sealed class ToolRuntimeTests
     public void HeldToolDemandDrainsContinuouslyAndDoesNotOscillateWhileDepleted()
     {
         using var runtime = new ShipRuntime();
-        runtime.ApplyTestStats(new ResolvedShipStats(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 60, 0, 10), 1);
+        runtime.ApplyTestStats(new ResolvedShipStats(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 60, 0, 10), 1);
         runtime.InitializeResources();
         for (var tick = 0; tick < 10; tick++) runtime.AdvanceResources(tick);
         runtime.ApplyTestStats(runtime.BaseStats with { EnergyProduction = 1 }, 1);
@@ -60,7 +60,7 @@ public sealed class ToolRuntimeTests
     public void ResourceSyncIncludesHeldToolDemandWhenValidatingPower()
     {
         using var runtime = new ShipRuntime();
-        runtime.ApplyTestStats(new ResolvedShipStats(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 10), 1);
+        runtime.ApplyTestStats(new ResolvedShipStats(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 10), 1);
         runtime.InitializeResources();
         Assert.That(runtime.TrySpendEnergy(runtime.Energy.Capacity), Is.True);
         runtime.SetTools(true, false, 2);

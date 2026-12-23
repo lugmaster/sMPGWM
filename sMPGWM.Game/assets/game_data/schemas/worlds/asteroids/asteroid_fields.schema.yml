@@ -13,7 +13,7 @@ properties:
     const: smpgwm_asteroid_fields
   SchemaVersion:
     type: string
-    const: '5.0'
+    const: '6.0'
   Generation:
     type: object
     additionalProperties: false
@@ -211,7 +211,7 @@ properties:
                 type: string
   Version:
     type: string
-    pattern: ^5\.[0-9]+(?![\s\S])
+    pattern: ^6\.[0-9]+(?![\s\S])
 definitions:
   range:
     type: object
@@ -226,4 +226,4 @@ definitions:
       Max:
         type: integer
         minimum: 1
-Version: '5.0'
+Version: '6.0'
