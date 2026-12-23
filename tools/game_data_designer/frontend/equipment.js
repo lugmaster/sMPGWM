@@ -4,7 +4,7 @@ export const weaponCategories = [...pairedWeaponCategories, 'heavy_weapon'];
 
 export function canPairWeapons(first, second) {
   return !!first?.Archetype && first.Archetype === second?.Archetype &&
-    pairedWeaponCategories.includes(first.ItemKind) && pairedWeaponCategories.includes(second.ItemKind);
+    pairedWeaponCategories.includes(first.CategoryId) && pairedWeaponCategories.includes(second.CategoryId);
 }
 
 // Keep EquipmentSlotDefinition.Defaults order for the ship preview's stat calculations.

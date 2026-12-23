@@ -9,21 +9,14 @@ namespace sMPGWM.Tests.CraftingSystem;
 public sealed class CraftingCatalogueTests
 {
     [Test]
-    public void RecipeAndOutputMustShareTheExactCategoryEvenWhenTheirKindsMatch()
+    public void HullRecipeMustMatchTheOutputWeightEvenWhenTheEquipmentCategoryMatches()
     {
         var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
         {
-            if (file == "item_category_definitions.yml")
-            {
-                var categories = (JArray)document["Categories"]!;
-                var salvage = (JObject)GameplayTestData.Find(categories, "material").DeepClone();
-                salvage["Id"] = "salvage";
-                categories.Add(salvage);
-            }
             if (file == CraftingCatalogueLoader.Source.FileName)
-                GameplayTestData.Find((JArray)document[CraftingCatalogueLoader.Source.RootKey]!, "steel_recipe")["CategoryId"] = "salvage";
+                GameplayTestData.Find((JArray)document[CraftingCatalogueLoader.Source.RootKey]!, "aluminum_hull_recipe")["CategoryId"] = "heavy_hull";
         }));
-        Assert.That(error!.Message, Does.Contain("steel_recipe").And.Contain("salvage"));
+        Assert.That(error!.Message, Does.Contain("aluminum_hull_recipe").And.Contain("heavy_hull"));
     }
 
     [TestCase("light_hull", "aluminum_hull", "lithium_hull", "aluminum", "aluminum,lithium")]

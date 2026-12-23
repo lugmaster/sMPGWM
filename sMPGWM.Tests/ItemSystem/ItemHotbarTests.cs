@@ -268,13 +268,14 @@ public class ItemHotbarTests
     }
 
     [Test]
-    public void ConsumableEligibilityFollowsTheItemKindAcrossCategories()
+    public void ConsumableEligibilityRequiresAConsumableDefinitionAndCategory()
     {
         var drone = GameplayDefinitions.Current.Items.GetById("repair_drone");
         Assert.That(ItemHotbarPolicy.IsConsumable(drone), Is.True);
-        Assert.That(ItemHotbarPolicy.IsConsumable(drone with { CategoryId = "extra" }), Is.True);
+        Assert.That(ItemHotbarPolicy.IsConsumable(GameplayDefinitions.Current.Items.GetById("health_kit")), Is.True);
+        Assert.That(ItemHotbarPolicy.IsConsumable(drone with { CategoryId = "resource" }), Is.False);
         var engine = GameplayDefinitions.Current.Items.GetById("ion_thruster");
-        Assert.That(ItemHotbarPolicy.IsConsumable(engine with { ItemKind = "drone" }), Is.False);
+        Assert.That(ItemHotbarPolicy.IsConsumable(engine with { CategoryId = "drone" }), Is.False);
     }
 
     [TestCase("disposed", HotbarResult.Disposed)]

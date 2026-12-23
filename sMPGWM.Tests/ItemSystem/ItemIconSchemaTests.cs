@@ -63,16 +63,12 @@ public sealed class ItemIconSchemaTests
     public void ItemsInheritTheCategoryFallbackUnlessTheySpecifyAnIcon()
     {
         var category = GameplayTestData.Read("items/item_category_definitions.yml", CategorySchema);
-        category["Categories"] = new JArray(GameplayTestData.Find((JArray)category["Categories"]!, "engine"));
-        var row = (JObject)category["Categories"]![0]!;
+        var row = GameplayTestData.Find((JArray)category["Categories"]!, "engine");
         row.Remove("Icon");
         AssertSchema(category, CategorySchema, true);
         var fallback = new IconDefinition();
-        var categories = ItemTestData.ParseCategories(category, key =>
-        {
-            Assert.That(key, Is.EqualTo(FirstSetKey));
-            return fallback;
-        });
+        var categories = ItemTestData.ParseCategories(category, key => key == FirstSetKey ? fallback : new IconDefinition());
+        Assert.That(categories["engine"].Icon, Is.SameAs(fallback));
         row["Icon"] = null;
         AssertSchema(category, CategorySchema, false);
         Assert.Catch<ArgumentException>(() => ItemTestData.ParseCategories(category, _ => fallback));

@@ -22,7 +22,7 @@ def export_ability_mod(store):
     drone = dict(runtime, Id='medic_widget', CategoryId='drone', StackLimit=20, Targets=['Allied', 'Neutral'],
                  EffectColor=[0.1, 0.9, 0.5])
     store.create_record('items/psionic_runtime.yml', runtime)
-    store.create_record('items/consumable.yml', drone)
+    store.create_record('items/drone.yml', drone)
     snapshot = store.snapshot()
     loadout = record_for(snapshot, 'loadouts', 'starter')
     loadout['value']['Equipment'].append(dict(Slot='hightech_slot_1', ItemId='psionic_amplifier',

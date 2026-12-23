@@ -23,7 +23,7 @@ internal static class LoadoutDefinitionValidator
             var slot = FindSlot(entry.Slot) ?? throw new ArgumentException($"{loadout.DisplayName} loadout: unknown slot '{entry.Slot}'.");
             if (!items.TryGetById(entry.ItemId, out var item))
                 throw new ArgumentException($"{loadout.DisplayName} loadout slot '{entry.Slot}': missing required item '{entry.ItemId}'.");
-            if (!slot.Accepts(item.ItemKind))
+            if (!slot.Accepts(item.CategoryId))
             {
                 var message = $"{loadout.DisplayName} equipment '{item.Id}', CategoryId: does not fit '{slot.Key}'.";
                 if (items.SourceFor(item.Id) is { } source) throw new CatalogueLoadException(source, message);
@@ -50,7 +50,7 @@ internal static class LoadoutDefinitionValidator
             if (item is ToolItemDefinition) usedTools++;
         }
         foreach (var entry in loadout.Equipment)
-            if (items.GetById(entry.ItemId) is WeaponItemDefinition weapon && !WeaponSlotPolicy.Accepts(entry.Slot, weapon.ItemKind, upgraded))
+            if (items.GetById(entry.ItemId) is WeaponItemDefinition weapon && !WeaponSlotPolicy.Accepts(entry.Slot, weapon.CategoryId, upgraded))
                 throw new ArgumentException($"{loadout.DisplayName} loadout: '{entry.ItemId}' does not fit mount '{entry.Slot}'.");
         var consumables = new HashSet<string>(StringComparer.Ordinal);
         foreach (var selection in loadout.SelectedAbilities)
@@ -70,7 +70,7 @@ internal static class LoadoutDefinitionValidator
             if (!ids.Add(entry.ItemId)) throw new ArgumentException($"{inventory.DisplayName} inventory: duplicate item '{entry.ItemId}'.");
             if (!items.TryGetById(entry.ItemId, out var item))
                 throw new ArgumentException($"{inventory.DisplayName} inventory: missing required item '{entry.ItemId}'.");
-            if (item.ItemKind == "turret")
+            if (item.CategoryId == "turret")
                 throw new ArgumentException($"Mounted turret '{item.Id}' cannot be placed in starting cargo.");
             if (entry.QualityId != null && (item is not IngredientItemDefinition ingredient ||
                 catalogues != null && !EquipmentUpgradeRules.Qualities(ingredient, catalogues).TryGetById(entry.QualityId, out _)))

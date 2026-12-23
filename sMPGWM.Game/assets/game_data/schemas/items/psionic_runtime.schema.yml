@@ -29,8 +29,7 @@ properties:
           type: string
           pattern: \S
         CategoryId:
-          type: string
-          pattern: \S
+          const: psionic_runtime
         Description:
           type: string
           pattern: \S

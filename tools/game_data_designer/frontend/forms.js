@@ -36,7 +36,7 @@ function get(value, path) {
 
 export function createForm(container, {
     schema, rootSchema = schema, value, onChange = () => {}, relationOptions = () => null,
-    pathPrefix = [], compact = false, textures, defaultTexture, itemKind,
+    pathPrefix = [], compact = false, textures, defaultTexture,
 }) {
     let data = copy(value === undefined ? defaultValue(schema, rootSchema) : value);
     let destroyed = false;
@@ -46,9 +46,8 @@ export function createForm(container, {
     const enemyWeapon = pathPrefix[0] === 'Enemies' && schema.properties?.Weapon;
     const weaponItem = pathPrefix[0] === 'Items' && schema.properties?.DeliveryType;
     const loadout = pathPrefix[0] === 'Loadouts';
-    const category = pathPrefix[0] === 'Categories' && schema.properties?.ItemKind;
+    const category = pathPrefix[0] === 'Categories';
     const sharedTexture = pathPrefix[0] === 'DefaultDropTexturePath';
-    const consumable = pathPrefix[0] === 'Items' && schema.properties?.EffectColor;
     let inherited, textureCount;
     const effects = pathPrefix[0] === 'EffectDefinitions' && effectVariants(schema, rootSchema);
     const equipmentField = path => loadout && path[0] === 'Equipment' && path.length === 3
@@ -134,17 +133,6 @@ export function createForm(container, {
                 if (replacement === 'HitScan') {
                     delete parent.ProjectileId;
                     delete parent.AffectedTargets;
-                }
-            }
-            if (category && parent === data && path[0] === 'ItemKind' && replacement === 'turret') {
-                for (const key of ['EquipmentCategoryId', 'TabCategoryId', 'CanStack', 'StackLimit']) delete parent[key];
-            }
-            if (path.at(-1) === 'CategoryId' && parent === data && consumable) {
-                if (itemKind(replacement) === 'kit') {
-                    delete parent.Targets;
-                    delete parent.AffectedTargets;
-                } else if (itemKind(replacement) === 'drone') {
-                    parent.Targets ??= defaultValue(schema.properties.Targets, rootSchema);
                 }
             }
             if (enemyWeapon && parent === data.Weapon && path.at(-1) === 'SupplyMode') {
@@ -389,12 +377,12 @@ export function createForm(container, {
             for (const kind of effects.keys()) control.add(new Option(kind, kind));
             control.value = current;
             control.addEventListener('change', () => assign([], variantValue(effects.get(control.value), data, rootSchema), true));
-        } else if (Object.hasOwn(resolved, 'const')) {
+        } else if (Object.hasOwn(resolved, 'const') || category && path.length === 1 && path[0] === 'Id') {
             control = element('input', 'schema-input schema-constant');
             control.type = 'text';
             control.value = current === undefined ? String(resolved.const) : String(current);
             control.readOnly = true;
-            control.title = 'Fixed by the schema';
+            control.title = category && path[0] === 'Id' ? 'Fixed gameplay category' : 'Fixed by the schema';
         } else if (choices) {
             control = choiceInput(path, choices, relation !== null, resolved);
         } else if (type === 'boolean') {
@@ -456,8 +444,6 @@ export function createForm(container, {
         wrapper.append(body);
         const properties = resolved.properties ?? {};
         const required = new Set(resolved.required ?? []);
-        const kind = consumable && !path.length && itemKind(current.CategoryId);
-        if (kind === 'drone') required.add('Targets');
         const hideMagazine = enemyWeapon && current === data.Weapon && current.SupplyMode === 'Energy';
         const names = Object.keys(properties).filter(key => Object.hasOwn(current, key) || required.has(key)
             || category && key === 'DropTexturePath');
@@ -495,7 +481,6 @@ export function createForm(container, {
         }
         const missing = Object.keys(properties).filter(key => !Object.hasOwn(current, key) && !required.has(key)
             && !(category && key === 'DropTexturePath')
-            && !(kind === 'kit' && targetFields.includes(key))
             && allowsProperty(resolved, current, key, rootSchema)
             && !(hideMagazine && magazineFields.includes(key))
             && relationOptions(pathPrefix.concat(path, key), data)?.length !== 0);

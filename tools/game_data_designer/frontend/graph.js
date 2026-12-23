@@ -119,7 +119,7 @@ export function pruneExpanded(expanded, records) {
 }
 
 function subtypeOf(path, value) {
-    if (path === 'items/hull.yml' || path === 'items/consumable.yml') return value.CategoryId;
+    if (path === 'items/hull.yml') return value.CategoryId;
     if (path.endsWith('_weapon.yml') || path === 'items/turrets.yml') return value.Archetype;
     return '';
 }

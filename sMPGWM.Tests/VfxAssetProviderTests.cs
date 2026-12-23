@@ -99,11 +99,11 @@ public sealed class VfxAssetProviderTests
     public void EvenUnusedCategoryTexturesMustBeValid(string path)
     {
         var original = GameplayDefinitions.Current.ItemCategories;
-        var category = original.GetById("material") with { Id = "salvage", DropTexturePath = path };
+        var category = original.GetById("material") with { DropTexturePath = path };
         var assets = new VfxAssetProvider([], [], []);
         var categories = new ItemCategoryDefinitions([category], original.DefaultDropTexturePath);
         var error = Assert.Throws<InvalidOperationException>(() => assets.PrepareLoot(categories, []));
-        Assert.That(error!.Message, Does.Contain("salvage").And.Contain(path));
+        Assert.That(error!.Message, Does.Contain("material").And.Contain(path));
     }
 
     [Test]
@@ -131,8 +131,8 @@ public sealed class VfxAssetProviderTests
         void Reject(byte[] bytes, string reason)
         {
             File.WriteAllBytes(local, bytes);
-            var error = Assert.Throws<InvalidOperationException>(() => loader.Load(path, "salvage"));
-            Assert.That(error!.Message, Does.Contain("salvage").And.Contain(path).And.Contain(reason));
+            var error = Assert.Throws<InvalidOperationException>(() => loader.Load(path, "material"));
+            Assert.That(error!.Message, Does.Contain("material").And.Contain(path).And.Contain(reason));
         }
     }
 

@@ -5,6 +5,7 @@ import {relationChoices, valueAt} from './relations.js';
 import {renderStatBrowser} from './stat-browser.js';
 
 const $ = id => document.getElementById(id);
+const categoryDocument = 'items/item_category_definitions.yml';
 let snapshot;
 let workspace;
 let board;
@@ -114,7 +115,8 @@ function updateControls() {
     ? 'Use Commit drafts to save pending changes and export them together.'
     : 'Export all saved entries to the next minor version.';
   $('draft-count').textContent = count;
-  for (const id of ['refresh', 'create-open', 'drafts-open', 'restore-open', 'entity-select', 'stats-open',
+  $('create-open').disabled = !loaded || busy || $('entity-select').value === categoryDocument;
+  for (const id of ['refresh', 'drafts-open', 'restore-open', 'entity-select', 'stats-open',
     'tier-filter', 'subtype-filter', 'clear-filters']) $(id).disabled = !loaded || busy;
   $('discard-all').disabled = !count || busy;
   $('restore-submit').disabled = busy || !$('restore-confirm').checked || !$('restore-version').value || stale;
@@ -167,12 +169,8 @@ function editRecord(id, value) {
 
 function itemOptions() {
   return {
-    itemKind: category => {
-      const record = snapshot.records.find(row => row.kind === 'categories' && row.key === category);
-      return record && recordValue(record.id).ItemKind;
-    },
     textures: snapshot.drop_textures,
-    defaultTexture: () => recordValue('document:items/item_category_definitions.yml'),
+    defaultTexture: () => recordValue('document:' + categoryDocument),
   };
 }
 
@@ -246,7 +244,7 @@ async function refreshBoard({initial = false} = {}) {
         renderFields, getValue: draftValue, onFilterChange: showFilters,
         onExpandEditor: expandEditor,
         onCreateFrom: openCreate,
-        canCreateFrom: record => documentByPath(record.document).collections.some(collection =>
+        canCreateFrom: record => record.kind !== 'categories' && documentByPath(record.document).collections.some(collection =>
           collection.kind === record.kind &&
           collection.pointer.length === record.pointer.length - 1 &&
           collection.pointer.every((part, index) => part === record.pointer[index])),
@@ -307,7 +305,7 @@ function buildCreateForm() {
   createFormView = createForm($('create-form'), {
     ...itemOptions(),
     schema, rootSchema: createDocument.schema, value: defaultValue(schema, createDocument.schema), pathPrefix: pointer,
-    relationOptions: relationChoices(snapshot, createDocument.path, pointer, draftValue, true),
+    relationOptions: relationChoices(snapshot, createDocument.path, pointer, draftValue),
     onChange: validateCreate,
   });
   validateCreate();
@@ -323,7 +321,9 @@ function selectCreateEntity() {
 
 function openCreate(source) {
   $('create-entity').replaceChildren();
-  for (const item of snapshot.documents) $('create-entity').add(new Option(item.path.replace(/\.yml$/, ''), item.path));
+  for (const item of snapshot.documents) {
+    if (item.path !== categoryDocument) $('create-entity').add(new Option(item.path.replace(/\.yml$/, ''), item.path));
+  }
   $('create-entity').value = source?.document ?? $('entity-select').value;
   selectCreateEntity();
   if (source) {

@@ -28,7 +28,7 @@ from .yaml_io import at_pointer, encode, parse_yaml, render_yaml, schema_valid, 
 
 
 class Store:
-    DATABASE_FORMAT = "20"
+    DATABASE_FORMAT = "21"
     EXPORT_MAJOR = 6
     EXPORT_DIRECTORY = re.compile(rf"game_data_v{EXPORT_MAJOR}\.([0-9]+)")
     COLLECTION_DOCUMENTS = frozenset(collection.document for collection in describe_collections())
@@ -286,6 +286,8 @@ class Store:
         with self._lock, self._transaction():
             self._assert_writable()
             self._file(document, editable=True)
+            if document == CATEGORY_DOCUMENT:
+                raise DesignerError("Item categories are fixed and cannot be created", 409)
             documents = self._documents()
             choices = [item for item in describe_collections(documents) if item.document == document]
             if collection is not None:
@@ -320,6 +322,8 @@ class Store:
         with self._lock, self._transaction():
             self._assert_writable()
             row = self._entity(record_id)
+            if row["document"] == CATEGORY_DOCUMENT:
+                raise DesignerError("Item categories are fixed and cannot be deleted", 409)
             pointer = json.loads(row["pointer"])
             if not pointer or not isinstance(pointer[-1], int):
                 raise DesignerError("This record is part of the document structure and cannot be deleted", 409)
@@ -437,6 +441,8 @@ class Store:
                 if not self._valid_key(key):
                     raise DesignerError(f"Record requires a valid {row['key_field']}", 422)
                 if key != row["key"]:
+                    if document == CATEGORY_DOCUMENT:
+                        raise DesignerError("Item categories are fixed and cannot be renamed", 409)
                     renames[record_id] = key
                     reference_renames[(row["kind"], row["key"])] = key
             for selected_document, selected_pointer, _ in selections:

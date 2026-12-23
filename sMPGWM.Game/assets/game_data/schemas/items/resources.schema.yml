@@ -37,8 +37,7 @@ properties:
           type: string
           pattern: \S
         CategoryId:
-          type: string
-          pattern: \S
+          const: resource
         Description:
           type: string
           pattern: \S

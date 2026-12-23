@@ -465,9 +465,9 @@ test('high-tech modules apply flat bonuses before percentages and require distin
   assert.throws(() => preview(data), /Duplicate high-tech module/);
 });
 
-test('renaming equipment categories preserves the ship stat preview', () => {
+test('changing category labels preserves the ship stat preview', () => {
   const drafts = new Map(records.filter(r => r.kind === 'categories').map(record =>
-    [String(record.id), {value: {...record.value, Id: 'custom_' + record.value.Id}}]));
+    [String(record.id), {value: {...record.value, DisplayName: 'Custom ' + record.value.DisplayName}}]));
   const renamed = preview(statCatalogue(records, drafts));
   assert.deepEqual(renamed.stats, preview().stats);
   assert.deepEqual(renamed.scenarios, preview().scenarios);

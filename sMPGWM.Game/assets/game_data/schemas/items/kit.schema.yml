@@ -1,0 +1,130 @@
+$schema: http://json-schema.org/draft-07/schema#
+type: object
+additionalProperties: false
+required:
+- Version
+- Items
+- SchemaVersion
+properties:
+  Version:
+    type: string
+    pattern: ^6\.[0-9]+(?![\s\S])
+  Items:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required:
+      - Id
+      - DisplayName
+      - Description
+      - CategoryId
+      - EffectColor
+      - Abilities
+      - Mass
+      not:
+        required:
+        - CanStack
+        - StackLimit
+      properties:
+        Id:
+          type: string
+          pattern: \S
+        DisplayName:
+          type: string
+          pattern: \S
+        CategoryId:
+          const: kit
+        EffectColor:
+          description: RGB color for kit particles, with each channel from 0 to 1.
+          type: array
+          minItems: 3
+          maxItems: 3
+          default: [1, 1, 1]
+          items:
+            type: number
+            minimum: 0
+            maximum: 1
+        Description:
+          type: string
+          pattern: \S
+        CanStack:
+          type: boolean
+        Icon:
+          type:
+          - string
+          - 'null'
+          pattern: ^Icons(?:One|Two)\.[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*(?![\s\S])
+        StackLimit:
+          type: integer
+          minimum: 2
+          maximum: 2147483646
+        BehaviourGrants:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - BehaviourId
+            - While
+            - Lifetime
+            properties:
+              BehaviourId:
+                type: string
+                pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+                maxLength: 64
+              While:
+                type: string
+                enum:
+                - Carried
+                - Equipped
+              Lifetime:
+                type: string
+                enum:
+                - WhileSourceActive
+          minItems: 1
+        Mass:
+          type: number
+          minimum: 0
+          maximum: 1.7014117331926443e+38
+        Abilities:
+          type: array
+          minItems: 1
+          maxItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - AbilityId
+            - CooldownMs
+            - Costs
+            properties:
+              AbilityId:
+                type: string
+                pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+                maxLength: 64
+              CooldownMs:
+                type: number
+                title: Cooldown (ms)
+                maximum: 3600000
+                exclusiveMinimum: 0
+              Costs:
+                type: array
+                default: []
+                items:
+                  type: object
+                  additionalProperties: false
+                  required:
+                  - StatId
+                  - Amount
+                  properties:
+                    StatId:
+                      const: energy_storage
+                    Amount:
+                      type: number
+                      exclusiveMinimum: 0
+                      maximum: 1.7976931348623157e+308
+  SchemaVersion:
+    type: string
+    const: '6.0'
+Version: '6.0'

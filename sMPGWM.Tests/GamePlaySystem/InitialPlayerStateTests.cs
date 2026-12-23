@@ -129,7 +129,7 @@ public sealed class InitialPlayerStateTests
             Assert.That(ship.EquipmentController.EquipmentSnapshot.Slots[ship.EquipmentController.FindSlot("weapon_1")]!.ItemDefinition.CategoryId, Is.EqualTo("light_weapon"));
             for (var index = 0; index < ship.EquipmentController.Definitions.Count; index++)
                 if (ship.EquipmentController.Definitions[index].Key == "weapon_2" ||
-                    ship.EquipmentController.Definitions[index].AcceptedKind is "hightech_slot" or "mining_lasers" or "repairing_lasers")
+                    ship.EquipmentController.Definitions[index].AcceptedCategory is "hightech_slot" or "mining_lasers" or "repairing_lasers")
                     Assert.That(ship.EquipmentController.EquipmentSnapshot.Slots[index], Is.Null);
                 else
                     Assert.That(ship.EquipmentController.EquipmentSnapshot.Slots[index], Is.Not.Null);

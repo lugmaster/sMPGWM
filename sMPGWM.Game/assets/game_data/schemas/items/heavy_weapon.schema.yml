@@ -63,8 +63,7 @@ properties:
           type: string
           pattern: \S
         CategoryId:
-          type: string
-          pattern: \S
+          const: heavy_weapon
         Description:
           type: string
           pattern: \S
@@ -243,8 +242,7 @@ properties:
               maximum: 3
               default: 3
             CategoryId:
-              type: string
-              pattern: \S
+              const: psionic_runtime
   SchemaVersion:
     type: string
     const: '6.0'

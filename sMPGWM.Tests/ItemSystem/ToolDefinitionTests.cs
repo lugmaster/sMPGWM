@@ -39,11 +39,15 @@ public sealed class ToolDefinitionTests
         var data = GameplayTestData.Load();
         foreach (var category in data.ItemCategories.All)
         {
-            if (category.ItemKind == "turret") Assert.That(category.TabCategoryId, Is.Null);
+            if (category.Id == "turret") Assert.That(category.TabCategoryId, Is.Null);
             else Assert.That(data.ItemTabs.TryGetById(category.TabCategoryId!, out _), Is.True, category.Id);
         }
+        Assert.That(data.ItemTabs.TryGetById("defense", out _), Is.False);
+        foreach (var id in new[] { "light_hull", "medium_hull", "heavy_hull", "shield_generator" })
+            Assert.That(data.ItemCategories.GetById(id).TabCategoryId, Is.EqualTo("modules"), id);
         Assert.That(data.ItemCategories.GetById("resource").TabCategoryId, Is.EqualTo("crafting"));
         Assert.That(data.ItemCategories.GetById("drone").TabCategoryId, Is.EqualTo("consumable"));
+        Assert.That(data.ItemCategories.GetById("kit").TabCategoryId, Is.EqualTo("consumable"));
         Assert.That(data.ItemCategories.GetById("psionic_runtime").TabCategoryId, Is.EqualTo("runtimes"));
     }
 
@@ -59,6 +63,7 @@ public sealed class ToolDefinitionTests
     }
 
     [TestCase("drone", "modules")]
+    [TestCase("kit", "modules")]
     [TestCase("psionic_runtime", "modules")]
     public void RuntimeAndConsumableTabsRequireTheCorrectCategory(string id, string tab)
     {
@@ -78,33 +83,31 @@ public sealed class ToolDefinitionTests
     [TestCase("kit", "salvageDrones")]
     public void ConsumableRejectsIncompatibleTargets(string category, string skill)
     {
+        var id = category == "kit" ? "health_kit" : "repair_drone";
         var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.Load(edit: (file, document) =>
         {
-            if (file != "consumable.yml") return;
-            var item = GameplayTestData.Find((JArray)document["Items"]!, "repair_drone");
-            item["CategoryId"] = category;
-            if (category == "kit") item.Remove("Targets");
+            if (file != category + ".yml") return;
+            var item = GameplayTestData.Find((JArray)document["Items"]!, id);
             item["Abilities"]![0]!["AbilityId"] = skill;
         }));
-        Assert.That(error!.CatalogueSource.FileName, Is.EqualTo("consumable.yml"));
-        Assert.That(error.Message, Does.Contain("repair_drone").And.Contain(category).And.Contain(skill));
+        Assert.That(error!.CatalogueSource.FileName, Is.EqualTo(category + ".yml"));
+        Assert.That(error.Message, Does.Contain(id).And.Contain(category).And.Contain(skill));
     }
 
     [TestCase("drone", "launchShockwave", "mechanical")]
     [TestCase("kit", "raiseHealth", "ship")]
     public void ConsumableLeavesSharedTargetingProfileIntact(string category, string skill, string targetingId)
     {
+        var id = category == "kit" ? "health_kit" : "repair_drone";
         var data = GameplayTestData.LoadWithProjectileAbility(edit: (file, document) =>
         {
-            if (file != "consumable.yml") return;
-            var item = GameplayTestData.Find((JArray)document["Items"]!, "repair_drone");
-            item["CategoryId"] = category;
-            if (category == "kit") item.Remove("Targets");
-            else item["Targets"] = new JArray("Enemy");
+            if (file != category + ".yml") return;
+            var item = GameplayTestData.Find((JArray)document["Items"]!, id);
+            if (category == "drone") item["Targets"] = new JArray("Enemy");
             if (skill == "launchShockwave") item["AffectedTargets"] = new JArray("Enemy");
             item["Abilities"]![0]!["AbilityId"] = skill;
         });
-        var consumable = (ConsumableItemDefinition)data.Items.GetById("repair_drone");
+        var consumable = (ConsumableItemDefinition)data.Items.GetById(id);
         Assert.That(consumable.CategoryId, Is.EqualTo(category));
         Assert.That(consumable.Targets, Is.EqualTo(category == "kit" ? TargetCategories.Self : TargetCategories.Enemy));
         if (skill == "launchShockwave")
@@ -121,13 +124,13 @@ public sealed class ToolDefinitionTests
     {
         var error = Assert.Throws<CatalogueLoadException>(() => GameplayTestData.LoadWithProjectileAbility(edit: (file, document) =>
         {
-            if (file != "consumable.yml") return;
+            if (file != "drone.yml") return;
             var item = GameplayTestData.Find((JArray)document["Items"]!, "repair_drone");
             item["Targets"] = new JArray("Enemy");
             item["Abilities"]![0]!["AbilityId"] = skill;
             if (addAreaTargets) item["AffectedTargets"] = new JArray();
         }));
-        Assert.That(error!.CatalogueSource.FileName, Is.EqualTo("consumable.yml"));
+        Assert.That(error!.CatalogueSource.FileName, Is.EqualTo("drone.yml"));
         Assert.That(error.Message, Does.Contain("repair_drone").And.Contain("AffectedTargets"));
     }
 
@@ -152,7 +155,7 @@ public sealed class ToolDefinitionTests
         var entities = new ItemEntity?[slots.Count];
         var mining = data.Items.GetById("mining_laser_mk2");
         for (var index = 0; index < slots.Count; index++)
-            if (slots[index].AcceptedKind == "mining_lasers")
+            if (slots[index].AcceptedCategory == "mining_lasers")
             {
                 var item = new ItemEntity(default, mining, 1);
                 Assert.That(((ToolItemDefinition)item.ItemDefinition).Presentation, Is.SameAs(data.ToolPresentations.GetById("shader")));

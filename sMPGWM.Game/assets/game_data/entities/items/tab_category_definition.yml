@@ -4,11 +4,7 @@ Tabs:
 - Id: modules
   DisplayName: Modules
   Icon: IconsOne.Travel.SpaceshipJetShooter
-  Description: "Show engines, reactors, batteries, radar scanners, high-tech modules and tool fixtures."
-- Id: defense
-  DisplayName: Defense
-  Icon: IconsTwo.Delapouite.ArmorUpgrade
-  Description: "Show hulls and shield generators."
+  Description: "Show engines, hulls, shield generators, reactors, batteries, radar scanners, high-tech modules and tool fixtures."
 - Id: weapons
   DisplayName: Weapons
   Icon: IconsOne.Warfare.WeaponSniperRifleGun

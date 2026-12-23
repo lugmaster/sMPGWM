@@ -4,17 +4,17 @@ using sMPGWM.Scripts.ItemSystem;
 
 namespace sMPGWM.Scripts.EquipmentSystem;
 
-public sealed record EquipmentSlotDefinition(string Key, string DisplayName, string AcceptedKind)
+public sealed record EquipmentSlotDefinition(string Key, string DisplayName, string AcceptedCategory)
 {
-    public bool IsWeaponSlot => AcceptedKind == "weapon" || WeaponSlotPolicy.IsWeaponKind(AcceptedKind);
-    public bool IsToolSlot => ToolSlotPolicy.IsToolKind(AcceptedKind);
+    public bool IsWeaponSlot => AcceptedCategory == "weapon" || WeaponSlotPolicy.IsWeaponCategory(AcceptedCategory);
+    public bool IsToolSlot => ToolSlotPolicy.IsToolCategory(AcceptedCategory);
     public bool IsFixtureSlot => IsWeaponSlot || IsToolSlot;
-    internal string ComponentKind => HullItemDefinition.IsHullKind(AcceptedKind) ? "hull" : AcceptedKind;
-    public bool Accepts(string itemKind) => AcceptedKind switch
+    internal string ComponentCategory => HullItemDefinition.IsHullCategory(AcceptedCategory) ? "hull" : AcceptedCategory;
+    public bool Accepts(string categoryId) => AcceptedCategory switch
     {
-        "weapon" => WeaponSlotPolicy.IsWeaponKind(itemKind),
-        "hull" => HullItemDefinition.IsHullKind(itemKind),
-        _ => AcceptedKind == itemKind
+        "weapon" => WeaponSlotPolicy.IsWeaponCategory(categoryId),
+        "hull" => HullItemDefinition.IsHullCategory(categoryId),
+        _ => AcceptedCategory == categoryId
     };
 
     public static IReadOnlyList<EquipmentSlotDefinition> Defaults { get; } =

@@ -8,6 +8,8 @@ namespace sMPGWM.Scripts.ItemSystem;
 
 internal static class ItemCatalogueLoader
 {
+    private const int CategoryCount = 24;
+
     internal static readonly CatalogueSource CategorySource =
         new("item_category_definitions.yml", "item_category_schema.yml", "Categories", UserDirectory: "items/", DefaultDirectory: "items/");
     internal static readonly CatalogueSource TabSource =
@@ -16,7 +18,7 @@ internal static class ItemCatalogueLoader
     internal static IReadOnlyList<CatalogueSource> ItemSources { get; } = Array.AsReadOnly(new CatalogueSource[]
     {
         Source("engine"), Source("hull"), Source("shield_generator"), Source("reactor"),
-        Source("light_weapon"), Source("medium_weapon"), Source("heavy_weapon"), Source("consumable"), Source("psionic_runtime"),
+        Source("light_weapon"), Source("medium_weapon"), Source("heavy_weapon"), Source("drone"), Source("kit"), Source("psionic_runtime"),
         Source("resources"), Source("materials"), Source("products"), Source("battery"), Source("hightech_slot"), Source("radar_scanner"),
         Source("tool_fixture"), Source("mining_laser"), Source("repairing_laser"), Source("turrets"),
         new("shard_definitions.yml", "shard_definitions.schema.yml", "ShardDefinitions", UserDirectory: "items/", DefaultDirectory: "items/"),
@@ -45,22 +47,23 @@ internal static class ItemCatalogueLoader
             var document = read(CategorySource);
             var categories = CatalogueParser.Parse(document, CategorySource,
                 row => ItemDefinitionParser.ParseCategory(row, resolveIcon));
+            if (categories.Length != CategoryCount)
+                throw new ArgumentException($"Categories: expected all {CategoryCount} item categories.");
             return new ItemCategoryDefinitions(categories, ItemDefinitionParser.DropPath(document, "DefaultDropTexturePath"));
         });
 
-    internal static bool AcceptsKind(CatalogueSource source, string kind) => source.FileName switch
+    internal static bool AcceptsCategory(CatalogueSource source, string categoryId) => source.FileName switch
     {
-        "hull.yml" => HullItemDefinition.IsHullKind(kind),
-        "consumable.yml" => kind is "drone" or "kit",
-        "resources.yml" => kind == "resource",
-        "materials.yml" => kind == "material",
-        "products.yml" => kind == "product",
-        "mining_laser.yml" => kind == "mining_lasers",
-        "repairing_laser.yml" => kind == "repairing_lasers",
-        "turrets.yml" => kind == "turret",
-        "shard_definitions.yml" => kind == "shard",
-        "stardust_definition.yml" => kind == "stardust",
-        _ => source.FileName == kind + ".yml"
+        "hull.yml" => HullItemDefinition.IsHullCategory(categoryId),
+        "resources.yml" => categoryId == "resource",
+        "materials.yml" => categoryId == "material",
+        "products.yml" => categoryId == "product",
+        "mining_laser.yml" => categoryId == "mining_lasers",
+        "repairing_laser.yml" => categoryId == "repairing_lasers",
+        "turrets.yml" => categoryId == "turret",
+        "shard_definitions.yml" => categoryId == "shard",
+        "stardust_definition.yml" => categoryId == "stardust",
+        _ => source.FileName == categoryId + ".yml"
     };
 
     internal static DefinitionSet<ItemDefinition> LoadItems(Func<CatalogueSource, JObject> read,

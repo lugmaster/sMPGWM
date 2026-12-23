@@ -221,7 +221,7 @@ public sealed class PsionicRuntimeTests
     {
         var data = GameplayTestData.Load(edit: (file, document) =>
         {
-            if (file != "consumable.yml") return;
+            if (file != "drone.yml") return;
             var item = GameplayTestData.Find((JArray)document["Items"]!, "repair_drone");
             item["Abilities"]![0]!["AbilityId"] = "delayedExplosion";
             item["Targets"] = new JArray("Neutral");

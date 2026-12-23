@@ -61,7 +61,8 @@ async () => {
                     if (control.tagName !== 'SELECT' || control.value !== current) fail('incorrect effect kind');
                     return;
                 }
-                if (Boolean(control.readOnly) !== Object.hasOwn(active, 'const')) fail('incorrect editability');
+                const fixedId = record.kind === 'categories' && pointer.at(-1) === 'Id';
+                if (Boolean(control.readOnly) !== (fixedId || Object.hasOwn(active, 'const'))) fail('incorrect editability');
                 if (control.tagName === 'SELECT') {
                     if (!control.value || control.selectedOptions[0].disabled) fail('unavailable choice');
                     if (['DropTexturePath', 'DefaultDropTexturePath'].includes(pointer.at(-1))) {

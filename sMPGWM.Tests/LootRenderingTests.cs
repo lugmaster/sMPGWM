@@ -17,22 +17,10 @@ internal static class LootRenderingTests
         var definitions = GameplayTestData.Read("items/item_category_definitions.yml", "items/item_category_schema.yml");
         var categories = (JArray)definitions["Categories"]!;
         GameplayTestData.Find(categories, "material")["DropTexturePath"] = Sprite;
-        var custom = (JObject)GameplayTestData.Find(categories, "resource").DeepClone();
-        custom["Id"] = "salvage";
-        custom["DisplayName"] = "Salvage";
-        custom.Remove("DropGroups");
-        custom["DropTexturePath"] = Sprite;
-        categories.Add(custom);
+        var resources = GameplayTestData.Find(categories, "resource");
+        resources.Remove("DropGroups");
+        resources["DropTexturePath"] = Sprite;
         File.WriteAllText(Path.Combine(directory, "item_category_definitions.yml"), definitions.ToString());
-
-        var resources = GameplayTestData.Read("items/resources.yml", "items/resources.schema.yml");
-        var items = (JArray)resources["Items"]!;
-        var item = (JObject)GameplayTestData.Find(items, "mixed_gases").DeepClone();
-        item["Id"] = "wreck_scrap";
-        item["CategoryId"] = "salvage";
-        item["DisplayName"] = "Wreck scrap";
-        items.Add(item);
-        File.WriteAllText(Path.Combine(directory, "resources.yml"), resources.ToString());
     }
 
     internal static async Task<int> Run(string reportPath)
@@ -46,7 +34,7 @@ internal static class LootRenderingTests
         var exit = 1;
         try
         {
-            Assert.That(loot.Spawn("wreck_scrap", 1, new(24, 24), Vector2.Zero), Is.True);
+            Assert.That(loot.Spawn("mixed_gases", 1, new(24, 24), Vector2.Zero), Is.True);
             Assert.That(loot.Spawn("steel", 1, new(72, 24), Vector2.Zero), Is.False);
             // Preview the material by replacing a test stack after resource-only spawn.
             Assert.That(loot.Spawn("iron_ore", 1, new(72, 24), Vector2.Zero), Is.True);

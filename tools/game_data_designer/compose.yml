@@ -11,7 +11,7 @@ services:
       DESIGNER_DATABASE: /data/designer-6.0.sqlite3
       DESIGNER_DROP_TEXTURES: /bundled-drops
     volumes:
-      - designer-data-v20:/data
+      - designer-data-v21:/data
       - ../../sMPGWM.Game/assets/game_data:/seed:ro
       - ../../sMPGWM.Game/assets/world/item_drops:/bundled-drops:ro
       - ./exports:/exports
@@ -24,4 +24,4 @@ services:
       start_period: 30s
 
 volumes:
-  designer-data-v20:
+  designer-data-v21:

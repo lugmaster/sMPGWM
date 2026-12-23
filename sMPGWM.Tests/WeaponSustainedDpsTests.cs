@@ -377,7 +377,7 @@ public sealed class WeaponSustainedDpsTests
 
     private static WeaponItemDefinition Weapon() => new("test", "Test", "light_weapon", "", false, 1, null!)
     {
-        CategoryId = "light_weapon", ItemKind = "light_weapon", Mass = 0, Damage = 10, AttackSpeed = 15, Range = 800,
+        CategoryId = "light_weapon", Mass = 0, Damage = 10, AttackSpeed = 15, Range = 800,
         EnergyConsumption = 0, Archetype = "SMG", DeliveryType = WeaponDeliveryType.HitScan, Targets = TargetCategories.Enemy,
         Presentation = GameplayTestData.LoadPresentations().Weapon("smg_standard"),
         DamageSource = "kinetic", AllowArmorPenetrationModifiers = true, Supply = new AmmunitionSupplyDefinition(60, 1500)

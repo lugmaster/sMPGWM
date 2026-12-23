@@ -30,7 +30,7 @@ public sealed class TurretDefinitionTests
         Assert.That(turret.TurretPresentation!.Pivot, Is.EqualTo(new Vector2(11, 16)));
         Assert.That(laser.TurretPresentation, Is.Null);
         foreach (var slot in EquipmentSlotDefinition.Defaults)
-            Assert.That(slot.Accepts(turret.ItemKind), Is.False);
+            Assert.That(slot.Accepts(turret.CategoryId), Is.False);
     }
 
     [Test]

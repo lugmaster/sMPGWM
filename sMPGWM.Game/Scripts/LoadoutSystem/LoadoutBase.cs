@@ -23,7 +23,7 @@ public abstract class LoadoutBase(string name) : ILoadout
             if (definitionId == null) continue;
             if (!items.TryGetById(definitionId, out var definition))
                 throw new ArgumentException($"{Name} loadout slot '{slot.Key}': missing required item '{definitionId}'.");
-            if (!slot.Accepts(definition.ItemKind))
+            if (!slot.Accepts(definition.CategoryId))
             {
                 var message = $"{Name} equipment '{definition.Id}', CategoryId: does not fit '{slot.Key}'.";
                 if (items.SourceFor(definition.Id) is { } source) throw new CatalogueLoadException(source, message);

@@ -8,24 +8,33 @@ namespace sMPGWM.Tests.ItemSystem;
 public sealed class ItemCatalogueLoadingTests
 {
     [Test]
-    public void AllCategoryIdsCanChangeWithoutChangingGameplayRules()
+    public void TheFullSetOfItemCategoriesIsRequired()
     {
-        var data = GameplayTestData.Load(edit: (file, document) =>
-        {
-            if (file == ItemCatalogueLoader.CategorySource.FileName)
-                foreach (var category in (JArray)document["Categories"]!)
-                    category["Id"] = "custom_" + category["Id"];
-            foreach (var id in document.SelectTokens("$..CategoryId"))
-                ((JValue)id).Value = "custom_" + id;
-        });
+        var source = ItemCatalogueLoader.CategorySource;
+        var document = Read(source);
+        var categories = (JArray)document[source.RootKey]!;
+        Assert.That(categories, Has.Count.EqualTo(24));
+        GameplayTestData.Find(categories, "material").Remove();
+        FileLoader.SchemaAssertions.AssertSchema(document, source.DefaultDirectory + source.SchemaName, false);
+        var error = Assert.Throws<CatalogueLoadException>(() => ItemCatalogueLoader.LoadCategories(_ => document, _ => null!));
+        Assert.That(error!.CatalogueSource, Is.EqualTo(source));
+        Assert.That(error.Message, Does.Contain("Categories"));
+    }
 
-        var engine = data.Items.GetById("ion_thruster");
-        Assert.That(engine, Is.TypeOf<EngineItemDefinition>());
-        Assert.That(engine.CategoryId, Is.EqualTo("custom_engine"));
-        Assert.That(data.ItemCategories.FirstForKind("engine").Id, Is.EqualTo(engine.CategoryId));
-        Assert.That(data.Items.GetById("iron_ore"), Is.TypeOf<ResourceItemDefinition>());
-        Assert.That(data.Items.GetById("repair_drone").ItemKind, Is.EqualTo("drone"));
-        Assert.That(data.CraftingRecipes.GetById("steel_recipe").CategoryId, Is.EqualTo("custom_material"));
+    [TestCase("drone", "kit")]
+    [TestCase("kit", "drone")]
+    [TestCase("materials", "products")]
+    [TestCase("light_weapon", "medium_weapon")]
+    public void CatalogueRejectsRowsFromAnotherSource(string file, string other)
+    {
+        var document = ItemSchemaTestData.OneItem(other);
+        FileLoader.SchemaAssertions.AssertSchema(document, $"items/{file}.schema.yml", false);
+        var categories = ItemCatalogueLoader.LoadCategories(Read, _ => null!);
+        var error = Assert.Throws<CatalogueLoadException>(() => ItemCatalogueLoader.LoadItems(
+            source => source.FileName == file + ".yml" ? document : Read(source),
+            categories, _ => null!, GameplayTestData.LoadWeapons()));
+        Assert.That(error!.CatalogueSource.FileName, Is.EqualTo(file + ".yml"));
+        Assert.That(error.Message, Does.Contain("CategoryId").And.Contain((string)document["Items"]![0]!["Id"]!));
     }
 
     [Test]
@@ -60,6 +69,9 @@ public sealed class ItemCatalogueLoadingTests
         for (var index = 0; index < expectedIds.Count; index++)
             Assert.That(items.All[index].Id, Is.EqualTo(expectedIds[index]));
         Assert.That(items.GetById("ion_thruster"), Is.TypeOf<EngineItemDefinition>());
+        Assert.That(items.SourceFor("salvage_drones")!.FileName, Is.EqualTo("drone.yml"));
+        Assert.That(items.SourceFor("health_kit")!.FileName, Is.EqualTo("kit.yml"));
+        Assert.That(items.GetIndexById("health_kit"), Is.EqualTo(items.GetIndexById("battery_drones") + 1));
         Assert.That(items.GetById("repair_drone").StackLimit, Is.EqualTo(10));
         Assert.That(items.GetById("repair_drone").CategoryName, Is.EqualTo(categories.GetById("drone").DisplayName));
         Assert.That(items.GetById("cloaking_device").Abilities[0].AbilityId, Is.EqualTo("cloak"));

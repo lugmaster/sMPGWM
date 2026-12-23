@@ -100,7 +100,7 @@ public sealed class RuntimeSlotTests
         {
             if (file == "item_category_definitions.yml")
                 GameplayTestData.Find((JArray)document["Categories"]!, "drone")["DisplayName"] = "Drohnen";
-            if (file is not ("psionic_runtime.yml" or "consumable.yml")) return;
+            if (file is not ("psionic_runtime.yml" or "drone.yml")) return;
             var rows = (JArray)document["Items"]!;
             var runtime = file == "psionic_runtime.yml";
             var copy = (JObject)GameplayTestData.Find(rows, runtime ? Infection : "repair_drone").DeepClone();

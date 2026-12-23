@@ -13,7 +13,7 @@ public static class ItemDefinitionParser
     private static readonly string[] CommonFields =
         ["Id", "DisplayName", "CategoryId", "Description", "Icon", "CanStack", "StackLimit", "Mass", "Tier", "Abilities", "RuntimeSlots", "BehaviourGrants"];
     private static readonly string[] CategoryFields = ["Id", "DisplayName", "Description", "Icon", "CanStack", "StackLimit",
-        "TabCategoryId", "EquipmentCategoryId", "ItemKind", "DropTexturePath", "DropGroups"];
+        "TabCategoryId", "EquipmentCategoryId", "DropTexturePath", "DropGroups"];
     private static readonly string[] TabFields = ["Id", "DisplayName", "Description", "Icon"];
     private static readonly string[] IngredientFields = ["BaseValue", "OfferedModifierIds"];
     private static readonly string[] ResourceFields = ["BaseValue"];
@@ -43,19 +43,17 @@ public static class ItemDefinitionParser
     {
         CheckFields((JObject)row, CategoryFields);
         var id = RequiredString(row, "Id");
-        var kind = RequiredString(row, "ItemKind");
-        FieldsFor(kind);
+        FieldsFor(id);
         var (canStack, limit) = ResolveStacking(row, false, 1);
-        if (kind == "turret" && (row["TabCategoryId"] != null || canStack))
+        if (id == "turret" && (row["TabCategoryId"] != null || canStack))
             throw new ArgumentException("Turrets cannot stack or have a TabCategoryId.");
         return new ItemCategoryDefinition(id, RequiredString(row, "DisplayName"),
             resolveIcon(row["Icon"] is null ? "IconsOne.Software.WarningSignCircleQuestionMarkHelp" : IconKey(row)))
         {
-            ItemKind = kind,
             DropTexturePath = row["DropTexturePath"] == null ? null : DropPath(row, "DropTexturePath"),
             DropGroups = ReadDropGroups(row),
             Description = RequiredString(row, "Description"),
-            TabCategoryId = kind == "turret" ? null : RequiredString(row, "TabCategoryId"),
+            TabCategoryId = id == "turret" ? null : RequiredString(row, "TabCategoryId"),
             EquipmentCategoryId = row["EquipmentCategoryId"] is null ? null : RequiredString(row, "EquipmentCategoryId"),
             CanStack = canStack,
             StackLimit = limit
@@ -80,10 +78,9 @@ public static class ItemDefinitionParser
         {
             throw new ArgumentException($"CategoryId: unknown category '{categoryId}'.", error);
         }
-        var kind = category.ItemKind;
-        if (source != null && !ItemCatalogueLoader.AcceptsKind(source, kind))
-            throw new ArgumentException($"CategoryId '{categoryId}' has incompatible ItemKind '{kind}' for {source.FileName}.");
-        CheckFields((JObject)row, CommonFields, FieldsFor(kind));
+        if (source != null && !ItemCatalogueLoader.AcceptsCategory(source, categoryId))
+            throw new ArgumentException($"CategoryId '{categoryId}' is incompatible with {source.FileName}.");
+        CheckFields((JObject)row, CommonFields, FieldsFor(categoryId));
         var (canStack, limit) = ResolveStacking(row, category.CanStack, category.StackLimit);
         var id = RequiredString(row, "Id");
         var name = RequiredString(row, "DisplayName");
@@ -92,7 +89,7 @@ public static class ItemDefinitionParser
             ? category.Icon!
             : resolveIcon(IconKey(row));
         var activeIcon = row["ActiveIcon"] == null ? null : resolveIcon(IconKey(row, "ActiveIcon"));
-        var equipment = IsEquipmentKind(kind);
+        var equipment = IsEquipmentCategory(categoryId);
         if (equipment && category.EquipmentCategoryId is null)
             throw new ArgumentException($"CategoryId: equipment category '{categoryId}' requires EquipmentCategoryId.");
         if (!equipment && (row["Tier"] != null || category.EquipmentCategoryId != null))
@@ -103,11 +100,11 @@ public static class ItemDefinitionParser
         var mass = BoundedNumber(row, "Mass", float.MaxValue / 2);
         var abilities = GameplayDefinitionParser.Abilities(row["Abilities"]);
         if (equipment && canStack) throw new ArgumentException("Equipment cannot stack.");
-        if (kind is "drone" or "kit" or "psionic_runtime")
+        if (categoryId is "drone" or "kit" or "psionic_runtime")
         {
             if (abilities.Length != 1 || abilities[0].CooldownMs <= 0)
                 throw new ArgumentException($"Item '{id}' requires one ability with a positive cooldown.");
-            if (kind == "psionic_runtime")
+            if (categoryId == "psionic_runtime")
             {
                 var paid = false;
                 foreach (var cost in abilities[0].Costs)
@@ -127,7 +124,7 @@ public static class ItemDefinitionParser
             var accepted = RequiredString(slots, "CategoryId");
             try
             {
-                if (resolveCategory(accepted).ItemKind != "psionic_runtime")
+                if (resolveCategory(accepted).Id != "psionic_runtime")
                     throw new ArgumentException($"Item '{id}' invalid RuntimeSlots.CategoryId '{accepted}'.");
             }
             catch (KeyNotFoundException error)
@@ -137,7 +134,7 @@ public static class ItemDefinitionParser
             runtimeSlots = new(Integer(slots, "Count", 1, RuntimeSlotDefinition.Maximum), accepted);
         }
         var grants = ReadGrants(row);
-        ItemDefinition item = kind switch
+        ItemDefinition item = categoryId switch
         {
             "engine" => new EngineItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             {
@@ -147,7 +144,7 @@ public static class ItemDefinitionParser
                 EnergyConsumption = Number(row, "EnergyConsumption"),
                 AfterBurnerEnergyConsumption = Number(row, "AfterBurnerEnergyConsumption")
             },
-            _ when HullItemDefinition.IsHullKind(kind) =>
+            _ when HullItemDefinition.IsHullCategory(categoryId) =>
                 new HullItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
                 {
                     Mass = mass, Armor = Number(row, "Armor")
@@ -226,7 +223,7 @@ public static class ItemDefinitionParser
             {
                 Mass = mass,
                 EffectColor = GameplayDefinitionParser.Tint(row, "EffectColor"),
-                Targets = kind == "kit" ? TargetCategories.Self : TargetCategoryParser.Read(row, "Targets"),
+                Targets = categoryId == "kit" ? TargetCategories.Self : TargetCategoryParser.Read(row, "Targets"),
                 AffectedTargets = row["AffectedTargets"] == null ? null : TargetCategoryParser.Read(row, "AffectedTargets", allowEmpty: true)
             },
             "resource" => new ResourceItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
@@ -235,7 +232,7 @@ public static class ItemDefinitionParser
             },
             "material" => new MaterialItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon) { Mass = mass },
             "product" => new ProductItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon) { Mass = mass },
-            _ => throw new ArgumentException($"ItemKind: unsupported kind '{kind}'.")
+            _ => throw new ArgumentException($"CategoryId: unsupported category '{categoryId}'.")
         };
         if (item is MiningLaserItemDefinition { Targets: not TargetCategories.Neutral })
             throw new ArgumentException("Targets: mining lasers require Neutral for asteroids.");
@@ -243,7 +240,7 @@ public static class ItemDefinitionParser
             (!double.IsFinite(tool.EnergyConsumption + tool.EnergyPerSec) || tool.Range > float.MaxValue / 4 ||
              tool is RepairingLaserItemDefinition repair && !double.IsFinite(repair.Repaired * tool.PulseInterval)))
             throw new ArgumentException("Tool values exceed runtime numeric bounds.");
-        return item with { Tier = tier, CategoryId = category.Id, ItemKind = kind, Abilities = abilities, RuntimeSlots = runtimeSlots, BehaviourGrants = grants };
+        return item with { Tier = tier, CategoryId = categoryId, Abilities = abilities, RuntimeSlots = runtimeSlots, BehaviourGrants = grants };
 
         WeaponItemDefinition ReadWeapon()
         {
@@ -255,13 +252,13 @@ public static class ItemDefinitionParser
             var targets = TargetCategoryParser.Read(row, "Targets");
             var supply = ReadSupply(row);
             var turret = GameplayDefinitionParser.OptionalReference(row, "TurretPresentationId", weapons.TurretPresentations);
-            if (kind == "turret" && (turret == null || canStack || delivery != WeaponDeliveryType.HitScan ||
+            if (categoryId == "turret" && (turret == null || canStack || delivery != WeaponDeliveryType.HitScan ||
                 targets != TargetCategories.Enemy || supply is not EnergySupplyDefinition))
                 throw new ArgumentException("Turrets require TurretPresentationId, Enemy targeting and energy-powered hitscan delivery.");
             return new WeaponItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             {
                 Mass = mass, Archetype = RequiredString(row, "Archetype"), DeliveryType = delivery,
-                SetBonusPercent = kind is "light_weapon" or "medium_weapon"
+                SetBonusPercent = categoryId is "light_weapon" or "medium_weapon"
                     ? GameplayDefinitionParser.RequiredReference(row, "Archetype", weapons.Archetypes).SetBonusPercent : 0,
                 Targets = targets, AffectedTargets = affectedTargets, TurretPresentation = turret,
                 Projectile = projectile,
@@ -277,15 +274,15 @@ public static class ItemDefinitionParser
         }
     }
 
-    internal static bool IsEquipmentKind(string kind) => HullItemDefinition.IsHullKind(kind) || kind is
+    internal static bool IsEquipmentCategory(string categoryId) => HullItemDefinition.IsHullCategory(categoryId) || categoryId is
         "engine" or "shield_generator" or "reactor" or "battery" or "radar_scanner" or
         "hightech_slot" or "tool_fixture" or "mining_lasers" or "repairing_lasers" or
         "light_weapon" or "medium_weapon" or "heavy_weapon";
 
-    private static string[] FieldsFor(string kind) => kind switch
+    private static string[] FieldsFor(string categoryId) => categoryId switch
     {
         "engine" => EngineFields,
-        _ when HullItemDefinition.IsHullKind(kind) => HullFields,
+        _ when HullItemDefinition.IsHullCategory(categoryId) => HullFields,
         "shield_generator" => ShieldFields,
         "reactor" => ReactorFields,
         "battery" => BatteryFields,
@@ -301,7 +298,7 @@ public static class ItemDefinitionParser
         "drone" => DroneFields,
         "kit" => ConsumableFields,
         "psionic_runtime" or "material" or "product" => Array.Empty<string>(),
-        _ => throw new ArgumentException($"ItemKind: unsupported kind '{kind}'.")
+        _ => throw new ArgumentException($"CategoryId: unsupported category '{categoryId}'.")
     };
 
     internal static string DropPath(JToken row, string field)

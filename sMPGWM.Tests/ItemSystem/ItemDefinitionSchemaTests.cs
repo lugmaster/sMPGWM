@@ -16,6 +16,7 @@ public sealed class ItemDefinitionSchemaTests
         var schema = ReadSchema("items/item_schema.yml");
         var definitions = schema["definitions"]!;
         var branches = (JArray)schema["properties"]!["Items"]!["items"]!["oneOf"]!;
+        Assert.That(branches, Has.Count.EqualTo(ItemCatalogueLoader.ItemSources.Count));
         var common = definitions["engine"]!["properties"]!;
         var matched = new HashSet<JToken>();
         foreach (var reference in branches)
@@ -82,7 +83,7 @@ public sealed class ItemDefinitionSchemaTests
     }
 
     [Test]
-    public void CategoryDocumentRequiresDefaultArtworkAndAKnownKind()
+    public void CategoryDocumentRequiresDefaultArtworkAndAFixedId()
     {
         var document = GameplayTestData.Read("items/item_category_definitions.yml", CategorySchema);
         document.Remove("DefaultDropTexturePath");
@@ -91,11 +92,14 @@ public sealed class ItemDefinitionSchemaTests
         document["DefaultDropTexturePath"] = "user://item_drops/pack_a/My crate.PNG";
         AssertSchema(document, CategorySchema, true);
         var row = (JObject)document["Categories"]![0]!;
-        row.Remove("ItemKind");
-        AssertSchema(document, CategorySchema, false);
-        row["ItemKind"] = "salvage";
+        row["ItemKind"] = row["Id"]!;
         AssertSchema(document, CategorySchema, false);
         Assert.Catch<ArgumentException>(() => ItemTestData.ParseCategories(document, _ => null!));
+        row.Remove("ItemKind");
+        row["Id"] = "salvage";
+        AssertSchema(document, CategorySchema, false);
+        Assert.That(() => ItemTestData.ParseCategories(document, _ => null!),
+            Throws.InstanceOf<ArgumentException>().With.Message.Contains("salvage"));
     }
 
     [TestCase("user://item_drops/no_pack.png")]
@@ -137,33 +141,13 @@ public sealed class ItemDefinitionSchemaTests
     }
 
     [Test]
-    public void CustomCategoryRetainsItsIdentityAndUsesTheSelectedKind()
+    public void UnknownCategoryCannotBeUsedInEitherItemSchemaOrTheParser()
     {
-        var data = GameplayTestData.Load(edit: (file, document) =>
-        {
-            if (file == "item_category_definitions.yml")
-            {
-                var categories = (JArray)document["Categories"]!;
-                var salvage = (JObject)GameplayTestData.Find(categories, "material").DeepClone();
-                salvage["Id"] = "salvage";
-                salvage["DisplayName"] = "Salvage";
-                salvage["DropTexturePath"] = "user://item_drops/scrapyard/scrap.png";
-                categories.Add(salvage);
-            }
-            if (file == "materials.yml")
-            {
-                var items = (JArray)document["Items"]!;
-                var scrap = (JObject)items[0]!.DeepClone();
-                scrap["Id"] = "wreck_scrap";
-                scrap["CategoryId"] = "salvage";
-                items.Add(scrap);
-            }
-        });
-        var item = data.Items.GetById("wreck_scrap");
-        Assert.That(item, Is.TypeOf<MaterialItemDefinition>());
-        Assert.That(item.CategoryId, Is.EqualTo("salvage"));
-        Assert.That(item.CategoryName, Is.EqualTo("Salvage"));
-        Assert.That(item.ItemKind, Is.EqualTo("material"));
+        var document = OneItem("materials");
+        document["Items"]![0]!["CategoryId"] = "salvage";
+        AssertSchema(document, "items/materials.schema.yml", false);
+        AssertSchema(document, "items/item_schema.yml", false);
+        Assert.That(() => Parse(document), Throws.InstanceOf<ArgumentException>().With.Message.Contains("CategoryId"));
     }
 
     [TestCase("not_a_member")]
@@ -243,7 +227,8 @@ public sealed class ItemDefinitionSchemaTests
     }
 
     [TestCase("psionic_runtime")]
-    [TestCase("consumable")]
+    [TestCase("drone")]
+    [TestCase("kit")]
     public void SingleSkillItemsRequireOneCooldownAndOnlyConsumablesMayHaveEmptyCosts(string file)
     {
         var document = OneItem(file);
@@ -261,7 +246,7 @@ public sealed class ItemDefinitionSchemaTests
         entries[0]!["CooldownMs"] = 1000;
         var entry = entries[0]!;
         entry["Costs"] = new JArray();
-        if (file == "consumable") AssertAccepted(document, file);
+        if (file is "drone" or "kit") AssertAccepted(document, file);
         else AssertRejected(document, file);
         entry["Costs"] = new JArray(new JObject { ["StatId"] = "energy_storage", ["Amount"] = -1 });
         AssertRejected(document, file);
@@ -287,47 +272,54 @@ public sealed class ItemDefinitionSchemaTests
         Assert.That(() => Parse(cannon), Throws.InstanceOf<ArgumentException>().With.Message.Contains("AffectedTargets"));
     }
 
-    [TestCase("repair_drone")]
-    [TestCase("weapon_kit")]
-    public void ConsumablesRequireAnRgbEffectColor(string id)
+    [TestCase("drone", "repair_drone")]
+    [TestCase("kit", "weapon_kit")]
+    public void ConsumablesRequireAnRgbEffectColor(string file, string id)
     {
-        var document = OneItem("consumable", id);
+        var document = OneItem(file, id);
         var item = (JObject)document["Items"]![0]!;
         item.Remove("EffectColor");
-        AssertRejected(document, "consumable");
+        AssertRejected(document, file);
         item["EffectColor"] = new JArray(1, 0);
-        AssertRejected(document, "consumable");
+        AssertRejected(document, file);
         item["EffectColor"] = new JArray(0, 1.01, 1);
-        AssertRejected(document, "consumable");
+        AssertRejected(document, file);
         item["EffectColor"] = new JArray(0, 0.5, 1);
-        var definitions = AssertAccepted(document, "consumable");
+        var definitions = AssertAccepted(document, file);
         Assert.That(((ConsumableItemDefinition)definitions[id]).EffectColor, Is.EqualTo(new Godot.Color(0, .5f, 1)));
     }
 
     [Test]
-    public void DronesRequireTargetsAndKitsCannotOverrideSelf()
+    public void DronesRequireTargetsAndMaySpecifyAreaTargets()
     {
-        var document = Read("consumable");
+        var document = Read("drone");
         var drone = GameplayTestData.Find((JArray)document["Items"]!, "repair_drone");
-        var kit = GameplayTestData.Find((JArray)document["Items"]!, "weapon_kit");
         drone["Targets"] = new JArray("Hostile");
-        AssertRejected(document, "consumable");
+        AssertRejected(document, "drone");
         drone.Remove("Targets");
-        Assert.Catch<ArgumentException>(() => Parse(document));
+        AssertRejected(document, "drone");
         drone["Targets"] = new JArray("Allied");
         drone["Abilities"]![0]!["AbilityId"] = "delayedExplosion";
         drone["AffectedTargets"] = new JArray();
-        var definitions = AssertAccepted(document, "consumable");
+        var definitions = AssertAccepted(document, "drone");
         var item = (ConsumableItemDefinition)definitions["repair_drone"];
         Assert.That(item.Targets, Is.EqualTo(TargetCategories.Allied));
         Assert.That(item.AffectedTargets, Is.EqualTo(TargetCategories.None));
         Assert.That(((ConsumableItemDefinition)definitions["disrupter_drone"]).AffectedTargets, Is.Null);
+    }
+
+    [Test]
+    public void KitsCannotOverrideSelfOrSpecifyAreaTargets()
+    {
+        var document = OneItem("kit", "weapon_kit");
+        var kit = (JObject)document["Items"]![0]!;
+        var definitions = AssertAccepted(document, "kit");
         Assert.That(((ConsumableItemDefinition)definitions["weapon_kit"]).Targets, Is.EqualTo(TargetCategories.Self));
         kit["Targets"] = new JArray("Self");
-        Assert.Catch<ArgumentException>(() => Parse(document));
+        AssertRejected(document, "kit");
         kit.Remove("Targets");
         kit["AffectedTargets"] = new JArray();
-        Assert.Catch<ArgumentException>(() => Parse(document));
+        AssertRejected(document, "kit");
     }
 
     [Test]

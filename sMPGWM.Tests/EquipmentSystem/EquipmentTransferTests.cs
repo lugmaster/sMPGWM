@@ -1,3 +1,4 @@
+using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.InventorySystem;
@@ -50,7 +51,7 @@ public class EquipmentTransferTests
     private TransferResult Move(ItemCellAddress source, ItemCellAddress destination) => _transfers.Transfer(Request(source, destination));
 
     [Test]
-    public void AllCategorySlotCombinations_UseItemKind()
+    public void AllCategorySlotCombinations_UseCategoryId()
     {
         foreach (var category in GameplayDefinitions.Current.ItemCategories.All)
         foreach (var slot in EquipmentSlotDefinition.Defaults)
@@ -74,11 +75,11 @@ public class EquipmentTransferTests
                 ItemCellAddress.Equipment(slot.Key), null, inventory.Revision, equipment.Revision);
             var accepted = slot.Key switch
             {
-                "hull" => category.ItemKind is "light_hull" or "medium_hull" or "heavy_hull",
-                "weapon_1" => category.ItemKind is "light_weapon" or "medium_weapon",
-                "weapon_2" => category.ItemKind == "light_weapon",
+                "hull" => category.Id is "light_hull" or "medium_hull" or "heavy_hull",
+                "weapon_1" => category.Id is "light_weapon" or "medium_weapon",
+                "weapon_2" => category.Id == "light_weapon",
                 "tool_1" or "tool_2" => false,
-                _ => category.ItemKind == slot.AcceptedKind
+                _ => category.Id == slot.AcceptedCategory
             };
             Assert.That(transfers.Transfer(request), Is.EqualTo(accepted ? TransferResult.Success : TransferResult.IncompatiblePlacement),
                 $"{category.Id} -> {slot.Key}");
@@ -123,59 +124,22 @@ public class EquipmentTransferTests
     }
 
     [Test]
-    public void EquipmentUsesItemKindIndependentlyOfCategoryIdsAndDisplayNames()
+    public void EquipmentUsesCategoryIdsEvenWhenTheDisplayNamesMatch()
     {
-        var categories = ItemTestData.ParseCategories(
-            Newtonsoft.Json.Linq.JObject.Parse("""
-                {
-                  "Version": "6.0",
-                  "SchemaVersion": "6.0",
-                  "DefaultDropTexturePath": "res://assets/world/item_drops/crate_drop.png",
-                  "Categories": [
-                    { "Id": "propulsion", "ItemKind": "engine", "DisplayName": "Component", "Description": "Engine category", "TabCategoryId": "modules", "EquipmentCategoryId": "engine" },
-                    { "Id": "plating", "ItemKind": "heavy_hull", "DisplayName": "Component", "Description": "Hull category", "TabCategoryId": "defense", "EquipmentCategoryId": "hull" }
-                  ]
-                }
-                """), _ => null!);
-        var items = ItemTestData.ParseItems(
-            Newtonsoft.Json.Linq.JObject.Parse("""
-                {
-                  "Version": "6.0",
-                  "SchemaVersion": "6.0",
-                  "Items": [
-                    {
-                      "Id": "custom_engine",
-                      "Description": "Custom engine",
-                      "DisplayName": "Engine",
-                      "CategoryId": "propulsion",
-                      "Tier": 1,
-                      "Mass": 1,
-                      "Speed": 300,
-                      "AfterBurnerSpeed": 400,
-                      "RotationSpeed": 30,
-                      "Acceleration": 1.2,
-                      "AfterBurnerAcceleration": 1.7,
-                      "EnergyConsumption": 16,
-                      "AfterBurnerEnergyConsumption": 4
-                    },
-                    {
-                      "Id": "custom_hull",
-                      "Description": "Custom hull",
-                      "DisplayName": "Hull",
-                      "CategoryId": "plating",
-                      "Tier": 1,
-                      "Mass": 1,
-                      "Armor": 1
-                    }
-                  ]
-                }
-                """), categories, _ => null!);
+        var data = GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != ItemCatalogueLoader.CategorySource.FileName) return;
+            var categories = (JArray)document["Categories"]!;
+            GameplayTestData.Find(categories, "engine")["DisplayName"] = "Component";
+            GameplayTestData.Find(categories, "heavy_hull")["DisplayName"] = "Component";
+        });
+        var engine = data.Items.GetById("ion_thruster");
+        var hull = data.Items.GetById("steel_hull");
         var slot = _equipmentImpl.FindSlot("engine");
-        Assert.That(items["custom_engine"].CategoryName, Is.EqualTo(items["custom_hull"].CategoryName));
-        Assert.That(items["custom_engine"].CategoryId, Is.EqualTo("propulsion"));
-        Assert.That(_equipmentImpl.ItemContainer.Accepts(slot, items["custom_engine"], 1), Is.True);
-        Assert.That(_equipmentImpl.ItemContainer.Accepts(slot, items["custom_hull"], 1), Is.False);
-        Assert.That(_equipmentImpl.ItemContainer.Accepts(slot, items["custom_engine"], 2), Is.False);
+        Assert.That(engine.CategoryName, Is.EqualTo(hull.CategoryName));
+        Assert.That(_equipmentImpl.ItemContainer.Accepts(slot, engine, 1), Is.True);
+        Assert.That(_equipmentImpl.ItemContainer.Accepts(slot, hull, 1), Is.False);
+        Assert.That(_equipmentImpl.ItemContainer.Accepts(slot, engine, 2), Is.False);
         Assert.That(_equipmentImpl.Definitions, Is.SameAs(EquipmentSlotDefinition.Defaults));
     }
 

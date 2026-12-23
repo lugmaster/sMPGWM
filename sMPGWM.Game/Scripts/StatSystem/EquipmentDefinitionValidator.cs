@@ -29,7 +29,7 @@ internal static class EquipmentDefinitionValidator
                 case HullItemDefinition hull: armor = Math.Max(armor, hull.Armor); break;
                 case BatteryItemDefinition battery: storage = Math.Max(storage, battery.EnergyStorage); break;
                 case ReactorItemDefinition reactor: production = Math.Max(production, reactor.EnergyProduction); break;
-                case WeaponItemDefinition { ItemKind: "light_weapon" } light:
+                case WeaponItemDefinition { CategoryId: "light_weapon" } light:
                     lightMass = Math.Max(lightMass, light.Mass);
                     lightDemand = Math.Max(lightDemand, light.EnergyConsumption);
                     break;
@@ -37,7 +37,7 @@ internal static class EquipmentDefinitionValidator
             for (var index = 0; index < slots.Count; index++)
             {
                 var slot = slots[index];
-                if (!slot.Accepts(item.ItemKind) || slot.IsWeaponSlot && !WeaponSlotPolicy.Accepts(slot.Key, item.ItemKind, true)) continue;
+                if (!slot.Accepts(item.CategoryId) || slot.IsWeaponSlot && !WeaponSlotPolicy.Accepts(slot.Key, item.CategoryId, true)) continue;
                 masses[index] = Math.Max(masses[index], item.Mass);
                 var activeDemand = item switch
                 {

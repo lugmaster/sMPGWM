@@ -97,7 +97,7 @@ public static class EquipmentStatCalculator
             foreach (var runtime in item.RuntimeSlots)
                 if (runtime != null) mass += runtime.ItemDefinition.Mass;
             if (weaponsEnabled || item.ItemDefinition is not WeaponItemDefinition) demand += value.EnergyConsumption;
-            switch (slots[i].ComponentKind)
+            switch (slots[i].ComponentCategory)
             {
                 case "engine": engine = value; afterburnerDemand += value.AfterBurnerEnergyConsumption; break;
                 case "hull": hull = value; break;

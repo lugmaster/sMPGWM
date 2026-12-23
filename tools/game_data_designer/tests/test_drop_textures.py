@@ -46,43 +46,42 @@ class DropTextureTests(StoreTest):
         self.assertTrue((bundle / 'item_drops/scrapyard/replacement.png').exists())
         self.assertEqual(default['value'], self.store.get_document(CATEGORY_DOCUMENT)['DefaultDropTexturePath'])
 
-    def test_new_category_and_item_rename_bundle_and_fresh_restore(self):
+    def test_material_group_item_rename_bundle_and_fresh_restore(self):
         path = self.upload('scrap.png')
-        salvage = self.store.create_record(CATEGORY_DOCUMENT, dict(
-            Id='salvage', DisplayName='Salvage', Description='Scrap recovered from wrecks.',
-            ItemKind='material', TabCategoryId='crafting', CanStack=True, DropTexturePath=path))
+        material = self.category('material')
         scrap = self.store.create_record('items/materials.yml', dict(
-            Id='wreck_scrap', CategoryId='salvage', DisplayName='Wreck scrap', Description='Scrap', Mass=1))
-        salvage['value'].update(Id='wreckage', DropGroups=[dict(Members=[dict(ItemId='wreck_scrap')])])
+            Id='wreck_scrap', CategoryId='material', DisplayName='Wreck scrap', Description='Scrap', Mass=1))
+        material['value']['DropGroups'] = [dict(DropTexturePath=path, Members=[dict(ItemId='wreck_scrap')])]
         scrap['value']['Id'] = 'renamed_scrap'
-        bundle = self.commit(salvage, scrap)
-        saved = self.category('wreckage')['value']
+        bundle = self.commit(material, scrap)
+        saved = self.category('material')['value']
         self.assertEqual('renamed_scrap', saved['DropGroups'][0]['Members'][0]['ItemId'])
         self.assertEqual(self.store.drop_texture(path), (bundle / 'item_drops/scrapyard/scrap.png').read_bytes())
         self.store.close()
         self.store = Store(self.root / 'other.sqlite3', SEED, self.exports)
         identity = self.store.status()
         self.store.restore(bundle.name, identity['database_id'], identity['revision'])
-        self.assertEqual(saved, self.category('wreckage')['value'])
+        self.assertEqual(saved, self.category('material')['value'])
         self.assertEqual((bundle / 'item_drops/scrapyard/scrap.png').read_bytes(), self.store.drop_texture(path))
         other = self.exports / self.store.export()['directory']
         self.assertTrue((other / 'item_drops/scrapyard/scrap.png').is_file())
-        self.assertEqual('wreckage', parse_yaml((other / 'config/items/materials.yml').read_bytes())['Items'][-1]['CategoryId'])
+        self.assertEqual('material', parse_yaml((other / 'config/items/materials.yml').read_bytes())['Items'][-1]['CategoryId'])
 
-    def test_group_upload_rename_and_bundle_integrity(self):
+    def test_group_upload_and_bundle_integrity(self):
         resource = self.category('resource')
         group = resource['value']['DropGroups'][0]
         group['DropTexturePath'] = self.upload('metals.png')
         for row in group['Members']:
             del row['Tint']
-        resource['value']['Id'] = 'minerals'
+        resource['value']['DisplayName'] = 'Minerals'
         bundle = self.commit(resource)
-        self.assertEqual(group, self.category('minerals')['value']['DropGroups'][0])
+        self.assertEqual(group, self.category('resource')['value']['DropGroups'][0])
+        self.assertEqual('Minerals', self.category('resource')['value']['DisplayName'])
         self.assertEqual(6, len(group['Members']))
         snapshot = self.store.snapshot()
         rule = next(rule for rule in snapshot['reference_rules']
                     if rule['document'] == 'enemies.yml' and rule['path'] == ['**', 'ItemId'])
-        self.assertEqual({'field': 'CategoryId', 'in': ['minerals']}, rule['target_where'])
+        self.assertEqual({'field': 'CategoryId', 'in': ['resource']}, rule['target_where'])
         png = bundle / 'item_drops/scrapyard/metals.png'
         png.write_bytes(b'corrupted')
         with self.assertRaisesRegex(DesignerError, 'recorded hashes'):
@@ -96,7 +95,7 @@ class DropTextureTests(StoreTest):
             self.store.restore(unverified.name, snapshot['database_id'], snapshot['revision'])
         self.assertEqual(snapshot['revision'], self.store.status()['revision'])
 
-    def test_invalid_category_kind_tints_group_members_and_texture_paths(self):
+    def test_invalid_tints_group_members_and_texture_paths(self):
         record = self.category('resource')
         for path in ('user://item_drops/pack/no-such.png', 'res://assets/world/item_drops/no-such.png'):
             with self.subTest(path=path), self.assertRaisesRegex(DesignerError, 'resource.*Missing pickup PNG'):
@@ -111,7 +110,5 @@ class DropTextureTests(StoreTest):
             groups = record['value']['DropGroups'] + [dict(Members=[member])]
             with self.subTest(member=member), self.assertRaisesRegex(DesignerError, message):
                 self.store.update_record(record['id'], dict(record['value'], DropGroups=groups))
-        with self.assertRaisesRegex(DesignerError, 'incompatible ItemKind'):
-            self.store.update_record(record['id'], dict(record['value'], ItemKind='material'))
         self.assertEqual(record, self.category('resource'))
         self.assertEqual(0, self.store.status()['revision'])

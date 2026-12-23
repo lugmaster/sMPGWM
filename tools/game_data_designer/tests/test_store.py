@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 
+from tools.game_data_designer.catalog import CATEGORY_DOCUMENT
 from tools.game_data_designer.errors import DesignerError
 from tools.game_data_designer.store import Store
 from tools.game_data_designer.tests.database import SEED, StoreTest
@@ -62,6 +63,28 @@ class StoreTests(StoreTest):
         categories = self.store.get_document("items/item_category_definitions.yml")["Categories"]
         linked = {row["Id"] for row in categories if row.get("TabCategoryId") == "upgrade_ingredients"}
         self.assertEqual(linked, {"shard", "stardust"})
+
+    def test_category_ids_are_fixed_for_record_draft_and_document_writes(self):
+        material = self.record("categories", "material")
+        product = self.record("categories", "product")
+        custom = dict(material["value"], Id="custom_material")
+        with self.assertRaisesRegex(DesignerError, "cannot be created"):
+            self.store.create_record(CATEGORY_DOCUMENT, custom)
+        with self.assertRaisesRegex(DesignerError, "cannot be deleted"):
+            self.store.delete_record(material["id"])
+        with self.assertRaisesRegex(DesignerError, "cannot be renamed"):
+            self.store.update_record(material["id"], custom)
+        drafts = [dict(id=material["id"], value=product["value"]), dict(id=product["id"], value=material["value"])]
+        identity = self.store.status()
+        with self.assertRaisesRegex(DesignerError, "cannot be renamed"):
+            self.store.commit_drafts(identity["database_id"], identity["revision"], drafts)
+        document = self.store.get_document(CATEGORY_DOCUMENT)
+        rows = document["Categories"]
+        for invalid in (rows[:-1], [*rows, custom], [*rows[:-1], rows[0]], [*rows[:-1], custom]):
+            with self.assertRaises(DesignerError):
+                self.store.put_document(CATEGORY_DOCUMENT, dict(document, Categories=invalid))
+        self.assertEqual(document, self.store.get_document(CATEGORY_DOCUMENT))
+        self.assertEqual(identity, self.store.status())
 
     def test_rename_celestial_type_updates_world_references(self):
         record = self.record("celestials", "dark_celestial")

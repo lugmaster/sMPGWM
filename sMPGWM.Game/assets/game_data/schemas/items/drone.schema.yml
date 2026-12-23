@@ -20,6 +20,7 @@ properties:
       - Description
       - CategoryId
       - EffectColor
+      - Targets
       - Abilities
       - Mass
       not:
@@ -34,11 +35,9 @@ properties:
           type: string
           pattern: \S
         CategoryId:
-          description: Drones define their own targets. Kits always target your own ship.
-          type: string
-          pattern: \S
+          const: drone
         EffectColor:
-          description: RGB color for kit particles or drone lights and lasers, with each channel from 0 to 1.
+          description: RGB color for drone lights and lasers, with each channel from 0 to 1.
           type: array
           minItems: 3
           maxItems: 3

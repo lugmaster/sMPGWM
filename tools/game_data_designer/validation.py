@@ -10,13 +10,14 @@ import sys
 from jsonschema import Draft7Validator, SchemaError, validators
 
 from .catalog import (
-    CATEGORY_DOCUMENT, ITEM_KINDS, celestial_types, describe_entities, describe_references, eligible_planet_types,
+    CATEGORY_DOCUMENT, ITEM_CATEGORIES, celestial_types, describe_entities, describe_references, eligible_planet_types,
     ingredient_quality_kinds, schema_for_path, value_at,
 )
 from .ability_rules import ability_errors
 
 
-_HULL_KINDS = ITEM_KINDS['items/hull.yml']
+_HULL_CATEGORIES = ITEM_CATEGORIES['items/hull.yml']
+_CATEGORY_IDS = frozenset(key for ids in ITEM_CATEGORIES.values() for key in ids)
 
 
 def _finite_number(checker, value):
@@ -110,6 +111,10 @@ def validate_documents(documents: dict, schemas: dict) -> list[str]:
         entities[key] = entity
     if 'conditions.yml' in documents and ('conditions', 'enemyStandby') not in entities:
         errors.append('conditions.yml: missing required condition enemyStandby')
+    if CATEGORY_DOCUMENT in documents:
+        for key in sorted(_CATEGORY_IDS):
+            if ('categories', key) not in entities:
+                errors.append(f'{CATEGORY_DOCUMENT}: missing required category {key}')
     types = celestial_types(documents)
     world_resources = []
     for reference in describe_references(documents):
@@ -133,43 +138,30 @@ def validate_documents(documents: dict, schemas: dict) -> list[str]:
         items = {key: value_at(documents[entity.document], entity.pointer)
                  for (kind, key), entity in entities.items() if kind == 'items'}
         categories = {row['Id']: row for row in documents.get(CATEGORY_DOCUMENT, {}).get('Categories', [])}
-        kinds = {key: categories[item['CategoryId']]['ItemKind'] for key, item in items.items()}
-        errors.extend(_item_rules(entities, items, categories, kinds))
+        errors.extend(_drop_group_rules(items, categories))
         if errors:
             return errors
         for reference in world_resources:
-            if kinds[reference.target_key] != 'resource':
+            if items[reference.target_key]['CategoryId'] != 'resource':
                 location = _location(reference.document, documents[reference.document], reference.pointer)
                 errors.append(f'{location}: requires a resource item, got {reference.target_key!r}')
         limits = {key: _stack_limit(item, _stack_limit(categories[item['CategoryId']])) for key, item in items.items()}
         errors.extend(_sprite_rules(documents))
-        errors.extend(ability_errors(documents, entities, kinds))
-        errors.extend(_enemy_rules(documents, kinds, limits))
+        errors.extend(ability_errors(documents, entities))
+        errors.extend(_enemy_rules(documents, items, limits))
         errors.extend(_spawning_rules(documents))
         errors.extend(_mass_class_rules(documents))
         errors.extend(_modifier_rules(documents, categories, limits))
-        errors.extend(_equipment_rules(documents, entities, items, kinds))
-        errors.extend(_inventory_rules(documents, kinds, limits))
-        errors.extend(_crafting_rules(documents, items, kinds))
+        errors.extend(_equipment_rules(documents, entities, items))
+        errors.extend(_inventory_rules(documents, items, limits))
+        errors.extend(_crafting_rules(documents, items))
         errors.extend(_economy_rules(documents))
         errors.extend(_asteroid_rules(documents))
     return errors
 
 
-def _item_rules(entities, items, categories, kinds):
+def _drop_group_rules(items, categories):
     errors = []
-    for key, item in items.items():
-        path = entities['items', key].document
-        kind = kinds[key]
-        if kind not in ITEM_KINDS[path]:
-            errors.append(f"{path}: {key}: CategoryId {item['CategoryId']} has incompatible ItemKind {kind}")
-        elif kind == 'drone' and 'Targets' not in item:
-            errors.append(f'{path}: {key}: drone requires Targets')
-        elif kind == 'kit' and ('Targets' in item or 'AffectedTargets' in item):
-            errors.append(f'{path}: {key}: kit cannot define Targets or AffectedTargets')
-        if 'RuntimeSlots' in item and categories[item['RuntimeSlots']['CategoryId']]['ItemKind'] != 'psionic_runtime':
-            errors.append(f'{path}: {key}: RuntimeSlots requires a psionic_runtime category')
-
     for key, category in categories.items():
         seen = set()
         for group in category.get('DropGroups', []):
@@ -216,7 +208,7 @@ def _stack_limit(row, default=1):
     return row.get('StackLimit', default)
 
 
-def _inventory_rules(documents, kinds, limits):
+def _inventory_rules(documents, items, limits):
     errors = []
     quality_kinds = ingredient_quality_kinds(documents)
     for inventory in documents.get('loadouts/starting_inventories.yml', {}).get('StartingInventories', []):
@@ -228,7 +220,7 @@ def _inventory_rules(documents, kinds, limits):
             if key in seen:
                 errors.append(f'{owner}: duplicate ItemId {key}')
             seen.add(key)
-            if kinds[key] == 'turret':
+            if items[key]['CategoryId'] == 'turret':
                 errors.append(f'{owner}: mounted turrets cannot be placed in starting cargo')
             if 'QualityId' in entry and key not in quality_kinds:
                 errors.append(f'{owner}: {key}: QualityId requires a shard or stardust')
@@ -238,7 +230,7 @@ def _inventory_rules(documents, kinds, limits):
     return errors
 
 
-def _crafting_rules(documents, items, kinds):
+def _crafting_rules(documents, items):
     errors = []
     recipes = documents.get('crafting/crafting_recipe_definitions.yml', {}).get('CraftingRecipeDefinitions', [])
     for recipe in recipes:
@@ -248,9 +240,10 @@ def _crafting_rules(documents, items, kinds):
         outputs = set()
         for output in (recipe['Output'], *recipe.get('AdditionalOutputs', [])):
             key = output['ItemId']
-            if kinds[key] == 'turret':
+            category = items[key]['CategoryId']
+            if category == 'turret':
                 errors.append(f'{owner}: mounted turrets cannot be used in crafting')
-            elif kinds[key] == 'resource':
+            elif category == 'resource':
                 errors.append(f'{owner}: resources cannot be crafted')
             if key in outputs:
                 errors.append(f'{owner}: duplicate output {key}')
@@ -260,9 +253,10 @@ def _crafting_rules(documents, items, kinds):
         ingredients = set()
         for component in recipe['RequiredComponents']:
             key = component['ItemId']
-            if kinds[key] == 'turret':
+            category = items[key]['CategoryId']
+            if category == 'turret':
                 errors.append(f'{owner}: mounted turrets cannot be used in crafting')
-            elif kinds[key] not in ('resource', 'material', 'product'):
+            elif category not in ('resource', 'material', 'product'):
                 errors.append(f'{owner}: required component {key} must be a resource, material, or product')
             if key in ingredients:
                 errors.append(f'{owner}: duplicate required component {key}')
@@ -307,7 +301,7 @@ def _economy_rules(documents):
     return errors
 
 
-def _equipment_rules(documents, entities, items, kinds):
+def _equipment_rules(documents, entities, items):
     errors = []
     bonuses = {row['Id']: row['SetBonusPercent'] for row in
                documents.get('weapon_archetypes.yml', {}).get('WeaponArchetypes', [])}
@@ -318,9 +312,9 @@ def _equipment_rules(documents, entities, items, kinds):
 
     for category in documents.get(CATEGORY_DOCUMENT, {}).get('Categories', []):
         key, tab = category['Id'], category.get('TabCategoryId')
-        if (category['ItemKind'] in ('drone', 'kit')) != (tab == 'consumable'):
+        if (key in ('drone', 'kit')) != (tab == 'consumable'):
             errors.append(f'items/item_category_definitions.yml: {key}: only drone and kit belong in consumable')
-        if category['ItemKind'] == 'psionic_runtime' and (tab != 'runtimes' or category.get('CanStack') or 'StackLimit' in category):
+        if key == 'psionic_runtime' and (tab != 'runtimes' or category.get('CanStack') or 'StackLimit' in category):
             errors.append(f'items/item_category_definitions.yml: {key}: runtimes require the runtimes tab and cannot stack')
 
     for (kind, key), entity in entities.items():
@@ -339,7 +333,7 @@ def _equipment_rules(documents, entities, items, kinds):
         if kind == 'enemies':
             continue
         for turret in turrets:
-            if kinds[turret] != 'turret':
+            if items[turret]['CategoryId'] != 'turret':
                 errors.append(f'{entity.document}: {key}: {turret} is not a turret')
 
     slots = {'engine', 'shield_generator', 'reactor', 'battery', 'radar_scanner', 'tool_fixture'}
@@ -374,15 +368,15 @@ def _equipment_rules(documents, entities, items, kinds):
             errors.append(f"{owner}: duplicate high-tech module {first['Id']}")
         upgraded = any(item and item.get('HeavyWeaponUpgrade') for item in (first, second))
         for slot, item in equipment.items():
-            kind = kinds[item['Id']]
+            category = item['CategoryId']
             if slot == 'weapon_1':
-                fits = kind in ('light_weapon', 'medium_weapon')
+                fits = category in ('light_weapon', 'medium_weapon')
             elif slot == 'weapon_2':
-                fits = kind == 'light_weapon' or upgraded and kind in ('medium_weapon', 'heavy_weapon')
+                fits = category == 'light_weapon' or upgraded and category in ('medium_weapon', 'heavy_weapon')
             elif slot == 'hull':
-                fits = kind in _HULL_KINDS
+                fits = category in _HULL_CATEGORIES
             else:
-                fits = kind == (slot if slot in slots else special.get(slot))
+                fits = category == (slot if slot in slots else special.get(slot))
             if not fits:
                 errors.append(f"{owner}: {item['Id']} does not fit {slot}")
         for group in ('PrimaryWeapons', 'SecondaryWeapons'):
@@ -392,7 +386,7 @@ def _equipment_rules(documents, entities, items, kinds):
                     errors.append(f'{owner}: {group} references invalid weapon {slot}')
                 else:
                     weapons.append(equipment[slot])
-            if len(weapons) == 2 and (any(kinds[w['Id']] not in ('light_weapon', 'medium_weapon') for w in weapons)
+            if len(weapons) == 2 and (any(w['CategoryId'] not in ('light_weapon', 'medium_weapon') for w in weapons)
                                      or weapons[0].get('Archetype') != weapons[1].get('Archetype')):
                 errors.append(f'{owner}: {group} requires light or medium weapons with the same archetype')
         consumables = set()
@@ -400,7 +394,7 @@ def _equipment_rules(documents, entities, items, kinds):
             key, ability = selected['Key'], selected['AbilityId']
             if selected['Kind'] == 'Consumable':
                 consumables.add(key)
-                valid = kinds[key] in ('drone', 'kit') and ability == items[key]['Abilities'][0]['AbilityId']
+                valid = items[key]['CategoryId'] in ('drone', 'kit') and ability == items[key]['Abilities'][0]['AbilityId']
             else:
                 valid = ability in grants.get(key, ())
             if not valid:
@@ -490,7 +484,7 @@ def _sprite_rules(documents):
     return errors
 
 
-def _enemy_rules(documents, kinds, limits):
+def _enemy_rules(documents, items, limits):
     errors = []
     ship_names = {row['Name'] for row in documents.get('ship_definitions.yml', {}).get('Ships', [])}
     for enemy in documents.get('enemies.yml', {}).get('Enemies', []):
@@ -507,7 +501,7 @@ def _enemy_rules(documents, kinds, limits):
         stacks = 0
         for drop in enemy['Drops']:
             item = drop['ItemId']
-            if kinds[item] != 'resource':
+            if items[item]['CategoryId'] != 'resource':
                 errors.append(f"{owner}: Drops requires a resource item, got {item}")
                 continue
             if item in seen:
@@ -539,11 +533,11 @@ def _spawning_rules(documents):
 def _modifier_rules(documents, categories, limits):
     errors = []
     modifiers = {row['Id']: row for row in documents.get('modifier_definitions.yml', {}).get('ModifierDefinitions', [])}
-    equipment_kinds = {'engine', *_HULL_KINDS, 'shield_generator', 'reactor', 'battery', 'radar_scanner',
-                       'hightech_slot', 'tool_fixture', 'light_weapon', 'medium_weapon', 'heavy_weapon',
-                       'mining_lasers', 'repairing_lasers'}
+    equipment_categories = {'engine', *_HULL_CATEGORIES, 'shield_generator', 'reactor', 'battery', 'radar_scanner',
+                            'hightech_slot', 'tool_fixture', 'light_weapon', 'medium_weapon', 'heavy_weapon',
+                            'mining_lasers', 'repairing_lasers'}
     for category in categories.values():
-        if (category['ItemKind'] in equipment_kinds) != ('EquipmentCategoryId' in category):
+        if (category['Id'] in equipment_categories) != ('EquipmentCategoryId' in category):
             errors.append(f"items/item_category_definitions.yml: {category['Id']}: EquipmentCategoryId is required only for equipment categories")
     for path, document in documents.items():
         for item in document.get('Items', []):

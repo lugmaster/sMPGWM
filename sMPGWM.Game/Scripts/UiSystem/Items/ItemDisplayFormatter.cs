@@ -176,7 +176,7 @@ internal static class ItemDisplayFormatter
             case WeaponItemDefinition weapon:
                 AppendTargets(tooltip, weapon.Targets, weapon.Projectile is { BlastRadius: > 0 } ? weapon.AffectedTargets : null);
                 AppendText(tooltip, nameof(weapon.Archetype), weapon.Archetype);
-                if (weapon.ItemKind is "light_weapon" or "medium_weapon")
+                if (weapon.CategoryId is "light_weapon" or "medium_weapon")
                     AppendNumber(tooltip, "Matching set damage bonus", weapon.SetBonusPercent, "%");
                 AppendText(tooltip, nameof(weapon.DeliveryType), weapon.DeliveryType.ToString());
                 AppendText(tooltip, nameof(weapon.DamageSource), weapon.DamageSource);

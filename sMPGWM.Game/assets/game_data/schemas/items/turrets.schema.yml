@@ -37,7 +37,7 @@ properties:
           type: string
           pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
         DisplayName: {type: string, pattern: '\S'}
-        CategoryId: {type: string, pattern: '\S'}
+        CategoryId: {const: turret}
         Description: {type: string, pattern: '\S'}
         Icon:
           type:

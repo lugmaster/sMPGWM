@@ -14,9 +14,9 @@ public class InventoryProjectionTests
     private const int GrowthChunk = InventoryController.GrowthChunk;
 
     [TestCase("tools", "mining_laser_mk1,repairing_laser_mk1")]
-    [TestCase("modules", "basic_tool_fixture,cloaking_device,heavy_weapon_upgrade")]
+    [TestCase("modules", "basic_tool_fixture,cloaking_device,heavy_weapon_upgrade,aluminum_hull,steel_alloy_hull,steel_hull,electromagnetic_deflector")]
     [TestCase("runtimes", "psionic_runtime_purge,psionic_runtime_infection")]
-    [TestCase("defense", "aluminum_hull,steel_alloy_hull,steel_hull,electromagnetic_deflector")]
+    [TestCase("consumable", "salvage_drones,health_kit")]
     [TestCase("crafting", "iron_ore,water,silicon_conductor")]
     [TestCase("upgrades", "pale_cyan_shard,red_stardust")]
     public void InventoryTabsUseAuthoredCategoryMapping(string tabId, string expectedIds)
@@ -25,7 +25,7 @@ public class InventoryProjectionTests
         foreach (var id in new[] { "mining_laser_mk1", "repairing_laser_mk1", "basic_tool_fixture", "cloaking_device",
                      "heavy_weapon_upgrade", "vulcan_mk1", "psionic_runtime_purge", "psionic_runtime_infection",
                      "aluminum_hull", "steel_alloy_hull", "steel_hull", "electromagnetic_deflector",
-                     "iron_ore", "water", "silicon_conductor" })
+                     "salvage_drones", "health_kit", "iron_ore", "water", "silicon_conductor" })
             Assert.That(inventory.ItemStore.CreateItems(inventory.ItemContainer, id, 1), Is.EqualTo(InventoryResult.Success));
         inventory.ItemStore.CreateItems(inventory.ItemContainer, "pale_cyan_shard", 1, "ordinary");
         inventory.ItemStore.CreateItems(inventory.ItemContainer, "red_stardust", 1, "pure");

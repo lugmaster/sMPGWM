@@ -130,11 +130,11 @@ Stations and enemies start with full `EnergyStorage`. Their `EnergyRegenerationP
 
 ### Item categories and pickup sprites
 
-Each item references a category in [item_category_definitions.yml](assets/game_data/entities/items/item_category_definitions.yml). The category's `Id` controls inventory grouping, recipe matching and artwork. Its `ItemKind` selects the existing gameplay rules. For example, a new `salvage` category with `ItemKind: material` accepts items from `materials.yml`. A recipe for one of those items must also use `CategoryId: salvage`. Each item keeps its inventory `Icon` independently of the pickup sprite.
+Each item's `CategoryId` selects its gameplay rules and the defaults in [item_category_definitions.yml](assets/game_data/entities/items/item_category_definitions.yml). Category IDs are fixed. Recipes must match the category of their primary output. The inventory groups categories by `TabCategoryId`. Hulls and shield generators appear in Modules. Each item keeps its inventory `Icon` independently of the pickup sprite.
 
 In [Game Data Designer](../tools/game_data_designer/README.md), choose a bundled sprite or upload a PNG on the category. **Use default** removes its override. The game resolves a group's `DropTexturePath` first, then the category's, then `DefaultDropTexturePath` (the shared crate). Each item can appear in at most one group in its own category. An optional member `Tint` contains three RGB channels from 0 to 1. This applies the highlight correction for grayscale sprites. Omit the tint for full-color artwork.
 
-The game currently spawns and replicates only resource pickups. They glow orange. Other kinds appear with a red glow in rendering previews. Changing a sprite leaves pickup eligibility, pickup range and inventory behavior unchanged.
+The game currently spawns and replicates only resource pickups. They glow orange. Other categories appear with a red glow in rendering previews. Changing a sprite leaves pickup eligibility, pickup range and inventory behavior unchanged.
 
 #### Installing a Designer bundle
 
@@ -163,7 +163,7 @@ Keep `reload_config_on_start = false` to preserve saved levels and modded playli
 
 ### Kits and drone swarms
 
-The host sends one event per accepted consumable use. Clients animate it locally, and a session reset or movement recovery clears the presentation. Joining a session does not replay earlier uses. Set `EffectColor` in [consumable.yml](assets/game_data/entities/items/consumable.yml) to three RGB channels between 0 and 1.
+The host sends one event per accepted consumable use. Clients animate it locally, and a session reset or movement recovery clears the presentation. Joining a session does not replay earlier uses. The Consumables tab groups [drones](assets/game_data/entities/items/drone.yml) and [kits](assets/game_data/entities/items/kit.yml). Set `EffectColor` in either file to three RGB channels between 0 and 1. Drones require `Targets` and may specify `AffectedTargets`. Kits always target the user and omit both fields.
 
 Kits always target your own ship. Health restores up to 35 health, shield restores up to half of maximum shield while active, and energy restores up to 10% of maximum stored energy. Each has a three-second cooldown. All five kits send a stream of particles upward for 1.4 seconds. The stream follows the ship as it moves and stays upright during turns. The 64 pooled GPU emitters share a baked spark texture and two shader materials.
 

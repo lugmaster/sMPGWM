@@ -7,7 +7,7 @@ public static class ToolSlotPolicy
 {
     public const int MaxSlots = 9;
 
-    public static bool IsToolKind(string itemKind) => itemKind is "mining_lasers" or "repairing_lasers";
+    public static bool IsToolCategory(string categoryId) => categoryId is "mining_lasers" or "repairing_lasers";
 
     public static int Capacity(IReadOnlyList<ItemEntity?> slots)
     {

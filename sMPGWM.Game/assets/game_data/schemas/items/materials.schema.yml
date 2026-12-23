@@ -32,8 +32,7 @@ properties:
           type: string
           pattern: \S
         CategoryId:
-          type: string
-          pattern: \S
+          const: material
         Description:
           type: string
           pattern: \S

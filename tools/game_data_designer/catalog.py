@@ -6,9 +6,10 @@ from .reference import Reference
 
 
 CATEGORY_DOCUMENT = 'items/item_category_definitions.yml'
-ITEM_KINDS = {
+ITEM_CATEGORIES = {
     'items/battery.yml': ['battery'],
-    'items/consumable.yml': ['drone', 'kit'],
+    'items/drone.yml': ['drone'],
+    'items/kit.yml': ['kit'],
     'items/engine.yml': ['engine'],
     'items/heavy_weapon.yml': ['heavy_weapon'],
     'items/hull.yml': ['light_hull', 'medium_hull', 'heavy_hull'],
@@ -65,7 +66,7 @@ _COLLECTIONS = tuple(
     for name, _, field, kind, key in _ROOT_CATALOGUES
 ) + tuple(
     Collection(path, (ITEM_ROOTS.get(path, 'Items'),), 'items', 'Id')
-    for path in ITEM_KINDS
+    for path in ITEM_CATEGORIES
 ) + (
     Collection('weapon_presentations.yml', ('WeaponPresentations',), 'weapon_presentations', 'Id'),
     Collection('weapon_presentations.yml', ('ToolPresentations',), 'tool_presentations', 'Id'),

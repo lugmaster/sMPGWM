@@ -40,7 +40,7 @@ public sealed class VfxAssetProvider
         assets._drones = DronePresentationProfile.Prepare(data);
         assets._kitColors = new Color?[data.Items.All.Count];
         for (var i = 0; i < assets._kitColors.Length; i++)
-            if (data.Items.All[i] is ConsumableItemDefinition { ItemKind: "kit" } kit)
+            if (data.Items.All[i] is ConsumableItemDefinition { CategoryId: "kit" } kit)
                 assets._kitColors[i] = kit.EffectColor;
         assets.PrepareSounds(data.SoundEffects);
         foreach (var turret in data.TurretPresentations.All) assets.Load<Texture2D>(turret.TexturePath);

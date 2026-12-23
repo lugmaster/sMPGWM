@@ -59,20 +59,20 @@ public sealed class EquipmentPowerBalanceTests
             for (var i = 0; i < slots.Count; i++)
             {
                 var slot = slots[i];
-                if (slot.AcceptedKind == "hightech_slot") continue;
-                var kind = slot.Key switch
+                if (slot.AcceptedCategory == "hightech_slot") continue;
+                var categoryId = slot.Key switch
                 {
                     "hull" => "heavy_hull",
                     "weapon_1" => "medium_weapon",
                     "weapon_2" => "light_weapon",
-                    _ => slot.AcceptedKind
+                    _ => slot.AcceptedCategory
                 };
-                var item = Find(kind, tier);
+                var item = Find(categoryId, tier);
                 equipment[i] = new ItemEntity(ItemEntityId.FromNetwork(i + 1), item, 1);
                 if (item is ToolItemDefinition tool) activeDemand += tool.EnergyPerSec;
                 if (item is WeaponItemDefinition weapon) activeDemand += PeakWeaponDraw(slot.Key, tier, weapon);
                 if (tier == 5 || item is ReactorItemDefinition or HullItemDefinition or ToolFixtureItemDefinition) continue;
-                var next = Find(kind, tier + 1);
+                var next = Find(categoryId, tier + 1);
                 var extra = EquipmentStatCalculator.PassiveDemand(next) - EquipmentStatCalculator.PassiveDemand(item);
                 if (tier == 1 && item is EngineItemDefinition) continue;
                 Assert.That(extra, Is.Positive, next.Id);
@@ -108,20 +108,20 @@ public sealed class EquipmentPowerBalanceTests
         {
             if (item is not WeaponItemDefinition weapon || weapon.Tier != tier) continue;
             Assert.That(weapon.EnergyConsumption, Is.EqualTo(equipped.EnergyConsumption), weapon.Id);
-            if (weapon.Supply is EnergySupplyDefinition supply && WeaponSlotPolicy.Accepts(slot, weapon.ItemKind, false))
+            if (weapon.Supply is EnergySupplyDefinition supply && WeaponSlotPolicy.Accepts(slot, weapon.CategoryId, false))
                 peak = Math.Max(peak, weapon.AttackSpeed * supply.EnergyPerShot);
         }
         return peak;
     }
 
-    private ItemDefinition Find(string kind, int tier, string? ability = null, string? archetype = null)
+    private ItemDefinition Find(string categoryId, int tier, string? ability = null, string? archetype = null)
     {
         foreach (var item in _data.Items.All)
         {
-            if (item.ItemKind != kind || item.Tier != tier) continue;
+            if (item.CategoryId != categoryId || item.Tier != tier) continue;
             if (archetype != null && (item as HightechItemDefinition)?.Archetype != archetype) continue;
             if (ability == null || item.Abilities.Length > 0 && item.Abilities[0].AbilityId == ability) return item;
         }
-        throw new AssertionException($"Missing tier {tier} {kind} {ability}");
+        throw new AssertionException($"Missing tier {tier} {categoryId} {ability}");
     }
 }

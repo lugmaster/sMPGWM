@@ -19,24 +19,23 @@ test('pickup preview inherits through groups, categories and the shared crate', 
     assert.equal(blue, 0);
 });
 
-test('item choices follow kind while group choices follow category identity through a rename', () => {
+test('item files and pickup groups restrict choices to matching category IDs', () => {
     const categories = 'items/item_category_definitions.yml';
     const items = 'items/materials.yml';
-    const category = (key, index, ItemKind) => ({kind: 'categories', key, pointer: ['Categories', index],
-        value: {Id: key, ItemKind}});
+    const category = key => ({kind: 'categories', key, value: {Id: key}});
     const snapshot = {
-        records: [category('salvage', 0, 'material'), category('material', 1, 'material'), category('product', 2, 'product'),
-            {kind: 'items', key: 'scrap', value: {CategoryId: 'salvage'}},
-            {kind: 'items', key: 'wire', value: {CategoryId: 'material'}}],
+        records: [category('material'), category('product'),
+            {kind: 'items', key: 'water', value: {CategoryId: 'material'}},
+            {kind: 'items', key: 'silicon_conductor', value: {CategoryId: 'product'}}],
         reference_rules: [
             {document: items, path: ['Items', '*', 'CategoryId'], target_kind: 'categories',
-                target_where: {field: 'ItemKind', in: ['material']}},
+                target_where: {field: 'Id', in: ['material']}},
             {document: categories, path: ['**', 'ItemId'], target_kind: 'items'},
         ],
     };
-    const kinds = relationChoices(snapshot, items, ['Items', 0]);
-    assert.deepEqual(kinds(['Items', 0, 'CategoryId'], {}).map(o => o.value), ['salvage', 'material']);
+    const choices = relationChoices(snapshot, items, ['Items', 0]);
+    assert.deepEqual(choices(['Items', 0, 'CategoryId'], {}).map(o => o.value), ['material']);
     const members = relationChoices(snapshot, categories, ['Categories', 0]);
-    const options = members(['Categories', 0, 'DropGroups', 0, 'Members', 0, 'ItemId'], {Id: 'recovered'});
-    assert.deepEqual(options.map(o => o.value), ['scrap']);
+    const options = members(['Categories', 0, 'DropGroups', 0, 'Members', 0, 'ItemId'], {Id: 'material'});
+    assert.deepEqual(options.map(o => o.value), ['water']);
 });

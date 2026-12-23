@@ -10,12 +10,12 @@ public sealed class ShipEquipmentLifecycleTests
 {
     private static ItemEntity Engine() => new(ItemEntityId.FromNetwork(1),
         new EngineItemDefinition("engine", "Engine", "engine", "", false, 1, null!)
-        { Mass = 0, CategoryId = "engine", ItemKind = "engine", Speed = 0, AfterBurnerSpeed = 0, RotationSpeed = 0,
+        { Mass = 0, CategoryId = "engine", Speed = 0, AfterBurnerSpeed = 0, RotationSpeed = 0,
             Acceleration = 0, AfterBurnerAcceleration = 0, EnergyConsumption = 10, AfterBurnerEnergyConsumption = 0 }, 1);
 
     private static ItemEntity Generator() => new(ItemEntityId.FromNetwork(2),
         new ShieldGeneratorItemDefinition("shield", "Shield", "shield_generator", "", false, 1, null!)
-        { Mass = 0, CategoryId = "shield_generator", ItemKind = "shield_generator", ShieldCapacity = 100, ShieldRegenerationPerSecond = 100,
+        { Mass = 0, CategoryId = "shield_generator", ShieldCapacity = 100, ShieldRegenerationPerSecond = 100,
             ShieldRecoveryPerSecond = 200, EnergyPerShieldPoint = 0,
             DownTime = 1000, EnergyConsumption = 0 }, 1);
 
@@ -37,8 +37,8 @@ public sealed class ShipEquipmentLifecycleTests
         for (var index = 0; index < ids.Length; index++)
         {
             var definition = items.GetById(ids[index]);
-            var kind = definition.ItemKind;
-            slots[index] = new EquipmentSlotDefinition(kind, kind, kind);
+            var categoryId = definition.CategoryId;
+            slots[index] = new EquipmentSlotDefinition(categoryId, categoryId, categoryId);
             equipment[index] = new ItemEntity(ItemEntityId.FromNetwork(index + 1), definition, 1);
         }
 

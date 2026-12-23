@@ -99,7 +99,7 @@ public class ItemDisplayTests
     {
         var data = GameplayTestData.Load(edit: (file, document) =>
         {
-            if (file != "consumable.yml") return;
+            if (file != "drone.yml") return;
             var drone = GameplayTestData.Find((JArray)document["Items"]!, "disrupter_drone");
             drone["Abilities"]![0]!["AbilityId"] = "delayedExplosion";
             drone["Targets"] = new JArray("Allied", "Neutral");

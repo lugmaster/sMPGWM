@@ -32,7 +32,7 @@ public static class GameplayCatalogueValidator
                     var effect = data.Effects.GetById(ability.EffectId);
                     if (target.Kind == TargetKind.Point || effect is TeleportEffect or CloakEffect ||
                         effect is ReviveEffect && consumable.Targets == TargetCategories.Self ||
-                        item.ItemKind == "kit" && (target.LifeState != TargetLifeState.Alive || effect is LaunchProjectileEffect ||
+                        item.CategoryId == "kit" && (target.LifeState != TargetLifeState.Alive || effect is LaunchProjectileEffect ||
                             ability.AffectedTargets.HasValue || consumable.Targets != TargetCategories.Self))
                         throw new ArgumentException($"{owner}, Abilities: '{ability.Id}' targeting '{target.Id}' with effect '{effect.Id}' is incompatible with category '{item.CategoryId}'.");
                     if (consumable.AffectedTargets.HasValue != ability.AffectedTargets.HasValue)

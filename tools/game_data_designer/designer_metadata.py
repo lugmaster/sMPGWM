@@ -1,15 +1,14 @@
 """Form relation hints derived from the same explicit catalogue references."""
 
 from .catalog import (
-    CATEGORY_DOCUMENT, ITEM_KINDS, ITEM_ROOTS, ROW_REFERENCES,
+    ITEM_CATEGORIES, ITEM_ROOTS, ROW_REFERENCES,
     eligible_planet_types, gameplay_references, ingredient_quality_kinds,
 )
 
 
 def reference_rules(documents):
-    def item_filter(*kinds):
-        categories = documents.get(CATEGORY_DOCUMENT, {}).get('Categories', [])
-        return {'field': 'CategoryId', 'in': [row['Id'] for row in categories if row['ItemKind'] in kinds]}
+    def item_filter(*categories):
+        return {'field': 'CategoryId', 'in': list(categories)}
 
     rules = []
     for document in documents:
@@ -36,10 +35,10 @@ def reference_rules(documents):
                               'target_where': {'field': 'GameType', 'in': sorted(eligible_planet_types(documents, size))}})
         for field, kind in scalars.items():
             rule = {'document': document, 'path': ['**', field], 'target_kind': kind}
-            if field == 'CategoryId' and document in ITEM_KINDS:
+            if field == 'CategoryId' and document in ITEM_CATEGORIES:
                 root = ITEM_ROOTS.get(document, 'Items')
                 rule['path'] = [root, '*', field]
-                rule['target_where'] = {'field': 'ItemKind', 'in': ITEM_KINDS[document]}
+                rule['target_where'] = {'field': 'Id', 'in': ITEM_CATEGORIES[document]}
             if field == 'ResourceItemId' or (document == 'enemies.yml' and field == 'ItemId'):
                 rule['target_where'] = item_filter('resource')
             rules.append(rule)
@@ -57,10 +56,10 @@ def reference_rules(documents):
                 elif document == 'items/stardust_definition.yml':
                     rule['target_where'] = {'field': 'Operation', 'equals': 'Increased'}
             rules.append(rule)
-        if document in ITEM_KINDS and document not in ITEM_ROOTS:
+        if document in ITEM_CATEGORIES and document not in ITEM_ROOTS:
             rules.append({'document': document, 'path': ['Items', '*', 'Tier'], 'target_kind': 'equipment_tiers'})
             rules.append({'document': document, 'path': ['Items', '*', 'RuntimeSlots', 'CategoryId'],
-                          'target_kind': 'categories', 'target_where': {'field': 'ItemKind', 'in': ['psionic_runtime']}})
+                          'target_kind': 'categories', 'target_where': {'field': 'Id', 'in': ['psionic_runtime']}})
         if document == 'loadouts/starting_inventories.yml':
             for item_id, kind in ingredient_quality_kinds(documents).items():
                 rules.append({'document': document, 'path': ['StartingInventories', '*', 'Items', '*', 'QualityId'],

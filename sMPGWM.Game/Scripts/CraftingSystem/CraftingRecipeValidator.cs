@@ -46,7 +46,7 @@ internal static class CraftingRecipeValidator
     {
         if (!items.TryGetById(component.ItemId, out var item))
             throw new ArgumentException($"Unknown crafting item '{component.ItemId}'.");
-        if (item.ItemKind == "turret")
+        if (item.CategoryId == "turret")
             throw new ArgumentException($"Mounted turret '{item.Id}' cannot be used in crafting.");
         if (component.Quantity <= 0)
             throw new ArgumentException($"Crafting quantity must be positive for '{component.ItemId}'.");

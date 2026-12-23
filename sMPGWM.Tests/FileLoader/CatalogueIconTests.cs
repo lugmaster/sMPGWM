@@ -16,8 +16,8 @@ public sealed class CatalogueIconTests
         {
             var group = item switch
             {
-                WeaponItemDefinition weapon when weapon.ItemKind != "turret" => weapon.Archetype,
-                HullItemDefinition => item.ItemKind,
+                WeaponItemDefinition weapon when weapon.CategoryId != "turret" => weapon.Archetype,
+                HullItemDefinition => item.CategoryId,
                 ShieldGeneratorItemDefinition => item.Abilities[0].AbilityId,
                 _ => null
             };

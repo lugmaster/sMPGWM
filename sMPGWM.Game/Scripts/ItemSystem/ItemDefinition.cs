@@ -14,7 +14,6 @@ public abstract record ItemDefinition(string id, string displayName, string cate
     public System.Collections.Generic.IReadOnlyList<ItemBehaviourGrant> BehaviourGrants { get; init; } = System.Array.Empty<ItemBehaviourGrant>();
     public string CategoryName { get; } = categoryName;
     public string CategoryId { get; init; } = "";
-    public string ItemKind { get; init; } = "";
     public bool CanStack { get; } = canStack;
     public int StackLimit { get; } = stackLimit;
 }

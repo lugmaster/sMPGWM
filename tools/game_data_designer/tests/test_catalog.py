@@ -1,11 +1,14 @@
 import copy
 import unittest
 
-from tools.game_data_designer.catalog import describe_collections, describe_entities, describe_references, schema_for_path, value_at
+from tools.game_data_designer.catalog import (
+    CATEGORY_DOCUMENT, ITEM_CATEGORIES, ITEM_ROOTS, describe_collections, describe_entities, describe_references,
+    schema_for_path, value_at,
+)
 from tools.game_data_designer.validation import schema_errors, validate_documents
 from tools.game_data_designer.designer_metadata import reference_rules
 from tools.game_data_designer.tests.database import SEED
-from tools.game_data_designer.yaml_io import encode, parse_yaml, schema_valid, set_pointer
+from tools.game_data_designer.yaml_io import encode, parse_yaml, schema_valid
 
 
 class CatalogTests(unittest.TestCase):
@@ -27,37 +30,56 @@ class CatalogTests(unittest.TestCase):
         for reference in describe_references(self.documents):
             self.assertEqual(reference.target_key, value_at(self.documents[reference.document], reference.pointer))
 
-    def test_all_kinds_allow_custom_categories_for_gameplay_and_require_exact_recipe_identity(self):
+    def test_fixed_category_ids_match_schemas_and_reference_filters(self):
+        categories = self.documents[CATEGORY_DOCUMENT]['Categories']
+        expected = [key for ids in ITEM_CATEGORIES.values() for key in ids]
+        self.assertCountEqual(expected, [row['Id'] for row in categories])
+        category_schema = self.schemas[schema_for_path(CATEGORY_DOCUMENT)]
+        self.assertCountEqual(expected, category_schema['properties']['Categories']['items']['properties']['Id']['enum'])
+        rules = reference_rules(self.documents)
+        for path, target in ITEM_CATEGORIES.items():
+            with self.subTest(path=path):
+                root = ITEM_ROOTS.get(path, 'Items')
+                rule = next(row for row in rules if row['document'] == path and row['path'] == [root, '*', 'CategoryId'])
+                self.assertEqual({'field': 'Id', 'in': target}, rule['target_where'])
+                category = self.schemas[schema_for_path(path)]['properties'][root]['items']['properties']['CategoryId']
+                self.assertCountEqual(target, category.get('enum', [category.get('const')]))
+
+    def test_hulls_and_shields_are_modules_and_consumables_keep_their_shared_tab(self):
+        tabs = {row['Id'] for row in self.documents['items/tab_category_definition.yml']['Tabs']}
+        self.assertNotIn('defense', tabs)
+        categories = {row['Id']: row.get('TabCategoryId') for row in self.documents[CATEGORY_DOCUMENT]['Categories']}
+        for key in ('light_hull', 'medium_hull', 'heavy_hull', 'shield_generator'):
+            self.assertEqual('modules', categories[key])
+        self.assertEqual({'drone', 'kit'}, {key for key, tab in categories.items() if tab == 'consumable'})
+
+    def test_recipes_require_exact_category_identity(self):
         documents = copy.deepcopy(self.documents)
-        categories = documents['items/item_category_definitions.yml']['Categories']
-        for row in categories:
-            row['Id'] = 'custom_' + row['Id']
-        for ref in describe_references(documents):
-            if ref.target_kind == 'categories':
-                set_pointer(documents[ref.document], ref.pointer, 'custom_' + ref.target_key)
-        self.assertEqual([], validate_documents(documents, self.schemas))
-        rules = reference_rules(documents)
-        for path, target in (('items/materials.yml', ['material']), ('items/consumable.yml', ['drone', 'kit']),
-                             ('items/hull.yml', ['light_hull', 'medium_hull', 'heavy_hull'])):
-            rule = next(row for row in rules if row['document'] == path and row['path'] == ['Items', '*', 'CategoryId'])
-            self.assertEqual({'field': 'ItemKind', 'in': target}, rule['target_where'])
-        material = next(row for row in categories if row['ItemKind'] == 'material')
-        categories.append(dict(material, Id='salvage'))
         recipes = documents['crafting/crafting_recipe_definitions.yml']['CraftingRecipeDefinitions']
-        next(row for row in recipes if row['Id'] == 'hydrogen_recipe')['CategoryId'] = 'salvage'
+        next(row for row in recipes if row['Id'] == 'hydrogen_recipe')['CategoryId'] = 'product'
         errors = validate_documents(documents, self.schemas)
         self.assertTrue(any('hydrogen_recipe: CategoryId' in error for error in errors), errors)
 
-    def test_item_kind_restricts_targets_and_runtime_slot_category(self):
+    def test_drone_and_kit_sources_enforce_category_and_target_fields(self):
         documents = copy.deepcopy(self.documents)
-        consumables = documents['items/consumable.yml']['Items']
-        del next(row for row in consumables if row['CategoryId'] == 'drone')['Targets']
-        next(row for row in consumables if row['CategoryId'] == 'kit')['AffectedTargets'] = ['Self']
+        drones = documents['items/drone.yml']['Items']
+        kits = documents['items/kit.yml']['Items']
+        self.assertTrue(any(row['Id'] == 'salvage_drones' for row in drones))
+        del drones[0]['Targets']
+        drones[1]['CategoryId'] = 'kit'
+        kits[0]['AffectedTargets'] = ['Self']
+        kits[1]['CategoryId'] = 'drone'
+        errors = validate_documents(documents, self.schemas)
+        for row, field in ((drones[0], 'Targets'), (kits[0], 'AffectedTargets'),
+                           (drones[1], 'CategoryId'), (kits[1], 'CategoryId')):
+            self.assertTrue(any(row['Id'] in error and field in error for error in errors), errors)
+
+    def test_runtime_slot_requires_psionic_runtime_category(self):
+        documents = copy.deepcopy(self.documents)
         equipment = documents['items/hightech_slot.yml']['Items']
         next(row for row in equipment if row['Id'] == 'psionic_amplifier')['RuntimeSlots']['CategoryId'] = 'material'
         errors = validate_documents(documents, self.schemas)
-        for expected in ('drone requires Targets', 'kit cannot define Targets', 'RuntimeSlots requires a psionic_runtime'):
-            self.assertTrue(any(expected in error for error in errors), errors)
+        self.assertTrue(any('RuntimeSlots' in error and 'psionic_runtime' in error for error in errors), errors)
 
     def test_mass_classes_require_unique_ids_and_increasing_thresholds_from_zero(self):
         for index, field, value in ((0, 'MinMass', 1), (2, 'MinMass', 450), (2, 'MinMass', 460.000001),
@@ -216,16 +238,14 @@ class CatalogTests(unittest.TestCase):
         self.assertTrue(any('alien_fighter' in error and 'psionic_drain' in error for error in errors), errors)
 
     def test_consumable_targets_follow_category_without_changing_shared_abilities(self):
-        documents = self.with_projectile_ability()
-        original = copy.deepcopy(documents['ability_definitions.yml'])
-        items = documents['items/consumable.yml']['Items']
-        item = next(row for row in items if row['Id'] == 'repair_drone')
-        for category, allowed, invalid in (
-                ('drone', ('shieldRecharge', 'launchRocket', 'salvageDrones'), ('shieldBlock',)),
-                ('kit', ('disrupted', 'raiseHealth'), ('shieldBlock', 'salvageDrones', 'launchRocket', 'delayedExplosion'))):
-            item['CategoryId'] = category
-            if category == 'kit':
-                del item['Targets']
+        for category, key, allowed, invalid in (
+                ('drone', 'repair_drone', ('shieldRecharge', 'launchRocket', 'salvageDrones'), ('shieldBlock',)),
+                ('kit', 'health_kit', ('disrupted', 'raiseHealth'),
+                 ('shieldBlock', 'salvageDrones', 'launchRocket', 'delayedExplosion'))):
+            documents = self.with_projectile_ability()
+            original = copy.deepcopy(documents['ability_definitions.yml'])
+            path = f'items/{category}.yml'
+            item = next(row for row in documents[path]['Items'] if row['Id'] == key)
             for skill in allowed + invalid + ('psionic_drain', 'shortRangeTeleport', 'cloak', 'disruptiveExplosion'):
                 with self.subTest(category=category, skill=skill):
                     item['Abilities'][0]['AbilityId'] = skill
@@ -238,9 +258,9 @@ class CatalogTests(unittest.TestCase):
                     if skill in allowed:
                         self.assertEqual([], errors)
                     else:
-                        expected = ('items/consumable.yml', 'repair_drone', category, skill)
+                        expected = (path, key, category, skill)
                         self.assertTrue(any(all(name in error for name in expected) for error in errors), errors)
-        self.assertEqual(original, documents['ability_definitions.yml'])
+            self.assertEqual(original, documents['ability_definitions.yml'])
 
     def test_ship_and_area_categories_follow_the_cast_and_its_nested_effects(self):
         documents = self.with_projectile_ability()

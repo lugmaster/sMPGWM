@@ -8,7 +8,7 @@ const toolCategories = new Set(['mining_lasers', 'repairing_lasers']);
 export function statCatalogue(records, drafts = new Map(), invalid = new Map()) {
   const catalogue = {ships: new Map(), loadouts: new Map(), items: new Map(), categories: new Map(), projectiles: new Map(),
     damage: new Map(), settings: new Map(), weapon_archetypes: new Map()};
-  const renames = {items: new Map(), categories: new Map(), projectiles: new Map(), damage: new Map(), weapon_archetypes: new Map()};
+  const renames = {items: new Map(), projectiles: new Map(), damage: new Map(), weapon_archetypes: new Map()};
   for (const record of records) {
     if (!Object.hasOwn(catalogue, record.kind)) continue;
     const id = String(record.id);
@@ -21,16 +21,11 @@ export function statCatalogue(records, drafts = new Map(), invalid = new Map()) 
     group.set(key, {id, value, error});
     if (renames[record.kind] && record.value.Id !== key) renames[record.kind].set(record.value.Id, key);
   }
-  // Apply the same reference rewrites as Store._draft_documents without editing the board.
-  const categoryId = id => renames.categories.get(id) ?? id;
   for (const item of catalogue.items.values()) {
-    const CategoryId = categoryId(item.value.CategoryId);
-    const category = catalogue.categories.get(CategoryId);
-    item.value = {...item.value, CategoryId, ItemKind: category?.value.ItemKind};
-    if (item.value.RuntimeSlots) item.value.RuntimeSlots = {...item.value.RuntimeSlots,
-      CategoryId: categoryId(item.value.RuntimeSlots.CategoryId)};
+    const category = catalogue.categories.get(item.value.CategoryId);
     if (category?.error) item.error = category.error;
   }
+  // Apply the same reference rewrites as Store._draft_documents without editing the board.
   if (renames.items.size) {
     const renamed = id => renames.items.get(id) ?? id;
     for (const ship of catalogue.ships.values()) {
@@ -49,7 +44,7 @@ export function statCatalogue(records, drafts = new Map(), invalid = new Map()) 
     ['Archetype', renames.weapon_archetypes]]) {
     if (!ids.size) continue;
     for (const item of catalogue.items.values()) {
-      if (field === 'Archetype' && !pairedWeaponCategories.includes(item.value.ItemKind)) continue;
+      if (field === 'Archetype' && !pairedWeaponCategories.includes(item.value.CategoryId)) continue;
       if (!item.error && ids.has(item.value[field]))
         item.value = {...item.value, [field]: ids.get(item.value[field])};
     }
@@ -73,7 +68,7 @@ function equipmentFor(loadout, items) {
     if (!slots.includes(slot)) throw new Error(`Unknown slot “${slot}”.`);
     if (equipment.has(slot)) throw new Error(`Duplicate slot “${slot}”.`);
     const item = read(items, id, `item for ${slot}`);
-    const category = item.ItemKind;
+    const category = item.CategoryId;
     if (!categoriesForSlot(slot, upgraded).includes(category)) {
       if (slot === 'weapon_1' && category === 'heavy_weapon')
         throw new Error('Heavy weapons do not fit weapon_1.');
@@ -88,7 +83,7 @@ function equipmentFor(loadout, items) {
     for (const runtimeId of runtimes) {
       if (runtimeId === null) continue;
       const runtime = read(items, runtimeId, 'runtime');
-      if (runtime.ItemKind !== 'psionic_runtime' || runtime.CategoryId !== item.RuntimeSlots.CategoryId)
+      if (runtime.CategoryId !== 'psionic_runtime' || runtime.CategoryId !== item.RuntimeSlots.CategoryId)
         throw new Error(runtime.DisplayName + ' does not fit ' + item.DisplayName + '.');
       const skill = runtime.Abilities[0].AbilityId;
       if (skills.has(skill)) throw new Error('Duplicate runtime ability ' + skill + '.');
@@ -203,13 +198,13 @@ export function previewShip(catalogue, shipKey, loadoutKey) {
   const loadout = read(catalogue.loadouts, loadoutKey, 'loadout');
   const equipment = (ship.TurretIds ?? []).map((id, index) => {
     const item = read(catalogue.items, id, 'turret');
-    if (item.ItemKind !== 'turret') throw new Error(item.DisplayName + ' is not a turret.');
+    if (item.CategoryId !== 'turret') throw new Error(item.DisplayName + ' is not a turret.');
     return {slot: 'turret_' + (index + 1), item};
   });
   equipment.push(...equipmentFor(loadout, catalogue.items));
   const bySlot = new Map(equipment.map(entry => [entry.slot, entry]));
   const pair = weaponPair(loadout, bySlot, catalogue.weapon_archetypes);
-  const modules = equipment.filter(entry => entry.item.ItemKind === 'hightech_slot');
+  const modules = equipment.filter(entry => entry.item.CategoryId === 'hightech_slot');
   const stats = {};
   const rows = [];
 
@@ -280,11 +275,11 @@ export function previewShip(catalogue, shipKey, loadoutKey) {
   let firing = 0, tools = 0;
   for (const entry of equipment) {
     const {item} = entry;
-    if (weaponCategories.includes(item.ItemKind) || item.ItemKind === 'turret') {
+    if (weaponCategories.includes(item.CategoryId) || item.CategoryId === 'turret') {
       entry.weapon = weaponStats(item, catalogue, weaponSlots.includes(entry.slot) ? pair : null);
       entry.active = entry.weapon.active;
       firing += entry.active;
-    } else if (toolCategories.has(item.ItemKind)) {
+    } else if (toolCategories.has(item.CategoryId)) {
       entry.active = item.EnergyPerSec;
       entry.pulseSeconds = Math.max(1, Math.ceil(item.PulseInterval * 1000 * steps / 1000)) / steps;
       tools += entry.active;

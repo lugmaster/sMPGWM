@@ -28,7 +28,7 @@ After rebuilding the container, reload the browser tab normally. At startup the 
 
 An **entity** in this UI is a YAML data file. Select one to show its entries horizontally across the board. Drag the grid or middle-drag to pan, use the mouse wheel over the grid to zoom, or use the toolbar. Fields and relationships scroll inside long nodes; Ctrl+wheel zooms over a node. Keyboard controls on the board are arrow keys to pan, `+`/`-` to zoom, and `0` to reset.
 
-Use **All tiers** to select a tier in any file whose entries have a `Tier` field. **All subtypes** lets you select a hull weight, weapon or turret archetype, or consumable type. Combine both filters to narrow the board and use **Clear filters** to see the whole file again. The designer remembers the selection for each file. Filters include local edits and apply only to the top row. Hidden drafts are still included in **Commit drafts**.
+Use **All tiers** to select a tier in any file whose entries have a `Tier` field. **All subtypes** lets you select a hull weight or a weapon or turret archetype. Choose `items/drone` or `items/kit` to edit the corresponding consumables. Combine both filters to narrow the board and use **Clear filters** to see the whole file again. The designer remembers the selection for each file. Filters include local edits and apply only to the top row. Hidden drafts are still included in **Commit drafts**.
 
 Expand a relationship to show its target below the parent. Products and materials also show **Produced by** links, so a crafting recipe can be followed through required materials and their recipes to resources. Repeated entries share a draft. Cyclic branches stop at a link back to the earlier occurrence.
 
@@ -40,7 +40,7 @@ Choose **Expand** in a node header for a larger editor. Each entry shows its sca
 
 Open `items/item_category_definitions` and expand **Materials**. In **Pickup sprite**, select a bundled file or choose **Upload PNG**. The preview shows the effective image. Choose **Commit drafts** to export. The change applies to the whole category and leaves inventory `Icon` fields alone. Products continue to use their existing sprite. **Use default** removes the override from Materials. Change **Default pickup sprite** on the document settings node to replace the inherited crate everywhere.
 
-To add a category, choose **Create entry** in the same document. Set `Id` to `salvage`, `DisplayName` to Salvage, `ItemKind` to `material` and `TabCategoryId` to Crafting. Enter a description, optionally add `CanStack` and choose a sprite. Submit and **Refresh**. In `items/materials`, create `wreck_scrap` and choose Salvage as its `CategoryId`. Refresh and choose **Export current state**. The item category picker lists only categories compatible with that file. A category's kind determines gameplay rules. Recipes must still match the exact category of their primary output. Renaming a category through its node updates references on commit.
+Item category IDs are fixed. Edit a category's display name, description, tab, icon and pickup artwork in place. Each item file fixes its `CategoryId` except `items/hull.yml`, which accepts three hull weights. Recipes must match the category of their primary output. Hulls and shield generators appear in Modules.
 
 Use the optional `DropGroups` list for exceptions. A group can override the category sprite for several members, such as the six ores in Resources. Each member needs an `ItemId` from that category and may specify three `Tint` channels between 0 and 1. List an item only once. The sprite comes from the group first, then the category, then the document default. A group without a sprite can supply tints alone, as in Shards and Stardust. Remove a member's `Tint` or choose **Clear group tints** for original PNG colors. Tinted previews include the highlight correction for the six-tone grayscale art.
 
@@ -236,7 +236,7 @@ In `ability_definitions`, set `Icon` for the action that turns a toggle ability 
 
 Mining and repair lasers take `ActiveIcon` directly on the item. The hotbar keeps the green tint while the tool is active.
 
-Define an ability's targeting, effect, blockers and icon once. Grant it through an `Abilities` entry on each equipment item, runtime, consumable, enemy or projectile. Set `CooldownMs` in milliseconds and use `Costs: []` for free activation. For example, the following item in `items/consumable.yml` reuses the repair effect.
+Define an ability's targeting, effect, blockers and icon once. Grant it through an `Abilities` entry on each equipment item, runtime, consumable, enemy or projectile. Set `CooldownMs` in milliseconds and use `Costs: []` for free activation. For example, the following item in `items/drone.yml` reuses the repair effect.
 
 ```yaml
 - Id: rapid_repair_drone
@@ -255,7 +255,7 @@ Define an ability's targeting, effect, blockers and icon once. Grant it through 
       Amount: 10
 ```
 
-The `consumable` tab contains the `drone` and `kit` categories. Each item grants exactly one ability with a positive cooldown. A new item ID gets its own timer, shared by every stack of that type. Equipping the type uses one tool fixture position.
+The Consumables tab groups `items/drone.yml` and `items/kit.yml`. Drones require `Targets` and can specify `AffectedTargets`. Kits always target the user and omit both fields. Each item grants exactly one ability with a positive cooldown. A new item ID gets its own timer, shared by every stack of that type. Equipping the type uses one tool fixture position.
 
 Set `EffectColor` on every consumable using red, green and blue values from 0 to 1. It tints the rising particles on kits and the lights and laser beams on drones.
 
@@ -389,7 +389,7 @@ To use a copied backup, place its complete version folder under `tools/game_data
 
 | Location | Purpose |
 | --- | --- |
-| Podman named volume `designer-data-v20` (prefixed by the Compose project) | SQLite database at `/data/designer-6.0.sqlite3` with format marker `20` and a separate table of staged PNG bytes |
+| Podman named volume `designer-data-v21` (prefixed by the Compose project) | SQLite database at `/data/designer-6.0.sqlite3` with format marker `21` and a separate table of staged PNG bytes |
 | `sMPGWM.Game/assets/game_data` → `/seed` | Read-only initial import source |
 | `sMPGWM.Game/assets/world/item_drops` → `/bundled-drops` | Read-only bundled PNGs for validation and previews |
 | `tools/game_data_designer/exports` → `/exports` | Exported version folders available on Windows |
