@@ -128,7 +128,7 @@ Stations and enemies start with full `EnergyStorage`. Their `EnergyRegenerationP
 
 Open **Settings → Audio** from the start menu or in game. Master controls the full mix. Music and Sound effects each feed Master. All three sliders preview immediately, and 0% mutes the bus. Save writes the levels to `user://config/config.cfg`. Closing Settings discards the preview.
 
-The [Godot bus layout](default_bus_layout.tres) routes Engines, Weapons, Explosions, Impacts, TargetHits and Abilities through Sound. Each bus has its own ten-band EQ. Weapons, Impacts and TargetHits independently compress peaks above −19 dB at a 2:1 ratio after EQ. Music, UI and Ambient feed Master directly. A limiter on Master caps the combined peak at −1 dB.
+The [Godot bus layout](default_bus_layout.tres) routes Engines, Weapons, Explosions, Impacts, TargetHits and Abilities through Sound. Each effect bus has its own ten-band EQ. Weapons, Impacts and TargetHits independently compress peaks above −19 dB at a 2:1 ratio after EQ. Sound and Music feed Master directly. A limiter on Master caps the combined peak at −1 dB.
 
 The `[audio]` section of [config.cfg](config/config.cfg) sets the default percentages and playback gains. All engines use `engine_gain_db` (+8 dB by default). Local and remote player ships also receive `player_engine_trim_db` (+0.42 dB, about 5% more linear volume). Remote and AI engines receive a 6 dB cut before distance attenuation.
 

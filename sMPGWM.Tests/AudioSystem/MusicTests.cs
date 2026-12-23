@@ -35,10 +35,14 @@ public sealed class MusicTests
             var stream = (AudioStreamInteractive)player.Stream;
             const int any = (int)AudioStreamInteractive.ClipAny;
             Assert.That(stream.GetTransitionFadeMode(any, any), Is.EqualTo(AudioStreamInteractive.FadeMode.Cross));
+            using var trims = ConfigLoader.Instance.GetDefaultValue("audio", "music_track_trim_db").AsGodotDictionary();
+            var tracks = new HashSet<string>(StringComparer.Ordinal);
             // Integrated LUFS measured at 0.15 gain before each track's trim, in music.yml order.
             AssertPlaylist(MusicCategory.Intro, -30.95f);
             AssertPlaylist(MusicCategory.Peaceful, -33.82f, -29.76f, -30.68f);
             AssertPlaylist(MusicCategory.Combat, -29.33f, -32.84f);
+            foreach (var (path, _) in trims)
+                Assert.That(tracks, Does.Contain(path.AsString()), "Trim has no bundled track");
             var playback = (AudioStreamPlaybackInteractive)player.GetStreamPlayback();
             AssertPlaying(MusicCategory.Intro);
             music.SetSession(network);
@@ -76,6 +80,7 @@ public sealed class MusicTests
                         Assert.That(mix.GetLength(), Is.EqualTo(track.GetLength()));
                     }
                     Assert.That(track.ResourcePath, Does.Contain("/" + category.ToString().ToLowerInvariant() + "/"));
+                    tracks.Add(track.ResourcePath);
                     Assert.That(untrimmedLufs[i] + trimDb, Is.EqualTo(-30.95f).Within(0.05f), track.ResourcePath);
                 }
             }

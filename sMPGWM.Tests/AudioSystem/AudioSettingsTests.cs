@@ -8,17 +8,18 @@ namespace sMPGWM.Tests.AudioSystem;
 [Category("Godot")]
 public sealed class AudioSettingsTests
 {
-    [TestCase("Engines", 3)]
-    [TestCase("Weapons", 5)]
-    [TestCase("Explosions", 3)]
-    [TestCase("Impacts", 6)]
-    [TestCase("TargetHits", 6)]
-    [TestCase("Abilities", 4)]
-    public void EffectBusSendsEqualizedAudioToSound(string name, int boostedBand)
+    [TestCase("Engines", 3, 0f)]
+    [TestCase("Weapons", 5, 1.5f)]
+    [TestCase("Explosions", 3, 2f)]
+    [TestCase("Impacts", 6, 1.5f)]
+    [TestCase("TargetHits", 6, 6.5f)]
+    [TestCase("Abilities", 4, 3.5f)]
+    public void EffectBusSendsEqualizedAudioToSound(string name, int boostedBand, float gainDb)
     {
         var bus = AudioServer.GetBusIndex(name);
         Assert.That(bus, Is.GreaterThan(AudioServer.GetBusIndex("Sound")));
         Assert.That(AudioServer.GetBusSend(bus).ToString(), Is.EqualTo("Sound"));
+        Assert.That(AudioServer.GetBusVolumeDb(bus), Is.EqualTo(gainDb).Within(.001f));
         Assert.That(AudioServer.IsBusBypassingEffects(bus), Is.False);
         Assert.That(AudioServer.IsBusEffectEnabled(bus, 0), Is.True);
         var eq = (AudioEffectEQ10)AudioServer.GetBusEffect(bus, 0);
@@ -29,6 +30,7 @@ public sealed class AudioSettingsTests
     [Test]
     public void CombatBusesCompressSeparatelyAndMasterLimitsPeaks()
     {
+        Assert.That(AudioServer.BusCount, Is.EqualTo(9));
         foreach (var name in new[] { "Weapons", "Impacts", "TargetHits" })
         {
             var bus = AudioServer.GetBusIndex(name);
