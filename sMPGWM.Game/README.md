@@ -169,6 +169,8 @@ The `ShipSounds` section assigns `ShieldDownId`, `ShieldRechargeId`, `ShieldUpId
 
 `ShipSounds.KitsId` selects one group for all kits. Each audible kit use plays one clip on the Abilities bus, cycling through `SoundPaths` in order.
 
+Only the player who collects a dropped item hears `ShipSounds.ItemPickupId`. The local `[audio]` setting `item_pickup_gain_db` adds 9 dB by default before the Abilities bus EQ. Nearby players hear `ShipSounds.MiningBreakLooseId` at the asteroid when it releases loot. Each group picks a random clip from its `SoundPaths` and avoids the last clip when alternatives are available.
+
 All ships share `LandingId` for touchdown and `TakeOffId` for lift-off. Each entry in [ship_presentations.yml](assets/game_data/entities/ship_presentations.yml) selects its own `EngineMode` and engine sounds. The optional `Thrusters` list defines each nozzle by two inclusive pixel coordinates on the texture.
 
 The `alien_fighter` uses `simple` mode. While moving, it fires both thrusters and plays a single loop, `engine_d_med`, selected by `EngineCruisingId`. Both stop when the ship comes to rest.
@@ -212,7 +214,7 @@ Each weapon or tool uses its own `PresentationId` to select a profile in [weapon
 | Collection | Used by | Resources |
 |---|---|---|
 | `WeaponPresentations` | Light, medium and heavy weapons, automatic turrets and `Weapon` in `enemies.yml` | `FireSoundId`, `MetalImpactSoundId`, `ShieldImpactSoundId`, `Muzzle`, `Tracer` or `Projectile`, `Impact` or `ImpactExplosionId` |
-| `ToolPresentations` | Mining and repairing lasers | `BeamScenePath`, `BeamShaderPath`, optional `PulseSoundId` |
+| `ToolPresentations` | Mining and repairing lasers | `BeamScenePath`, `BeamShaderPath`, optional `PulseSoundId` and `MiningLoopSoundId` |
 
 The host's contact result selects the shield or metal sound, including the hit that drains the last shield charge. Rockets and heavy cannons assign the same group to both fields. An `ImpactExplosionId` contributes only the animation to a weapon hit. Its own `SoundId` still plays when that explosion is used for ship or station destruction.
 
@@ -239,11 +241,15 @@ For glowing shots, set `TracerShaderPath` or `ProjectileShaderPath` to `res://as
 
 The game bakes the glow into each frame at startup. Profiles with the same texture, crop, grid and glow style share the baked texture and material during warmup and combat. Keep the original sprite offset when adding glow.
 
-The shared `shader` tool profile uses a `ToolBeamEffect` scene with a `Polygon2D` child named `Beam`. Declare `instance uniform float phase` in the beam shader. Each pulse advances from 0 to 1 independently while all beams in the profile share a material. `MiningColor` and `RepairingColor` supply RGB tints with each channel between 0 and 1.
+The shared `shader` tool profile uses a `ToolBeamEffect` scene with a `Polygon2D` child named `Beam`. Declare `instance uniform float phase` in the beam shader. Each pulse advances from 0 to 1 independently while all beams in the profile share a material. The `mining` boolean distinguishes cutting strokes from repairs. `MiningColor` and `RepairingColor` supply RGB tints with each channel between 0 and 1.
+
+To mine, stop the ship, activate the mining laser on the hotbar and left-click an asteroid inside the range ring. While aiming, the asteroid under the pointer has a white outline. The scanner selects the asteroid when radar is available. The host checks reach from the tool mount and sends the endpoints of each cut to all players. The hum loops across cuts. Moving, turning or activating the laser again ends mining. Right-click or press Escape to cancel while aiming.
+
+An optional `Polygon2D` child named `MiningImpact` follows the cutting point. It shares the beam shader, receives the same `phase` and `MiningColor`, and sets the `impact` boolean. Its `cut_start` vector points back to the beginning of the stroke in local pixels. The bundled shader uses it to keep a glowing seam and shield ripples on the asteroid as the beam moves.
 
 For local overrides, set `reload_config_on_start` to `false` and edit `user://config/gameplay/weapon_presentations.yml`. Restart the game to load changes. Multiplayer peers need matching YAML and schemas. Each collection supports up to 256 profiles because events carry the row index in one byte.
 
-Startup rejects catalogues requiring more than **8,192 pooled visual nodes**. Count the muzzle, tracer or projectile, and optional impact sprite capacities for each weapon profile. Add 320 shield arcs, 64 sprites per explosion, 192 copies of each beam scene including all its children, 64 kit emitters and one shared drone mesh node. The bundled definitions use 3,425 nodes. Texture sizes and audio memory vary independently.
+Startup rejects catalogues requiring more than **8,192 pooled visual nodes**. Count the muzzle, tracer or projectile, and optional impact sprite capacities for each weapon profile. Add 320 shield arcs, 64 sprites per explosion, 192 copies of each beam scene including all its children, 64 kit emitters, 64 disruptive explosion nodes, 32 purge effects and one shared drone mesh node. The bundled definitions use 3,489 nodes. Texture sizes and audio memory vary independently.
 
 During loading, an offscreen viewport draws the ship, shield, thruster, weapon, explosion, kit, drone and beam samples once while the camera settles. It uses shared materials and leaves live effects and sound playback untouched. Kits, drones, beams and weapons use the same local and remote presentation clocks.
 
@@ -467,7 +473,9 @@ Keep the ID file private. Players who share the same user directory share a LAN 
 
 #### World resource replication
 
-Network protocol 44 uses world resource schema 7. Each station row ends with cumulative shield points restored during recovery, or `-1` outside recovery. The reliable packet contains `[version, session, batch, baseline, index, chunks, loot, removed, stations, motion]`. A baseline carries full stacks. Subsequent batches send a full stack for each new or changed item, removed drop IDs for pickups, and a flat array of `[dropId, dropRevision, containerRevision, x, y, driftX, driftY]` groups for motion alone. Clients validate the complete batch and reuse existing items and containers when only the position and drift have changed.
+Network protocol 45 uses world resource schema 7. Each station row ends with cumulative shield points restored during recovery, or `-1` outside recovery. The reliable packet contains `[version, session, batch, baseline, index, chunks, loot, removed, stations, motion]`. A baseline carries full stacks. Subsequent batches send a full stack for each new or changed item, removed drop IDs for pickups, and a flat array of `[dropId, dropRevision, containerRevision, x, y, driftX, driftY]` groups for motion alone. Clients validate the complete batch and reuse existing items and containers when only the position and drift have changed.
+
+The host sends live ore releases `[session, x, y]` to ready players and successful pickups `[session, stackCount]` to the collector. These reliable events cover drops collected before the next snapshot. Joining a session does not replay earlier sounds.
 
 ### Sessions
 

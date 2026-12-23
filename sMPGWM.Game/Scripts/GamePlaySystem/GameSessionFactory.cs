@@ -106,13 +106,12 @@ internal static class GameSessionFactory
             }
         });
         canvas.UnbindInventory();
-        NetworkManager? network = null;
         AbilityTargetingController? targeting = null;
         player.Initialize(canvas, transfers, position => hotbar.Activate(position, _ => { },
             request =>
             {
                 if (request.Binding is EquipmentAbilityHotbarBinding binding) targeting?.Begin(binding);
-                else if (request.Binding is ToolHotbarBinding tool) network?.ToggleTool(tool.SlotKey);
+                else if (request.Binding is ToolHotbarBinding tool) targeting?.Begin(tool);
                 else if (request.Binding is ConsumableHotbarBinding consumable) targeting?.Begin(consumable);
                 else if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Item hotbar activation has no handler: {request}");
             }), world);
@@ -154,7 +153,7 @@ internal static class GameSessionFactory
         gameWorld.AddChild(celestial);
         world.AddChild(gameWorld);
         gameWorld.AddChild(new CelestialDiscoveryUpdater(gameWorld));
-        network = new NetworkManager
+        var network = new NetworkManager
         {
             Name = nameof(NetworkManager), NetworkStartupData = startup, GameWorld = gameWorld,
             AbilityRuntime = abilities, GameplaySimulation = scope.Own(new GameplaySimulation(gameWorld, abilities))

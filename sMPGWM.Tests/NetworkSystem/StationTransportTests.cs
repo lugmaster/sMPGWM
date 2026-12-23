@@ -19,6 +19,9 @@ public sealed class StationTransportTests
     public Task RemotePlayerDeploysAndDetonatesOrb() => Run("orb");
 
     [Test, Explicit]
+    public Task RemotePlayerMinesUntilTheShipMoves() => Run("mining");
+
+    [Test, Explicit]
     public Task RemoteWeaponSettingsAndStationFine() => Run("fine");
 
     [Test, Explicit]
@@ -107,6 +110,7 @@ public sealed class StationTransportTests
             "presentation" => PresentationTransportScenario.Run(host, directory, role, port),
             "first-hit" => FirstHitTransportScenario.Run(host, directory, role, port),
             "orb" => OrbTransportScenario.Run(host, directory, role, port),
+            "mining" => MiningTransportScenario.Run(host, directory, role, port),
             "fine" => StationFineTransportScenario.Run(host, directory, role, port),
             "restore" => LanAccountRestorationScenario.Run(host, directory, role, port),
             "trading" => TradingTransportScenario.Run(host, directory, role, port),

@@ -20,7 +20,6 @@ public partial class AbilityTargetingController : Node
     private readonly PlayerController _player;
     private readonly UiCanvas _canvas;
     private EquipmentController? _equipment;
-    private AbilityTargetPreview? _aim;
     private ShipController? _hovered;
     private AbilitySource _source;
     private string _caster = "";
@@ -28,7 +27,7 @@ public partial class AbilityTargetingController : Node
     private bool _waitForRelease;
     private AbilityTargetOverlay? _preview;
     private (int Ability, AbilitySource Source, ulong Expires)? _pendingOrb;
-    public bool IsTargeting => _aim != null;
+    public bool IsTargeting => _preview != null;
     public bool BlocksPointerActions => IsTargeting || _waitForRelease;
 
     public AbilityTargetingController(NetworkManager network, PlayerController player, UiCanvas canvas)
@@ -73,6 +72,26 @@ public partial class AbilityTargetingController : Node
         Begin(binding.AbilityId, AbilitySource.Equipment(binding.SlotKey, checked((long)provider.Id.Value)));
     }
 
+    public void Begin(ToolHotbarBinding binding)
+    {
+        if (!_player.InputController.IsGameplayInputAvailable || !_network.ItemBaselineReady ||
+            _player.PlayerSession?.ControlledShip is not { } ship) return;
+        var equipment = ship.EquipmentController;
+        var slot = equipment.FindSlot(binding.SlotKey);
+        if (slot < 0 || equipment.EquipmentSnapshot.Slots[slot] is not { ItemDefinition: ToolItemDefinition tool } item) return;
+        if (tool is not MiningLaserItemDefinition laser || ship.ShipRuntime.MiningActive)
+        {
+            _network.ToggleTool(binding.SlotKey);
+            return;
+        }
+        var alreadyAiming = _preview?.MiningLaser != null;
+        Cancel();
+        if (alreadyAiming || !ship.ShipRuntime.PoweredSystemsAvailable) return;
+        var source = AbilitySource.Equipment(binding.SlotKey, checked((long)item.Id.Value));
+        StartTargeting(ship, source, AbilityTargetOverlay.ForMining(_network.GameWorld, ship, laser));
+        _canvas.ShowGameplayFeedback("Stop your ship and click an asteroid in range. Right-click or Escape to cancel.");
+    }
+
     public void Begin(ConsumableHotbarBinding binding)
     {
         Cancel();
@@ -104,16 +123,8 @@ public partial class AbilityTargetingController : Node
             _network.ActivateAbility(abilityId, ship.EntityId, source);
             return;
         }
-        ClearHover();
-        _aim = new(data, plan, item.ItemDefinition, item.ItemDefinition.Abilities[index].EnergyCost);
-        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Targeting started: ability={abilityId}, caster={ship.EntityId}.");
-        _source = source;
-        _caster = ship.EntityId;
-        _generation = _player.PlayerSession.ControlGeneration;
-        _waitForRelease = Input.IsMouseButtonPressed(MouseButton.Left);
-        PublishInputState();
-        _preview = new(_network.GameWorld, ship, _aim);
-        AddChild(_preview);
+        var aim = new AbilityTargetPreview(data, plan, item.ItemDefinition, item.ItemDefinition.Abilities[index].EnergyCost);
+        StartTargeting(ship, source, new AbilityTargetOverlay(_network.GameWorld, ship, aim));
         _canvas.ShowGameplayFeedback(plan.Effect switch
         {
             DeployOrbEffect => "Click anywhere in range, even empty space. Activate again to detonate. Right-click or Escape to cancel.",
@@ -122,6 +133,19 @@ public partial class AbilityTargetingController : Node
             _ when plan.Targeting.LifeState == TargetLifeState.RevivableWreck => "Select a wreck. Right-click or Escape to cancel.",
             _ => "Select an eligible ship. Right-click or Escape to cancel."
         });
+    }
+
+    private void StartTargeting(ShipController ship, AbilitySource source, AbilityTargetOverlay preview)
+    {
+        ClearHover();
+        _source = source;
+        _caster = ship.EntityId;
+        _generation = _player.PlayerSession!.ControlGeneration;
+        _waitForRelease = Input.IsMouseButtonPressed(MouseButton.Left);
+        _preview = preview;
+        PublishInputState();
+        AddChild(preview);
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Targeting started: ability={preview.Aim?.Plan.Definition.Id ?? source.Key}, caster={_caster}.");
     }
 
     private bool CanDetonate(ShipController ship, AbilitySource source, int ability)
@@ -134,15 +158,14 @@ public partial class AbilityTargetingController : Node
 
     public void Cancel()
     {
-        if (_aim == null) return;
-        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Targeting ended: ability={_aim.Plan.Definition.Id}, caster={_caster}.");
+        if (_preview == null) return;
+        if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Targeting ended: ability={_preview.Aim?.Plan.Definition.Id ?? _source.Key}, caster={_caster}.");
         if (IsInstanceValid(_preview))
         {
-            _preview!.ClearPointer();
+            _preview.ClearPointer();
             _preview.QueueFree();
         }
         _preview = null;
-        _aim = null;
         _waitForRelease = Input.IsMouseButtonPressed(MouseButton.Left) || Input.IsMouseButtonPressed(MouseButton.Right);
         PublishInputState();
         Cursors.SetWorld(CursorKind.Default);
@@ -151,11 +174,21 @@ public partial class AbilityTargetingController : Node
 
     private void PublishInputState() => _player.PlayerInputPolicy.SetAbilityTargeting(IsTargeting, _waitForRelease);
 
-    private bool ContextValid() => _player.InputController.IsGameplayInputAvailable &&
-        _player.PlayerInputPolicy.IsContextAvailable(InputContext.AbilityTargeting) &&
-        _player.PlayerSession?.ControlledShip?.EntityId == _caster && _player.PlayerSession.ControlGeneration == _generation &&
-        _aim != null && _network.ItemBaselineReady && !_player.PlayerSession.ControlledShip.ShipRuntime.IsBlocking &&
-        _player.PlayerSession.ControlledShip.AbilitySet.IsAvailable(_aim.Plan.Definition, _source);
+    private bool ContextValid()
+    {
+        if (!_player.InputController.IsGameplayInputAvailable || !_network.ItemBaselineReady ||
+            !_player.PlayerInputPolicy.IsContextAvailable(InputContext.AbilityTargeting) ||
+            _player.PlayerSession?.ControlledShip is not { } ship || ship.EntityId != _caster ||
+            _player.PlayerSession.ControlGeneration != _generation) return false;
+        if (_preview?.MiningLaser is { } laser)
+        {
+            var slot = ship.EquipmentController.FindSlot(_source.Key);
+            return ship.ShipRuntime.PoweredSystemsAvailable && !ship.ShipRuntime.MiningActive && slot >= 0 &&
+                ship.EquipmentController.EquipmentSnapshot.Slots[slot] is { } item && item.Id.Value == (ulong)_source.Entity &&
+                ReferenceEquals(item.ItemDefinition, laser);
+        }
+        return _preview?.Aim is { } aim && !ship.ShipRuntime.IsBlocking && ship.AbilitySet.IsAvailable(aim.Plan.Definition, _source);
+    }
 
     public override void _Process(double delta)
     {
@@ -177,16 +210,17 @@ public partial class AbilityTargetingController : Node
             return;
         }
         var point = caster.GetGlobalMousePosition();
-        var hovered = _aim?.Plan.Targeting.Kind == TargetKind.Point ? null :
-            ShipTargetPicker.Pick(_network.GameWorld, point, _aim?.Plan.Targeting.LifeState ?? TargetLifeState.Alive);
-        if (_aim == null)
+        var aim = _preview?.Aim;
+        var hovered = _preview?.MiningLaser != null || aim?.Plan.Targeting.Kind == TargetKind.Point ? null :
+            ShipTargetPicker.Pick(_network.GameWorld, point, aim?.Plan.Targeting.LifeState ?? TargetLifeState.Alive);
+        if (_preview == null)
         {
             SetHovered(hovered);
             Cursors.SetWorld(AbilityTargetPreview.Hover(caster, hovered));
             return;
         }
         var tick = _network.AbilityPresentationTick(caster.ShipRuntime.AuthoritativeTick);
-        Cursors.SetWorld(_preview!.UpdatePointer(hovered, point, tick));
+        Cursors.SetWorld(_preview.UpdatePointer(hovered, point, tick));
     }
 
     private void SetHovered(ShipController? ship)
@@ -217,14 +251,20 @@ public partial class AbilityTargetingController : Node
 
     public override void _UnhandledInput(InputEvent input)
     {
-        if (_aim is not { } aim || input is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } mouse) return;
+        if (_preview == null || input is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } mouse) return;
         if (_waitForRelease || _canvas.IsPointerOverInteractiveUi()) return;
         GetViewport().SetInputAsHandled();
         if (!ContextValid()) { Cancel(); return; }
         var caster = _player.PlayerSession!.ControlledShip!;
+        var point = caster.GetCanvasTransform().AffineInverse() * mouse.Position;
+        if (_preview.MiningLaser is { } laser)
+        {
+            TargetAsteroid(caster, laser, point);
+            return;
+        }
+        var aim = _preview.Aim!;
         var plan = aim.Plan;
         var ability = plan.Definition;
-        var point = caster.GetCanvasTransform().AffineInverse() * mouse.Position;
         var target = aim.UsesDestination ? caster : ShipTargetPicker.Pick(_network.GameWorld, point, plan.Targeting.LifeState);
         if (target == null) { _canvas.ShowGameplayFeedback("Select an eligible ship."); return; }
         var tick = _network.AbilityPresentationTick(caster.ShipRuntime.AuthoritativeTick);
@@ -244,6 +284,32 @@ public partial class AbilityTargetingController : Node
                 source, Time.GetTicksMsec() + (ulong)orb.DurationMs)
             : null;
         _network.ActivateAbility(ability.Id, target.EntityId, source, aim.UsesDestination ? point : null);
+    }
+
+    private void TargetAsteroid(ShipController caster, MiningLaserItemDefinition laser, Vector2 point)
+    {
+        var world = _network.GameWorld;
+        if (world.PickAsteroid(point) is not { } asteroid)
+        {
+            _canvas.ShowGameplayFeedback("Click an asteroid to mine.");
+            return;
+        }
+        var generation = world.GetAsteroidMiningState(asteroid.InstanceId).Snapshot.Generation;
+        _player.ShipSensorController?.SelectAsteroid(asteroid);
+        if (!caster.IsStationaryForMining)
+        {
+            _canvas.ShowGameplayFeedback("Stop your ship, then click the asteroid again.");
+            return;
+        }
+        var origin = caster.GlobalTransform * caster.ShipRuntime.ToolFixturePoint;
+        if (!world.IsMiningTargetInRange(asteroid.InstanceId, generation, origin, (float)laser.Range))
+        {
+            _canvas.ShowGameplayFeedback("Asteroid outside mining range. Move closer and stop before clicking again.");
+            return;
+        }
+        var slotKey = _source.Key;
+        Cancel();
+        _network.ToggleTool(slotKey, asteroid.InstanceId, generation);
     }
 
     private void AvailabilityChanged(bool available)

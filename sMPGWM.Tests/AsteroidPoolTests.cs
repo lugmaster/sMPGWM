@@ -87,6 +87,34 @@ public sealed class AsteroidPoolTests
     }
 
     [Test]
+    public void HoverMaterialDoesNotFollowARecycledAsteroid()
+    {
+        using var assets = Assets();
+        using var feedback = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/ship_feedback.gdshader") };
+        var parent = new Node2D();
+        try
+        {
+            var rock = new AsteroidInstanceRecord(1, 1, 0, Vector2.Zero, 0);
+            using var pool = new AsteroidPool(parent, assets, [rock]);
+            var sprite = pool.Activate(rock).GetChild<Sprite2D>(0);
+            pool.SetHovered(1, feedback);
+            Assert.That(sprite.Material, Is.SameAs(feedback));
+            pool.Suppress(1);
+            Assert.That(sprite.Material, Is.Null);
+            pool.Release(1);
+            pool.Activate(rock);
+            pool.SetHovered(1, feedback);
+            Assert.That(sprite.Material, Is.SameAs(feedback));
+            pool.Release(1);
+            Assert.That(pool.Activate(rock with { InstanceId = 2 }).GetChild<Sprite2D>(0).Material, Is.Null);
+            pool.SetHovered(2, feedback);
+            pool.ReleaseAll();
+            Assert.That(sprite.Material, Is.Null);
+        }
+        finally { parent.Free(); }
+    }
+
+    [Test]
     public void PrewarmCreatesAllCollisionNodesBeforeMixedAppearanceReuse()
     {
         using var assets = Assets();

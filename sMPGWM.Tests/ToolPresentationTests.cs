@@ -1,14 +1,55 @@
 using Godot;
 using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.LoadoutSystem;
+using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.ToolSystem;
 using sMPGWM.Scripts.VfxSystem;
 using sMPGWM.Scripts.WeaponSystem;
+using sMPGWM.Tests.Support;
 
 namespace sMPGWM.Tests;
 
 [Category("Godot")]
 public sealed class ToolPresentationTests
 {
+    [Test]
+    public void MiningHumSpansPulsesAndPredictedMovementCancelsOnlyTheMiningBeam()
+    {
+        using var context = new TestWorldContext(new StartLoadout());
+        var world = context.GameWorld;
+        world.ApproveSpawn(1, PlayerStartupData.Create());
+        var ship = world.Players[1].ControlledShip!;
+        ship.ShipRuntime.SetTools(true, true, 4);
+        var effects = new ToolPresentationController();
+        world.AddChild(effects);
+        var session = Guid.NewGuid();
+        effects.Initialize(VfxAssetProvider.Current);
+        effects.Clear(0, session);
+        var origin = ship.GlobalTransform * ship.ShipRuntime.ToolFixturePoint;
+        var pulse = new AcceptedToolPulse(session, 1, 1, 1, 1, ToolKind.Mining, 0, 30, origin,
+            origin + Vector2.Up * 120, origin + new Vector2(6, -124));
+        effects.Enqueue(pulse, true, ship);
+        var voice = effects.GetNode<AudioStreamPlayer2D>("MiningVoice0");
+        Assert.That(voice.Stream, Is.Null);
+        effects.Advance(1, 0);
+        Assert.That(voice.Stream.ResourcePath, Does.EndWith("shooting_mining_laser/hum_pulsating_static.wav"));
+        Assert.That(((AudioStreamWav)voice.Stream).LoopMode, Is.EqualTo(AudioStreamWav.LoopModeEnum.Forward));
+        Assert.That(voice.GlobalPosition, Is.EqualTo(origin));
+        Assert.That(voice.Bus.ToString(), Is.EqualTo("Abilities"));
+        effects.Enqueue(pulse with { Tick = 31, Sequence = 2 }, true, ship);
+        effects.Enqueue(pulse with { Tick = 31, Item = 2, Kind = ToolKind.Repairing }, true, ship);
+        effects.Advance(32, 0);
+        Assert.That(effects.ActiveCount, Is.EqualTo(2));
+        Assert.That(voice.Stream, Is.Not.Null);
+        Assert.That(effects.GetNode<AudioStreamPlayer2D>("MiningVoice1").Stream, Is.Null);
+        ship.Velocity = Vector2.Up;
+        effects.Advance(33, 0);
+        Assert.That(ship.ShipRuntime.MiningActive, Is.True, "Movement can precede the host's off confirmation.");
+        Assert.That(effects.ActiveCount, Is.EqualTo(1));
+        Assert.That(voice.Stream, Is.Null);
+        Assert.That(effects.GetNode<Polygon2D>("ToolEffect0_2/Beam").IsVisibleInTree(), Is.True);
+    }
+
     [Test]
     public void BeamAndShieldArcExpireOnTheSameFractionalTimeline()
     {
@@ -25,7 +66,7 @@ public sealed class ToolPresentationTests
             tools.Clear(0, session);
             shots.Clear(0, session);
             var profile = GameplayDefinitions.Current.WeaponPresentations.GetById("smg_standard").Index;
-            tools.Enqueue(new AcceptedToolPulse(session, 10, 1, 1, 1, ToolKind.Mining, 0, 9, Vector2.Zero, Vector2.Right), false);
+            tools.Enqueue(new AcceptedToolPulse(session, 10, 1, 1, 1, ToolKind.Mining, 0, 9, Vector2.Zero, Vector2.Right, Vector2.One), false);
             shots.Enqueue(new AcceptedShot(session, 10, 2, 1, 1, 1, profile, 0, Vector2.Zero, Vector2.Right, Vector2.Left, true, true));
 
             void Advance(double remote)
@@ -67,7 +108,7 @@ public sealed class ToolPresentationTests
             effects.Initialize(assets);
             var session = Guid.NewGuid();
             effects.Clear(0, session);
-            var pulse = new AcceptedToolPulse(session, 10, 1, 1, 1, ToolKind.Mining, 1, 30, new(5, 6), new(100, 0));
+            var pulse = new AcceptedToolPulse(session, 10, 1, 1, 1, ToolKind.Mining, 1, 30, new(5, 6), new(100, 0), new(102, 4));
             effects.Enqueue(pulse with { Profile = 2 }, false);
             Assert.That(effects.ActiveCount, Is.Zero);
             effects.Enqueue(pulse, false);
@@ -108,7 +149,7 @@ public sealed class ToolPresentationTests
             effects.Initialize(VfxAssetProvider.Current);
             var session = Guid.NewGuid();
             effects.Clear(0, session);
-            var pulse = new AcceptedToolPulse(session, 1, 1, 1, 1, ToolKind.Mining, 0, 30, Vector2.Zero, new(100, 0));
+            var pulse = new AcceptedToolPulse(session, 1, 1, 1, 1, ToolKind.Mining, 0, 30, Vector2.Zero, new(100, 0), new(105, 5));
             effects.Enqueue(pulse, true);
             effects.Enqueue(pulse, true);
             effects.Enqueue(pulse with { Session = Guid.NewGuid(), Item = 2 }, true);

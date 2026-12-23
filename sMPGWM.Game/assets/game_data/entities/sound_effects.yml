@@ -9,6 +9,8 @@ ShipSounds:
   TakeOffId: take_off
   DronesId: drones
   KitsId: kits
+  ItemPickupId: pick_up_item
+  MiningBreakLooseId: mining_break_loose
   DisruptiveExplosionCastId: disruptive_explosion_cast
   DisruptiveExplosionBlastId: disruptive_explosion_blast
   PurgeCastId: casting_common
@@ -26,6 +28,9 @@ SoundEffects:
   - res://assets/audio/sound_effects/shooting_laser_standard/weapon_laser_007.wav
   - res://assets/audio/sound_effects/shooting_laser_standard/weapon_laser_008.wav
   - res://assets/audio/sound_effects/shooting_laser_standard/weapon_laser_009.wav
+- Id: mining_laser_hum
+  SoundPaths:
+  - res://assets/audio/sound_effects/shooting_mining_laser/hum_pulsating_static.wav
 - Id: shooting_heavy_canon_standard
   PitchScales:
   - 0.96
@@ -116,6 +121,16 @@ SoundEffects:
   - res://assets/audio/sound_effects/kits/gui_007.wav
   - res://assets/audio/sound_effects/kits/gui_009.wav
   - res://assets/audio/sound_effects/kits/gui_010.wav
+- Id: pick_up_item
+  SoundPaths:
+  - res://assets/audio/sound_effects/pick_up_item/gui_004.wav
+  - res://assets/audio/sound_effects/pick_up_item/gui_005.wav
+  - res://assets/audio/sound_effects/pick_up_item/gui_006.wav
+- Id: mining_break_loose
+  SoundPaths:
+  - res://assets/audio/sound_effects/mining_break_loose/impact_rocks_007.wav
+  - res://assets/audio/sound_effects/mining_break_loose/impact_rocks_008.wav
+  - res://assets/audio/sound_effects/mining_break_loose/impact_rocks_009.wav
 - Id: disruptive_explosion_cast
   SoundPaths:
   - res://assets/audio/sound_effects/runtimes/disruptive_explosion/casting/weapon_emp_002.wav

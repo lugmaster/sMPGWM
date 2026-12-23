@@ -20,6 +20,10 @@ internal partial class ShipSoundPresentation : Node2D
     private PreparedSoundEffect _toggle = null!;
     private PreparedSoundEffect _landing = null!;
     private PreparedSoundEffect _takeOff = null!;
+    private PreparedSoundEffect _pickup = null!;
+    private PreparedSoundEffect _breakLoose = null!;
+    private int _pendingPickups;
+    private double _pickupDelay;
 
     internal void Initialize(NetworkManager network)
     {
@@ -32,6 +36,8 @@ internal partial class ShipSoundPresentation : Node2D
         _toggle = assets.GetSound(sounds.WeaponSystemToggle);
         _landing = assets.GetSound(sounds.Landing);
         _takeOff = assets.GetSound(sounds.TakeOff);
+        _pickup = assets.GetSound(sounds.ItemPickup);
+        _breakLoose = assets.GetSound(sounds.MiningBreakLoose);
         _sounds = new(this, "SystemVoice", AudioSettings.AbilitiesBus);
         for (var i = 0; i < _loops.Length; i++)
             _loops[i].Voice = PositionalSoundPool.CreateVoice(this, "RechargeVoice" + i, AudioSettings.AbilitiesBus);
@@ -39,6 +45,8 @@ internal partial class ShipSoundPresentation : Node2D
         network.GameWorld.ShieldStateChanged += OnShieldChanged;
         network.GameWorld.WeaponSystemsToggled += OnToggle;
         network.GameWorld.ShipDockingChanged += OnDockingChanged;
+        network.ItemsPickedUp += OnPickup;
+        network.OreReleased += OnOreReleased;
         network.ShotPresentationCleared += Clear;
         network.GameWorld.ResumeShieldSounds();
     }
@@ -47,6 +55,24 @@ internal partial class ShipSoundPresentation : Node2D
 
     private void OnDockingChanged(ShipController ship) =>
         _sounds.Play(ship.Docking.IsDocked ? _landing : _takeOff, ship.GlobalPosition);
+
+    private void OnOreReleased(Vector2 position) => _sounds.Play(_breakLoose, position, bus: AudioSettings.ImpactsBus);
+
+    private void OnPickup(int stacks)
+    {
+        _pendingPickups = Mathf.Min(_pendingPickups + stacks, PositionalSoundPool.Capacity);
+        if (_pickupDelay <= 0) PlayPickup();
+    }
+
+    private void PlayPickup()
+    {
+        _sounds.Play(_pickup, PositionalSoundPool.ListenerPosition(GetViewport()), local: true,
+            gainDb: AudioSettings.ItemPickupGainDb);
+        _pendingPickups--;
+        // Stagger the sounds of stacks collected in the same step.
+        _pickupDelay = .075;
+        SetProcess(true);
+    }
 
     private void OnShieldChanged(object source, Vector2 position, ShieldSoundState state)
     {
@@ -77,11 +103,16 @@ internal partial class ShipSoundPresentation : Node2D
         voice.Stream = null;
         _loops[index] = _loops[--_loopCount];
         _loops[_loopCount] = (null, voice);
-        if (_loopCount == 0) SetProcess(false);
+        if (_loopCount == 0 && _pickupDelay <= 0) SetProcess(false);
     }
 
     public override void _Process(double delta)
     {
+        if (_pickupDelay > 0 && (_pickupDelay -= delta) <= 0)
+        {
+            if (_pendingPickups > 0) PlayPickup();
+            else if (_loopCount == 0) SetProcess(false);
+        }
         for (var i = _loopCount - 1; i >= 0; i--)
         {
             var (source, voice) = _loops[i];
@@ -97,6 +128,9 @@ internal partial class ShipSoundPresentation : Node2D
     private void Clear(long cutoff)
     {
         _sounds.Clear();
+        _pendingPickups = 0;
+        _pickupDelay = 0;
+        SetProcess(false);
         foreach (var ship in _network.GameWorld.Ships) ship.ShipPresentation.StopEngine();
         while (_loopCount > 0) StopLoop(_loopCount - 1);
         if (cutoff >= 0) _network.GameWorld.ResumeShieldSounds();
@@ -108,6 +142,8 @@ internal partial class ShipSoundPresentation : Node2D
         _network.GameWorld.ShieldStateChanged -= OnShieldChanged;
         _network.GameWorld.WeaponSystemsToggled -= OnToggle;
         _network.GameWorld.ShipDockingChanged -= OnDockingChanged;
+        _network.ItemsPickedUp -= OnPickup;
+        _network.OreReleased -= OnOreReleased;
         _network.ShotPresentationCleared -= Clear;
         Clear(-1);
     }

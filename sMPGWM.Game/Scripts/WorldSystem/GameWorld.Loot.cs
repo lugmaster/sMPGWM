@@ -10,6 +10,8 @@ public partial class GameWorld
 {
     private WorldLootStore? _loot;
     private LootPresentation? _lootPresentation;
+    internal event Action<int, int>? LootCollected;
+    internal event Action<Vector2>? AsteroidDroppedLoot;
     public WorldLootStore Loot => _loot ??= new WorldLootStore(ItemStore);
     [Export] public float PickupRadius { get; set; } = 30;
 
@@ -34,13 +36,16 @@ public partial class GameWorld
             var assets = ShipPreparation.Get(ship.Definition.Presentation);
             var transform = ship.GlobalTransform;
             var bounds = transform * assets.ColliderBounds;
+            var collected = 0;
             for (var i = _loot.Drops.Count - 1; i >= 0; i--)
             {
                 var drop = _loot.Drops[i];
                 if (bounds.Intersects(new Rect2(drop.Position - extent, size), true) &&
-                    PolygonCollision.OverlapsCircle(assets.Collider, transform, drop.Position, radius))
-                    _loot.Collect(drop.Id, ship.InventoryController.ItemContainer);
+                    PolygonCollision.OverlapsCircle(assets.Collider, transform, drop.Position, radius) &&
+                    _loot.Collect(drop.Id, ship.InventoryController.ItemContainer) > 0)
+                    collected++;
             }
+            if (collected > 0) LootCollected?.Invoke(player.ControllingPeerId, collected);
         }
     }
 

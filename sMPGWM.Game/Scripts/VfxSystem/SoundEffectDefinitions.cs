@@ -15,6 +15,8 @@ public sealed class SoundEffectDefinitions : DefinitionSet<SoundEffectDefinition
     public SoundEffectDefinition TakeOff { get; }
     public SoundEffectDefinition Drones { get; }
     public SoundEffectDefinition Kits { get; }
+    public SoundEffectDefinition ItemPickup { get; }
+    public SoundEffectDefinition MiningBreakLoose { get; }
     public SoundEffectDefinition DisruptiveExplosionCast { get; }
     public SoundEffectDefinition DisruptiveExplosionBlast { get; }
     public SoundEffectDefinition PurgeCast { get; }
@@ -32,6 +34,8 @@ public sealed class SoundEffectDefinitions : DefinitionSet<SoundEffectDefinition
         TakeOff = RequiredReference(ship, "TakeOffId", this);
         Drones = RequiredReference(ship, "DronesId", this);
         Kits = RequiredReference(ship, "KitsId", this);
+        ItemPickup = RequiredReference(ship, "ItemPickupId", this);
+        MiningBreakLoose = RequiredReference(ship, "MiningBreakLooseId", this);
         DisruptiveExplosionCast = RequiredReference(ship, "DisruptiveExplosionCastId", this);
         DisruptiveExplosionBlast = RequiredReference(ship, "DisruptiveExplosionBlastId", this);
         PurgeCast = RequiredReference(ship, "PurgeCastId", this);

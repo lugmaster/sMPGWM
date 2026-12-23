@@ -6,7 +6,7 @@ namespace sMPGWM.Scripts.NetworkSystem;
 
 public static class ToolPulseCodec
 {
-    public const int HeaderBytes = 17, EventBytes = 50, MaxEvents = (1200 - HeaderBytes) / EventBytes;
+    public const int HeaderBytes = 17, EventBytes = 58, MaxEvents = (1200 - HeaderBytes) / EventBytes;
     public const int MaxProfiles = byte.MaxValue + 1;
 
     public static void EncodeInto(Guid session, ReadOnlySpan<AcceptedToolPulse> pulses, Span<byte> bytes, int profileCount)
@@ -21,7 +21,7 @@ public static class ToolPulseCodec
             writer.Long(pulse.Tick); writer.Int(pulse.Shooter); writer.Long((long)pulse.Item);
             writer.Long(pulse.Sequence); writer.Byte((byte)pulse.Kind); writer.Byte((byte)pulse.Profile);
             writer.Int(pulse.DurationTicks);
-            writer.Vector(pulse.Origin); writer.Vector(pulse.Endpoint);
+            writer.Vector(pulse.Origin); writer.Vector(pulse.Endpoint); writer.Vector(pulse.StrokeEnd);
         }
     }
 
@@ -37,7 +37,7 @@ public static class ToolPulseCodec
         for (var i = 0; i < length; i++)
         {
             var pulse = new AcceptedToolPulse(session, reader.Long(), reader.Int(), unchecked((ulong)reader.Long()),
-                reader.Long(), (ToolKind)reader.Byte(), reader.Byte(), reader.Int(), reader.Vector(), reader.Vector());
+                reader.Long(), (ToolKind)reader.Byte(), reader.Byte(), reader.Int(), reader.Vector(), reader.Vector(), reader.Vector());
             if (!IsValid(pulse, profileCount)) return false;
             pulses[i] = pulse;
         }
@@ -51,5 +51,5 @@ public static class ToolPulseCodec
         pulse.Tick is >= 0 and <= SnapshotEnvelope.MaxTick && pulse.Shooter > 0 &&
         pulse.Item is > 0 and <= long.MaxValue && pulse.Sequence is > 0 and < long.MaxValue &&
         pulse.Kind is ToolKind.Mining or ToolKind.Repairing && pulse.DurationTicks is > 0 and <= 3600 &&
-        pulse.Origin.IsFinite() && pulse.Endpoint.IsFinite();
+        pulse.Origin.IsFinite() && pulse.Endpoint.IsFinite() && pulse.StrokeEnd.IsFinite();
 }

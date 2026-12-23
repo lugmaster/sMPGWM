@@ -124,7 +124,7 @@ internal static class CombatPresentationProfile
                 if (firing)
                 {
                     var pulse = new AcceptedToolPulse(session, tick, 1, 1, tick, ToolKind.Mining, 0, 4,
-                        owners[0].ControlledShip!.Position, center);
+                        owners[0].ControlledShip!.Position, center, center + Vector2.Up * 10);
                     tools.Enqueue(pulse, true);
                     for (var i = 0; i < volley.Length; i++)
                     {

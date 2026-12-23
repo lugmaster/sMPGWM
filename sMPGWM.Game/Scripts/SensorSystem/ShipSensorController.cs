@@ -1,6 +1,7 @@
 using System;
 using Godot;
 using sMPGWM.Scripts.AbilitySystem;
+using sMPGWM.Scripts.AsteroidSystem;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ShipSystem;
@@ -185,6 +186,16 @@ public sealed class ShipSensorController : IDisposable
         Refresh();
     }
 
+    internal void SelectAsteroid(AsteroidInstanceRecord asteroid)
+    {
+        if (Observer is not { } observer || !CanScan(observer, asteroid.Position) ||
+            !_world.TryGetAsteroidMiningState(asteroid.InstanceId, out var state) ||
+            !_world.IsSelectableAsteroid(asteroid, state.Snapshot.Generation, state)) return;
+        if (!ReferenceEquals(SelectedTarget?.Asteroid, asteroid) || SelectedTarget.AsteroidGeneration != state.Snapshot.Generation)
+            Select(new SensorTarget(asteroid, state));
+        Refresh();
+    }
+
     public void HandleSelection(bool allied, bool nearest)
     {
         Refresh();
@@ -262,14 +273,12 @@ public sealed class ShipSensorController : IDisposable
             Refresh();
             return;
         }
-        if (asteroid != null && _capabilities.InRange(DistanceSquared(observer.GlobalPosition, asteroid.Position)) &&
-            position.DistanceSquaredTo(asteroid.Position) < distance)
+        if (asteroid != null && asteroidDistance < distance)
         {
-            var state = _world.GetAsteroidMiningState(asteroid.InstanceId);
-            if (!ReferenceEquals(SelectedTarget?.Asteroid, asteroid) || SelectedTarget.AsteroidGeneration != state.Snapshot.Generation)
-                Select(new SensorTarget(asteroid, state));
+            SelectAsteroid(asteroid);
+            return;
         }
-        else if (chosen != null)
+        if (chosen != null)
         {
             if (!ReferenceEquals(SelectedTarget?.Ship, chosen)) Select(new SensorTarget(chosen));
         }

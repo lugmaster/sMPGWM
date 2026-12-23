@@ -64,6 +64,7 @@ public sealed class AudioSettingsTests
             config.SetValue("config", "reload_config_on_start", false);
             config.SetValue("audio", "engine_gain_db", 3);
             config.SetValue("audio", "player_engine_trim_db", 1.5);
+            config.SetValue("audio", "item_pickup_gain_db", 4.5);
             config.SetValue("audio", "weapon_gain_db", -12);
             using var fire = new Godot.Collections.Dictionary { ["smg_standard"] = -4.5 };
             using var impact = new Godot.Collections.Dictionary { ["smg_standard"] = 1 };
@@ -77,6 +78,7 @@ public sealed class AudioSettingsTests
             Assert.That(AudioSettings.Defaults, Is.EqualTo(defaults));
             Assert.That(AudioSettings.EngineGainDb, Is.EqualTo(3));
             Assert.That(AudioSettings.PlayerEngineTrimDb, Is.EqualTo(1.5f));
+            Assert.That(AudioSettings.ItemPickupGainDb, Is.EqualTo(4.5f));
             Assert.That(AudioSettings.GetWeaponGainsDb("laser_standard"), Is.EqualTo((-12f, -12f)));
             Assert.That(AudioSettings.GetWeaponGainsDb("smg_standard"), Is.EqualTo((-16.5f, -11f)));
             Assert.That(AudioServer.IsBusMute(0), Is.True);

@@ -15,8 +15,12 @@ public sealed class VfxAssetProviderTests
         {
             MuzzleCapacity = 512, TracerCapacity = 512, ImpactCapacity = 512
         };
-        const int remaining = 255 - KitEffectPool.Capacity - DisruptiveExplosionPresentation.PoolNodes - PurgePresentation.Capacity;
-        WeaponPresentationDefinition[] profiles = [weapon, weapon, weapon, weapon, weapon with { ImpactCapacity = remaining }];
+        const int fixedNodes = 1 + KitEffectPool.Capacity + DisruptiveExplosionPresentation.PoolNodes +
+            PurgePresentation.Capacity + ShotPresentationController.ShieldCapacity +
+            ExplosionPresentationController.CapacityPerAnimation + 3 * ToolPresentationController.Capacity;
+        const int remaining = VfxAssetProvider.MaxPoolNodes - fixedNodes - 4 * 3 * 512 - 2 * 256;
+        WeaponPresentationDefinition[] profiles = [weapon, weapon, weapon, weapon,
+            weapon with { MuzzleCapacity = 256, TracerCapacity = 256, ImpactCapacity = remaining }];
         VfxAssetProvider Prepare() => new([data.Explosions.All[0]], profiles, [data.ToolPresentations.All[0]]);
         Assert.That(Prepare().PoolNodeCount, Is.EqualTo(VfxAssetProvider.MaxPoolNodes));
         profiles[^1] = profiles[^1] with { ImpactCapacity = remaining + 1 };
@@ -24,7 +28,7 @@ public sealed class VfxAssetProviderTests
         Assert.That(error!.Message, Does.Contain("8193").And.Contain("8192"));
 
         var assets = VfxAssetProvider.Current;
-        Assert.That(assets.PoolNodeCount, Is.EqualTo(3137 + KitEffectPool.Capacity + DisruptiveExplosionPresentation.PoolNodes +
+        Assert.That(assets.PoolNodeCount, Is.EqualTo(3329 + KitEffectPool.Capacity + DisruptiveExplosionPresentation.PoolNodes +
             PurgePresentation.Capacity));
     }
 

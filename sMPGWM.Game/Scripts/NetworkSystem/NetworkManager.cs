@@ -51,6 +51,8 @@ public partial class NetworkManager : AbstractSingleton<NetworkManager>
         GameWorld.EntitySpawned += PrepareGameplayReplication;
         GameWorld.StationPermissionExpired += OnStationPermissionExpired;
         GameWorld.StationCeaseFire += OnStationCeaseFire;
+        GameWorld.LootCollected += OnLootCollected;
+        GameWorld.AsteroidDroppedLoot += OnAsteroidDroppedLoot;
         foreach (var ship in GameWorld.Ships) PrepareGameplayReplication(ship);
         // The composition root explicitly starts networking after gameplay initialization.
     }

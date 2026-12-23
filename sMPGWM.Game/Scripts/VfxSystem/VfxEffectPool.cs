@@ -173,6 +173,12 @@ public sealed class VfxEffectPool
         if (index >= 0) ReleaseAt(index);
     }
 
+    internal void ReleaseOwnedBy(Node2D owner)
+    {
+        for (var i = ActiveCount - 1; i >= 0; i--)
+            if (ReferenceEquals(_effects[_active[i]].Owner, owner)) ReleaseAt(i);
+    }
+
     private void ReleaseAt(int i)
     {
         var index = _active[i];

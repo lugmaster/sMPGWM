@@ -486,14 +486,14 @@ class CatalogTests(unittest.TestCase):
                 ('ShipSounds', sounds, tuple(sounds)),
                 ('WeaponPresentations', presentations['WeaponPresentations'][0],
                  ('FireSoundId', 'MetalImpactSoundId', 'ShieldImpactSoundId')),
-                ('ToolPresentations', presentations['ToolPresentations'][0], ('PulseSoundId',))):
+                ('ToolPresentations', presentations['ToolPresentations'][0], ('PulseSoundId', 'MiningLoopSoundId'))):
             for field in fields:
                 document = 'sound_effects.yml' if root == 'ShipSounds' else 'weapon_presentations.yml'
                 path = ['**', field] if root == 'ShipSounds' else [root, '*', field]
                 self.assertIn({'document': document, 'path': path, 'target_kind': 'sound_effects'}, rules)
                 values[field] = 'missing_sound'
         errors = validate_documents(documents, self.schemas)
-        self.assertEqual(len(sounds) + 4, len(errors), errors)
+        self.assertEqual(len(sounds) + 5, len(errors), errors)
         self.assertTrue(all('unknown sound_effects reference' in error for error in errors))
 
     def test_engine_sound_pickers_validate_each_ship_presentation(self):

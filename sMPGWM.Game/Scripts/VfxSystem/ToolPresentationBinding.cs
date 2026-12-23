@@ -19,10 +19,10 @@ public partial class ToolPresentationBinding : Node
 
     private void Receive(AcceptedToolPulse pulse)
     {
-        var local = _network.IsHost();
-        if (_network.ResolveNetworkEntity(pulse.Shooter) is { } identity &&
-            _network.GameWorld.Entities.TryGetValue(identity, out var ship)) local |= ship.LocallyControlled;
-        _effects.Enqueue(pulse, local);
+        var identity = _network.ResolveNetworkEntity(pulse.Shooter);
+        _network.GameWorld.Entities.TryGetValue(identity ?? "", out var ship);
+        if (pulse.Kind == ToolKind.Mining && ship == null) return;
+        _effects.Enqueue(pulse, _network.IsHost() || ship?.LocallyControlled == true, ship);
     }
 
     private void Clear(long cutoff) => _effects.Clear(cutoff, _network.SynchronizationCoordinator?.Session ?? default);

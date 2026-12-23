@@ -5,7 +5,7 @@ Items:
   DisplayName: Mining Laser Mk1
   Tier: 1
   CategoryId: mining_lasers
-  Description: "Precise laser firing continuously cutting resources from asteroids."
+  Description: "Activate, then click an asteroid in range. Move, turn or activate again to stop the mining pulses."
   Mass: 8
   Archetype: MiningLaser
   DeliveryType: HitScan
@@ -22,7 +22,7 @@ Items:
   DisplayName: Mining Laser Mk2
   Tier: 2
   CategoryId: mining_lasers
-  Description: "Cuts resources from asteroids with a continuous beam."
+  Description: "Activate, then click an asteroid in range. Move, turn or activate again to stop the mining pulses."
   Mass: 8
   Archetype: MiningLaser
   DeliveryType: HitScan
@@ -39,7 +39,7 @@ Items:
   DisplayName: Mining Laser Mk3
   Tier: 3
   CategoryId: mining_lasers
-  Description: "Cuts resources from asteroids with a continuous beam."
+  Description: "Activate, then click an asteroid in range. Move, turn or activate again to stop the mining pulses."
   Mass: 8
   Archetype: MiningLaser
   DeliveryType: HitScan
@@ -56,7 +56,7 @@ Items:
   DisplayName: Mining Laser Mk4
   Tier: 4
   CategoryId: mining_lasers
-  Description: "Cuts resources from asteroids with a continuous beam."
+  Description: "Activate, then click an asteroid in range. Move, turn or activate again to stop the mining pulses."
   Mass: 8
   Archetype: MiningLaser
   DeliveryType: HitScan
@@ -73,7 +73,7 @@ Items:
   DisplayName: Mining Laser Mk5
   Tier: 5
   CategoryId: mining_lasers
-  Description: "Cuts resources from asteroids with a continuous beam."
+  Description: "Activate, then click an asteroid in range. Move, turn or activate again to stop the mining pulses."
   Mass: 7
   Archetype: MiningLaser
   DeliveryType: HitScan

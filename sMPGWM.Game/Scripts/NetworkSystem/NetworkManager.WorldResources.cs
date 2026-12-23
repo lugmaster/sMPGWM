@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using sMPGWM.Scripts.WorldSystem;
 
 namespace sMPGWM.Scripts.NetworkSystem;
 
@@ -7,6 +8,41 @@ public partial class NetworkManager
 {
     private readonly WorldResourceReplication _worldResources = new();
     private bool _hasResourceBaseline => _worldResources.HasBaseline;
+    internal event Action<int>? ItemsPickedUp;
+    internal event Action<Vector2>? OreReleased;
+
+    // A drop can be collected in the same step, before either change reaches a resource snapshot.
+    private void OnLootCollected(int peer, int stacks)
+    {
+        if (peer == 1) ItemsPickedUp?.Invoke(stacks);
+        else if (IsHost() && SynchronizationCoordinator != null && _joins.Is(peer, PeerJoinPhase.Ready) && CanSendToPeer(peer))
+            RpcId(peer, MethodName.ReceiveItemPickup, SynchronizationCoordinator.SessionWireIdentity, stacks);
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ReceiveItemPickup(string session, int stacks)
+    {
+        if (IsHostMessage() && _clientJoin.Phase == ClientJoinPhase.Ready &&
+            SynchronizationCoordinator?.SessionWireIdentity == session && stacks is > 0 and <= WorldLootStore.MaxDrops)
+            ItemsPickedUp?.Invoke(stacks);
+    }
+
+    private void OnAsteroidDroppedLoot(Vector2 position)
+    {
+        OreReleased?.Invoke(position);
+        if (!IsHost() || SynchronizationCoordinator == null) return;
+        foreach (var (peer, join) in _joins.Snapshot())
+            if (join.Phase == PeerJoinPhase.Ready && CanSendToPeer(peer))
+                RpcId(peer, MethodName.ReceiveOreRelease, SynchronizationCoordinator.SessionWireIdentity, position.X, position.Y);
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ReceiveOreRelease(string session, float x, float y)
+    {
+        if (IsHostMessage() && _clientJoin.Phase == ClientJoinPhase.Ready &&
+            SynchronizationCoordinator?.SessionWireIdentity == session && float.IsFinite(x) && float.IsFinite(y))
+            OreReleased?.Invoke(new(x, y));
+    }
 
     private bool SendWorldResourceBaseline(int peer)
     {
@@ -61,5 +97,15 @@ public partial class NetworkManager
         TryConfirmSpawnReady();
     }
 
-    private void ClearWorldResources() => _worldResources.Reset();
+    private void ClearWorldResources()
+    {
+        if (GameWorld != null)
+        {
+            GameWorld.LootCollected -= OnLootCollected;
+            GameWorld.AsteroidDroppedLoot -= OnAsteroidDroppedLoot;
+        }
+        ItemsPickedUp = null;
+        OreReleased = null;
+        _worldResources.Reset();
+    }
 }

@@ -14,7 +14,7 @@ properties:
   ShipSounds:
     type: object
     additionalProperties: false
-    required: [ShieldDownId, ShieldRechargeId, ShieldUpId, WeaponSystemToggleId, LandingId, TakeOffId, DronesId, KitsId, DisruptiveExplosionCastId, DisruptiveExplosionBlastId, PurgeCastId]
+    required: [ShieldDownId, ShieldRechargeId, ShieldUpId, WeaponSystemToggleId, LandingId, TakeOffId, DronesId, KitsId, ItemPickupId, MiningBreakLooseId, DisruptiveExplosionCastId, DisruptiveExplosionBlastId, PurgeCastId]
     properties:
       ShieldDownId: {$ref: '#/definitions/id'}
       ShieldRechargeId: {$ref: '#/definitions/id'}
@@ -24,6 +24,8 @@ properties:
       TakeOffId: {$ref: '#/definitions/id'}
       DronesId: {$ref: '#/definitions/id'}
       KitsId: {$ref: '#/definitions/id'}
+      ItemPickupId: {$ref: '#/definitions/id'}
+      MiningBreakLooseId: {$ref: '#/definitions/id'}
       DisruptiveExplosionCastId: {$ref: '#/definitions/id'}
       DisruptiveExplosionBlastId: {$ref: '#/definitions/id'}
       PurgeCastId: {$ref: '#/definitions/id'}

@@ -180,6 +180,7 @@ ToolPresentations:
 - Id: shader
   BeamScenePath: res://scenes/vfx/ToolBeam.tscn
   BeamShaderPath: res://assets/shaders/tool_beam.gdshader
+  MiningLoopSoundId: mining_laser_hum
   MiningColor:
   - 0.15
   - 0.5

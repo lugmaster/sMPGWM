@@ -42,7 +42,8 @@ internal sealed class PresentationCatalogues
         var toolIndex = 0;
         var tools = CatalogueParser.Parse(document, toolSource, row => new ToolPresentationDefinition(
             Text(row, "Id"), Text(row, "BeamScenePath"), Text(row, "BeamShaderPath"),
-            Tint(row, "MiningColor"), Tint(row, "RepairingColor"), OptionalReference(row, "PulseSoundId", sounds), toolIndex++));
+            Tint(row, "MiningColor"), Tint(row, "RepairingColor"), OptionalReference(row, "PulseSoundId", sounds),
+            OptionalReference(row, "MiningLoopSoundId", sounds), toolIndex++));
         Weapons = new(weapons, Source);
         Tools = new(tools, toolSource);
     }

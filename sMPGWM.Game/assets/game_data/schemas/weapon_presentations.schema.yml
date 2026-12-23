@@ -106,6 +106,8 @@ properties:
           $ref: '#/definitions/shader'
         PulseSoundId:
           $ref: '#/definitions/id'
+        MiningLoopSoundId:
+          $ref: '#/definitions/id'
         MiningColor:
           $ref: '#/definitions/color'
         RepairingColor:

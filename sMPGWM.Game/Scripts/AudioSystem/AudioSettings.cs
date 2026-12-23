@@ -26,6 +26,7 @@ internal static class AudioSettings
     internal static float MusicGainLinear { get; private set; }
     internal static float EngineGainDb { get; private set; }
     internal static float PlayerEngineTrimDb { get; private set; }
+    internal static float ItemPickupGainDb { get; private set; }
     private static float WeaponGainDb { get; set; }
     internal static float CombatRadius { get; private set; }
     internal static double CombatReleaseSeconds { get; private set; }
@@ -44,6 +45,7 @@ internal static class AudioSettings
         LoadTrims("music_track_trim_db", MusicTrims, "track path");
         EngineGainDb = (float)Number("engine_gain_db", -40, 12);
         PlayerEngineTrimDb = (float)Number("player_engine_trim_db", -40, 12);
+        ItemPickupGainDb = (float)Number("item_pickup_gain_db", -40, 12);
         WeaponGainDb = (float)Number("weapon_gain_db", -40, 12);
         LoadTrims("weapon_fire_trim_db", FireTrims, "weapon presentation ID");
         LoadTrims("weapon_impact_trim_db", ImpactTrims, "weapon presentation ID");

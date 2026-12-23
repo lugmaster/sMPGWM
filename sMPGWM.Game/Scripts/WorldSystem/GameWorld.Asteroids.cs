@@ -45,23 +45,35 @@ public partial class GameWorld
         ReferenceEquals(owner.Record, record) && owner.Mining.Snapshot.Active &&
         ReferenceEquals(owner.Mining, selectedState) && owner.Mining.Snapshot.Generation == generation;
 
+    internal void SetAsteroidHover(AsteroidInstanceRecord? asteroid, Material? material) =>
+        _asteroidPool?.SetHovered(asteroid?.InstanceId ?? 0, material);
+
     internal AsteroidInstanceRecord? PickAsteroid(Vector2 position)
     {
+        if (!position.IsFinite() || !_asteroidChunks.TryGetValue(UniverseChunkCoordinator.ChunkAt(position), out var fields))
+            return null;
         AsteroidInstanceRecord? nearest = null;
         var distance = float.PositiveInfinity;
-        foreach (var id in _physicalAsteroids)
+        foreach (var fieldId in fields)
         {
-            if (!_asteroidInstances.TryGetValue(id, out var owner) || !owner.Field.LogicalInstalled) continue;
-            var record = owner.Record;
-            if (!owner.Mining.Snapshot.Active || !IsAsteroidFieldReady(record.FieldId)) continue;
-            var localPosition = new Transform2D(record.Rotation, Vector2.Zero).BasisXformInv(position - record.Position);
-            foreach (var polygon in _asteroidAssets!.Appearances[record.AppearanceIndex].Polygons)
+            var field = _asteroidFields[fieldId];
+            if (!field.LogicalInstalled || !field.Resident || !field.Synchronized) continue;
+            for (var i = 0; i < field.Records.Length; i++)
             {
-                if (!Geometry2D.IsPointInPolygon(localPosition, polygon)) continue;
+                var record = field.Records[i];
                 var candidateDistance = position.DistanceSquaredTo(record.Position);
-                if (candidateDistance < distance || candidateDistance == distance && record.InstanceId < nearest!.InstanceId)
-                { nearest = record; distance = candidateDistance; }
-                break;
+                var appearance = _asteroidAssets!.Appearances[record.AppearanceIndex];
+                if (candidateDistance > appearance.Radius * appearance.Radius || candidateDistance > distance) continue;
+                if (candidateDistance == distance && nearest != null && record.InstanceId >= nearest.InstanceId) continue;
+                if (!field.Mining[i].Snapshot.Active || !_physicalAsteroids.Contains(record.InstanceId)) continue;
+                var localPosition = new Transform2D(record.Rotation, Vector2.Zero).BasisXformInv(position - record.Position);
+                foreach (var polygon in appearance.Polygons)
+                {
+                    if (!Geometry2D.IsPointInPolygon(localPosition, polygon)) continue;
+                    nearest = record;
+                    distance = candidateDistance;
+                    break;
+                }
             }
         }
         return nearest;

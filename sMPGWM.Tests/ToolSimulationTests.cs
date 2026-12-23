@@ -1,7 +1,6 @@
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.AbilitySystem;
 using Godot;
-using sMPGWM.Scripts.AsteroidSystem;
 using sMPGWM.Scripts.CollisionSystem;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.ItemSystem;
@@ -121,29 +120,36 @@ public sealed class ToolSimulationTests
     }
 
     [Test]
-    public void MiningStopsAtFirstShipAndRejectsAnUnregisteredAsteroid()
+    public void MiningRejectsMissingStaleDistantAndObstructedTargets()
     {
         var world = CreateWorld();
         using var tools = new ToolSimulation(world);
-        var asteroid = new AsteroidBody { AsteroidInstanceId = 27 };
-        var body = PhysicsServer2D.BodyCreate();
         var blocker = PhysicsServer2D.BodyCreate();
         var shape = PhysicsServer2D.CircleShapeCreate();
         try
         {
-            world.AddChild(asteroid);
             world.ApproveSpawn(2, PlayerStartupData.Create());
             var ship = world.Players[1].ControlledShip!;
             var target = world.Players[2].ControlledShip!;
             Equip(ship, "mining_laser_mk1", "tool_1");
             ship.GlobalPosition = new(10000, 10000);
-            PhysicsServer2D.ShapeSetData(shape, 10f);
-            AddBody(body, shape, ship, ship.GlobalPosition + Vector2.Right * 200);
-            PhysicsServer2D.BodySetCollisionLayer(body, CollisionLayers.Asteroid);
-            PhysicsServer2D.BodyAttachObjectInstanceId(body, asteroid.GetInstanceId());
-            AddBody(blocker, shape, ship, ship.GlobalPosition + Vector2.Right * 100);
-            PhysicsServer2D.BodyAttachObjectInstanceId(blocker, target.GetInstanceId());
+            AsteroidRuntimeTestData.InstallMiningTarget(world, ship.GlobalPosition + Vector2.Up * 220);
+            var initial = world.GetAsteroidMiningState(1).Snapshot;
             Toggle(ship, tools, "tool_1");
+            Assert.That(ship.ShipRuntime.MiningActive, Is.False);
+            Toggle(ship, tools, "tool_1", 27, 1);
+            Assert.That(ship.ShipRuntime.MiningActive, Is.False);
+            Toggle(ship, tools, "tool_1", 1, 2);
+            Assert.That(ship.ShipRuntime.MiningActive, Is.False);
+            ship.GlobalPosition += Vector2.Down * 600;
+            Toggle(ship, tools, "tool_1", 1, 1);
+            Assert.That(ship.ShipRuntime.MiningActive, Is.False);
+            Assert.That(ship.ShipRuntime.ToolEnergyConsumption, Is.Zero);
+            ship.GlobalPosition -= Vector2.Down * 600;
+            PhysicsServer2D.ShapeSetData(shape, 75f);
+            AddBody(blocker, shape, ship, ship.GlobalPosition + Vector2.Up * 100);
+            PhysicsServer2D.BodyAttachObjectInstanceId(blocker, target.GetInstanceId());
+            Toggle(ship, tools, "tool_1", 1, 1);
             var hits = new List<MiningHit>();
             tools.MiningHit = hits.Add;
             var pulses = new List<ToolPulse>();
@@ -152,27 +158,99 @@ public sealed class ToolSimulationTests
             var shield = target.ShipRuntime.Shield.Current;
             tools.Step(1, _ => true);
             Assert.That(hits, Is.Empty);
-            Assert.That(pulses.Count, Is.EqualTo(1));
-            Assert.That(pulses[0].Kind, Is.EqualTo(ToolKind.Mining));
-            Assert.That(pulses[0].Endpoint.X, Is.EqualTo(ship.GlobalPosition.X + 90).Within(.01));
+            Assert.That(pulses, Is.Empty);
+            Assert.That(world.GetAsteroidMiningState(1).Snapshot, Is.EqualTo(initial));
+            Assert.That(ship.ShipRuntime.MiningActive, Is.False);
             Assert.That(target.ShipRuntime.Health.Current, Is.EqualTo(health));
             Assert.That(target.ShipRuntime.Shield.Current, Is.EqualTo(shield));
-            PhysicsServer2D.BodySetCollisionLayer(blocker, 0);
-            tools.Step(31, _ => true);
-            Assert.That(hits, Is.Empty, "An unregistered collider cannot produce an authoritative mining identity.");
-            Assert.That(pulses[1].Endpoint.X, Is.EqualTo(ship.GlobalPosition.X + 190).Within(.01));
-            PhysicsServer2D.BodySetCollisionLayer(body, 0);
-            tools.Step(61, _ => true);
-            Assert.That(pulses.Count, Is.EqualTo(3));
-            Assert.That(pulses[2].Endpoint.X, Is.GreaterThan(ship.GlobalPosition.X + 200));
         }
         finally
         {
-            PhysicsServer2D.FreeRid(body);
             PhysicsServer2D.FreeRid(blocker);
             PhysicsServer2D.FreeRid(shape);
             world.Clear(); world.Free();
         }
+    }
+
+    [TestCase("thrust")]
+    [TestCase("drift")]
+    [TestCase("turn")]
+    [TestCase("displacement")]
+    public void MovementCancelsMiningBetweenPulsesAndStoppingDoesNotResumeIt(string movement)
+    {
+        var world = CreateWorld();
+        using var tools = new ToolSimulation(world);
+        try
+        {
+            var ship = world.Players[1].ControlledShip!;
+            var runtime = ship.ShipRuntime;
+            Equip(ship, "mining_laser_mk1", "tool_1");
+            Equip(ship, "repairing_laser_mk1", "tool_2");
+            AsteroidRuntimeTestData.InstallMiningTarget(world, ship.GlobalPosition + Vector2.Up * 220);
+            var asteroid = world.GetAsteroidMiningState(1);
+            var initial = asteroid.Snapshot.CurrentHardness;
+            var pulses = new List<ToolPulse>();
+            tools.Accepted = pulses.Add;
+            Toggle(ship, tools, "tool_1", 1, 1);
+            tools.Step(1, _ => true);
+            tools.Step(2, _ => true);
+            tools.Step(31, _ => true);
+            Assert.That(pulses, Has.Count.EqualTo(2));
+            Assert.That(pulses[0].Origin, Is.EqualTo(ship.GlobalTransform * runtime.ToolFixturePoint));
+            Assert.That(pulses[0].Endpoint, Is.Not.EqualTo(pulses[1].Endpoint));
+            foreach (var pulse in pulses)
+            {
+                Assert.That(pulse.Kind, Is.EqualTo(ToolKind.Mining));
+                Assert.That(pulse.DurationTicks, Is.EqualTo(30));
+                Assert.That(world.PickAsteroid(pulse.Endpoint)?.InstanceId, Is.EqualTo(1));
+                Assert.That(world.PickAsteroid(pulse.StrokeEnd)?.InstanceId, Is.EqualTo(1));
+            }
+            Assert.That(asteroid.Snapshot.CurrentHardness, Is.EqualTo(initial - 6));
+            Toggle(ship, tools, "tool_2");
+            switch (movement)
+            {
+                case "thrust": ship.SetInput(new(Vector2.Up, 0, false, false, false, false)); break;
+                case "drift": ship.Velocity = Vector2.Right; break;
+                case "turn": ship.GlobalRotation += .1f; break;
+                case "displacement": ship.GlobalPosition += Vector2.One; break;
+            }
+            if (movement == "thrust") tools.PrepareEnergy(32, _ => true);
+            else tools.Step(32, _ => true);
+            Assert.That(runtime.MiningActive, Is.False);
+            Assert.That(runtime.MiningTarget.Id, Is.Zero);
+            Assert.That(runtime.RepairActive, Is.True);
+            Assert.That(runtime.ToolEnergyConsumption, Is.EqualTo(2));
+            ship.Velocity = Vector2.Zero;
+            ship.ClearInput();
+            tools.PrepareEnergy(61, _ => true);
+            tools.Step(61, _ => true);
+            Assert.That(runtime.MiningActive, Is.False);
+            Assert.That(asteroid.Snapshot.CurrentHardness, Is.EqualTo(initial - 6));
+        }
+        finally { world.Clear(); world.Free(); }
+    }
+
+    [Test]
+    public void DepletionEndsTheLockAndToolDemand()
+    {
+        var world = CreateWorld();
+        using var tools = new ToolSimulation(world);
+        try
+        {
+            var ship = world.Players[1].ControlledShip!;
+            Equip(ship, "mining_laser_mk1", "tool_1");
+            AsteroidRuntimeTestData.InstallMiningTarget(world, ship.GlobalPosition + Vector2.Up * 220);
+            var asteroid = world.GetAsteroidMiningState(1);
+            asteroid.Mine(asteroid.Snapshot.CurrentHardness - 1, 1, 0, 0, _ => true);
+            Toggle(ship, tools, "tool_1", 1, 1);
+            tools.Step(1, _ => true);
+            Assert.That(asteroid.Snapshot.Active, Is.False);
+            Assert.That(ship.ShipRuntime.MiningActive, Is.False);
+            Assert.That(ship.ShipRuntime.ToolEnergyConsumption, Is.Zero);
+            Toggle(ship, tools, "tool_1", 1, 1);
+            Assert.That(ship.ShipRuntime.MiningActive, Is.False);
+        }
+        finally { world.Clear(); world.Free(); }
     }
 
     [Test]
@@ -191,15 +269,16 @@ public sealed class ToolSimulationTests
             var passive = runtime.EnergyConsumption;
             var equipment = ship.EquipmentController;
             var miningSlot = equipment.FindSlot("tool_1");
+            AsteroidRuntimeTestData.InstallMiningTarget(world, ship.GlobalPosition + Vector2.Up * 220);
             var id = (long)equipment.EquipmentSnapshot.Slots[miningSlot]!.Id.Value;
-            tools.QueueToggle(1, ship.ControllingPlayer!.ControlGeneration, equipment.Revision, miningSlot, id);
+            tools.QueueToggle(1, ship.ControllingPlayer!.ControlGeneration, equipment.Revision, miningSlot, id, 1, 1);
             tools.PrepareEnergy(1, _ => true);
             Assert.That(runtime.MiningActive, Is.False);
             ship.SelectedTools = ToolSelection.Both;
-            tools.QueueToggle(1, ship.ControllingPlayer!.ControlGeneration, equipment.Revision - 1, miningSlot, id);
+            tools.QueueToggle(1, ship.ControllingPlayer!.ControlGeneration, equipment.Revision - 1, miningSlot, id, 1, 1);
             tools.PrepareEnergy(1, _ => true);
             Assert.That(runtime.MiningActive, Is.False);
-            Toggle(ship, tools, "tool_1");
+            Toggle(ship, tools, "tool_1", 1, 1);
             Toggle(ship, tools, "tool_2");
             Assert.That(runtime.EnergyConsumption, Is.EqualTo(passive + 4));
             var pulses = new List<ToolPulse>();
@@ -247,13 +326,13 @@ public sealed class ToolSimulationTests
         throw new AssertionException("Missing development tool " + id);
     }
 
-    private static void Toggle(ShipController ship, ToolSimulation tools, string key)
+    private static void Toggle(ShipController ship, ToolSimulation tools, string key, long asteroid = 0, long generation = 0)
     {
         ship.SelectedTools = ToolSelection.Both;
         var slot = ship.EquipmentController.FindSlot(key);
         var item = ship.EquipmentController.EquipmentSnapshot.Slots[slot]!;
         Assert.That(tools.QueueToggle(1, ship.ControllingPlayer!.ControlGeneration, ship.EquipmentController.Revision,
-            slot, (long)item.Id.Value), Is.True);
+            slot, (long)item.Id.Value, asteroid, generation), Is.True);
         tools.PrepareEnergy(ship.ShipRuntime.AuthoritativeTick, _ => true);
     }
 

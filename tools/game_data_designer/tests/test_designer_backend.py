@@ -165,12 +165,15 @@ class DesignerBackendTests(StoreTest):
         settings = self.record(snapshot, 'settings', 'ShipSounds')
         rocket = self.record(snapshot, 'weapon_presentations', 'rocket_standard')
         blast = self.record(snapshot, 'sound_effects', rocket['value']['MetalImpactSoundId'])
-        settings['value']['WeaponSystemToggleId'] = blast['key']
+        fields = ('WeaponSystemToggleId', 'ItemPickupId', 'MiningBreakLooseId')
+        for field in fields:
+            settings['value'][field] = blast['key']
         blast['value']['Id'] = 'custom_blast'
         result = self.commit(snapshot, [settings, blast])
         folder = self.exports / result['export']['directory']
         sounds = parse_yaml((folder / 'sound_effects.yml').read_bytes())
-        self.assertEqual('custom_blast', sounds['ShipSounds']['WeaponSystemToggleId'])
+        for field in fields:
+            self.assertEqual('custom_blast', sounds['ShipSounds'][field])
         self.assertEqual(blast['value'], at_pointer(sounds, blast['pointer']))
         profile = at_pointer(parse_yaml((folder / rocket['document']).read_bytes()), rocket['pointer'])
         for field in ('MetalImpactSoundId', 'ShieldImpactSoundId'):

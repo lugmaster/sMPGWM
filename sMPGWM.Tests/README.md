@@ -21,9 +21,13 @@ Set `SMPGWM_KIT_CAPTURE` to an absolute PNG path for a side-by-side preview of t
 
 Set `SMPGWM_TRACER_CAPTURE` to an absolute PNG path to compare the original laser, plasma, SMG and heavy cannon sprites on the left with their glowing versions on the right. The check verifies core alignment, glow color, warmup resource reuse and visibility at minimum camera zoom.
 
+Set `SMPGWM_MINING_CAPTURE` to an absolute PNG path to see the mining laser at two peaks, the dim interval and the pause before the next stroke. The check also verifies that a blue ripple expands beyond the beam at the contact point.
+
 Set `SMPGWM_ORB_CAPTURE` to an absolute PNG path to capture the Disruptive Explosion casting cloud, travelling orb and detonation together. The `orb` check also verifies the held orb, positional audio and cleanup.
 
 Set `SMPGWM_TARGET_CAPTURE` to an absolute PNG path such as `Join-Path $PWD 'artifacts/target.png'` to save the Disruptive Explosion aiming preview. The `target` check compares the grey range border, green area and white outlines on eligible ships against the same scene before aiming and after cancellation.
+
+Set `SMPGWM_MINING_HOVER_CAPTURE` to an absolute PNG path to save the mining preview from the same check. It verifies that the white outline follows the pointer between two rotated asteroids and disappears when the pointer leaves or aiming ends.
 
 ## Starter combat balance
 
@@ -41,6 +45,8 @@ dotnet test sMPGWM.Tests -p:RunSettingsFilePath= --filter 'FullyQualifiedName~De
 The presentation transport scenario checks a live shot, a drone launch, a kit use and a Purge cast. It drops a second shot and Purge during movement recovery and verifies the client sees each shield contact, consumable use and accepted Purge cue once. The remote player activates Shield Block from the starter selection. The test checks that the shield remains visible while the battery drains and that releasing the button removes the effect on both peers.
 
 The orb transport scenario equips the remote player with Disruptive Explosion. It checks that the client can place and detonate an orb and that both peers agree on disruption and the cooldown deadline.
+
+The mining transport scenario checks that a remote player can start mining a specific asteroid, see successive cuts and mining progress, then stop the beam and looping sound by moving. It also checks that a drop collected in the same step triggers one ore release and one pickup for the client and keeps the pickup silent for the host.
 
 The LAN restoration scenario debits the remote wallet, incurs a station fine, exits the client process and restarts the host from an in-memory capture. A new client process with a separate user directory receives a fresh wallet and landing clearance. Another process reuses the original user directory and recovers the account, balance and fine. The test verifies payment on both peers. The client directories are isolated from the player's actual Godot data.
 

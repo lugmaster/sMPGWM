@@ -299,6 +299,84 @@ public sealed class LocalBindingIntegrationTests
     }
 
     [Test]
+    public void MiningHotbarWaitsForAnAsteroidClickAndSelectsItWithoutFiringWeapons()
+    {
+        WithHost((session, scene, canvas) =>
+        {
+            using var preparation = new Support.SynchronousAsteroidPreparation();
+            var player = session.PlayerController;
+            var ship = player.PlayerSession!.ControlledShip!;
+            var sensors = player.ShipSensorController!;
+            var world = session.NetworkManager.GameWorld;
+            var assets = AsteroidRuntimeTestData.Assets();
+            var family = assets.Definitions.Fields[0].Families[0].FamilyIndex;
+            var index = assets.Definitions.Families[family].AppearanceIndices[0];
+            var near = new AsteroidInstanceRecord(1, 1, index, ship.GlobalPosition + Vector2.Up * 220, 0);
+            var far = new AsteroidInstanceRecord(2, 1, index, ship.GlobalPosition + Vector2.Right * 800, 0);
+            world.ClearAsteroids();
+            world.InstallAsteroids(assets, new AsteroidFieldLayout(1, 3,
+                [new AsteroidFieldRecord(1, 0, ship.GlobalPosition, 2) { Radius = 1500 }], [near, far]));
+            world._Process(0);
+            Assert.That(world.IsAsteroidFieldReady(1), Is.True);
+            var points = assets.Appearances[index].Polygons[0];
+            var hit = Vector2.Zero;
+            foreach (var point in points) hit += point;
+            hit /= points.Length;
+
+            var equipment = ship.EquipmentController;
+            const string key = "tool_1";
+            var module = Support.ItemFixture.Place(world.ItemStore, equipment.ItemContainer, equipment.FindSlot(key), "mining_laser_mk1");
+            var hotbar = session.ItemHotbarController;
+            var edit = ((InventoryEquipmentTransferService)CanvasBinding(canvas, "_transfers")!).OpenEditSession();
+            hotbar.SetEditSession(edit);
+            Assert.That(hotbar.Assign(new(edit, hotbar.Revision, 0, ItemCellAddress.Equipment(key), module.Id,
+                ship.InventoryController.Revision, equipment.Revision)), Is.EqualTo(HotbarResult.Success));
+            var icon = canvas.GetNode<PlayerHud>("%PlayerHud").HotbarControl.Icons[0];
+            var targeting = scene.GetNode<AbilityTargetingController>("AbilityTargeting");
+            var tools = session.NetworkManager.GameplaySimulation.ToolSimulation;
+            using var click = new InputEventMouseButton { Pressed = true, ButtonIndex = MouseButton.Left };
+            void Click(Vector2 point)
+            {
+                click.Position = ship.GetCanvasTransform() * point;
+                targeting._UnhandledInput(click);
+            }
+
+            icon.EmitSignal(Button.SignalName.Pressed);
+            Assert.That(targeting.IsTargeting, Is.True);
+            Assert.That(player.PlayerInputPolicy.CanUseFlightPointerActions(false), Is.False);
+            Click(ship.GlobalPosition);
+            Assert.That(sensors.SelectedTarget, Is.Null);
+            Click(far.Position + hit);
+            Assert.That(sensors.SelectedTarget?.Asteroid, Is.SameAs(far));
+            ship.Velocity = Vector2.Right;
+            Click(near.Position + hit);
+            Assert.That(targeting.IsTargeting, Is.True);
+            ship.Velocity = Vector2.Zero;
+            tools.PrepareEnergy(1, _ => true);
+            Assert.That(ship.ShipRuntime.MiningActive, Is.False);
+
+            sensors.SelectAt(ship.GlobalPosition);
+            Click(near.Position + hit);
+            Assert.That(targeting.IsTargeting, Is.False);
+            Assert.That(sensors.SelectedTarget?.Asteroid, Is.SameAs(near));
+            Assert.That(sensors.SelectedTarget?.AsteroidGeneration, Is.EqualTo(world.GetAsteroidFieldGeneration(1)));
+            tools.PrepareEnergy(2, _ => true);
+            Assert.That(ship.ShipRuntime.MiningActive, Is.True);
+            Assert.That(ship.ShipRuntime.MiningTarget.Id, Is.EqualTo(near.InstanceId));
+            icon.EmitSignal(Button.SignalName.Pressed);
+            tools.PrepareEnergy(3, _ => true);
+            Assert.That(ship.ShipRuntime.MiningActive, Is.False);
+            Assert.That(targeting.IsTargeting, Is.False);
+
+            icon.EmitSignal(Button.SignalName.Pressed);
+            using var cancel = new InputEventMouseButton { Pressed = true, ButtonIndex = MouseButton.Right };
+            targeting._Input(cancel);
+            Assert.That(targeting.IsTargeting, Is.False);
+            Assert.That(player.PlayerInputPolicy.CanUseFlightPointerActions(false), Is.True);
+        });
+    }
+
+    [Test]
     public void EscapeCancelsHotbarTargetingBeforeOpeningMainMenu()
     {
         WithHost((session, world, canvas) =>

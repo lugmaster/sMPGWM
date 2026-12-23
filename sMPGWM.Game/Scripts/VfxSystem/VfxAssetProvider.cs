@@ -93,7 +93,8 @@ public sealed class VfxAssetProvider
         {
             var definition = tools[i];
             _tools[i] = new(definition, Load<PackedScene>(definition.BeamScenePath), LoadCanvasShader(definition.BeamShaderPath),
-                definition.PulseSound == null ? null : PrepareSound(definition.PulseSound));
+                definition.PulseSound == null ? null : PrepareSound(definition.PulseSound),
+                definition.MiningLoopSound == null ? null : PrepareSound(definition.MiningLoopSound));
             nodes += (long)(_tools[i].NodesPerBeam - 2) * ToolPresentationController.Capacity;
             ValidateBudget(nodes);
         }

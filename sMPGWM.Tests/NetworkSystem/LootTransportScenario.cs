@@ -12,6 +12,10 @@ internal static class LootTransportScenario
         var world = session.Network.GameWorld;
         var local = world.LocalParticipant!.ControlledShip!;
         var initial = IronCount(local);
+        var pickups = 0;
+        var releases = 0;
+        session.Network.ItemsPickedUp += count => pickups += count;
+        session.Network.OreReleased += _ => releases++;
         var visible = Path.Combine(output, "client.visible");
         var done = Path.Combine(output, "client.done");
         var confirmed = Path.Combine(output, "server.done");
@@ -35,14 +39,19 @@ internal static class LootTransportScenario
             await session.Until(() => world.Loot.Drops.Count == 0 && File.Exists(done), "both pickups");
             if (IronCount(local) != initial + 3 || IronCount(remote) != clientInitial + 7)
                 throw new InvalidOperationException("Ore was credited to the wrong cargo.");
+            Assert.That(pickups, Is.EqualTo(1));
+            Assert.That(releases, Is.Zero);
             File.WriteAllText(confirmed, "");
             return;
         }
 
         await session.Until(() => world.Loot.Drops.Count == 2, "both visible drops");
+        Assert.That(pickups, Is.Zero);
         File.WriteAllText(visible, "");
-        await session.Until(() => world.Loot.Drops.Count == 0 && IronCount(local) == initial + 7,
-            "replicated removal and client cargo");
+        await session.Until(() => world.Loot.Drops.Count == 0 && IronCount(local) == initial + 7 && pickups > 0,
+            "replicated removal, client cargo and pickup");
+        Assert.That(pickups, Is.EqualTo(1));
+        Assert.That(releases, Is.Zero);
         File.WriteAllText(done, "");
         await session.Until(() => File.Exists(confirmed), "host cargo verification");
     }

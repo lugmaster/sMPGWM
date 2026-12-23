@@ -172,6 +172,18 @@ public sealed class PresentationCatalogueTests
             root + "kits/gui_009.wav",
             root + "kits/gui_010.wav"
         }));
+        Assert.That(sounds.ItemPickup.SoundPaths, Is.EqualTo(new[]
+        {
+            root + "pick_up_item/gui_004.wav",
+            root + "pick_up_item/gui_005.wav",
+            root + "pick_up_item/gui_006.wav"
+        }));
+        Assert.That(sounds.MiningBreakLoose.SoundPaths, Is.EqualTo(new[]
+        {
+            root + "mining_break_loose/impact_rocks_007.wav",
+            root + "mining_break_loose/impact_rocks_008.wav",
+            root + "mining_break_loose/impact_rocks_009.wav"
+        }));
     }
 
     [Test]
@@ -230,6 +242,7 @@ public sealed class PresentationCatalogueTests
     [TestCase("WeaponPresentations", "MetalImpactSoundId")]
     [TestCase("WeaponPresentations", "ShieldImpactSoundId")]
     [TestCase("ToolPresentations", "PulseSoundId")]
+    [TestCase("ToolPresentations", "MiningLoopSoundId")]
     [TestCase("ShipSounds", "ShieldDownId")]
     [TestCase("ShipSounds", "ShieldRechargeId")]
     [TestCase("ShipSounds", "ShieldUpId")]
@@ -238,6 +251,8 @@ public sealed class PresentationCatalogueTests
     [TestCase("ShipSounds", "TakeOffId")]
     [TestCase("ShipSounds", "DronesId")]
     [TestCase("ShipSounds", "KitsId")]
+    [TestCase("ShipSounds", "ItemPickupId")]
+    [TestCase("ShipSounds", "MiningBreakLooseId")]
     [TestCase("ShipSounds", "DisruptiveExplosionCastId")]
     [TestCase("ShipSounds", "DisruptiveExplosionBlastId")]
     [TestCase("ShipSounds", "PurgeCastId")]

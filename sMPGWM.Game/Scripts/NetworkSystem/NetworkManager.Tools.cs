@@ -17,7 +17,7 @@ public partial class NetworkManager
     private readonly ShotSequenceWindow _toolPulseSequences = new();
     public event Action<AcceptedToolPulse>? ToolPulseReceived;
 
-    internal void ToggleTool(string slotKey)
+    internal void ToggleTool(string slotKey, long asteroid = 0, long asteroidGeneration = 0)
     {
         if (_stopped || SynchronizationCoordinator == null || !ItemBaselineReady ||
             GameWorld.LocalParticipant is not { ControlledShip: { } ship } owner) return;
@@ -29,28 +29,30 @@ public partial class NetworkManager
         if (entity <= 0 || !FlushAbilitySelection()) return;
         var id = checked((long)item.Id.Value);
         if (IsHost())
-            GameplaySimulation.ToolSimulation.QueueToggle(owner.ControllingPeerId, owner.ControlGeneration, equipment.Revision, slot, id);
+            GameplaySimulation.ToolSimulation.QueueToggle(owner.ControllingPeerId, owner.ControlGeneration,
+                equipment.Revision, slot, id, asteroid, asteroidGeneration);
         else if (_clientJoin.Phase == ClientJoinPhase.Ready)
             RpcId(1, nameof(RequestToolToggle), SynchronizationCoordinator.SessionWireIdentity, entity,
-                owner.ControlGeneration, equipment.Revision, slot, id);
+                owner.ControlGeneration, equipment.Revision, slot, id, asteroid, asteroidGeneration);
     }
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void RequestToolToggle(string session, int entity, long generation, long revision, int slot, long item)
+    private void RequestToolToggle(string session, int entity, long generation, long revision, int slot, long item,
+        long asteroid, long asteroidGeneration)
     {
         var peer = Multiplayer.GetRemoteSenderId();
         if (!IsHost() || !MovementReady(peer) || SynchronizationCoordinator == null ||
             session != SynchronizationCoordinator.SessionWireIdentity || entity <= 0 ||
             !GameWorld.Players.TryGetValue(peer, out var player) || player.ControlGeneration != generation ||
             player.ControlledShip is not { } ship || ResolveNetworkEntity(entity) != ship.EntityId) return;
-        GameplaySimulation.ToolSimulation.QueueToggle(peer, generation, revision, slot, item);
+        GameplaySimulation.ToolSimulation.QueueToggle(peer, generation, revision, slot, item, asteroid, asteroidGeneration);
     }
 
     public void StageToolPulse(ToolPulse pulse)
     {
         if (!IsHost() || SynchronizationCoordinator == null || SynchronizationCoordinator.Session == Guid.Empty) return;
         var value = new AcceptedToolPulse(SynchronizationCoordinator.Session, pulse.Tick, GetNetworkEntityIndex(pulse.Shooter),
-            pulse.Item, pulse.Sequence, pulse.Kind, pulse.Profile, pulse.DurationTicks, pulse.Origin, pulse.Endpoint);
+            pulse.Item, pulse.Sequence, pulse.Kind, pulse.Profile, pulse.DurationTicks, pulse.Origin, pulse.Endpoint, pulse.StrokeEnd);
         if (!ToolPulseCodec.IsValid(value, ToolProfileCount)) return;
         ToolPulseReceived?.Invoke(value);
         if (_toolPulseCount == _toolPulses.Length) PublishToolPulses();

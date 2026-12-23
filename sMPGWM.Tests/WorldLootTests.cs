@@ -5,6 +5,7 @@ using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.VfxSystem;
 using sMPGWM.Scripts.WorldSystem;
 using sMPGWM.Tests.Support;
 
@@ -29,16 +30,7 @@ public sealed class WorldLootTests
         ship.Rotation = forward.Angle();
 
         var assets = AsteroidRuntimeTestData.Assets();
-        var preset = assets.Definitions.Fields[0];
-        var iron = -1;
-        foreach (var appearance in assets.Definitions.Appearances)
-            if (appearance.AtlasId == preset.AtlasId && appearance.ArchetypeId == preset.ArchetypeId &&
-                appearance.TypeId == "ore_iron" && appearance.FootprintCells.Count == 1)
-            {
-                iron = appearance.CatalogueIndex;
-                break;
-            }
-        Assert.That(iron, Is.GreaterThanOrEqualTo(0));
+        var iron = AsteroidRuntimeTestData.IronAppearance(assets);
         var rock = new AsteroidInstanceRecord(1, 1, iron, ship.Position + forward * 250, 0);
         world.InstallAsteroids(assets, new AsteroidFieldLayout(1, 2,
             [new AsteroidFieldRecord(1, 0, rock.Position, 1) { Radius = 1500 }], [rock]));
@@ -47,10 +39,18 @@ public sealed class WorldLootTests
 
         var laser = (MiningLaserItemDefinition)GameplayDefinitions.Current.Items.GetById("mining_laser_mk1");
         var mining = world.GetAsteroidMiningState(rock.InstanceId);
+        var releases = new List<Vector2>();
+        var pickups = new List<(int, int)>();
+        world.AsteroidDroppedLoot += releases.Add;
+        world.LootCollected += (peer, stacks) => pickups.Add((peer, stacks));
+        Assert.That(world.MineAsteroid(rock.InstanceId, laser, .5, rock.Position - forward, 0), Is.True);
+        Assert.That(releases, Is.Empty);
         var duration = mining.Snapshot.InitialHardness * 0.35 / laser.Impact;
         Assert.That(world.MineAsteroid(rock.InstanceId, laser, duration, rock.Position - forward, 1), Is.True);
         Assert.That(mining.Snapshot.Active, Is.True);
+        Assert.That(releases, Is.EqualTo(new[] { world.Loot.Drops[0].Position }));
         world.StepLoot(SimulationTiming.DeltaSeconds, _ => true);
+        Assert.That(pickups, Is.Empty);
         Assert.That(world.Loot.Drops, Has.Count.EqualTo(1));
         var drop = world.Loot.Drops[0];
         var ore = world.ItemStore.GetItem(drop.ItemId);
@@ -60,8 +60,80 @@ public sealed class WorldLootTests
         ship.Position = drop.Position - forward * (bow + 20);
         world.StepLoot(SimulationTiming.DeltaSeconds, _ => true);
         Assert.That(world.Loot.Drops, Is.Empty);
+        Assert.That(pickups, Is.EqualTo(new[] { (collector, 1) }));
         Assert.That(world.ItemStore.GetLocation(ore.Id).ContainerId, Is.EqualTo(ship.InventoryController.ItemContainer.Id));
         Assert.That(world.ItemStore.GetItem(ore.Id).Count, Is.EqualTo(ore.Count));
+    }
+
+    [Test]
+    public void MiningAndPickupClipsVaryIndependentlyAndSeparateSimultaneousPickups()
+    {
+        using var preparation = new SynchronousAsteroidPreparation();
+        using var context = new TestSessionContext();
+        var world = context.GameWorld;
+        world.ApproveSpawn(1, PlayerStartupData.Create());
+        var ship = world.LocalParticipant!.ControlledShip!;
+        var listener = new AudioListener2D { GlobalPosition = ship.GlobalPosition };
+        context.SceneWorld.AddChild(listener);
+        listener.MakeCurrent();
+        var effects = context.SceneWorld.GetNode<ShipSoundPresentation>("ShipSounds");
+        AudioStreamPlayer2D Voice(int index) => effects.GetNode<AudioStreamPlayer2D>("SystemVoice" + index);
+        var sounds = GameplayDefinitions.Current.SoundEffects;
+        var laser = (MiningLaserItemDefinition)GameplayDefinitions.Current.Items.GetById("mining_laser_mk1");
+        var assets = AsteroidRuntimeTestData.Assets();
+        var rock = new AsteroidInstanceRecord(1, 1, AsteroidRuntimeTestData.IronAppearance(assets),
+            ship.GlobalPosition + Vector2.Up * 230, 0);
+        world.ClearAsteroids();
+        world.InstallAsteroids(assets, new AsteroidFieldLayout(1, 2,
+            [new AsteroidFieldRecord(1, 0, rock.Position, 1) { Radius = 1500 }], [rock]));
+        world._Process(0);
+        var duration = world.GetAsteroidMiningState(1).Snapshot.InitialHardness / laser.Impact;
+        Assert.That(world.MineAsteroid(1, laser, duration * .05, rock.Position, 1), Is.True);
+        Assert.That(Voice(0).Stream, Is.Null);
+        world.PickupRadius = 500;
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.That(world.MineAsteroid(1, laser, duration * .2, rock.Position, i + 2), Is.True);
+            Assert.That(world.Loot.Drops, Has.Count.EqualTo(1));
+            var impact = Voice(i * 2);
+            Assert.That(impact.GlobalPosition, Is.EqualTo(world.Loot.Drops[0].Position));
+            Assert.That(impact.Bus.ToString(), Is.EqualTo("Impacts"));
+            Assert.That(impact.VolumeDb, Is.EqualTo(-16f));
+            Assert.That(sounds.MiningBreakLoose.SoundPaths, Does.Contain(impact.Stream.ResourcePath));
+            world.StepLoot(0, _ => true);
+            Assert.That(world.Loot.Drops, Is.Empty);
+            var pickup = Voice(i * 2 + 1);
+            Assert.That(pickup.Bus.ToString(), Is.EqualTo("Abilities"));
+            Assert.That(pickup.VolumeDb, Is.EqualTo(-7f));
+            Assert.That(pickup.GlobalPosition, Is.EqualTo(listener.GlobalPosition));
+            Assert.That(sounds.ItemPickup.SoundPaths, Does.Contain(pickup.Stream.ResourcePath));
+            if (i > 0)
+            {
+                Assert.That(impact.Stream, Is.Not.SameAs(Voice(i * 2 - 2).Stream));
+                Assert.That(pickup.Stream, Is.Not.SameAs(Voice(i * 2 - 1).Stream));
+            }
+            effects._Process(.1);
+        }
+
+        Assert.That(world.Loot.Spawn("iron_ore", 51, ship.GlobalPosition, Vector2.Zero), Is.True);
+        Assert.That(Voice(6).Stream, Is.Null);
+        var cargo = ship.InventoryController.ItemContainer;
+        var prepare = cargo.PrepareChange;
+        cargo.PrepareChange = _ => throw new InvalidOperationException("Reject pickup");
+        world.StepLoot(0, _ => true);
+        Assert.That(world.Loot.Drops, Has.Count.EqualTo(3));
+        Assert.That(Voice(6).Stream, Is.Null);
+        cargo.PrepareChange = prepare;
+        world.StepLoot(0, _ => true);
+        Assert.That(sounds.ItemPickup.SoundPaths, Does.Contain(Voice(6).Stream.ResourcePath));
+        Assert.That(Voice(7).Stream, Is.Null);
+        effects._Process(.1);
+        Assert.That(sounds.ItemPickup.SoundPaths, Does.Contain(Voice(7).Stream.ResourcePath));
+        Assert.That(Voice(7).Stream, Is.Not.SameAs(Voice(6).Stream));
+        context.GameSession.NetworkManager.ClearShotPresentation(Guid.NewGuid(), 5);
+        effects._Process(.1);
+        Assert.That(Voice(0).Stream, Is.Null);
+        Assert.That(Voice(7).Stream, Is.Null);
     }
 
     [Test]

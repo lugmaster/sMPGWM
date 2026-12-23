@@ -9,3 +9,7 @@ z_index = 10
 [node name="Beam" type="Polygon2D" parent="."]
 polygon = PackedVector2Array(0, -6, 1, -6, 1, 6, 0, 6)
 uv = PackedVector2Array(0, 0, 1, 0, 1, 1, 0, 1)
+
+[node name="MiningImpact" type="Polygon2D" parent="."]
+visible = false
+polygon = PackedVector2Array(-28, -28, 28, -28, 28, 28, -28, 28)

@@ -11,10 +11,12 @@ public sealed partial class ShipRuntime
 
     public bool MiningActive { get; private set; }
     public bool RepairActive { get; private set; }
+    internal (long Id, long Generation, Transform2D ShipTransform) MiningTarget { get; set; }
 
     internal void ApplyReplicaTools(bool mining, bool repair)
     {
         MiningActive = mining;
+        if (!mining) MiningTarget = default;
         RepairActive = repair;
     }
 

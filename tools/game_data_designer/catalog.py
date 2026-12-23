@@ -104,6 +104,7 @@ ROW_REFERENCES = {
         ('WeaponPresentations', 'MetalImpactSoundId'): 'sound_effects',
         ('WeaponPresentations', 'ShieldImpactSoundId'): 'sound_effects',
         ('ToolPresentations', 'PulseSoundId'): 'sound_effects',
+        ('ToolPresentations', 'MiningLoopSoundId'): 'sound_effects',
     },
     'ship_presentations.yml': {
         ('ShipPresentations', 'ExplosionId'): 'explosions',
@@ -137,6 +138,7 @@ def gameplay_references(document):
                 'ShieldUpId': 'sound_effects', 'WeaponSystemToggleId': 'sound_effects',
                 'LandingId': 'sound_effects', 'TakeOffId': 'sound_effects',
                 'DronesId': 'sound_effects', 'KitsId': 'sound_effects',
+                'ItemPickupId': 'sound_effects', 'MiningBreakLooseId': 'sound_effects',
                 'DisruptiveExplosionCastId': 'sound_effects', 'DisruptiveExplosionBlastId': 'sound_effects',
                 'PurgeCastId': 'sound_effects'}, {}
     if document in ('items/light_weapon.yml', 'items/medium_weapon.yml', 'items/heavy_weapon.yml',

@@ -128,6 +128,8 @@ public partial class GameWorld
             foreach (var point in polygon) support = Math.Max(support, point.Dot(localOutward));
         _minedPosition = contact + _minedOutward * Math.Max(5, support - localContact.Dot(_minedOutward) + 5);
         _storeMinedOre ??= StoreMinedOre;
+        var drops = Loot.Drops;
+        var firstDrop = drops.Count;
         if (!state.Mine(tool.Impact, durationSeconds, miner?.MiningEfficiency(tool.EfficiencyPercent) ?? tool.EfficiencyPercent, tick, _storeMinedOre)) return false;
         if (!state.Snapshot.Active)
         {
@@ -142,6 +144,7 @@ public partial class GameWorld
             QueueAsteroidReconcile();
         }
         _asteroidFields[record.FieldId].Revision++;
+        if (drops.Count > firstDrop) AsteroidDroppedLoot?.Invoke(drops[firstDrop].Position);
         AsteroidMiningChanged?.Invoke(record.FieldId, id);
         return true;
     }

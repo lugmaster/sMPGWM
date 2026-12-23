@@ -7,6 +7,7 @@ namespace sMPGWM.Scripts.AsteroidSystem;
 
 public sealed class AsteroidPool : IDisposable
 {
+    private static readonly StringName HoverParameter = new("hovered");
     private sealed class Entry
     {
         internal readonly AsteroidBody Body;
@@ -65,6 +66,7 @@ public sealed class AsteroidPool : IDisposable
     private readonly PreparedAsteroidCatalogue _assets;
     private readonly Stack<Entry> _free = new();
     private readonly Dictionary<long, Entry> _active = new();
+    private Entry? _hovered;
     private readonly Dictionary<int, Rid> _fieldCanvases = new();
     private readonly int _shapeCapacity;
     private readonly int _maximumBodies;
@@ -75,6 +77,24 @@ public sealed class AsteroidPool : IDisposable
     public int ShapeNodeCount { get; private set; }
     public bool Contains(long instanceId) => _active.ContainsKey(instanceId);
     public bool Contains(long instanceId, long lease) => _active.TryGetValue(instanceId, out var entry) && entry.Lease == lease;
+
+    internal void SetHovered(long instanceId, Material? material)
+    {
+        if ((_hovered?.InstanceId ?? 0) == instanceId) return;
+        ClearHover();
+        if (material == null || !_active.TryGetValue(instanceId, out var entry)) return;
+        _hovered = entry;
+        entry.Sprite.Material = material;
+        entry.Sprite.SetInstanceShaderParameter(HoverParameter, true);
+    }
+
+    private void ClearHover()
+    {
+        if (_hovered == null) return;
+        _hovered.Sprite.SetInstanceShaderParameter(HoverParameter, default);
+        _hovered.Sprite.Material = null;
+        _hovered = null;
+    }
 
     // TEST-SUPPORT: ASTEROID-POOL-FIXTURE-CAPACITY-001
     // Tests: sMPGWM.Tests.AsteroidPoolTests
@@ -208,18 +228,21 @@ public sealed class AsteroidPool : IDisposable
     {
         RequireAvailable();
         if (!_active.Remove(instanceId, out var entry)) throw new InvalidOperationException("Asteroid instance is not active.");
+        if (_hovered == entry) ClearHover();
         entry.Reset();
         _free.Push(entry);
     }
 
     public void Suppress(long instanceId)
     {
+        if (_hovered?.InstanceId == instanceId) ClearHover();
         if (_active.TryGetValue(instanceId, out var entry)) { entry.Body.CollisionLayer = 0; entry.Body.Visible = false; }
     }
 
     public void ReleaseAll()
     {
         RequireAvailable();
+        ClearHover();
         foreach (var entry in _active.Values) { entry.Reset(); _free.Push(entry); }
         _active.Clear();
         foreach (var canvas in _fieldCanvases.Values) RenderingServer.CanvasItemSetVisible(canvas, false);
@@ -240,6 +263,7 @@ public sealed class AsteroidPool : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        _hovered = null;
         _active.Clear();
         _free.Clear();
         ShapeNodeCount = 0;

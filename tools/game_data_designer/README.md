@@ -165,6 +165,8 @@ Set `DronesId` in `ShipSounds` to the sound group shared by all drones. The game
 
 Set `KitsId` in `ShipSounds` to the sound group shared by all kits. Each audible kit use plays the next clip in `SoundPaths` order, starting over after the last clip.
 
+Set `ItemPickupId` in `ShipSounds` for the player who collects a dropped item. Set `MiningBreakLooseId` for the sound nearby players hear when an asteroid releases loot. Each group picks a random clip from `SoundPaths` and skips the previous clip when more than one is available.
+
 Set `DisruptiveExplosionCastId` and `DisruptiveExplosionBlastId` in `ShipSounds` to choose separate sounds for the orb's launch and detonation. The launch uses the Abilities bus and the blast uses the Explosions bus.
 
 Set `PurgeCastId` in `ShipSounds` to choose the sound group for Purge. Audible casts cycle through `SoundPaths` in order at the target's position.
@@ -193,7 +195,7 @@ The designer reads schemas when it initializes a database. If you see the old sc
 
 ### ToolPresentations
 
-Set `BeamScenePath` and `BeamShaderPath` for mining and repairing lasers. Enter `MiningColor` and `RepairingColor` as red, green and blue values from 0 to 1. Add `PulseSoundId` to play a sound with each pulse.
+Set `BeamScenePath` and `BeamShaderPath` for mining and repairing lasers. Enter `MiningColor` and `RepairingColor` as red, green and blue values from 0 to 1. Add `PulseSoundId` to play a sound with each pulse. Set `MiningLoopSoundId` to a looping sound for a continuous hum while mining.
 
 ## Choose direct and area targets
 

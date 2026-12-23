@@ -150,6 +150,9 @@ public partial class ShipController : CharacterBody2D
     private ShipInputState _input;
     private (bool Thrusting, bool Afterburning) RequestedThrust =>
         MovementPhysics.ResolveThrust(_input, ShipRuntime.AllowsAfterburner);
+    internal bool IsStationaryForMining => Velocity.IsZeroApprox() && TurnDelta == 0 &&
+        (!MovementEnabled || !RequestedThrust.Thrusting &&
+            (!_input.HasAim || Mathf.Abs(Mathf.AngleDifference(GlobalRotation, _input.AimAngle)) <= MovementPhysics.AimTolerance));
     public FlightState FlightState { get; private set; }
     internal float TurnDelta { get; private set; }
     internal byte BelowMaxSpeedTicks { get; private set; }
