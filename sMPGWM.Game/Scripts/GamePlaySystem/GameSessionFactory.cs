@@ -232,6 +232,8 @@ internal static class GameSessionFactory
                 if (sessionReleased) return;
                 if (DisplayServer.GetName() != "headless")
                 {
+                    initialization.Report(85, "Effects: preparing combat presentation");
+                    VfxSystem.PresentationWarmup.PrepareCombat(startup.Role == NetworkRole.Host);
                     initialization.Report(85, "Universe: preparing celestial textures and map previews");
                     var tree = parent.GetTree();
                     var warmup = VfxSystem.PresentationWarmup.Start(parent, gameWorld.LocalParticipant?.ControlledShip?.ShipPresentation);

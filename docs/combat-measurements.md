@@ -1,0 +1,32 @@
+# First combat frame and remote cues
+
+## What is cold on the host
+
+[Session startup](../sMPGWM.Game/Scripts/GamePlaySystem/GameSessionFactory.cs) activates synchronization before the loading draw. On each network tick the [host](../sMPGWM.Game/Scripts/NetworkSystem/SynchronizationCoordinator.cs) captures movement, even in a solo session. With a ready peer it also [encodes gameplay changes](../sMPGWM.Game/Scripts/NetworkSystem/NetworkManager.GameplayDeltas.cs), including the initial ship revision. Idle rendering aims station turrets and advances weapon and tool presentation. None of these steps needs a shot.
+
+The [shot encoder](../sMPGWM.Game/Scripts/NetworkSystem/NetworkManager.Weapons.cs) needs both a ready peer and a staged event. A first hit can also take a new shield contact branch in [gameplay replication](../sMPGWM.Game/Scripts/NetworkSystem/GameplayDeltaState.cs). Kit activation, damage, beam setup, visual playback and positional audio can still be cold.
+
+## Timing method
+
+Run the [combat profile](../sMPGWM.Tests/README.md#optional-integrations) by itself. Each run starts a fresh Godot 4.7.2 .NET process with D3D12 Forward+, a GeForce RTX 4060 Ti, VSync and dummy audio. The fixture renders 300 frames with ten simulated ships and four stations. It submits 30 shots every four steps and encodes on every second step. It measures one rendering process and excludes RPC delivery, actual peer simulation and end-to-end latency.
+
+The cold fixture first encodes movement, gameplay and shots during combat. The ready-host variant also runs an idle render update and encodes movement and gameplay at tick zero using the fixture's publishers. Both variants leave the first shot and first shield contact for the measured frame. The first interval begins at submission and ends at post-draw. Subsequent intervals include display pacing. JIT time is the submitting thread's compilation time within the first volley and encode. Loading cost measures the preparation call separately from the loading draw. Allocation counts cover synchronous submission and encoding on that thread over the final 150 frames.
+
+## Results on 23 December 2026
+
+The original fixture at `bfbcec34` took 24.168 ms median and 25.261 ms worst in Debug, and 22.879 ms median and 26.185 ms worst in Release, over five runs each. Use the paired results below to assess preparation. They use the same instrumented build per configuration, alternate run order and include five fresh processes per row. All times are milliseconds. Each p95 column reports the median of the five per-run p95 values.
+
+| Build | Fixture | Prepare | First median | First worst | JIT median | Added loading median | Later frame p95 | Host encode p95 |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| Debug | Cold | Off | 18.269 | 19.110 | 12.451 | 0 | 18.753 | 0.109 |
+| Debug | Cold | On | 14.416 | 19.222 | 8.093 | 4.605 | 17.138 | 0.110 |
+| Debug | Ready | Off | 13.412 | 18.231 | 8.078 | 0 | 18.424 | 0.103 |
+| Debug | Ready | On | 9.490 | 12.709 | 4.208 | 4.589 | 18.103 | 0.105 |
+| Release | Cold | Off | 16.230 | 17.850 | 10.746 | 0 | 17.520 | 0.090 |
+| Release | Cold | On | 13.141 | 15.830 | 7.419 | 4.005 | 17.914 | 0.089 |
+| Release | Ready | Off | 12.004 | 15.813 | 6.817 | 0 | 17.406 | 0.091 |
+| Release | Ready | On | 9.100 | 9.834 | 3.698 | 4.064 | 17.102 | 0.086 |
+
+Keep the loading step. It improved the first interval in all ten ready-host pairs and eight of ten cold pairs. On ready hosts it reduced first-submission JIT counts from 191 to 137 methods in Debug and from 177 to 129 in Release. The host encodes one private example into stack memory during loading. Other methods are prepared without invoking gameplay or audio callbacks. The existing GPU warmup still draws once.
+
+All 40 runs allocated zero managed bytes in the measured steady-state work. Later frame p95 fell in three comparisons. Cold Release rose by 0.394 ms, within the observed 17.180–19.088 ms control range. Host encode p95 moved by at most 0.005 ms. There was no consistent steady-state slowdown. The 16.67 ms budget remains a target. Two prepared cold Debug runs exceeded it and the worst rose by 0.112 ms. VSync-on frame p95 also remains above budget.

@@ -13,6 +13,7 @@ using sMPGWM.Scripts.UiSystem;
 using sMPGWM.Scripts.UiSystem.OverlayMenuSystem;
 using sMPGWM.Scripts.UiSystem.OverlayMenuSystem.InventoryMenu;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
+using sMPGWM.Scripts.VfxSystem;
 using HeartbeatMonitor = sMPGWM.Scripts.NetworkSystem.HeartbeatMonitor;
 
 namespace sMPGWM.Tests.GamePlaySystem;
@@ -161,6 +162,7 @@ public class GameSessionFactoryTests
                     Assert.That(session.NetworkManager.IsConnected(), Is.True);
                     AssertFixtureShips(session, useSpawningFixture);
                     var synchronization = session.NetworkManager.SynchronizationCoordinator!;
+                    AssertCombatWarmupIsIsolated(session, synchronization);
                     for (int step = 1; step <= 60; step++)
                     {
                         synchronization._PhysicsProcess(1.0 / 60);
@@ -201,6 +203,25 @@ public class GameSessionFactoryTests
             ConfigLoader.Instance.SetValue("general", "use_dev_spawning_fixture", previousFixture);
             GameConfig.Load();
         }
+    }
+
+    private static void AssertCombatWarmupIsIsolated(GameSession session, SynchronizationCoordinator sync)
+    {
+        var network = session.NetworkManager;
+        var ship = session.PlayerController.PlayerSession!.ControlledShip!;
+        var revision = ship.GameplaySyncRevision;
+        var cutoff = network.WeaponBaselineCutoff;
+        var movement = (byte[])sync.Baseline().Clone();
+        var shots = 0;
+        network.ShotReceived += (_, _, _) => shots++;
+        // Headless startup skips the loading viewport. Exercise preparation with a live session.
+        PresentationWarmup.PrepareCombat(host: true);
+        Assert.That(shots, Is.Zero);
+        Assert.That(network.ShotStagingHighWater, Is.Zero);
+        Assert.That(network.ShotBytesPublished, Is.Zero);
+        Assert.That(network.WeaponBaselineCutoff, Is.EqualTo(cutoff));
+        Assert.That(ship.GameplaySyncRevision, Is.EqualTo(revision));
+        Assert.That(sync.Baseline(), Is.EqualTo(movement));
     }
 
     internal static void AssertPreparedInventory(UiCanvas canvas)

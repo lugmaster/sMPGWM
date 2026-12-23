@@ -98,8 +98,26 @@ internal static class CombatPresentationProfile
             var listener = new AudioListener2D();
             owners[0].ControlledShip!.AddChild(listener);
             listener.MakeCurrent();
+            var readyHost = System.Environment.GetEnvironmentVariable("SMPGWM_COMBAT_READY_HOST") == "1";
+            var prepareCombat = System.Environment.GetEnvironmentVariable("SMPGWM_COMBAT_SKIP_PREPARE") != "1";
+            var firstRevision = owners[0].ControlledShip!.GameplaySyncRevision;
+            var cpuStart = Stopwatch.GetTimestamp();
+            if (prepareCombat) PresentationWarmup.PrepareCombat(host: true);
+            var cpuMs = Elapsed(cpuStart);
+            Assert.That(owners[0].ControlledShip!.GameplaySyncRevision, Is.EqualTo(firstRevision));
+            Assert.That(publishers[0].PublishedRevision, Is.Zero);
+            Assert.That(effects.PendingCount + effects.ActiveEffects + tools.ActiveCount, Is.Zero);
+            Assert.That(effects.ShotAudioMetrics.HighWater + effects.ImpactAudioMetrics.HighWater, Is.Zero);
+            Assert.That(consumables.HasActiveEffects, Is.False);
             var warmupStart = Stopwatch.GetTimestamp();
             var warmup = PresentationWarmup.Start(world, owners[0].ControlledShip!.ShipPresentation);
+            if (readyHost)
+            {
+                world.StationPool.AimTurrets(world);
+                effects.Advance(0, 0);
+                tools.Advance(0, 0);
+                EncodeWorld(0);
+            }
             await tree.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             var warmupMs = Elapsed(warmupStart);
             using (var image = warmup.GetTexture().GetImage())
@@ -125,8 +143,10 @@ internal static class CombatPresentationProfile
             var jitTime = JitInfo.GetCompilationTime(currentThread: true);
             var volleyJit = TimeSpan.Zero;
             var encodeJit = TimeSpan.Zero;
+            var steadyBytes = 0L;
             for (var frame = 0; frame < frames; frame++)
             {
+                var beforeSubmission = GC.GetAllocatedBytesForCurrentThread();
                 var startFrame = Stopwatch.GetTimestamp();
                 var tick = frame + SimulationTiming.StepsPerNetworkTick;
                 if (frame == 0)
@@ -173,16 +193,7 @@ internal static class CombatPresentationProfile
                 if (frame % SimulationTiming.StepsPerNetworkTick == 0)
                 {
                     var encode = Stopwatch.GetTimestamp();
-                    for (var i = 0; i < players; i++)
-                    {
-                        var owner = owners[i];
-                        samples[i] = MovementStateAdapter.Capture(i + 1, owner, tick);
-                        var ship = owner.ControlledShip!;
-                        if (publishers[i].PublishedRevision == ship.GameplaySyncRevision) continue;
-                        ship.CaptureGameplaySyncState(capture);
-                        publishers[i].Encode(i + 1, capture);
-                    }
-                    MovementWire.SnapshotInto(session, tick, samples, index, movement);
+                    EncodeWorld(tick);
                     if (firing)
                         for (var i = 0; i < volley.Length; i += ShotEventCodec.MaxEvents)
                         {
@@ -194,6 +205,7 @@ internal static class CombatPresentationProfile
                     networkTimes[frame / SimulationTiming.StepsPerNetworkTick] = Elapsed(encode);
                 }
                 var submitted = Stopwatch.GetTimestamp();
+                if (frame >= frames / 2) steadyBytes += GC.GetAllocatedBytesForCurrentThread() - beforeSubmission;
                 if (frame == 0)
                 {
                     encodeJit = JitInfo.GetCompilationTime(currentThread: true) - jitTime - volleyJit;
@@ -234,6 +246,7 @@ internal static class CombatPresentationProfile
                 $"VSync {DisplayServer.WindowGetVsyncMode()}, {players} ships, {stations} stations, {frames} frames\n" +
                 $"Pool setup {assets.PoolNodeCount} nodes in {prepareMs:F2} ms, Godot static delta {memory / 1048576:F2} MiB, " +
                 $"managed allocations {managed / 1048576d:F2} MiB, first engine start {engineStartMs:F3} ms\n" +
+                $"CPU preparation {cpuMs:F3} ms, enabled {prepareCombat}, ready host {readyHost}, submission allocations in last {frames / 2} frames {steadyBytes} bytes\n" +
                 $"Loading draw {warmupMs:F3} ms, volley CPU submission {FirstAndLater(volleyTimes)}\n" +
                 $"First submission breakdown in ms, kits {firstKitsMs:F3}, aim {aimTimes[0]:F3}, tool pulse and hit processing {firstEnqueueMs:F3}, " +
                 $"effects and audio advance {firstAdvanceMs:F3}\n" +
@@ -255,6 +268,20 @@ internal static class CombatPresentationProfile
         finally
         {
             foreach (var publisher in publishers) publisher?.Dispose();
+        }
+
+        void EncodeWorld(long tick)
+        {
+            for (var i = 0; i < players; i++)
+            {
+                var owner = owners[i];
+                samples[i] = MovementStateAdapter.Capture(i + 1, owner, tick);
+                var ship = owner.ControlledShip!;
+                if (publishers[i].PublishedRevision == ship.GameplaySyncRevision) continue;
+                ship.CaptureGameplaySyncState(capture);
+                publishers[i].Encode(i + 1, capture);
+            }
+            MovementWire.SnapshotInto(session, tick, samples, index, movement);
         }
     }
 
