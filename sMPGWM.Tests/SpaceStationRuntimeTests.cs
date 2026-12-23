@@ -1,3 +1,4 @@
+using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.SpaceStationSystem;
 
@@ -135,6 +136,39 @@ public class SpaceStationRuntimeTests
         catchup.Refresh(10);
         Assert.That(stepped.Health, Is.EqualTo(catchup.Health).Within(0.00001));
         Assert.That(stepped.Shield, Is.EqualTo(catchup.Shield).Within(0.00001));
+    }
+
+    [TestCase(100d, 250d, 0)]
+    [TestCase(100d, 250d, 1)]
+    [TestCase(200d / 3, 120d, 2)]
+    [TestCase(99.99999999999, 250d, 1)]
+    [TestCase(2d, 10d, 0)]
+    public void OneHourOfDeficitMatchesEveryTickIncludingPartialCycles(double production, double regeneration, int extra)
+    {
+        var definition = GameplayTestData.Load().SpaceStations.GetById("pirate_station_t2") with
+        {
+            EnergyRegenerationPerSecond = production,
+            ShieldRegenerationPerSecond = regeneration
+        };
+        var stepped = new SpaceStationRuntime(definition, 0);
+        var catchup = new SpaceStationRuntime(definition, 0);
+        foreach (var station in new[] { stepped, catchup })
+        {
+            station.Damage(definition.ShieldCapacity - 1, 0);
+            Assert.That(station.TrySpendEnergy(station.Energy), Is.True);
+        }
+
+        var end = 3600 * SimulationTiming.StepsPerSecond + extra;
+        var start = System.Diagnostics.Stopwatch.GetTimestamp();
+        catchup.Refresh(end * SimulationTiming.DeltaSeconds);
+        var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(start);
+        for (var tick = 1; tick <= end; tick++) stepped.Refresh(tick * SimulationTiming.DeltaSeconds);
+        TestContext.Out.WriteLine($"{end} steps at {production} energy/s and {regeneration} shield/s took {elapsed.TotalMilliseconds} ms to catch up.");
+        Assert.That(catchup.Energy, Is.EqualTo(stepped.Energy));
+        Assert.That(catchup.Shield, Is.EqualTo(stepped.Shield));
+        Assert.That(catchup.ShieldRecoveryRestored, Is.EqualTo(stepped.ShieldRecoveryRestored));
+        Assert.That(catchup.ShieldDowntimeRemaining, Is.EqualTo(stepped.ShieldDowntimeRemaining));
+        Assert.That(catchup.ShieldProtectionAvailable, Is.EqualTo(stepped.ShieldProtectionAvailable));
     }
 
     [Test]

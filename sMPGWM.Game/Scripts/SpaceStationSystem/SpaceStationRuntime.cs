@@ -62,12 +62,26 @@ public sealed class SpaceStationRuntime
 
     private void AdvanceResources(long tick)
     {
+        var emptyTick = -1L;
+        var emptyShield = -1d;
         while (_tick < tick)
         {
             // Inactive stations can catch up in one pass when production covers the entire shield draw.
             var until = tick;
             if (Energy == 0)
             {
+                // A deficit can alternate charging and draining forever. Skip only exact repeats outside recovery.
+                if (Shield > 0 && _tick >= _shield.DowntimeDeadline && ShieldRecoveryRestored == null)
+                {
+                    if (Shield == emptyShield)
+                    {
+                        var period = _tick - emptyTick;
+                        _tick = tick - (tick - _tick) % period;
+                        if (_tick == tick) return;
+                    }
+                    emptyTick = _tick;
+                    emptyShield = Shield;
+                }
                 if (Shield > 0 || _stats.EnergyProduction > 0 && _stats.EnergyStorage > 0)
                     until = _tick + 1;
             }
