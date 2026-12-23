@@ -60,11 +60,15 @@ Run the host repair check to activate a repair drone at the universe spawn with 
 dotnet test sMPGWM.Tests -p:RunSettingsFilePath= --filter 'FullyQualifiedName~GodotIntegrationTests.DroneHost' --logger "console;verbosity=normal"
 ```
 
-Run the combat profile on its own for timing measurements. The test uses Forward+ with D3D12 on Windows and the dummy audio driver. Ten ship controllers activate weapon kit effects together and fire a combined 30 shots every four simulation steps alongside four active pirate stations. The report separates initial pool setup, loading draw, engine startup, first volley, frame intervals, turret aim and host encoding. It also reports effect and audio peaks and dropped sounds. The timing covers one rendering process with simulated players. It excludes transport and physical audio output.
+Run the combat profile on its own for timing measurements. The test uses Forward+ with D3D12 on Windows and the dummy audio driver by default. Ten ship controllers activate weapon kit effects together and fire a combined 30 shots every four simulation steps alongside four active pirate stations. Each 300-frame pass measures one rendering process with simulated players. Run the ENet checks separately for transport.
 
 ```powershell
 dotnet test sMPGWM.Tests -p:RunSettingsFilePath= --filter 'FullyQualifiedName~GodotIntegrationTests.CombatProfile' --logger "console;verbosity=normal"
 ```
+
+The report separates first-volley submission, main-thread JIT compilation, host encoding, render setup, viewport CPU and GPU timings, draw calls, canvas pipeline compilations and the intervals around drawing. JIT time is included in submission and encoding. The first interval starts at submission. Later intervals run from one post-draw callback to the next. Viewport timings arrive asynchronously and omit the final buffered frames. The pre-draw to post-draw interval includes driver and presentation waits. Compare it with a separate run using `SMPGWM_COMBAT_NO_VSYNC=1` to estimate the effect of display pacing. This switch only affects the disposable profile process.
+
+For a separate **audible** check on Windows, set `SMPGWM_COMBAT_WASAPI=1` for one run with VSync enabled. The test requires WASAPI, an advancing audio mix clock and activity on Master, Weapons and Impacts. It reports the selected output and reported latency. Listen on the actual device to judge the balance of remote cues. The inferred remote start counts subtract local starts, combined cues, culls and drops from the scripted requests. A started voice can still be interrupted.
 
 ## Python tools
 

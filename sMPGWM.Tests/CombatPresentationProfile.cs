@@ -1,6 +1,8 @@
 using System.Diagnostics;
+using System.Runtime;
 using System.Xml.Linq;
 using Godot;
+using sMPGWM.Scripts.AudioSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.MovementSystem;
@@ -16,6 +18,8 @@ namespace sMPGWM.Tests;
 
 internal static class CombatPresentationProfile
 {
+    internal static bool UseWasapi => System.Environment.GetEnvironmentVariable("SMPGWM_COMBAT_WASAPI") == "1";
+
     internal static async Task<int> Run(string reportPath)
     {
         const int players = 10, stations = 4, frames = 300, shotsPerVolley = players * 3;
@@ -39,7 +43,7 @@ internal static class CombatPresentationProfile
         var movement = new byte[MovementWire.SnapshotHeaderBytes + players * MovementWire.SampleBytes];
         var volley = new AcceptedShot[shotsPerVolley];
         var shotBytes = new byte[ShotEventCodec.HeaderBytes + ShotEventCodec.MaxEvents * ShotEventCodec.EventBytes];
-        var frameTimes = new double[frames];
+        var volleyTimes = new double[frames / 4];
         var aimTimes = new double[frames];
         var networkTimes = new double[frames / SimulationTiming.StepsPerNetworkTick];
         var effects = new ShotPresentationController();
@@ -104,11 +108,26 @@ internal static class CombatPresentationProfile
             await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
             var contact = new Vector2(32, 0);
             var kit = GameplayDefinitions.Current.Items.GetIndexById("weapon_kit");
-            var first = Stopwatch.GetTimestamp();
-            var previous = first;
-            var firstSubmitMs = 0d;
+            var driver = AudioServer.GetDriverName();
+            if (UseWasapi) Assert.That(driver, Is.EqualTo("WASAPI").IgnoreCase, "The requested audio driver did not start.");
+            var master = AudioServer.GetBusIndex("Master");
+            var weapons = AudioServer.GetBusIndex(AudioSettings.WeaponsBus);
+            var hits = AudioServer.GetBusIndex(AudioSettings.ImpactsBus);
+            var masterPeak = -200f;
+            var weaponsPeak = -200f;
+            var impactPeak = -200f;
+            var firstKitsMs = 0d;
+            var firstEnqueueMs = 0d;
+            var firstAdvanceMs = 0d;
+            using var probe = new CombatFrameProbe(tree.Root, frames);
+            var firstMix = MixTime();
+            var compiled = JitInfo.GetCompiledMethodCount(currentThread: true);
+            var jitTime = JitInfo.GetCompilationTime(currentThread: true);
+            var volleyJit = TimeSpan.Zero;
+            var encodeJit = TimeSpan.Zero;
             for (var frame = 0; frame < frames; frame++)
             {
+                var startFrame = Stopwatch.GetTimestamp();
                 var tick = frame + SimulationTiming.StepsPerNetworkTick;
                 if (frame == 0)
                     for (var i = 0; i < players; i++)
@@ -118,8 +137,10 @@ internal static class CombatPresentationProfile
                     }
                 consumables.Advance(tick, tick, owners[0].ControlledShip!.ShipRuntime);
                 var aim = Stopwatch.GetTimestamp();
+                if (frame == 0) firstKitsMs = Stopwatch.GetElapsedTime(startFrame, aim).TotalMilliseconds;
                 world.StationPool.AimTurrets(world);
                 aimTimes[frame] = Elapsed(aim);
+                var enqueue = Stopwatch.GetTimestamp();
                 var firing = frame % 4 == 0;
                 if (firing)
                 {
@@ -139,9 +160,16 @@ internal static class CombatPresentationProfile
                         effects.Enqueue(volley[i], owners[i / 3].ControlledShip, local: i / 3 == 0);
                     }
                 }
+                var advance = Stopwatch.GetTimestamp();
                 effects.Advance(tick);
                 tools.Advance(tick, tick);
-                if (frame == 0) firstSubmitMs = Elapsed(first);
+                if (firing) volleyTimes[frame / 4] = Elapsed(startFrame);
+                if (frame == 0)
+                {
+                    firstEnqueueMs = Stopwatch.GetElapsedTime(enqueue, advance).TotalMilliseconds;
+                    firstAdvanceMs = Elapsed(advance);
+                    volleyJit = JitInfo.GetCompilationTime(currentThread: true) - jitTime;
+                }
                 if (frame % SimulationTiming.StepsPerNetworkTick == 0)
                 {
                     var encode = Stopwatch.GetTimestamp();
@@ -165,11 +193,28 @@ internal static class CombatPresentationProfile
                         }
                     networkTimes[frame / SimulationTiming.StepsPerNetworkTick] = Elapsed(encode);
                 }
-                await tree.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-                frameTimes[frame] = Elapsed(previous);
-                previous = Stopwatch.GetTimestamp();
+                var submitted = Stopwatch.GetTimestamp();
+                if (frame == 0)
+                {
+                    encodeJit = JitInfo.GetCompilationTime(currentThread: true) - jitTime - volleyJit;
+                    compiled = JitInfo.GetCompiledMethodCount(currentThread: true) - compiled;
+                }
+                await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+                probe.Record(frame, startFrame, submitted, Stopwatch.GetTimestamp());
+                masterPeak = Peak(master, masterPeak);
+                weaponsPeak = Peak(weapons, weaponsPeak);
+                impactPeak = Peak(hits, impactPeak);
             }
 
+            var mixProgress = MixTime() - firstMix;
+            if (UseWasapi)
+            {
+                Assert.That(AudioServer.GetDriverName(), Is.EqualTo("WASAPI").IgnoreCase);
+                Assert.That(mixProgress, Is.GreaterThan(1d), "The output mix clock must advance.");
+                Assert.That(masterPeak, Is.GreaterThan(-80f));
+                Assert.That(weaponsPeak, Is.GreaterThan(-80f));
+                Assert.That(impactPeak, Is.GreaterThan(-80f));
+            }
             var muzzle = effects.MuzzleMetrics(profile);
             var tracer = effects.TracerMetrics(profile);
             var impact = effects.ImpactMetrics(profile);
@@ -186,16 +231,23 @@ internal static class CombatPresentationProfile
             Assert.That(consumables.KitMetrics.HighWater, Is.EqualTo(players));
             Assert.That(consumables.KitMetrics.Active, Is.Zero);
             var measurements = $"Combat profile {RenderingServer.GetVideoAdapterName()} {RenderingServer.GetCurrentRenderingDriverName()}, " +
-                $"{players} ships, {stations} stations, {frames} frames\n" +
+                $"VSync {DisplayServer.WindowGetVsyncMode()}, {players} ships, {stations} stations, {frames} frames\n" +
                 $"Pool setup {assets.PoolNodeCount} nodes in {prepareMs:F2} ms, Godot static delta {memory / 1048576:F2} MiB, " +
                 $"managed allocations {managed / 1048576d:F2} MiB, first engine start {engineStartMs:F3} ms\n" +
-                $"Loading draw {warmupMs:F3} ms, first volley submission {firstSubmitMs:F3} ms, first combat frame {frameTimes[0]:F3} ms, " +
-                $"subsequent frames {Stats(frameTimes)}, " +
-                $"turret aim {Stats(aimTimes)}, host snapshot and event encoding {Stats(networkTimes)}\n" +
-                $"Peak muzzle/tracer/impact/shield/kits {muzzle.HighWater}/{tracer.HighWater}/{impact.HighWater}/{effects.ShieldMetrics.HighWater}/{consumables.KitMetrics.HighWater}, " +
-                $"peak voices {shots.HighWater}/{impacts.HighWater}, weapons/impacts dropped {shots.WeaponsDropped}/{impacts.ImpactsDropped}, " +
-                $"local starts {shots.LocalStarted}/{impacts.LocalStarted}, combined {shots.Combined}/{impacts.Combined}, " +
-                $"culled {shots.Culled + impacts.Culled}, preempted {shots.Preempted + impacts.Preempted}";
+                $"Loading draw {warmupMs:F3} ms, volley CPU submission {FirstAndLater(volleyTimes)}\n" +
+                $"First submission breakdown in ms, kits {firstKitsMs:F3}, aim {aimTimes[0]:F3}, tool pulse and hit processing {firstEnqueueMs:F3}, " +
+                $"effects and audio advance {firstAdvanceMs:F3}\n" +
+                $"First submission thread JIT {compiled} methods, volley {volleyJit.TotalMilliseconds:F3} ms, encoding {encodeJit.TotalMilliseconds:F3} ms\n" +
+                $"Subsequent turret aim {Stats(aimTimes)}, host snapshot and event encoding {FirstAndLater(networkTimes)}\n" +
+                $"First submission start to post-draw {probe.FrameIntervals[0]:F3} ms, subsequent post-draw intervals {Stats(probe.FrameIntervals)}\n" +
+                $"End of CPU submission to pre-draw {FirstAndLater(probe.BeforeDraw)}, pre-draw to post-draw {FirstAndLater(probe.Draw)}, " +
+                $"post-draw to next process including pacing and physics {FirstAndLater(probe.AfterDraw)}\n" +
+                $"Render setup CPU {FirstAndLater(probe.Setup)}, {ViewportTimings(probe)}\n" +
+                $"{probe.CanvasSummary()}\n" +
+                $"Peak muzzle/tracer/impact/shield/kits {muzzle.HighWater}/{tracer.HighWater}/{impact.HighWater}/{effects.ShieldMetrics.HighWater}/{consumables.KitMetrics.HighWater}\n" +
+                $"Audio {driver}, output {AudioServer.OutputDevice}, {AudioServer.GetMixRate()} Hz, reported latency {AudioServer.GetOutputLatency() * 1000:F1} ms, " +
+                $"mix clock advanced {mixProgress:F3} s, peak Master/Weapons/Impacts {masterPeak:F1}/{weaponsPeak:F1}/{impactPeak:F1} dB\n" +
+                $"Weapons {VoiceSummary(shots, frames / 4 * shotsPerVolley)}\nImpacts {VoiceSummary(impacts, frames / 4 * shotsPerVolley)}";
             File.WriteAllText(reportPath, new XElement("test-run", new XAttribute("passed", 1),
                 new XElement("measurements", measurements)).ToString());
             return 0;
@@ -207,6 +259,30 @@ internal static class CombatPresentationProfile
     }
 
     private static double Elapsed(long start) => Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+
+    private static double MixTime() => Time.GetTicksUsec() / 1_000_000d - AudioServer.GetTimeSinceLastMix();
+
+    private static float Peak(int bus, float previous) => Math.Max(previous, Math.Max(
+        AudioServer.GetBusPeakVolumeLeftDb(bus, 0), AudioServer.GetBusPeakVolumeRightDb(bus, 0)));
+
+    private static string VoiceSummary(SoundPoolMetrics pool, int requests)
+    {
+        var remote = requests - pool.LocalStarted;
+        var started = remote - pool.Dropped - pool.Combined - pool.Culled;
+        return $"peak {pool.HighWater}/{pool.Capacity}, local starts {pool.LocalStarted}, inferred remote starts {started}/{remote}, " +
+            $"dropped {pool.Dropped}, combined {pool.Combined}, culled {pool.Culled}, preempted {pool.Preempted}";
+    }
+
+    private static string ViewportTimings(CombatFrameProbe probe)
+    {
+        var offset = probe.FirstMeasurement;
+        if (offset < 0 || offset >= probe.Cpu.Length - 1) return "viewport timestamps unavailable";
+        var gpu = probe.Gpu[offset] > 0 ? FirstAndLater(probe.Gpu[offset..]) : "unavailable";
+        return $"viewport timestamps ({probe.Cpu.Length - offset} samples, first available after {offset + 1} draws), " +
+            $"CPU {FirstAndLater(probe.Cpu[offset..])}, GPU {gpu}";
+    }
+
+    private static string FirstAndLater(double[] samples) => $"first {samples[0]:F3} ms, subsequent {Stats(samples)}";
 
     private static string Stats(double[] samples)
     {

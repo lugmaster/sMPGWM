@@ -71,11 +71,15 @@ public class GodotIntegrationTests
         project.StageIntegration();
         if (group is "gameplay" or "selected") GameplayTestData.StageGameplayFixtures(staging);
         var report = Path.Combine(staging, "results.xml");
+        var wasapi = group == "combat-profile" && CombatPresentationProfile.UseWasapi;
+        if (wasapi && !OperatingSystem.IsWindows()) Assert.Fail("The WASAPI output check requires Windows.");
         var start = fixtures == null
-            ? project.StartInfo("--position", "-32000,-32000", "--resolution", "1024x768", "--audio-driver", "Dummy")
+            ? project.StartInfo("--position", "-32000,-32000", "--resolution", "1024x768", "--audio-driver", wasapi ? "WASAPI" : "Dummy")
             : project.StartInfo("--headless");
         if (group is "combat-profile" or "drone-host")
         {
+            if (group == "combat-profile" && Environment.GetEnvironmentVariable("SMPGWM_COMBAT_NO_VSYNC") == "1")
+                start.ArgumentList.Add("--disable-vsync");
             start.ArgumentList.Add("--rendering-method");
             start.ArgumentList.Add("forward_plus");
             if (OperatingSystem.IsWindows())
