@@ -11,6 +11,10 @@ namespace sMPGWM.Scripts.ShipSystem;
 
 public sealed partial class ShipRuntime
 {
+    internal readonly record struct EquippedWeapon(ItemEntityId Item, EffectiveWeaponValues Solo, EffectiveWeaponValues Grouped);
+    private EquippedWeapon[]? _equippedWeapons;
+    private EquipmentSnapshot? _weaponSnapshot;
+    private long _resolvedWeaponRevision;
     private WeaponRuntimeState? _enemyWeapon;
     internal MountedTurrets? Turrets { get; }
     internal ulong EnemyWeaponId { get; private set; }
@@ -110,15 +114,42 @@ public sealed partial class ShipRuntime
 
     public long WeaponModifierRevision => _stats.WeaponRevision;
     public EffectiveWeaponValues ResolveWeaponValues(WeaponItemDefinition definition) => WeaponValueResolver.Resolve(definition, _stats);
+
     internal EffectiveWeaponValues ResolveEquippedWeaponValues(EquipmentSnapshot equipment, ItemEntity item, byte fireMask = 3)
     {
-        var weapon = (WeaponItemDefinition)item.ItemDefinition;
-        var values = ResolveWeaponValues(weapon);
-        var groups = equipment.WeaponGroupConfiguration;
-        if ((groups.SharedGroups & fireMask) == 0) return values;
-        var partner = groups.Bindings[groups.Bindings[0].Item == item.Id ? 1 : 0];
-        var other = (WeaponItemDefinition)equipment.Slots[partner.Slot]!.ItemDefinition;
-        return values.PairedWith(ResolveWeaponValues(other), weapon.SetBonusPercent);
+        ref readonly var weapon = ref GetEquippedWeapon(equipment, item);
+        return (equipment.WeaponGroupConfiguration.SharedGroups & fireMask) != 0 ? weapon.Grouped : weapon.Solo;
+    }
+
+    internal ref readonly EquippedWeapon GetEquippedWeapon(EquipmentSnapshot equipment, ItemEntity item)
+    {
+        if (!ReferenceEquals(_weaponSnapshot, equipment) || _resolvedWeaponRevision != WeaponModifierRevision)
+            RefreshEquippedWeapons(equipment);
+        for (var i = 0; i < _equippedWeapons!.Length; i++)
+            if (_equippedWeapons[i].Item == item.Id) return ref _equippedWeapons[i];
+        throw new ArgumentException("Weapon does not belong to the equipment snapshot.", nameof(item));
+    }
+
+    private void RefreshEquippedWeapons(EquipmentSnapshot equipment)
+    {
+        var weapons = _equippedWeapons ??= new EquippedWeapon[WeaponSlotPolicy.MaxSlots];
+        var count = 0;
+        var bonus = 0d;
+        for (var i = 0; i < equipment.Slots.Count; i++)
+        {
+            if (equipment.Slots[i] is not { ItemDefinition: WeaponItemDefinition weapon } item) continue;
+            var values = ResolveWeaponValues(weapon);
+            weapons[count++] = new(item.Id, values, values);
+            bonus = weapon.SetBonusPercent;
+        }
+        Array.Clear(weapons, count, weapons.Length - count);
+        if (equipment.WeaponGroupConfiguration.SharedGroups != 0)
+        {
+            weapons[0] = weapons[0] with { Grouped = weapons[0].Solo.PairedWith(weapons[1].Solo, bonus) };
+            weapons[1] = weapons[1] with { Grouped = weapons[1].Solo.PairedWith(weapons[0].Solo, bonus) };
+        }
+        _weaponSnapshot = equipment;
+        _resolvedWeaponRevision = WeaponModifierRevision;
     }
 
     internal EffectiveWeaponValues ResolveWeaponValues(TurretDefinition definition) => WeaponValueResolver.Resolve(definition, _stats);

@@ -15,15 +15,16 @@ public sealed class ShipWeaponController(ShipController ship)
     private EquipmentSnapshot? _snapshot;
     private long _modifierRevision = -1;
     private long _effectiveRevision;
-    private EffectiveWeaponValues[] _values = System.Array.Empty<EffectiveWeaponValues>();
+    private readonly (int Slot, EffectiveWeaponValues Grouped)[] _values =
+        ship.Definition?.Enemy == null ? new (int, EffectiveWeaponValues)[WeaponSlotPolicy.MaxSlots] : [];
     public long EffectiveRevision { get { Refresh(); return _effectiveRevision; } }
 
     public EffectiveWeaponValues GetEffectiveValues(int slot)
     {
         Refresh();
-        if ((uint)slot >= _values.Length || ship.EquipmentController.EquipmentSnapshot.Slots[slot]?.ItemDefinition is not WeaponItemDefinition)
-            throw new System.ArgumentOutOfRangeException(nameof(slot));
-        return _values[slot];
+        for (var i = 0; i < Count; i++)
+            if (_snapshot != null && _values[i].Slot == slot) return _values[i].Grouped;
+        throw new System.ArgumentOutOfRangeException(nameof(slot));
     }
 
     private readonly Binding[] _bindings = new Binding[ship.Definition?.Enemy == null ? WeaponSlotPolicy.MaxSlots : 1];
@@ -31,7 +32,7 @@ public sealed class ShipWeaponController(ShipController ship)
     internal Binding GetBinding(int index) => _bindings[index];
     internal WeaponGroupConfiguration? Groups => _snapshot?.WeaponGroupConfiguration;
     internal Binding GetPairedBinding(int index) =>
-        _bindings[index] with { Values = _values[_snapshot!.WeaponGroupConfiguration.Bindings[index].Slot] };
+        _bindings[index] with { Values = _values[index].Grouped };
 
     internal void Refresh()
     {
@@ -46,15 +47,12 @@ public sealed class ShipWeaponController(ShipController ship)
         var snapshot = ship.EquipmentController.EquipmentSnapshot;
         var modifiers = ship.ShipRuntime.WeaponModifierRevision;
         if (ReferenceEquals(snapshot, _snapshot) && modifiers == _modifierRevision) return;
-        if (_values.Length != snapshot.Slots.Count) _values = new EffectiveWeaponValues[snapshot.Slots.Count];
-        else System.Array.Clear(_values);
         _modifierRevision = modifiers;
         _effectiveRevision++;
         System.Array.Clear(_bindings);
         _snapshot = snapshot;
         Count = 0;
         var groups = snapshot.WeaponGroupConfiguration;
-        var bonusPercent = 0d;
         for (var i = 0; i < groups.Bindings.Count; i++)
         {
             var group = groups.Bindings[i];
@@ -62,17 +60,9 @@ public sealed class ShipWeaponController(ShipController ship)
             if (item?.ItemDefinition is not WeaponItemDefinition weapon || item.Id != group.Item ||
                 item.WeaponExecutionPlan is not { } plan || item.WeaponRuntimeState == null) continue;
             if (Count == _bindings.Length) throw new System.InvalidOperationException("Weapon binding capacity exceeded.");
-            var values = ship.ShipRuntime.ResolveWeaponValues(weapon);
-            _bindings[Count++] = new(item, weapon, values, plan, group.Mask);
-            _values[group.Slot] = values;
-            bonusPercent = weapon.SetBonusPercent;
-        }
-        if (groups.SharedGroups != 0)
-        {
-            var first = _bindings[0].Values;
-            var second = _bindings[1].Values;
-            _values[groups.Bindings[0].Slot] = first.PairedWith(second, bonusPercent);
-            _values[groups.Bindings[1].Slot] = second.PairedWith(first, bonusPercent);
+            ref readonly var values = ref ship.ShipRuntime.GetEquippedWeapon(snapshot, item);
+            _values[Count] = (group.Slot, values.Grouped);
+            _bindings[Count++] = new(item, weapon, values.Solo, plan, group.Mask);
         }
         if (Log.IsEnabled(LogLevel.Debug)) Log.Debug($"Weapon bindings rebuilt: entity={ship.EntityId}, equipmentRevision={snapshot.Revision}, modifierRevision={modifiers}, weapons={Count}.");
     }

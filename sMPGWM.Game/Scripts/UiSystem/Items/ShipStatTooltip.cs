@@ -276,13 +276,13 @@ internal static class ShipStatTooltip
                 items.Append(" (").Append(FormatStat(engine.AfterBurnerEnergyConsumption, true)).Append("/s boosting)");
             else if (item.ItemDefinition is ToolItemDefinition tool)
                 items.Append(" (").Append(FormatStat(tool.EnergyPerSec, true)).Append("/s active)");
-            else if (item.ItemDefinition is WeaponItemDefinition { Supply: EnergySupplyDefinition supply } weapon &&
+            else if (item.ItemDefinition is WeaponItemDefinition { Supply: EnergySupplyDefinition supply } &&
                      equipment.WeaponGroupConfiguration.TryGetBinding(i, item.Id, out var group) && (group.Primary || group.Secondary))
             {
-                var rate = supply.EnergyPerShot * runtime.ResolveEquippedWeaponValues(equipment, item).AttackSpeed;
+                ref readonly var values = ref runtime.GetEquippedWeapon(equipment, item);
+                var rate = supply.EnergyPerShot * values.Grouped.AttackSpeed;
                 var shared = equipment.WeaponGroupConfiguration.SharedGroups;
-                var soloRate = shared != 0 && group.Mask != shared
-                    ? supply.EnergyPerShot * runtime.ResolveWeaponValues(weapon).AttackSpeed : rate;
+                var soloRate = shared != 0 && group.Mask != shared ? supply.EnergyPerShot * values.Solo.AttackSpeed : rate;
                 if (group.Primary) primary += (shared & 1) != 0 ? rate : soloRate;
                 if (group.Secondary) secondary += (shared & 2) != 0 ? rate : soloRate;
                 both += rate;

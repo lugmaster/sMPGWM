@@ -4,9 +4,13 @@ using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.LoadoutSystem;
+using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ProjectileSystem;
 using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.StatSystem;
+using sMPGWM.Scripts.UiSystem.HudSystem;
 using sMPGWM.Scripts.UiSystem.Items;
+using sMPGWM.Scripts.UiSystem.OverlayMenuSystem.InventoryMenu;
 using sMPGWM.Scripts.WeaponSystem;
 using sMPGWM.Tests.Support;
 
@@ -15,6 +19,88 @@ namespace sMPGWM.Tests;
 [Category("Godot")]
 public sealed class PairedWeaponTests
 {
+    [Test]
+    public void UnchangedPairedFireHudAndInventoryRefreshesAllocateNothing()
+    {
+        using var context = new TestWorldContext(new DevelopmentLoadout());
+        var world = context.GameWorld;
+        world.BindLocalPeer(1);
+        var (ship, left, right) = Fit(context, "laser_mk2", "laser_mk1");
+        using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
+        using var simulation = Simulation(context, abilities);
+        simulation.Step(0, _ => true);
+        Assert.That(left.Sequence, Is.EqualTo(1));
+        Assert.That(right.Sequence, Is.EqualTo(1));
+        var network = new NetworkManager { GameWorld = world };
+        var hud = GD.Load<PackedScene>("res://scenes/ui/player_hud/player_stats_panel.tscn").Instantiate<PlayerStatsPanel>();
+        var tabs = GD.Load<PackedScene>("res://scenes/ui/base/equipment_container.tscn").Instantiate<EquipmentContainer>();
+        try
+        {
+            world.AddChild(hud);
+            world.AddChild(tabs);
+            hud.Bind(network);
+            tabs.Stats.Bind(ship);
+            tabs.CurrentTab = 4;
+            Assert.That(tabs.Stats.IsProcessing(), Is.True);
+            hud._Process(0);
+            tabs.Stats._Process(0);
+            Assert.That(ShipEnergyUsage.FiringDemand(ship.ShipRuntime, ship.EquipmentController.EquipmentSnapshot, ship.WeaponInput), Is.EqualTo(24));
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (var i = 0; i < 1000; i++)
+            {
+                hud._Process(0);
+                tabs.Stats._Process(0);
+            }
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.That(allocated, Is.Zero);
+        }
+        finally
+        {
+            tabs.Free();
+            hud.Free();
+            network.Free();
+        }
+    }
+
+    [Test]
+    public void FiringDemandTracksGroupAndModifierRevisionsAndLiveCooldown()
+    {
+        using var context = new TestWorldContext(new DevelopmentLoadout());
+        var (ship, left, right) = Fit(context, "laser_mk2", "laser_mk1");
+        var equipment = ship.EquipmentController;
+        var runtime = ship.ShipRuntime;
+        equipment.ApplyWeaponGroupDefinition(["weapon_1", "weapon_2"], ["weapon_2"]);
+        var input = new ShipInputState { FireMask = 1, WeaponRevision = equipment.Revision };
+        double Demand() => ShipEnergyUsage.FiringDemand(runtime, equipment.EquipmentSnapshot, input);
+        Assert.That(Demand(), Is.Zero);
+        Assert.That(left.TryAccept(0, 6, true), Is.True);
+        Assert.That(right.TryAccept(0, 6, true), Is.True);
+        Assert.That(Demand(), Is.EqualTo(24));
+        input = input with { FireMask = 2 };
+        Assert.That(Demand(), Is.EqualTo(16));
+        input = input with { FireMask = 3 };
+        Assert.That(Demand(), Is.EqualTo(24));
+        var source = new StatContributionSource(StatContributionKind.Player, 1);
+        runtime.SetStatModifiers(source, [new(ShipStat.WeaponAttackSpeed, StatModifierOperation.Increased, .5)]);
+        Assert.That(Demand(), Is.EqualTo(36));
+        var slot = equipment.FindSlot("weapon_2");
+        Assert.That(ship.ShipWeaponController.GetEffectiveValues(slot).AttackSpeed, Is.EqualTo(9));
+        equipment.ApplyWeaponGroupDefinition(["weapon_1"], ["weapon_2"]);
+        Assert.That(Demand(), Is.Zero);
+        input = input with { WeaponRevision = equipment.Revision };
+        Assert.That(ship.ShipWeaponController.GetEffectiveValues(slot).AttackSpeed, Is.EqualTo(12));
+        Assert.That(Demand(), Is.EqualTo(42));
+        runtime.RemoveStatModifiers(source);
+        Assert.That(Demand(), Is.EqualTo(28));
+        var disrupted = GameplayDefinitions.Current.Conditions.GetById("disrupted");
+        runtime.SetCondition(disrupted, true);
+        Assert.That(Demand(), Is.Zero);
+        runtime.SetCondition(disrupted, false);
+        Assert.That(Demand(), Is.EqualTo(28));
+        runtime.Expire(10);
+        Assert.That(Demand(), Is.Zero);
+    }
+
     [TestCase(1)]
     [TestCase(2)]
     [TestCase(3)]

@@ -20,7 +20,8 @@ internal static class ShipEnergyUsage
             if ((binding.Mask & input.FireMask) == 0) continue;
             var item = equipment.Slots[binding.Slot];
             if (item?.Id != binding.Item || item.ItemDefinition is not WeaponItemDefinition { Supply: EnergySupplyDefinition supply } ||
-                item.WeaponRuntimeState is not { LastAcceptedTick: >= 0 } state || runtime.AuthoritativeTick >= state.NextEligibleTick)
+                item.WeaponRuntimeState is not { LastAcceptedTick: >= 0, IsReloading: false } state ||
+                runtime.AuthoritativeTick >= state.NextEligibleTick)
                 continue;
             demand += supply.EnergyPerShot * runtime.ResolveEquippedWeaponValues(equipment, item, input.FireMask).AttackSpeed;
         }
