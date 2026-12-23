@@ -16,6 +16,7 @@ using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.UiSystem;
 using sMPGWM.Scripts.UiSystem.HudSystem;
 using sMPGWM.Scripts.UiSystem.OverlayMenuSystem;
+using sMPGWM.Scripts.UtilitySystem.UiComponents;
 using sMPGWM.Scripts.WorldSystem;
 namespace sMPGWM.Tests;
 [Category("Godot")]
@@ -350,11 +351,18 @@ public sealed class LocalBindingIntegrationTests
             icon.EmitSignal(Button.SignalName.Pressed);
             Assert.That(targeting.IsTargeting, Is.True);
             Assert.That(player.PlayerInputPolicy.CanUseFlightPointerActions(false), Is.False);
+            var preview = targeting.GetChild<AbilityTargetOverlay>(-1);
+            Assert.That(preview.UpdatePointer(null, ship.GlobalPosition, 0), Is.EqualTo(CursorKind.Disabled));
             Click(ship.GlobalPosition);
             Assert.That(sensors.SelectedTarget, Is.Null);
+            Assert.That(preview.UpdatePointer(null, far.Position + hit, 0), Is.EqualTo(CursorKind.Disabled));
             Click(far.Position + hit);
             Assert.That(sensors.SelectedTarget?.Asteroid, Is.SameAs(far));
+            Assert.That(preview.UpdatePointer(null, near.Position + hit, 0), Is.EqualTo(CursorKind.LightBlueCrosshair));
             ship.Velocity = Vector2.Right;
+            Assert.That(preview.CheckMiningClick(near.Position + hit, out var hovered, out _), Is.Not.Null);
+            Assert.That(hovered, Is.SameAs(near));
+            Assert.That(preview.UpdatePointer(null, near.Position + hit, 0), Is.EqualTo(CursorKind.Disabled));
             Click(near.Position + hit);
             Assert.That(targeting.IsTargeting, Is.True);
             ship.Velocity = Vector2.Zero;
@@ -362,6 +370,7 @@ public sealed class LocalBindingIntegrationTests
             Assert.That(ship.ShipRuntime.MiningActive, Is.False);
 
             sensors.SelectAt(ship.GlobalPosition);
+            Assert.That(preview.UpdatePointer(null, far.Position + hit, 0), Is.EqualTo(CursorKind.Disabled));
             Click(near.Position + hit);
             Assert.That(targeting.IsTargeting, Is.False);
             Assert.That(sensors.SelectedTarget?.Asteroid, Is.SameAs(near));

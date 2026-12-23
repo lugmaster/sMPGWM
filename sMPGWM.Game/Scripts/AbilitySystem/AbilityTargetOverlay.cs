@@ -1,4 +1,5 @@
 using Godot;
+using sMPGWM.Scripts.AsteroidSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.UiSystem.HudSystem;
@@ -14,6 +15,8 @@ internal partial class AbilityTargetOverlay : Node2D
     internal AbilityTargetPreview? Aim { get; }
     internal MiningLaserItemDefinition? MiningLaser { get; private init; }
     private Material? _miningHover;
+    private AsteroidInstanceRecord? _hoveredAsteroid;
+    private long _hoveredGeneration;
     private readonly TeleportPlacement? _placement;
     private ShipController? _hovered;
     private Vector2 _centre;
@@ -45,9 +48,12 @@ internal partial class AbilityTargetOverlay : Node2D
     {
         if (Aim == null)
         {
-            _world.SetAsteroidHover(_world.PickAsteroid(point), _miningHover);
+            _centre = point;
+            _hoveredAsteroid = PickMiningTarget(point, out _hoveredGeneration);
+            _world.SetAsteroidHover(_hoveredAsteroid, _miningHover);
             QueueRedraw();
-            return _caster.IsStationaryForMining ? CursorKind.LightBlueCrosshair : CursorKind.Disabled;
+            return MiningRejection(_hoveredAsteroid, _hoveredGeneration) == null
+                ? CursorKind.LightBlueCrosshair : CursorKind.Disabled;
         }
         var cursor = Aim.CursorFor(_caster, hovered, point, tick);
         if (cursor != CursorKind.Disabled && _placement != null && !_placement.Preview(_world, _caster, point, tick))
@@ -65,8 +71,42 @@ internal partial class AbilityTargetOverlay : Node2D
         return cursor;
     }
 
+    private AsteroidInstanceRecord? PickMiningTarget(Vector2 point, out long generation)
+    {
+        var asteroid = _world.PickAsteroid(point);
+        generation = asteroid == null ? 0 : _world.GetAsteroidMiningState(asteroid.InstanceId).Snapshot.Generation;
+        return asteroid;
+    }
+
+    internal string? CheckMiningClick(Vector2 point, out AsteroidInstanceRecord? asteroid, out long generation)
+    {
+        // A click can arrive before the first hover or between two pointer updates.
+        if (_hoveredAsteroid != null && point == _centre)
+        {
+            asteroid = _hoveredAsteroid;
+            generation = _hoveredGeneration;
+            if (!_world.TryGetAsteroidMiningState(asteroid.InstanceId, out var state) ||
+                !_world.IsSelectableAsteroid(asteroid, generation, state))
+                asteroid = null;
+        }
+        else asteroid = PickMiningTarget(point, out generation);
+        return MiningRejection(asteroid, generation);
+    }
+
+    private string? MiningRejection(AsteroidInstanceRecord? asteroid, long generation)
+    {
+        if (asteroid == null) return "Click an asteroid to mine.";
+        if (!_caster.IsStationaryForMining) return "Stop your ship, then click the asteroid again.";
+        if (MiningLaser is not { } laser || (laser.Targets & TargetCategories.Neutral) == 0)
+            return "This laser cannot mine asteroids.";
+        var origin = _caster.GlobalTransform * _caster.ShipRuntime.ToolFixturePoint;
+        return _world.IsMiningTargetInRange(asteroid.InstanceId, generation, origin, (float)laser.Range)
+            ? null : "Asteroid outside mining range. Move closer and stop before clicking again.";
+    }
+
     internal void ClearPointer()
     {
+        _hoveredAsteroid = null;
         if (MiningLaser != null) _world.SetAsteroidHover(null, null);
         if (_pointing)
         {

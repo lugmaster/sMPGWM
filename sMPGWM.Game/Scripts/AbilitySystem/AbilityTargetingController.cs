@@ -257,9 +257,18 @@ public partial class AbilityTargetingController : Node
         if (!ContextValid()) { Cancel(); return; }
         var caster = _player.PlayerSession!.ControlledShip!;
         var point = caster.GetCanvasTransform().AffineInverse() * mouse.Position;
-        if (_preview.MiningLaser is { } laser)
+        if (_preview.MiningLaser != null)
         {
-            TargetAsteroid(caster, laser, point);
+            var rejection = _preview.CheckMiningClick(point, out var asteroid, out var generation);
+            if (asteroid != null) _player.ShipSensorController?.SelectAsteroid(asteroid);
+            if (rejection != null)
+            {
+                _canvas.ShowGameplayFeedback(rejection);
+                return;
+            }
+            var slotKey = _source.Key;
+            Cancel();
+            _network.ToggleTool(slotKey, asteroid!.InstanceId, generation);
             return;
         }
         var aim = _preview.Aim!;
@@ -284,32 +293,6 @@ public partial class AbilityTargetingController : Node
                 source, Time.GetTicksMsec() + (ulong)orb.DurationMs)
             : null;
         _network.ActivateAbility(ability.Id, target.EntityId, source, aim.UsesDestination ? point : null);
-    }
-
-    private void TargetAsteroid(ShipController caster, MiningLaserItemDefinition laser, Vector2 point)
-    {
-        var world = _network.GameWorld;
-        if (world.PickAsteroid(point) is not { } asteroid)
-        {
-            _canvas.ShowGameplayFeedback("Click an asteroid to mine.");
-            return;
-        }
-        var generation = world.GetAsteroidMiningState(asteroid.InstanceId).Snapshot.Generation;
-        _player.ShipSensorController?.SelectAsteroid(asteroid);
-        if (!caster.IsStationaryForMining)
-        {
-            _canvas.ShowGameplayFeedback("Stop your ship, then click the asteroid again.");
-            return;
-        }
-        var origin = caster.GlobalTransform * caster.ShipRuntime.ToolFixturePoint;
-        if (!world.IsMiningTargetInRange(asteroid.InstanceId, generation, origin, (float)laser.Range))
-        {
-            _canvas.ShowGameplayFeedback("Asteroid outside mining range. Move closer and stop before clicking again.");
-            return;
-        }
-        var slotKey = _source.Key;
-        Cancel();
-        _network.ToggleTool(slotKey, asteroid.InstanceId, generation);
     }
 
     private void AvailabilityChanged(bool available)
