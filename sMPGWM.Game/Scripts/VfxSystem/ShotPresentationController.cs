@@ -43,6 +43,10 @@ public partial class ShotPresentationController : Node2D
     // Tests: sMPGWM.Tests.CombatPresentationTests
     // Tests: sMPGWM.Tests.ExplosionPresentationTests
     internal SoundPoolMetrics ImpactAudioMetrics => _impacts?.Metrics ?? default;
+    // TEST-SUPPORT: COMBAT-AUDIO-POOLS-1
+    // Tests: sMPGWM.Tests.CombatAudioProbe
+    // Tests: sMPGWM.Tests.CombatPresentationTests
+    internal (PositionalSoundPool Weapons, PositionalSoundPool Impacts) AudioPools => (_shots, _impacts);
     public long IdentityDrops => _dedup.CapacityDrops + _terminations.CapacityDrops;
     public event Action<Vector2, ExplosionDefinition>? ExplosionRequested;
     internal event Action<long, int, float>? TurretFired;
@@ -91,8 +95,8 @@ public partial class ShotPresentationController : Node2D
                     profile.Impact, namePrefix: $"Effect{first + 2}_");
         }
         _pools[^1] = new(this, ShieldCapacity, VfxEffectKind.Shield, ShieldDuration, namePrefix: $"Effect{_pools.Length - 1}_", zIndex: 11);
-        _shots = new(this, "ShotVoice", AudioSettings.WeaponsBus) { CombineDistant = true };
-        _impacts = new(this, "ImpactVoice", AudioSettings.ImpactsBus) { CombineDistant = true };
+        _shots = new(this, "ShotVoice", AudioSettings.WeaponsBus, combineDistant: true);
+        _impacts = new(this, "ImpactVoice", AudioSettings.ImpactsBus, combineDistant: true);
         _initialized = true;
     }
 

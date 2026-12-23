@@ -118,6 +118,93 @@ public sealed class CombatPresentationTests
 
     [TestCase(false)]
     [TestCase(true)]
+    public void NearbyGroupingKeepsLeftAndRightSourcesAndEveryLocalCue(bool grouped)
+    {
+        var session = Guid.NewGuid();
+        var effects = Create(session);
+        try
+        {
+            var (weapons, impacts) = effects.AudioPools;
+            if (grouped)
+            {
+                weapons.IncludeNearbyRemoteCues();
+                impacts.IncludeNearbyRemoteCues();
+            }
+            var listener = PositionalSoundPool.ListenerPosition(effects.GetViewport());
+            var left = listener + Vector2.Left * 200;
+            var right = listener + Vector2.Right * 200;
+            var profile = GameplayDefinitions.Current.WeaponPresentations.GetById("smg_standard").Index;
+            var shot = Shot(session, profile) with { Origin = left, Endpoint = right };
+            effects.Enqueue(shot);
+            effects.Enqueue(shot with { Item = 2 });
+            effects.Enqueue(shot with { Item = 3, Origin = right, Endpoint = left });
+            effects.Enqueue(shot with { Item = 4 }, local: true);
+            effects.Enqueue(shot with { Item = 5 }, local: true);
+            effects.Advance(10);
+
+            var gains = AudioSettings.GetWeaponGainsDb("smg_standard");
+            Check(weapons, "ShotVoice0", left, AudioSettings.WeaponsBus, gains.Fire);
+            Check(impacts, "ImpactVoice0", right, AudioSettings.ImpactsBus, gains.Impact);
+            Assert.That(effects.MuzzleMetrics(profile).Active, Is.EqualTo(5));
+            Assert.That(effects.ImpactMetrics(profile).Active, Is.EqualTo(5));
+
+            effects.Enqueue(shot with { Tick = 11, Sequence = 2 });
+            effects.Advance(11);
+            Assert.That(weapons.Metrics.HighWater, Is.EqualTo(grouped ? 5 : 6));
+            Assert.That(impacts.Metrics.HighWater, Is.EqualTo(grouped ? 5 : 6));
+
+            void Check(PositionalSoundPool pool, string name, Vector2 origin, StringName bus, float gain)
+            {
+                Assert.That(pool.Metrics.Combined, Is.EqualTo(grouped ? 1 : 0));
+                Assert.That(pool.Metrics.LocalStarted, Is.EqualTo(2));
+                var positions = new Vector2[PositionalSoundPool.Capacity];
+                var count = pool.CopyRemoteOrigins(10, positions);
+                Assert.That(positions[..count], Is.EquivalentTo(grouped ? new[] { left, right } : new[] { left, right, origin }));
+                var voice = effects.GetNode<AudioStreamPlayer2D>(name);
+                Assert.That(voice.GlobalPosition, Is.EqualTo(origin));
+                Assert.That(voice.PanningStrength, Is.EqualTo(1f));
+                Assert.That(voice.Bus, Is.EqualTo(bus));
+                Assert.That(voice.VolumeDb, Is.EqualTo(-16 + gain).Within(.001f));
+            }
+        }
+        finally { effects.Free(); }
+    }
+
+    [Test]
+    public void NearbyGroupingMatchesSoundRoutingAndGainAndPreservesLocalPriority()
+    {
+        var parent = new Node2D();
+        ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(parent);
+        try
+        {
+            var pool = new PositionalSoundPool(parent, "Voice", AudioSettings.WeaponsBus);
+            pool.IncludeNearbyRemoteCues();
+            var weapon = VfxAssetProvider.Current.GetWeaponProfile(0);
+            var origin = PositionalSoundPool.ListenerPosition(parent.GetViewport());
+            pool.Play(weapon.FireSound, origin, 10);
+            pool.Play(weapon.FireSound, origin, 10, AudioSettings.AbilitiesBus);
+            pool.Play(weapon.FireSound, origin, 10, gainDb: 2);
+            pool.Play(weapon.ShieldImpactSound, origin, 10);
+            Assert.That(pool.Metrics.HighWater, Is.EqualTo(4));
+            Assert.That(pool.Metrics.Combined, Is.Zero);
+
+            pool.Clear();
+            var distant = origin + Vector2.Right * 800;
+            for (var i = 0; i < PositionalSoundPool.Capacity; i++)
+                pool.Play(weapon.FireSound, distant, 10, local: true);
+            pool.Play(weapon.FireSound, origin, 24);
+            Assert.That(pool.Metrics.LocalStarted, Is.EqualTo(24));
+            Assert.That(pool.Metrics.Dropped, Is.EqualTo(1));
+            pool.Play(weapon.FireSound, origin, 25);
+            Assert.That(pool.Metrics.Dropped, Is.EqualTo(1));
+            Assert.That(pool.Metrics.Preempted, Is.Zero);
+            Assert.That(parent.GetNode<AudioStreamPlayer2D>("Voice0").GlobalPosition, Is.EqualTo(origin));
+        }
+        finally { parent.Free(); }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
     public void OnlyLocalTargetContactsKeepTheirImpactSoundBeyondNormalRange(bool projectile)
     {
         var session = Guid.NewGuid();

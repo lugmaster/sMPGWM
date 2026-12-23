@@ -72,6 +72,12 @@ The report separates first-volley submission, main-thread JIT compilation, host 
 
 For a separate **audible** check on Windows, set `SMPGWM_COMBAT_WASAPI=1` for one run with VSync enabled. The test requires WASAPI, an advancing audio mix clock and activity on Master, Weapons and Impacts. It reports the selected output and reported latency. Listen on the actual device to judge the balance of remote cues. The inferred remote start counts subtract local starts, combined cues, culls and drops from the scripted requests. A started voice can still be interrupted.
 
+To compare remote combat audio, run the profile once with `SMPGWM_COMBAT_AUDIO=current` and once with `SMPGWM_COMBAT_AUDIO=grouped`. Keep the audio driver, VSync and output volume fixed. Both runs group matching remote sounds at least 400 pixels from the listener. Only `grouped` also combines nearer voices with the same playback tick, position, sound, bus and gain. This switch applies only to the profile.
+
+Each run counts remote origins still playing at the first process callback after each volley draw. The nine counts follow shooter order for both launch and impact positions. Each shooter can contribute once per volley, giving 675 opportunities per pool. Compare these counts alongside local starts and preemptions. Use WASAPI to listen for distinct bearings and local fire under load. A surviving voice alone cannot establish perceived direction or balance. Unset `SMPGWM_COMBAT_AUDIO` for frame timing runs.
+
+With either comparison mode enabled, set `SMPGWM_COMBAT_WAV` to an absolute `.wav` path to save the Master bus stereo mix. Use different paths for the two runs, such as `Join-Path $PWD 'artifacts/combat-current.wav'` and `Join-Path $PWD 'artifacts/combat-grouped.wav'`.
+
 ## Python tools
 
 Use Python 3.11 or newer with Pillow, NumPy and the packages in `tools/game_data_designer/requirements.txt`. Discover each tool separately because some test modules share names.

@@ -36,3 +36,20 @@ All 40 runs allocated zero managed bytes in the measured steady-state work. Late
 The isolated `RemoteThrustersShieldImpactAndHud` scenario had **0 failures in 10 runs**. Every host went from 0 to 309 published shot bytes, matching three 103-byte packets. Every client went from 0 to 1 for both `ShotDedupHighWater` and `PendingShotHighWater`. The client baseline cutoff ranged from 355 to 440 at readiness and from 423 to 507 at the end. Two clients cleared presentation twice before readiness. None cleared it between readiness and the live shot. Every client presented item 123 once, suppressed item 124, observed two further clears during forced recovery and recovered the second ripple through reliable state.
 
 Run the [transport test](../sMPGWM.Tests/NetworkSystem/StationTransportTests.cs) with `--logger 'console;verbosity=normal'` to see both peers' traces. These counters span the entire session. A high-water mark cannot identify an individual shot. If the timeout recurs, trace item 123 through [packet decode, sequence admission, pending expiry and reset](../sMPGWM.Game/Scripts/NetworkSystem/NetworkManager.Weapons.cs). The prior miss remains unexplained. Delivery guarantees, assertions and timeouts are unchanged.
+
+## Nearby remote sounds under load
+
+Two separate Debug WASAPI passes at 48 kHz used the same fixture, 24 voices per pool and a 15-tick local priority window. Both used the default output with 10 ms reported latency. Only the test can extend the existing grouping rule inside 400 pixels. Grouping requires the same remote playback tick, position, sound, bus and gain. Local voices always remain separate.
+
+| Pool | Grouping | Local starts | Remote starts | Remote origins after draw | Combined | Dropped | Preempted |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Weapons | Current | 225 | 373 | 149 | 10 | 1,642 | 178 |
+| Weapons | Include nearby | 225 | 295 | 287 | 590 | 1,140 | 156 |
+| Impacts | Current | 225 | 517 | 152 | 294 | 1,214 | 297 |
+| Impacts | Include nearby | 225 | 482 | 261 | 964 | 579 | 283 |
+
+Each pool received 225 local and 2,025 remote requests. Remote starts are inferred from the request counters. Each of the nine remote shooters contributes at most one distinct origin per pool per volley, or 675 opportunities across 75 volleys. The probe counts voices from that volley still playing immediately after drawing. A voice can be interrupted later. The grouped mix retained more origins and interrupted fewer voices, though five remote launch origins still survived only two volleys each.
+
+The tests verify separate left and right sources, panning, routing, gain, tick boundaries and local priority. The two Master recordings had stereo RMS levels of −17.73 and −17.72 dBFS, respectively, and no full-scale samples. The right channel was louder by 1.91 and 1.92 dB. These whole-mix levels cannot establish whether a player can distinguish individual bearings.
+
+**Review pending.** Keep the current mix in game. Listen to both [profile captures](../sMPGWM.Tests/README.md#optional-integrations) at the same volume before deciding whether the extra remote coverage helps directional clarity or masks local fire.

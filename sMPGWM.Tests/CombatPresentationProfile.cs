@@ -137,6 +137,7 @@ internal static class CombatPresentationProfile
             var firstKitsMs = 0d;
             var firstEnqueueMs = 0d;
             var firstAdvanceMs = 0d;
+            using var audio = CombatAudioProbe.Create(effects, players);
             using var probe = new CombatFrameProbe(tree.Root, frames);
             var firstMix = MixTime();
             var compiled = JitInfo.GetCompiledMethodCount(currentThread: true);
@@ -213,6 +214,7 @@ internal static class CombatPresentationProfile
                 }
                 await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
                 probe.Record(frame, startFrame, submitted, Stopwatch.GetTimestamp());
+                if (firing) audio?.Record(volley);
                 masterPeak = Peak(master, masterPeak);
                 weaponsPeak = Peak(weapons, weaponsPeak);
                 impactPeak = Peak(hits, impactPeak);
@@ -260,7 +262,8 @@ internal static class CombatPresentationProfile
                 $"Peak muzzle/tracer/impact/shield/kits {muzzle.HighWater}/{tracer.HighWater}/{impact.HighWater}/{effects.ShieldMetrics.HighWater}/{consumables.KitMetrics.HighWater}\n" +
                 $"Audio {driver}, output {AudioServer.OutputDevice}, {AudioServer.GetMixRate()} Hz, reported latency {AudioServer.GetOutputLatency() * 1000:F1} ms, " +
                 $"mix clock advanced {mixProgress:F3} s, peak Master/Weapons/Impacts {masterPeak:F1}/{weaponsPeak:F1}/{impactPeak:F1} dB\n" +
-                $"Weapons {VoiceSummary(shots, frames / 4 * shotsPerVolley)}\nImpacts {VoiceSummary(impacts, frames / 4 * shotsPerVolley)}";
+                $"Weapons {VoiceSummary(shots, frames / 4 * shotsPerVolley)}\nImpacts {VoiceSummary(impacts, frames / 4 * shotsPerVolley)}" +
+                audio?.Finish();
             File.WriteAllText(reportPath, new XElement("test-run", new XAttribute("passed", 1),
                 new XElement("measurements", measurements)).ToString());
             return 0;

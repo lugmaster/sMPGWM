@@ -1,3 +1,4 @@
+using System;
 using Godot;
 using sMPGWM.Scripts.AudioSystem;
 
@@ -18,11 +19,12 @@ internal sealed class PositionalSoundPool
     private SoundPoolMetrics _metrics = new(Capacity);
     private int _next;
     internal SoundPoolMetrics Metrics => _metrics;
-    internal bool CombineDistant { get; init; }
+    private int _minimumCombinedBand = int.MaxValue;
 
-    internal PositionalSoundPool(Node parent, string namePrefix, StringName bus)
+    internal PositionalSoundPool(Node parent, string namePrefix, StringName bus, bool combineDistant = false)
     {
         _bus = bus;
+        if (combineDistant) _minimumCombinedBand = 1;
         _viewport = parent.GetViewport();
         for (var i = 0; i < _voices.Length; i++)
             _voices[i].Player = CreateVoice(parent, namePrefix + i, bus);
@@ -60,7 +62,7 @@ internal sealed class PositionalSoundPool
 
         // A fresh local cue outranks every distance band for the minimum playback window.
         var band = local ? -1 : (int)(distance / BandWidth);
-        var combine = CombineDistant && band > 0 && tick.HasValue;
+        var combine = band >= _minimumCombinedBand && tick.HasValue;
         var farthest = band;
         var selected = -1;
         var idle = -1;
@@ -125,6 +127,23 @@ internal sealed class PositionalSoundPool
         voice.PitchScale = pitch;
         voice.GlobalPosition = origin;
         voice.Play();
+    }
+
+    // TEST-SUPPORT: REMOTE-AUDIO-GROUPING-1
+    // Tests: sMPGWM.Tests.CombatAudioProbe
+    // Tests: sMPGWM.Tests.CombatPresentationTests
+    internal void IncludeNearbyRemoteCues() => _minimumCombinedBand = 0;
+
+    // TEST-SUPPORT: REMOTE-AUDIO-ORIGINS-1
+    // Tests: sMPGWM.Tests.CombatAudioProbe
+    // Tests: sMPGWM.Tests.CombatPresentationTests
+    internal int CopyRemoteOrigins(double tick, Span<Vector2> origins)
+    {
+        var count = 0;
+        foreach (ref readonly var voice in _voices.AsSpan())
+            if (!voice.Local && voice.StartTick == tick && voice.Player.Playing)
+                origins[count++] = voice.Player.GlobalPosition;
+        return count;
     }
 
     internal void Clear()
