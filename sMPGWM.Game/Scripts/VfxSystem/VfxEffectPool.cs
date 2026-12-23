@@ -87,10 +87,12 @@ public sealed class VfxEffectPool
         effect.Endpoint = position;
         effect.Frame = -1;
         effect.Node.Transform = effect.InitialTransform;
-        effect.Node.GlobalPosition = position;
-        effect.Node.GlobalRotation = angle;
         effect.Node.Modulate = Colors.White;
         effect.Node.SelfModulate = Colors.White;
+        // A pooled beam needs its new stroke before the first refresh.
+        if (effect.Beam != null) return effect;
+        effect.Node.GlobalPosition = position;
+        effect.Node.GlobalRotation = angle;
         Refresh(effect, nowSeconds);
         return effect;
     }
@@ -119,12 +121,6 @@ public sealed class VfxEffectPool
             effect.Presented = false;
             return;
         }
-        if (!effect.Presented)
-        {
-            effect.Node.Visible = true;
-            effect.Presented = true;
-            Presented?.Invoke(effect.Origin);
-        }
         var age = Math.Max(0, nowSeconds - effect.StartSeconds);
         if (_kind == VfxEffectKind.Muzzle && GodotObject.IsInstanceValid(effect.Owner))
         {
@@ -148,6 +144,12 @@ public sealed class VfxEffectPool
                 effect.Sprite!.Frame = frame;
                 effect.Frame = frame;
             }
+        }
+        if (!effect.Presented)
+        {
+            effect.Node.Visible = true;
+            effect.Presented = true;
+            Presented?.Invoke(effect.Origin);
         }
     }
 

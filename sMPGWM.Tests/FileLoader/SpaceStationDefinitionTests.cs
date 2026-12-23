@@ -29,13 +29,13 @@ public class SpaceStationDefinitionTests
         Assert.That(pirate.Turrets, Is.Empty);
         var spawning = data.SpawningDefinitions.GetById("pirate_t1");
         Assert.That(pirate.SpawningDefinition, Is.SameAs(spawning));
-        Assert.That(spawning.MaxSpawned, Is.EqualTo(6));
+        Assert.That(spawning.MaxSpawned, Is.EqualTo(2));
         Assert.That(spawning.Spawnings, Has.Count.EqualTo(1));
         var fighters = spawning.Spawnings[0];
         Assert.That(fighters.Ship, Is.SameAs(data.Ships.GetById("alien_fighter")));
-        Assert.That(fighters.Count, Is.EqualTo(3));
-        Assert.That(fighters.IntervalMs, Is.EqualTo(15000));
-        Assert.That(fighters.MaxSpawned, Is.EqualTo(6));
+        Assert.That(fighters.Count, Is.EqualTo(1));
+        Assert.That(fighters.IntervalMs, Is.EqualTo(12000));
+        Assert.That(fighters.MaxSpawned, Is.EqualTo(2));
     }
 
     [Test]

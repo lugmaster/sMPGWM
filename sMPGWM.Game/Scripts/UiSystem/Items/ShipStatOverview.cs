@@ -51,7 +51,7 @@ internal sealed class ShipStatOverview
         var sameEquipment = ReferenceEquals(_equipment, equipment);
         if (sameEquipment && ReferenceEquals(_ship, definition) && ReferenceEquals(_runtime, runtime) &&
             _stats == runtime.ResolvedShipStats && _configuration == runtime.InstalledShipConfiguration &&
-            _sourceRevision == runtime.StatSourceRevision && _energyDemand == runtime.EnergyConsumption &&
+            _sourceRevision == runtime.StatSourceRevision && _energyDemand == runtime.ContinuousEnergyDemand &&
             _shieldRegeneration == shieldRegeneration && _shieldDraw == shieldDraw && _shieldEnergyPerPoint == runtime.ShieldEnergyPerPoint &&
             _shieldRecovering == runtime.ShieldRecoveryRestored.HasValue &&
             _firingDemand == firingDemand && _boosting == runtime.AfterburnerActive && _docked == runtime.StationDocked &&
@@ -65,7 +65,7 @@ internal sealed class ShipStatOverview
         _stats = runtime.ResolvedShipStats;
         _configuration = runtime.InstalledShipConfiguration;
         _sourceRevision = runtime.StatSourceRevision;
-        _energyDemand = runtime.EnergyConsumption;
+        _energyDemand = runtime.ContinuousEnergyDemand;
         _shieldRegeneration = shieldRegeneration;
         _shieldRecovering = runtime.ShieldRecoveryRestored.HasValue;
         _shieldEnergyPerPoint = runtime.ShieldEnergyPerPoint;
@@ -111,7 +111,7 @@ internal sealed class ShipStatOverview
 
         AddShipStat("Energy", ShipStat.EnergyStorage, "energy_storage", label: "Storage");
         AddShipStat("Energy", ShipStat.EnergyProduction, "energy_production", "/s", "Production");
-        var current = (_docked ? 0 : _energyDemand + firingDemand) + _shieldDraw;
+        var current = _energyDemand + firingDemand + _shieldDraw;
         _rows.Add(new("Energy", "Consumption", FormatStat(current) + "/s", true, "energy_consumption", "/s", ShipStat.EnergyConsumption));
 
         AddItem("Fixtures", tools, "tool_slots", (tools?.BaseDefinition as ToolFixtureItemDefinition)?.ToolSlots ?? 0, equipment.MaxToolSlots);

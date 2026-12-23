@@ -1,5 +1,4 @@
 using Newtonsoft.Json.Linq;
-using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.LoadoutSystem;
@@ -9,13 +8,15 @@ namespace sMPGWM.Tests.LoadoutSystem;
 public sealed class LoadoutCatalogueTests
 {
     [Test]
-    public void StarterHasOneVulcanAndShieldBlockSelected()
+    public void StarterHasOneVulcanAndAnUnassignedDeflector()
     {
         var catalogues = GameplayTestData.Load();
         var starter = catalogues.Loadouts.GetById("starter");
         var weapons = 0;
+        string? generator = null;
         foreach (var entry in starter.Equipment)
         {
+            if (entry.Slot == "shield_generator") generator = entry.ItemId;
             if (catalogues.Items.GetById(entry.ItemId) is not WeaponItemDefinition) continue;
             weapons++;
             Assert.That(entry.Slot, Is.EqualTo("weapon_1"));
@@ -24,8 +25,8 @@ public sealed class LoadoutCatalogueTests
         Assert.That(weapons, Is.EqualTo(1));
         Assert.That(starter.PrimaryWeapons, Is.EqualTo(new[] { "weapon_1" }));
         Assert.That(starter.SecondaryWeapons, Is.Empty);
-        Assert.That(starter.SelectedAbilities, Is.EqualTo(new[]
-            { new AbilitySelectionEntry("shieldBlock", AbilitySourceKind.Equipment, "shield_generator") }));
+        Assert.That(generator, Is.EqualTo("electromagnetic_deflector"));
+        Assert.That(starter.SelectedAbilities, Is.Empty);
     }
 
     [Test]
@@ -39,8 +40,6 @@ public sealed class LoadoutCatalogueTests
                 starter["StartingCurrency"] = 4321;
                 starter["StartingInventoryId"] = "development";
                 starter["Equipment"]![0]!["ItemId"] = "impuls_thruster";
-                foreach (var entry in (JArray)starter["Equipment"]!)
-                    if ((string?)entry["Slot"] == "shield_generator") entry["ItemId"] = "electromagnetic_deflector";
                 starter["SelectedAbilities"] = new JArray(new JObject
                     { ["AbilityId"] = "shieldRecharge", ["Kind"] = "Equipment", ["Key"] = "shield_generator" });
             }
@@ -124,7 +123,10 @@ public sealed class LoadoutCatalogueTests
         {
             if (file != "loadouts.yml") return;
             var development = GameplayTestData.Find((JArray)document["Loadouts"]!, "development");
-            ((JArray)development["Equipment"]!).Add(new JObject { ["Slot"] = slot, ["ItemId"] = item });
+            var equipment = (JArray)development["Equipment"]!;
+            if (slot == "hightech_slot_2")
+                equipment.Add(new JObject { ["Slot"] = "hightech_slot_1", ["ItemId"] = "heavy_weapon_upgrade" });
+            equipment.Add(new JObject { ["Slot"] = slot, ["ItemId"] = item });
         }));
         Assert.That(error!.Message, Does.Contain(reason));
     }

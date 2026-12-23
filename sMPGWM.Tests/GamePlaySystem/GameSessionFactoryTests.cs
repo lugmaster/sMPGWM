@@ -264,7 +264,7 @@ public class GameSessionFactoryTests
         world.StepAgentSpawners(15);
         world.StepAgentSpawners(15);
         Assert.That(world.Players.Count, Is.EqualTo(1));
-        Assert.That(world.Entities.Count, Is.EqualTo(enabled ? 7 : 1));
+        Assert.That(world.Entities.Count, Is.EqualTo(1 + (pirate?.Definition.SpawningDefinition?.MaxSpawned ?? 0)));
         if (pirate == null) return;
         var slots = world.CaptureStationSpawners();
         Assert.That(slots, Has.Length.EqualTo(1));

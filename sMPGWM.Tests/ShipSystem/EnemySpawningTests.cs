@@ -50,10 +50,13 @@ public class EnemySpawningTests
         Assert.That(enemy.ShipInputState.FireMask, Is.Zero);
         StepAt(engage);
         tick += delay;
-        StepAt(range + 1);
-        Assert.That(enemy.ShipRuntime.ShieldProtectionAvailable, Is.True);
-        Assert.That(enemy.ShipInputState.FireMask, Is.Zero);
-        StepAt(range);
+        if (range < retreat)
+        {
+            StepAt((range + retreat) * .5f);
+            Assert.That(enemy.ShipRuntime.ShieldProtectionAvailable, Is.True);
+            Assert.That(enemy.ShipInputState.FireMask, Is.Zero);
+        }
+        StepAt(Math.Min(range, retreat));
         Assert.That(enemy.ShipRuntime.ShieldProtectionAvailable, Is.True);
         Assert.That(enemy.ShipInputState.FireMask, Is.EqualTo(1));
         Assert.That(enemy.ShipInputState.Brake, Is.False);
@@ -172,7 +175,7 @@ public class EnemySpawningTests
         for (var peer = 1; peer <= MovementWire.MaxPlayers; peer++)
         {
             world.ApproveSpawn(peer, new("fighter"));
-            world.Players[peer].ControlledShip!.GlobalPosition = new(100 * peer, 0);
+            world.Players[peer].ControlledShip!.GlobalPosition = new(40 * peer, 0);
         }
         var request = new HostileSpawnRequest("alien_fighter", Vector2.Zero, 0, 2);
         var solo = world.AgentSpawner.Spawn(request).Agent!;
@@ -516,7 +519,7 @@ public class EnemySpawningTests
         ship.CaptureGameplaySyncState(state);
         Assert.That(replica.ApplyGameplaySyncState(state), Is.True);
         Assert.That(replica.ResolvedShipStats, Is.EqualTo(ship.Definition.Enemy!.Stats));
-        Assert.That(replica.ShipRuntime.Energy.Current, Is.EqualTo(20));
+        Assert.That(replica.ShipRuntime.Energy.Current, Is.EqualTo(ship.Definition.Enemy.Stats.EnergyStorage));
         Assert.That(replica.MovementEnabled, Is.True);
         Assert.That(replica.ShipRuntime.ShieldProtectionAvailable, Is.False);
         Assert.That(replica.ShipRuntime.WeaponsAvailable, Is.True);
@@ -587,7 +590,7 @@ public class EnemySpawningTests
             Assert.That(world.Entities[ship.EntityId], Is.SameAs(ship));
             Assert.That(ship.EntityId, Is.Not.EqualTo(identity));
             Assert.That(ship.ShipRuntime.IsAlive, Is.True);
-            Assert.That(ship.ShipRuntime.Energy.Current, Is.EqualTo(20));
+            Assert.That(ship.ShipRuntime.Energy.Current, Is.EqualTo(ship.Definition.Enemy!.Stats.EnergyStorage));
             Assert.That(ship.Visible, Is.True);
             Assert.That(ship.ShipRuntime.ShieldProtectionAvailable, Is.False);
             Assert.That(world.Loot.Drops, Has.Count.EqualTo(1));

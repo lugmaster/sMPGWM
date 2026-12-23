@@ -44,17 +44,18 @@ public sealed class HightechStatTests
         Assert.That(before, Is.Positive);
         Assert.That(ship.ResolvedShipStats.Armor, Is.EqualTo((10 + 5) * 1.2));
         Assert.That(ship.Energy.Capacity, Is.EqualTo(100));
-        Assert.That(ship.ResolvedShipStats.EnergyProduction, Is.EqualTo(225));
+        var production = ((ReactorItemDefinition)items.GetById("neutron_reactor")).EnergyProduction;
+        Assert.That(ship.ResolvedShipStats.EnergyProduction, Is.EqualTo(production));
         Set(4, "energy_balancer");
         Assert.That(ship.Energy.Current, Is.EqualTo(before));
         Assert.That(ship.Energy.Capacity, Is.EqualTo(132).Within(1e-8));
-        Assert.That(ship.ResolvedShipStats.EnergyProduction, Is.EqualTo(258.5).Within(1e-8));
-        Assert.That(ship.EnergyConsumption, Is.EqualTo(30));
+        Assert.That(ship.ResolvedShipStats.EnergyProduction, Is.EqualTo((production + 10) * 1.1).Within(1e-8));
+        Assert.That(ship.EnergyConsumption, Is.EqualTo(15));
         Assert.That(ship.ResolvedShipStats.Mass, Is.EqualTo(246));
         for (var tick = 2; tick < 60; tick++) ship.AdvanceResources(tick);
         Assert.That(ship.Energy.Current, Is.GreaterThan(100));
         Set(4, "heavy_weapon_upgrade");
         Assert.That(ship.Energy.Current, Is.EqualTo(100));
-        Assert.That(ship.EnergyConsumption, Is.EqualTo(33));
+        Assert.That(ship.EnergyConsumption, Is.EqualTo(18));
     }
 }

@@ -1,3 +1,5 @@
 using System.Runtime.CompilerServices;
 
-[assembly: InternalsVisibleTo("sMPGWM.Tests")] // TEST-SUPPORT: GAME-TEST-ACCESS-002 | Tests: sMPGWM.Tests.ItemSystem.ItemHotbarTests
+// TEST-SUPPORT: GAME-TEST-ACCESS-002
+// Tests: sMPGWM.Tests.ItemSystem.ItemHotbarTests
+[assembly: InternalsVisibleTo("sMPGWM.Tests")]

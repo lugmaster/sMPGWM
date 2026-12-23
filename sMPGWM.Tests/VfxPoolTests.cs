@@ -1,5 +1,6 @@
 using Godot;
 using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.ToolSystem;
 using sMPGWM.Scripts.VfxSystem;
 
 namespace sMPGWM.Tests;
@@ -57,6 +58,47 @@ public sealed class VfxPoolTests
             Assert.That(reused.Owner, Is.Null);
             Assert.That(reused.Offset, Is.EqualTo(Vector2.Zero));
             Assert.That(sprite.ProcessMode, Is.EqualTo(Node.ProcessModeEnum.Disabled));
+        }
+        finally { parent.Free(); }
+    }
+
+    [Test]
+    public void ReusedBeamPresentsOnlyAfterItsNewStrokeAndPhaseAreReady()
+    {
+        var parent = CreateParent();
+        try
+        {
+            var pool = new VfxEffectPool(parent, 1, VfxEffectKind.ToolBeam, 1,
+                toolProfile: VfxAssetProvider.Current.GetToolProfile(0));
+            var pulse = new AcceptedToolPulse(Guid.NewGuid(), 1, 1, 1, 1, ToolKind.Mining, 0, 60,
+                new(4, 9), new(90, 9), new(90, 19));
+            var effect = pool.Acquire(0, .5, true, pulse.Origin, 0)!;
+            var beam = effect.Beam!;
+            var polygon = beam.GetNode<Polygon2D>("Beam");
+            var impact = beam.GetNode<Polygon2D>("MiningImpact");
+            beam.SetPulse(pulse);
+            Assert.That(beam.Visible, Is.False);
+            pool.Refresh(effect, .5);
+            Assert.That(impact.IsVisibleInTree(), Is.True);
+            pool.Advance(1, 0);
+
+            var repair = pulse with { Kind = ToolKind.Repairing, Origin = new(90, 80), StrokeEnd = pulse.Endpoint };
+            var presentations = 0;
+            pool.Presented += origin =>
+            {
+                presentations++;
+                Assert.That(origin, Is.EqualTo(repair.Origin));
+                Assert.That(impact.Visible, Is.False);
+                Assert.That(polygon.GetInstanceShaderParameter("phase").AsSingle(), Is.EqualTo(.25f));
+                Assert.That(polygon.ToGlobal(Vector2.Right).IsEqualApprox(repair.Endpoint), Is.True);
+            };
+            var reused = pool.Acquire(1, 1.25, true, repair.Origin, 0)!;
+            Assert.That(reused, Is.SameAs(effect));
+            beam.SetPulse(repair);
+            Assert.That(beam.Visible, Is.False);
+            pool.Refresh(reused, 1.25);
+            pool.Advance(1.5, 0);
+            Assert.That(presentations, Is.EqualTo(1));
         }
         finally { parent.Free(); }
     }

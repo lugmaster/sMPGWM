@@ -103,11 +103,13 @@ public class RestoredSessionTests
         {
             var network = session.NetworkManager;
             var synchronization = network.SynchronizationCoordinator!;
-            synchronization._PhysicsProcess(SimulationTiming.DeltaSeconds);
             var owner = session.PlayerController.PlayerSession!;
             var ship = owner.ControlledShip!;
             var equipment = ship.EquipmentController;
-            var item = equipment.EquipmentSnapshot.Slots[equipment.FindSlot("weapon_1")]!;
+            var item = Support.ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer,
+                equipment.FindSlot("weapon_2"), "vulcan_mk1");
+            equipment.ApplyWeaponGroupDefinition(["weapon_2"], []);
+            synchronization._PhysicsProcess(SimulationTiming.DeltaSeconds);
             var weapon = (WeaponItemDefinition)item.ItemDefinition;
             Assert.That(item.WeaponRuntimeState!.TryAccept(synchronization.CompletedTick, weapon.AttackSpeed, true), Is.True);
             ship.SetInput(new(Vector2.Right, 0.5f, true, true, false, false, 1, equipment.Revision));
@@ -125,7 +127,7 @@ public class RestoredSessionTests
             var owner = session.PlayerController.PlayerSession!;
             var ship = owner.ControlledShip!;
             var equipment = ship.EquipmentController;
-            var state = equipment.EquipmentSnapshot.Slots[equipment.FindSlot("weapon_1")]!.WeaponRuntimeState!;
+            var state = equipment.EquipmentSnapshot.Slots[equipment.FindSlot("weapon_2")]!.WeaponRuntimeState!;
             Assert.That(ship.ShipInputState.Direction, Is.EqualTo(Vector2.Zero));
             Assert.That(ship.ShipInputState.HasAim, Is.False);
             Assert.That(ship.ShipInputState.Afterburner, Is.False);

@@ -38,7 +38,7 @@ public sealed class VfxAssetProvider
         for (var i = 0; i < assets._kitColors.Length; i++)
             if (data.Items.All[i] is ConsumableItemDefinition { CategoryId: "kit" } kit)
                 assets._kitColors[i] = kit.EffectColor;
-        foreach (var sound in data.SoundEffects.All) assets.PrepareSound(sound);
+        assets.PrepareSounds(data.SoundEffects);
         foreach (var turret in data.TurretPresentations.All) assets.Load<Texture2D>(turret.TexturePath);
         _current = assets;
     }
@@ -85,15 +85,15 @@ public sealed class VfxAssetProvider
                     PrepareSprite($"{definition.Id}.Projectile", definition.Projectile, definition.ProjectileShaderPath),
                 definition.Impact == null ? null :
                     PrepareSprite($"{definition.Id}.Impact", definition.Impact, definition.ImpactShaderPath),
-                PrepareSound(definition.FireSound), PrepareSound(definition.MetalImpactSound),
-                PrepareSound(definition.ShieldImpactSound));
+                PrepareOneShot(definition.FireSound), PrepareOneShot(definition.MetalImpactSound),
+                PrepareOneShot(definition.ShieldImpactSound));
         }
         _tools = new ToolPresentationProfile[tools.Count];
         for (var i = 0; i < _tools.Length; i++)
         {
             var definition = tools[i];
             _tools[i] = new(definition, Load<PackedScene>(definition.BeamScenePath), LoadCanvasShader(definition.BeamShaderPath),
-                definition.PulseSound == null ? null : PrepareSound(definition.PulseSound),
+                definition.PulseSound == null ? null : PrepareOneShot(definition.PulseSound),
                 definition.MiningLoopSound == null ? null : PrepareSound(definition.MiningLoopSound));
             nodes += (long)(_tools[i].NodesPerBeam - 2) * ToolPresentationController.Capacity;
             ValidateBudget(nodes);
@@ -104,7 +104,7 @@ public sealed class VfxAssetProvider
         {
             var definition = explosions[i];
             animations[i] = new(definition, Load<Texture2D>(definition.TexturePath),
-                definition.Sound == null ? null : PrepareSound(definition.Sound));
+                definition.Sound == null ? null : PrepareOneShot(definition.Sound));
             _explosions.Add(definition, animations[i]);
         }
         Explosions = Array.AsReadOnly(animations);
@@ -124,6 +124,34 @@ public sealed class VfxAssetProvider
     internal Color? GetKitColor(int item) => (uint)item < _kitColors.Length ? _kitColors[item] : null;
     public PreparedSoundEffect GetSound(SoundEffectDefinition definition) => _sounds[definition];
     internal Texture2D GetTurretTexture(TurretPresentationDefinition definition) => (Texture2D)_resources[definition.TexturePath];
+
+    internal void PrepareSounds(SoundEffectDefinitions sounds)
+    {
+        foreach (var sound in sounds.All) PrepareSound(sound);
+        PrepareOneShot(sounds.ShieldDown);
+        PrepareOneShot(sounds.ShieldUp);
+        PrepareOneShot(sounds.WeaponSystemToggle);
+        PrepareOneShot(sounds.Landing);
+        PrepareOneShot(sounds.TakeOff);
+        PrepareOneShot(sounds.Kits);
+        PrepareOneShot(sounds.ItemPickup);
+        PrepareOneShot(sounds.MiningBreakLoose);
+        PrepareOneShot(sounds.DisruptiveExplosionCast);
+        PrepareOneShot(sounds.DisruptiveExplosionBlast);
+        PrepareOneShot(sounds.PurgeCast);
+    }
+
+    private PreparedSoundEffect PrepareOneShot(SoundEffectDefinition definition)
+    {
+        // A group cached for a managed loop may also be referenced by a one-shot.
+        var sound = PrepareSound(definition);
+        for (var i = 0; i < sound.Streams.Count; i++)
+            if (sound.Streams[i] is AudioStreamWav { LoopMode: not AudioStreamWav.LoopModeEnum.Disabled }
+                or AudioStreamOggVorbis { Loop: true } or AudioStreamMP3 { Loop: true }
+                or AudioStreamPlaylist { Loop: true })
+                throw new InvalidOperationException($"One-shot sound '{definition.Id}' uses a looping stream: {definition.SoundPaths[i]}");
+        return sound;
+    }
 
     private PreparedSoundEffect PrepareSound(SoundEffectDefinition definition)
     {

@@ -154,7 +154,9 @@ public sealed class WeaponSimulationTests
             Assert.That(shots[1].Item, Is.EqualTo(plasma.Id.Value));
             Assert.That(shots[1].Profile, Is.EqualTo(GameplayDefinitions.Current.WeaponPresentations.GetById("plasma_standard").Index));
             Assert.That(shots[1].ShieldContact, Is.True);
-            Assert.That(target.ShipRuntime.Shield.Current, Is.EqualTo(100 - vulcan.Damage - 18.75).Within(1e-8));
+            var plasmaDefinition = (WeaponItemDefinition)plasma.ItemDefinition;
+            var shieldDamage = plasmaDefinition.Damage * plasmaDefinition.ShieldDamageMultiplier;
+            Assert.That(target.ShipRuntime.Shield.Current, Is.EqualTo(100 - vulcan.Damage - shieldDamage).Within(1e-8));
             Assert.That(ship.ShipRuntime.Energy.Current, Is.EqualTo(energy - 5));
 
             ship.GlobalPosition += Vector2.Down * 1000;
@@ -1486,9 +1488,11 @@ public sealed class WeaponSimulationTests
             PhysicsServer2D.ShapeSetData(shape, 30f);
             PhysicsServer2D.BodySetMode(target.GetRid(), PhysicsServer2D.BodyMode.Static);
             PhysicsServer2D.BodyAddShape(target.GetRid(), shape);
-            for (var tick = 0; tick <= 32; tick++)
+            var delay = GameConfig.EnemyAimDelayTicks;
+            var shotInterval = (int)Math.Ceiling(SimulationTiming.StepsPerSecond / enemy.Definition.Enemy!.Weapon.AttackSpeed);
+            for (var tick = 0; tick <= 2 * delay + shotInterval; tick++)
             {
-                target.GlobalPosition = origin + new Vector2(200, direction * 6 * Math.Min(tick, 15));
+                target.GlobalPosition = origin + new Vector2(200, direction * 6 * Math.Min(tick, delay));
                 target.ForceUpdateTransform();
                 PhysicsServer2D.BodySetState(target.GetRid(), PhysicsServer2D.BodyState.Transform, target.GlobalTransform);
                 enemy.Agent!.Step(world, abilities, tick);
@@ -1496,7 +1500,7 @@ public sealed class WeaponSimulationTests
                 weapons.Step(tick, _ => false);
             }
             Assert.That(shots.Count, Is.GreaterThan(1));
-            Assert.That(shots[0].Tick, Is.EqualTo(15));
+            Assert.That(shots[0].Tick, Is.EqualTo(delay));
             Assert.That(shots[0].Hit, Is.False);
             Assert.That(shots[^1].Hit, Is.True);
         }
@@ -1707,7 +1711,7 @@ public sealed class WeaponSimulationTests
 
     private static GameWorld CreateWorld(bool laser = false)
     {
-        var world = new GameWorld { AuthoritativeItems = true, Loadout = new DevelopmentLoadout() };
+        var world = new GameWorld { AuthoritativeItems = true, Loadout = new StartLoadout() };
         ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(world);
         world.ApproveSpawn(1, PlayerStartupData.Create());
         if (laser) FitLaser(world.Players[1].ControlledShip!);

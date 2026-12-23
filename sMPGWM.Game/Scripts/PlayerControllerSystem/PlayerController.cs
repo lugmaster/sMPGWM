@@ -211,14 +211,14 @@ public partial class PlayerController : Node
         return 0;
     }
 
-    public void SampleMovementInput(Func<string, int> entityIndex)
+    public void SampleMovementInput(Func<string, int> entityIndex, bool hasMovementStep = true)
     {
         if (_shutdown) return;
         var dockingLocked = _ship?.Docking.ControlsLocked == true;
         if (_dockingInputLocked && !dockingLocked) InputController.RequireMovementRelease();
         _dockingInputLocked = dockingLocked;
         PlayerInputPolicy.SetDockingState(dockingLocked, _ship?.Docking.IsDocked == true);
-        InputController.SampleInput();
+        InputController.SampleInput(consumeFirePress: hasMovementStep);
         if (_ship == null || !_authorityReady || !IsMultiplayerAuthority()) return;
         if (_weaponsEnabled != _ship.ShipRuntime.WeaponSystemsEnabled)
         {
@@ -233,6 +233,7 @@ public partial class PlayerController : Node
             if (InputController.TargetNearestUnhostileSwitchJustReleased) ShipSensorController?.HandleSelection(true, true);
             else if (InputController.TargetUnhostileSwitchJustReleased) ShipSensorController?.HandleSelection(true, false);
             if (InputController.ToggleWeaponSystemsJustPressed) WeaponSystemsToggleRequested?.Invoke();
+            if (!hasMovementStep) return;
             var cursor = _ship.GetGlobalMousePosition();
             var fire = SampleFire(_ship, ref cursor);
             var aim = cursor - _ship.GlobalPosition;

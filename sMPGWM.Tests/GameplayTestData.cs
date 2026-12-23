@@ -26,6 +26,8 @@ internal static class GameplayTestData
         support["engage_range"] = 500;
         support["retreat_range"] = 950;
         support["ShieldCapacity"] = 100;
+        support["EnergyStorage"] = 20;
+        support["EnergyRegenerationPerSecond"] = 40;
         support["Abilities"] = new JArray(new JObject
         {
             ["AbilityId"] = "shieldCapacityBoost", ["CooldownMs"] = 30000,

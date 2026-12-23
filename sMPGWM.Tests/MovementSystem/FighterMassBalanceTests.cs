@@ -34,7 +34,7 @@ public sealed class FighterMassBalanceTests
     [TestCase("medium_hull", false, "medium", "light")]
     [TestCase("heavy_hull", false, "heavy", "medium")]
     [TestCase("heavy_hull", true, "very_heavy", "heavy")]
-    public void EveryWeaponPairDropsOneMassClassAtTierFive(string hull, bool reinforced, string standard, string tierFive)
+    public void EveryWeaponPairUsesTheEquippedMassForHandling(string hull, bool reinforced, string tierOne, string tierFive)
     {
         var fighter = _data.Ships.GetById("fighter_m");
         var slots = EquipmentSlotDefinition.Defaults;
@@ -68,20 +68,24 @@ public sealed class FighterMassBalanceTests
                 Assert.That(WeaponSlotPolicy.HasHeavyUpgrade(equipment), Is.EqualTo(reinforced));
                 Assert.That(ToolSlotPolicy.Used(equipment), Is.EqualTo(2));
                 Assert.That(ToolSlotPolicy.Capacity(equipment), Is.GreaterThanOrEqualTo(2));
-                CheckClass("scanner and both tools");
+                var fullClass = CheckMass("scanner and both tools");
+                if (tier == 1) Assert.That(fullClass, Is.EqualTo(tierOne));
+                if (tier == 5) Assert.That(fullClass, Is.EqualTo(tierFive));
                 for (var i = 0; i < slots.Count; i++)
                     if (slots[i].IsToolSlot) equipment[i] = null;
-                CheckClass("scanner only");
+                CheckMass("scanner only");
                 for (var i = 0; i < slots.Count; i++)
                     if (slots[i].Key == "radar_scanner") equipment[i] = null;
-                CheckClass("no scanner or tools");
+                CheckMass("no scanner or tools");
 
-                void CheckClass(string accessories)
+                string CheckMass(string accessories)
                 {
+                    var expected = fighter.Mass;
+                    foreach (var item in equipment)
+                        if (item != null) expected += item.ItemDefinition.Mass;
                     var stats = EquipmentStatCalculator.Calculate(fighter.StatModifiers, fighter.Mass, equipment, slots);
-                    var actual = _data.MassClasses.Resolve((float)stats.Mass);
-                    Assert.That(actual.Id, Is.EqualTo(tier == 5 ? tierFive : standard),
-                        $"Tier {tier}, {first} + {second}, {accessories}, mass {stats.Mass}");
+                    Assert.That(stats.Mass, Is.EqualTo(expected), $"Tier {tier}, {first} + {second}, {accessories}");
+                    return _data.MassClasses.Resolve((float)stats.Mass).Id;
                 }
             }
         }

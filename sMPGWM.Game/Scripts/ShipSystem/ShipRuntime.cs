@@ -57,7 +57,7 @@ public sealed partial class ShipRuntime : IDisposable
         _shieldSystem.Current, AuthoritativeTick, ShieldDowntimeDeadline);
     public long ShieldDowntimeDeadline => _shieldSystem.DowntimeDeadline;
     public double? ShieldRecoveryRestored => _shieldSystem.RecoveryRestored;
-    private double ContinuousEnergyDemand => StationDocked ? 0 : EnergyConsumption;
+    internal double ContinuousEnergyDemand => StationDocked ? 0 : EnergyConsumption;
     internal bool ShieldWaitingForSurplus => _shieldSystem.WaitingForSurplus(ResolvedShipStats.EnergyProduction, ContinuousEnergyDemand);
     private bool ShieldRechargeEnabled => !IsCloaked && ShieldsAvailable && InstalledShipConfiguration.HasShieldGenerator;
     private bool CanRegenerateShield => ShieldRechargeEnabled && !ShieldWaitingForSurplus && AuthoritativeTick >= ShieldDowntimeDeadline;

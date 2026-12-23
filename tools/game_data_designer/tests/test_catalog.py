@@ -40,7 +40,8 @@ class CatalogTests(unittest.TestCase):
     def test_hightech_mount_and_tool_constraints_match_the_runtime(self):
         documents = copy.deepcopy(self.documents)
         starter, dev = documents['loadouts/loadouts.yml']['Loadouts']
-        dev['Equipment'].append({'Slot': 'hightech_slot_2', 'ItemId': 'heavy_weapon_upgrade'})
+        dev['Equipment'].extend([{'Slot': 'hightech_slot_1', 'ItemId': 'heavy_weapon_upgrade'},
+                                 {'Slot': 'hightech_slot_2', 'ItemId': 'heavy_weapon_upgrade'}])
         starter['Equipment'].append({'Slot': 'hightech_slot_1', 'ItemId': 'pale_cyan_shard'})
         starter['Equipment'].append({'Slot': 'weapon_2', 'ItemId': 'hercules_mk1'})
         starter['Equipment'].append({'Slot': 'tool_1', 'ItemId': 'mining_laser_mk1'})

@@ -18,7 +18,7 @@ public class EquipmentMovementTests
     [TestCase(4)]
     [TestCase(5)]
     [Category("Godot")]
-    public void AlienFighterCatchesSameTierCruiseButLosesAfterburner(int tier)
+    public void SameTierPlayerCanEscapeAlienFighterAtCruiseAndAfterburnerSpeeds(int tier)
     {
         using var context = new TestWorldContext();
         using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
@@ -34,33 +34,39 @@ public class EquipmentMovementTests
         var fighter = world.AgentSpawner.Spawn(id, Vector2.Zero, 0, 2);
         var enemy = fighter.Definition.Enemy!;
         var engine = player.MovementConfiguration;
-        Assert.That(fighter.MovementConfiguration.Speed, Is.GreaterThan(engine.Speed).And.LessThan(engine.AfterBurnerSpeed));
-        player.Restore(Vector2.Right * enemy.EngagementRange, 0, Vector2.Right * engine.Speed,
-            new(Vector2.Right, 0, false, false, false, true));
-
+        Assert.That(engine.Speed, Is.GreaterThan(fighter.MovementConfiguration.Speed));
+        Assert.That(engine.AfterBurnerSpeed, Is.GreaterThan(engine.Speed));
         var tick = 0;
-        Fly();
-        Assert.That(fighter.ShipInputState.FireMask, Is.EqualTo(1));
-        player.SetInput(player.ShipInputState with { Afterburner = true });
-        Fly();
-        Assert.That(player.GlobalPosition.DistanceTo(fighter.GlobalPosition), Is.GreaterThan(enemy.RetreatRange));
-        Assert.That(fighter.Agent!.CaptureState().TargetInstance, Is.EqualTo(Guid.Empty));
+        var cruise = EscapeTicks(false);
+        Assert.That(EscapeTicks(true), Is.LessThan(cruise));
 
-        void Fly()
+        int EscapeTicks(bool afterburner)
         {
-            for (var i = 0; i < 30 * SimulationTiming.StepsPerSecond; i++)
+            fighter.Restore(Vector2.Zero, 0, Vector2.Right * fighter.MovementConfiguration.Speed, default);
+            player.Restore(Vector2.Right * enemy.EngagementRange, 0, Vector2.Right * engine.Speed,
+                new(Vector2.Right, 0, false, afterburner, false, true));
+            fighter.Agent!.Step(world, abilities, tick);
+            tick += SimulationTiming.StepsPerSecond;
+            fighter.Agent.Step(world, abilities, tick);
+            Assert.That(fighter.ShipInputState.FireMask, Is.EqualTo(1));
+            var start = tick;
+            while (tick - start < 10 * SimulationTiming.StepsPerSecond)
             {
                 var step = new SimulationStep(++tick);
-                fighter.Agent!.Step(world, abilities, tick);
                 player.AdvanceResources(step);
                 player.Simulate(step);
                 fighter.Simulate(step);
+                fighter.Agent.Step(world, abilities, tick);
+                if (player.GlobalPosition.DistanceTo(fighter.GlobalPosition) > enemy.RetreatRange) break;
             }
+            Assert.That(player.GlobalPosition.DistanceTo(fighter.GlobalPosition), Is.GreaterThan(enemy.RetreatRange));
+            Assert.That(fighter.Agent.CaptureState().TargetInstance, Is.EqualTo(Guid.Empty));
+            return tick - start;
         }
     }
 
     [Test, Category("Godot")]
-    public void LighterBatteryRestoresHeavyHandlingWithBothToolsMounted()
+    public void LighterBatteryRestoresLightHandlingWithBothToolsMounted()
     {
         using var context = new TestWorldContext(new DevelopmentLoadout());
         context.GameWorld.ApproveSpawn(1, new("fighter_m"));
@@ -68,25 +74,26 @@ public class EquipmentMovementTests
         var equipment = ship.EquipmentController;
         var store = equipment.ItemStore;
         var container = equipment.ItemContainer;
-        Assert.That(ship.MovementConfiguration.Mass, Is.EqualTo(560));
-        var primary = equipment.FindSlot("weapon_1");
-        ItemFixture.MoveAway(store, container, primary);
-        ItemFixture.Place(store, container, primary, "plasma_mk1");
+        var reactor = equipment.FindSlot("reactor");
+        ItemFixture.MoveAway(store, container, reactor);
+        ItemFixture.Place(store, container, reactor, "fusion_reactor");
+        var rotationSpeed = ship.MovementConfiguration.RotationSpeed;
+        CheckTurn(483, .275f);
         ItemFixture.Place(store, container, equipment.FindSlot("tool_1"), "mining_laser_mk1");
         ItemFixture.Place(store, container, equipment.FindSlot("tool_2"), "repairing_laser_mk1");
-        CheckTurn(580, .17f);
+        CheckTurn(501, .25f);
 
         var battery = equipment.FindSlot("battery");
         ItemFixture.MoveAway(store, container, battery);
         ItemFixture.Place(store, container, battery, "lithium_graphene_battery");
-        CheckTurn(578, .21f);
+        CheckTurn(499, .275f);
 
         void CheckTurn(float mass, float factor)
         {
             Assert.That(ship.MovementConfiguration.Mass, Is.EqualTo(mass));
             ship.Restore(new Vector2(10000, 10000), 0, Vector2.Zero, new(Vector2.Zero, 1, true, false, false, false));
             ship.Simulate(1d / 60);
-            Assert.That(ship.GlobalRotation, Is.EqualTo(39 * factor / 60).Within(.000001f));
+            Assert.That(ship.GlobalRotation, Is.EqualTo(rotationSpeed * factor / 60).Within(.000001f));
         }
     }
 

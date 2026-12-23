@@ -9,6 +9,7 @@ instance uniform vec2 hit_b;
 instance uniform vec2 hit_c;
 instance uniform vec2 hit_d;
 
+#include "res://assets/shaders/field_noise.gdshaderinc"
 #include "res://assets/shaders/impact_ripple.gdshaderinc"
 
 void fragment() {

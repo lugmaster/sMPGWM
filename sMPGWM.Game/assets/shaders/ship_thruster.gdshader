@@ -4,19 +4,7 @@ render_mode unshaded, blend_add;
 instance uniform vec3 throttle = vec3(0.0);
 instance uniform float phase = 0.0;
 
-float hash_cell(vec2 p) {
-    vec3 v = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973));
-    v += dot(v, v.yzx + 33.33);
-    return fract((v.x + v.y) * v.z);
-}
-
-float noise_field(vec2 p) {
-    vec2 cell = floor(p);
-    vec2 f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash_cell(cell), hash_cell(cell + vec2(1.0, 0.0)), f.x),
-               mix(hash_cell(cell + vec2(0.0, 1.0)), hash_cell(cell + 1.0), f.x), f.y);
-}
+#include "res://assets/shaders/field_noise.gdshaderinc"
 
 void fragment() {
     // Distances from the nozzle in pixels, with positive x pointing aft.
@@ -28,8 +16,8 @@ void fragment() {
     float flicker = 0.97 + 0.03 * sin(clock * 41.0) + 0.02 * sin(clock * 67.0);
     float reach = max(1.0, 63.0 * power * flicker);
     float x = max(0.0, p.x) / reach;
-    float turbulence = noise_field(vec2(p.x * 0.066 - clock * 14.0, p.y * 0.24 + phase)) - 0.5;
-    float wisps = noise_field(vec2(p.x * 0.11 - clock * 19.0, p.y * 0.57 - phase)) - 0.5;
+    float turbulence = field_noise(vec2(p.x * 0.066 - clock * 14.0, p.y * 0.24 + phase)) - 0.5;
+    float wisps = field_noise(vec2(p.x * 0.11 - clock * 19.0, p.y * 0.57 - phase)) - 0.5;
     float t = x + (turbulence * 0.25 + wisps * 0.13) * x;
     float y = abs(p.y + x * (2.1 * sin(x * 12.0 - clock * 19.0) + 4.0 * turbulence));
     float width = max(1.0, 8.5 * (1.0 - t * t) + 1.8 * sin(5.5 * t) + turbulence * 2.3);

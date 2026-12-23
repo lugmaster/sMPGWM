@@ -27,7 +27,7 @@ public sealed class EquipmentPowerBalanceTests
             Assert.That(blocker.EnergyConsumption, Is.EqualTo(deflector.EnergyConsumption));
             Assert.That(blocker.ShieldCapacity, Is.EqualTo(deflector.ShieldCapacity));
             Assert.That(deflector.ShieldRegenerationPerSecond, Is.EqualTo(tier == 1 ? 4 : blocker.ShieldRegenerationPerSecond));
-            Assert.That(deflector.ShieldRecoveryPerSecond, Is.EqualTo(deflector.ShieldRegenerationPerSecond * 2));
+            Assert.That(deflector.ShieldRecoveryPerSecond, Is.EqualTo(tier == 1 ? 12 : deflector.ShieldRegenerationPerSecond * 2));
             Assert.That(blocker.ShieldRecoveryPerSecond, Is.EqualTo(blocker.ShieldRegenerationPerSecond * 2));
             Assert.That(blocker.ShieldRegenerationPerSecond, Is.EqualTo(new[] { 5, 7, 9, 12, 16 }[tier - 1]));
             Assert.That(blocker.DownTime, Is.EqualTo(deflector.DownTime));
@@ -46,7 +46,7 @@ public sealed class EquipmentPowerBalanceTests
     }
 
     [Test]
-    public void FullLoadoutCanPowerAnyTwoUpgradesAndNeedsANewReactorForTheThird()
+    public void FullLoadoutGainsHeadroomWithTheFirstEngineUpgradeAndSupportsTwoUpgradesFromTierTwo()
     {
         var ship = _data.Ships.GetById("fighter_m");
         var slots = EquipmentSlotDefinition.Defaults;
@@ -74,16 +74,28 @@ public sealed class EquipmentPowerBalanceTests
                 if (tier == 5 || item is ReactorItemDefinition or HullItemDefinition or ToolFixtureItemDefinition) continue;
                 var next = Find(category, tier + 1);
                 var extra = EquipmentStatCalculator.PassiveDemand(next) - EquipmentStatCalculator.PassiveDemand(item);
+                if (tier == 1 && item is EngineItemDefinition) continue;
                 Assert.That(extra, Is.Positive, next.Id);
                 upgrades.Add(extra);
             }
 
             var stats = EquipmentStatCalculator.Calculate(ship.StatModifiers, ship.Mass, equipment, slots);
             var surplus = stats.EnergyProduction - stats.EnergyConsumption;
-            Assert.That(surplus, Is.EqualTo(40), $"Tier {tier}");
-            if (tier == 1) Assert.That(stats.GetEnergyConsumption(true) + activeDemand, Is.LessThan(stats.EnergyProduction));
+            Assert.That(surplus, Is.EqualTo(tier == 1 ? 3 : 40), $"Tier {tier}");
             if (tier == 5) continue;
             upgrades.Sort();
+            if (tier == 1)
+            {
+                Assert.That(stats.GetEnergyConsumption(true) + activeDemand, Is.GreaterThan(stats.EnergyProduction));
+                Assert.That(upgrades[0], Is.GreaterThan(surplus));
+                var engine = Array.FindIndex(equipment, item => item?.ItemDefinition is EngineItemDefinition);
+                equipment[engine] = new ItemEntity(ItemEntityId.FromNetwork(engine + 1), Find("engine", 2), 1);
+                var upgraded = EquipmentStatCalculator.Calculate(ship.StatModifiers, ship.Mass, equipment, slots);
+                Assert.That(stats.EnergyConsumption - upgraded.EnergyConsumption, Is.EqualTo(74));
+                Assert.That(upgraded.GetEnergyConsumption(true) + activeDemand, Is.LessThan(upgraded.EnergyProduction));
+                Assert.That(upgraded.EnergyConsumption + upgrades[^1], Is.LessThanOrEqualTo(upgraded.EnergyProduction));
+                continue;
+            }
             Assert.That(upgrades[^1] + upgrades[^2], Is.LessThanOrEqualTo(surplus), $"Tier {tier}");
             Assert.That(upgrades[0] + upgrades[1] + upgrades[2], Is.GreaterThan(surplus), $"Tier {tier}");
         }

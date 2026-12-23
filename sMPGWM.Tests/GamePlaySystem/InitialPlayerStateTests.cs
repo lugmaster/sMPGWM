@@ -22,6 +22,7 @@ public sealed class InitialPlayerStateTests
             Loadout = development ? new DevelopmentLoadout() : new StartLoadout() };
         try
         {
+            var preset = GameplayDefinitions.Current.Loadouts.GetById(development ? "development" : "starter");
             for (var peer = 1; peer <= 3; peer++)
             {
                 world.ApproveSpawn(peer, PlayerStartupData.Create());
@@ -31,20 +32,16 @@ public sealed class InitialPlayerStateTests
                 else Assert.That(snapshot.Occupied, Is.Empty);
                 var ship = owner.ControlledShip!;
                 var equipment = ship.EquipmentController.EquipmentSnapshot;
-                Assert.That(equipment.Slots[ship.EquipmentController.FindSlot("radar_scanner")]?.DefinitionId,
-                    Is.EqualTo(development ? "basic_radar_scanner" : null));
-                Assert.That(equipment.Slots[ship.EquipmentController.FindSlot("tool_fixture")]!.DefinitionId,
-                    Is.EqualTo(development ? "advanced_tool_fixture" : "basic_tool_fixture"));
+                var expected = new string?[equipment.Slots.Count];
+                foreach (var entry in preset.Equipment)
+                    expected[ship.EquipmentController.FindSlot(entry.Slot)] = entry.ItemId;
+                for (var index = 0; index < expected.Length; index++)
+                    Assert.That(equipment.Slots[index]?.DefinitionId, Is.EqualTo(expected[index]),
+                        ship.EquipmentController.Definitions[index].Key);
+                Assert.That(ship.AbilitySelection.Entries, Is.EqualTo(preset.SelectedAbilities));
                 Assert.That(equipment.MaxWeaponSlots, Is.EqualTo(2));
-                Assert.That(equipment.UsedWeaponSlots, Is.EqualTo(development ? 2 : 1));
-                Assert.That(equipment.FreeWeaponSlots, Is.EqualTo(development ? 0 : 1));
-                Assert.That(equipment.Slots[ship.EquipmentController.FindSlot("weapon_1")]!.DefinitionId, Is.EqualTo(development ? "vulcan_mk2" : "vulcan_mk1"));
-                Assert.That(equipment.Slots[ship.EquipmentController.FindSlot("weapon_2")]?.DefinitionId,
-                    Is.EqualTo(development ? "hercules_mk1" : null));
-                Assert.That(equipment.Slots[ship.EquipmentController.FindSlot("shield_generator")]!.DefinitionId,
-                    Is.EqualTo(development ? "plasma_field_deflector" : "shield_blocker"));
-                Assert.That(equipment.Slots[ship.EquipmentController.FindSlot("hightech_slot_1")]?.DefinitionId,
-                    Is.EqualTo(development ? "heavy_weapon_upgrade" : null));
+                Assert.That(equipment.UsedWeaponSlots, Is.EqualTo(1));
+                Assert.That(equipment.FreeWeaponSlots, Is.EqualTo(1));
                 ship.ShipRuntime.SetShieldCurrent(37);
                 world.ApproveSpawn(peer, PlayerStartupData.Create());
                 Assert.That(owner.InventoryController!.InventorySnapshot, Is.SameAs(snapshot));
@@ -111,7 +108,7 @@ public sealed class InitialPlayerStateTests
     }
 
     [Test]
-    public void ProductionStartupCanMoveAndBlockImmediately()
+    public void ProductionStartupCanMoveAndRechargeAfterBindingTheShield()
     {
         new StartLoadout().ValidateDefinitions(GameplayDefinitions.Current.Items);
         var world = new GameWorld { AuthoritativeItems = true, Loadout = new StartLoadout() };
@@ -132,7 +129,7 @@ public sealed class InitialPlayerStateTests
             Assert.That(ship.EquipmentController.EquipmentSnapshot.Slots[ship.EquipmentController.FindSlot("weapon_1")]!.ItemDefinition.CategoryId, Is.EqualTo("light_weapon"));
             for (var index = 0; index < ship.EquipmentController.Definitions.Count; index++)
                 if (ship.EquipmentController.Definitions[index].Key == "weapon_2" ||
-                    ship.EquipmentController.Definitions[index].AcceptedCategory is "radar_scanner" or "hightech_slot" or "mining_lasers" or "repairing_lasers")
+                    ship.EquipmentController.Definitions[index].AcceptedCategory is "hightech_slot" or "mining_lasers" or "repairing_lasers")
                     Assert.That(ship.EquipmentController.EquipmentSnapshot.Slots[index], Is.Null);
                 else
                     Assert.That(ship.EquipmentController.EquipmentSnapshot.Slots[index], Is.Not.Null);
@@ -140,11 +137,13 @@ public sealed class InitialPlayerStateTests
             using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
             using var hotbar = new ItemHotbarController(owner.InventoryController, ship.EquipmentController, transfers)
             { SupportsAbility = id => abilities.GameplayCatalogues.AbilityDefinitions.IsSupported(id, out _) };
+            Assert.That(ship.AbilitySelection.Entries, Is.Empty);
             hotbar.InitializeEquipmentAbilities();
-            Assert.That(hotbar.CaptureAbilitySelection(), Is.EqualTo(ship.AbilitySelection.Entries));
+            ship.AbilitySelection.Replace(hotbar.CaptureAbilitySelection());
             var sourceItem = ship.EquipmentController.EquipmentSnapshot.Slots[ship.EquipmentController.FindSlot("shield_generator")]!;
-            Assert.That(hotbar.Entries[0], Is.EqualTo(new EquipmentAbilityHotbarBinding("shield_generator", "shieldBlock")));
+            Assert.That(hotbar.Entries[0], Is.EqualTo(new EquipmentAbilityHotbarBinding("shield_generator", "shieldRecharge")));
             Assert.That(hotbar.Resolve(0).Available, Is.True);
+            ship.ShipRuntime.SetShieldCurrent(10);
             Assert.That(hotbar.Activate(0, _ => Assert.Fail("Unexpected action binding."), request =>
             {
                 var binding = (EquipmentAbilityHotbarBinding)request.Binding;
@@ -152,7 +151,7 @@ public sealed class InitialPlayerStateTests
                     AbilitySource.Equipment(binding.SlotKey, checked((long)sourceItem.Id.Value)), ship, 1),
                     Is.EqualTo(AbilityActivationResult.Accepted));
             }), Is.EqualTo(HotbarResult.Success));
-            Assert.That(ship.ShipRuntime.IsBlocking, Is.True);
+            Assert.That(ship.ShipRuntime.Shield.Current, Is.GreaterThan(10));
             ship.ShipRuntime.AdvanceResources(1);
             Assert.That(ship.ShipRuntime.Energy.Current, Is.LessThan(ship.ShipRuntime.Energy.Capacity));
             ship.SetInput(new ShipInputState(Vector2.Right, 0, false, false, false, true));

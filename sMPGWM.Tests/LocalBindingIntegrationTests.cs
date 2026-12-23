@@ -22,7 +22,7 @@ namespace sMPGWM.Tests;
 public sealed class LocalBindingIntegrationTests
 {
     [Test]
-    public void StarterShieldFollowsHotbarPressReleaseAndCancellation()
+    public void ShieldBlockFollowsHotbarPressReleaseAndCancellation()
     {
         WithHost((session, _, canvas) =>
         {
@@ -34,6 +34,12 @@ public sealed class LocalBindingIntegrationTests
             var network = session.NetworkManager;
             var sync = network.SynchronizationCoordinator!;
             var entity = network.GetNetworkEntityIndex(ship.EntityId);
+            var equipment = ship.EquipmentController;
+            var slot = equipment.FindSlot("shield_generator");
+            Support.ItemFixture.MoveAway(equipment.ItemStore, equipment.ItemContainer, slot);
+            Support.ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, slot, "shield_blocker");
+            runtime.SetShieldCurrent(runtime.Shield.Capacity);
+            session.ItemHotbarController.InitializeEquipmentAbilities();
             var icon = canvas.GetNode<PlayerHud>("%PlayerHud").HotbarControl.Icons[0];
             Assert.That(icon.ActionMode, Is.EqualTo(BaseButton.ActionModeEnum.Press));
             Assert.That(icon.Display.Tooltip, Does.Contain("Hold").And.Contain("25 energy/s").And.Not.Contain("0 s"));
@@ -439,9 +445,13 @@ public sealed class LocalBindingIntegrationTests
             Assert.That(ship.RequestAbility(session.NetworkManager.AbilityRuntime, "cloak", source, ship, 1),
                 Is.EqualTo(AbilityActivationResult.InsufficientEnergy));
             Assert.That(icon.Icon, Is.SameAs(cloak.Icon.IconTexture));
-            for (var tick = 1; tick <= 120; tick++) runtime.AdvanceResources(tick);
+            var required = module.GetAbility(0).EnergyCost + 1;
+            var tick = runtime.AuthoritativeTick;
+            var deadline = tick + 10 * SimulationTiming.StepsPerSecond;
+            while (runtime.Energy.Current < required && tick < deadline) runtime.AdvanceResources(++tick);
+            Assert.That(runtime.Energy.Current, Is.GreaterThanOrEqualTo(required));
             Assert.That(hotbar.Resolve(0).Available, Is.True);
-            Assert.That(ship.RequestAbility(session.NetworkManager.AbilityRuntime, "cloak", source, ship, 121),
+            Assert.That(ship.RequestAbility(session.NetworkManager.AbilityRuntime, "cloak", source, ship, ++tick),
                 Is.EqualTo(AbilityActivationResult.Accepted));
             Assert.That(icon.Icon, Is.SameAs(cloak.ActiveIcon.IconTexture));
             Assert.That(icon.GetNode<Label>("Cooldown").Text, Is.Empty);
@@ -452,7 +462,7 @@ public sealed class LocalBindingIntegrationTests
                 Assert.That(runtime.TrySpendEnergy(runtime.Energy.Current), Is.True);
             else
             {
-                Assert.That(ship.RequestAbility(session.NetworkManager.AbilityRuntime, "cloak", source, ship, 122),
+                Assert.That(ship.RequestAbility(session.NetworkManager.AbilityRuntime, "cloak", source, ship, ++tick),
                     Is.EqualTo(AbilityActivationResult.Accepted));
                 Assert.That(runtime.Energy.Current, Is.EqualTo(1).Within(1e-8));
             }

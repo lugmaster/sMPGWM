@@ -115,7 +115,7 @@ public sealed class PlayerRespawnPresentationTests
             coordinator.Start(scope => session = GameSessionFactory.Create(scope, parent, canvas, world,
                 new NetworkStartupData(NetworkRole.Host, NetworkType.Lan, 10, 1000, Port: port)
                 {
-                    Population = DevelopmentWorldFixture.Create(developmentLoadout: true, includePirateStation: false, 0),
+                    Population = DevelopmentWorldFixture.Create(developmentLoadout: false, includePirateStation: false, 0),
                     AsteroidLayout = new AsteroidFieldLayout(0, 1, [], [])
                 }, coordinator));
             session!.NetworkManager.CreateNetwork();
@@ -178,6 +178,7 @@ public sealed class PlayerRespawnPresentationTests
             Assert.That(ship.RequestAbility(session.NetworkManager.AbilityRuntime, "shieldRecharge",
                 AbilitySource.Equipment("shield_generator", checked((long)generator.Id.Value)), ship,
                 tick + 1), Is.EqualTo(AbilityActivationResult.Accepted));
+            Assert.That(ship.ShipRuntime.Shield.Current, Is.GreaterThan(10));
 
             ship.ShipRuntime.SetHealthCurrent(0);
             var secondAlert = FindAlert(modals)!;

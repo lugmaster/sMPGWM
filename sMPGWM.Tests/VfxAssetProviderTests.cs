@@ -82,7 +82,38 @@ public sealed class VfxAssetProviderTests
             Assert.That(profile.Material.Shader.ResourcePath, Is.EqualTo(tools[index].BeamShaderPath));
             var sound = tools[index].PulseSound;
             Assert.That(profile.Audio, Is.SameAs(sound == null ? null : provider.GetSound(sound)));
+            var loop = tools[index].MiningLoopSound;
+            Assert.That(profile.MiningLoop, Is.SameAs(loop == null ? null : provider.GetSound(loop)));
         }
+    }
+
+    [Test]
+    public void PickupCannotUseTheCachedMiningLoop()
+    {
+        var source = SoundEffectDefinitions.Source;
+        var document = GameplayTestData.Read(source.FileName, source.SchemaName);
+        document["ShipSounds"]!["ItemPickupId"] = "mining_laser_hum";
+        var sounds = new SoundEffectDefinitions(document);
+        var provider = new VfxAssetProvider([], [], []);
+        var error = Assert.Throws<InvalidOperationException>(() => provider.PrepareSounds(sounds));
+        Assert.That(error!.Message, Does.Contain("mining_laser_hum").And.Contain(sounds.ItemPickup.SoundPaths[0]));
+    }
+
+    [Test]
+    public void EveryOneShotVariantMustBeNonLooping()
+    {
+        var data = GameplayDefinitions.Current;
+        var tool = data.ToolPresentations.All[0];
+        var loop = tool.MiningLoopSound!;
+        var weapon = data.WeaponPresentations.All[0];
+        var invalid = new SoundEffectDefinition("mixed", [weapon.FireSound.SoundPaths[0], loop.SoundPaths[0]], []);
+        var explosion = data.Explosions.All[0] with { Sound = invalid };
+        Reject(() => new VfxAssetProvider([explosion], [], []));
+        Reject(() => new VfxAssetProvider([], [weapon with { ShieldImpactSound = invalid }], []));
+        Reject(() => new VfxAssetProvider([], [], [tool with { PulseSound = invalid }]));
+
+        void Reject(TestDelegate prepare) =>
+            Assert.That(prepare, Throws.InvalidOperationException.With.Message.Contains(loop.SoundPaths[0]));
     }
 
     [Test]

@@ -68,15 +68,19 @@ public sealed class WeaponDamageTests
     public void FourPlasmaHitsBreakTheRechargingFighterShieldWithoutLeavingRoundingResidue(int spacing, double hullDamage)
     {
         var data = GameplayTestData.Load();
-        using var ship = new ShipRuntime(data.Ships.GetById("alien_fighter"));
+        var fighter = data.Ships.GetById("alien_fighter");
+        var enemy = fighter.Enemy!;
+        // Four 18.75-point hits exactly consume 50 shield plus 25 points restored over 1.5 seconds.
+        var stats = enemy.Stats with
+        {
+            Armor = 3, ShieldCapacity = 50, ShieldRegenerationPerSecond = 25 / 1.5, DownTime = 2000, EnergyProduction = 20
+        };
+        using var ship = new ShipRuntime(fighter with { Enemy = enemy with { Stats = stats } });
         ship.InitializeResources();
         ship.SetEnemyCombat(true);
-        var weapon = (WeaponItemDefinition)data.Items.GetById("plasma_mk1");
+        var health = ship.Health.Current;
+        var weapon = (WeaponItemDefinition)data.Items.GetById("plasma_mk1") with { Damage = 15 };
         var shot = WeaponValueResolver.Resolve(weapon, new StatsController()).DamageRequest;
-        // A 1.5 second sequence restores exactly 25 points, so four hits leave no shield residue.
-        ship.SetStatModifiers(new(StatContributionKind.Player, 1),
-            [new(ShipStat.ShieldRegenerationPerSecond, StatModifierOperation.Flat,
-                25 / 1.5 - ship.ResolvedShipStats.ShieldRegenerationPerSecond)]);
         var lastHit = 3 * spacing;
         for (var tick = 0; tick <= lastHit; tick++)
         {
@@ -85,7 +89,7 @@ public sealed class WeaponDamageTests
         }
         Assert.That(ship.Shield.Current, Is.Zero);
         Assert.That(ship.ShieldDowntimeDeadline, Is.EqualTo(lastHit + 120));
-        Assert.That(ship.Health.Current, Is.EqualTo(75 - hullDamage * 100 / 103).Within(1e-10));
+        Assert.That(ship.Health.Current, Is.EqualTo(health - hullDamage * 100 / 103).Within(1e-10));
         Assert.That(ship.ResolveDamage(shot).HealthDamage, Is.EqualTo(11.25 * 100 / 103).Within(1e-10));
     }
 

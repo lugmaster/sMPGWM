@@ -20,7 +20,7 @@ public sealed class TemporaryAreaTests
     {
         Assert.That(abilities.GameplayCatalogues.AbilityDefinitions.TryGetBehaviour("energyProductionSurge", out var boost), Is.True);
         Assert.That(ship.ShipRuntime.ApplyBehaviour(boost, tick, abilities.NextIdentity(), out _), Is.True);
-        Assert.That(ship.ShipRuntime.ResolvedShipStats.EnergyProduction, Is.EqualTo(50));
+        Assert.That(ship.ShipRuntime.ResolvedShipStats.EnergyProduction, Is.EqualTo(ship.Definition.Enemy!.Stats.EnergyProduction * 1.25));
     }
 
     [Test]
@@ -33,6 +33,8 @@ public sealed class TemporaryAreaTests
         var caster = world.AgentSpawner.Spawn("alien_fighter", Vector2.Zero, 0, 1);
         var target = world.AgentSpawner.Spawn("alien_fighter", new(500, 0), 0, 2);
         var runtime = target.ShipRuntime;
+        var baseline = target.Definition.Enemy!.Stats;
+        var drained = baseline.EnergyStorage * .5;
         var effect = (CreateAreaEffect)data.Effects.GetById("psionic_drain");
         world.CreateArea(effect, Vector2.Zero, caster, abilities.NextIdentity(), 0, data, TargetCategories.Enemy);
         Tick(world, abilities, 1);
@@ -41,15 +43,15 @@ public sealed class TemporaryAreaTests
         Boost(target, abilities, 2);
         target.GlobalPosition = new(50, 0);
         Tick(world, abilities, 2);
-        Assert.That(runtime.ResolvedShipStats.EnergyProduction, Is.EqualTo(40));
-        Assert.That(runtime.Energy.Capacity, Is.EqualTo(10));
-        Assert.That(runtime.Energy.Current, Is.EqualTo(10));
+        Assert.That(runtime.ResolvedShipStats.EnergyProduction, Is.EqualTo(baseline.EnergyProduction));
+        Assert.That(runtime.Energy.Capacity, Is.EqualTo(drained));
+        Assert.That(runtime.Energy.Current, Is.EqualTo(drained));
         var original = runtime.ActiveBehaviours[0].RuntimeId;
         Boost(target, abilities, 3);
         world.CreateArea(effect, new(200, 0), caster, abilities.NextIdentity(), 3, data, TargetCategories.Enemy);
         Tick(world, abilities, 3);
         Assert.That(runtime.ActiveBehaviours, Has.Count.EqualTo(2));
-        Assert.That(runtime.Energy.Capacity, Is.EqualTo(10));
+        Assert.That(runtime.Energy.Capacity, Is.EqualTo(drained));
         target.GlobalPosition = new(350, 0);
         Tick(world, abilities, 4);
         Assert.That(runtime.ActiveBehaviours[0].FadeDeadline, Is.Zero);
@@ -57,14 +59,14 @@ public sealed class TemporaryAreaTests
         Tick(world, abilities, 5);
         Assert.That(runtime.ActiveBehaviours[0].FadeDeadline, Is.EqualTo(65));
         Tick(world, abilities, 35);
-        Assert.That(runtime.Energy.Capacity, Is.EqualTo(15));
-        Assert.That(runtime.Energy.Current, Is.EqualTo(10));
+        Assert.That(runtime.Energy.Capacity, Is.EqualTo(baseline.EnergyStorage * .75));
+        Assert.That(runtime.Energy.Current, Is.EqualTo(drained));
         target.GlobalPosition = new(350, 0);
         Tick(world, abilities, 36);
-        Assert.That(runtime.Energy.Capacity, Is.EqualTo(10));
+        Assert.That(runtime.Energy.Capacity, Is.EqualTo(drained));
         Assert.That(runtime.ActiveBehaviours[0].RuntimeId, Is.EqualTo(original));
         Assert.That(runtime.ActiveBehaviours[0].FadeDeadline, Is.Zero);
-        Assert.That(runtime.ResolvedShipStats.EnergyProduction, Is.EqualTo(50));
+        Assert.That(runtime.ResolvedShipStats.EnergyProduction, Is.EqualTo(baseline.EnergyProduction * 1.25));
         Tick(world, abilities, 300);
         Assert.That(world.Areas, Has.Count.EqualTo(1));
         Assert.That(runtime.ActiveBehaviours[0].FadeDeadline, Is.Zero);
@@ -72,8 +74,8 @@ public sealed class TemporaryAreaTests
         Assert.That(world.Areas, Is.Empty);
         Assert.That(runtime.ActiveBehaviours[0].FadeDeadline, Is.EqualTo(363));
         Tick(world, abilities, 363);
-        Assert.That(runtime.Energy.Capacity, Is.EqualTo(20));
-        Assert.That(runtime.Energy.Current, Is.EqualTo(10));
+        Assert.That(runtime.Energy.Capacity, Is.EqualTo(baseline.EnergyStorage));
+        Assert.That(runtime.Energy.Current, Is.EqualTo(drained));
         Assert.That(runtime.ActiveBehaviours, Is.Empty);
     }
 
@@ -207,17 +209,18 @@ public sealed class TemporaryAreaTests
         restored.RestoreState(state);
         resumed.RestoreSequence(state.AbilitySequence);
         var replica = restored.Entities[target.EntityId];
+        var baseline = target.Definition.Enemy!.Stats;
         Assert.That(restored.Areas, Has.Count.EqualTo(1));
         Assert.That(restored.Areas[0].Deadline, Is.EqualTo(300));
         Assert.That(restored.Areas[0].CasterId, Is.EqualTo(caster.EntityId));
         Assert.That(restored.AreaRevision, Is.EqualTo(state.AreaRevision));
-        Assert.That(replica.ShipRuntime.Energy.Capacity, Is.EqualTo(fading ? 15 : 10));
-        Assert.That(replica.ShipRuntime.Energy.Current, Is.EqualTo(10));
+        Assert.That(replica.ShipRuntime.Energy.Capacity, Is.EqualTo(baseline.EnergyStorage * (fading ? .75 : .5)));
+        Assert.That(replica.ShipRuntime.Energy.Current, Is.EqualTo(baseline.EnergyStorage * .5));
         replica.GlobalPosition = new(50, 0);
         Tick(restored, resumed, 33);
         Assert.That(resumed.CaptureSequence(), Is.EqualTo(state.AbilitySequence));
-        Assert.That(replica.ShipRuntime.ResolvedShipStats.EnergyProduction, Is.EqualTo(50));
-        Assert.That(replica.ShipRuntime.Energy.Capacity, Is.EqualTo(10));
+        Assert.That(replica.ShipRuntime.ResolvedShipStats.EnergyProduction, Is.EqualTo(baseline.EnergyProduction * 1.25));
+        Assert.That(replica.ShipRuntime.Energy.Capacity, Is.EqualTo(baseline.EnergyStorage * .5));
         Tick(restored, resumed, 300);
         Assert.That(restored.Areas, Is.Empty);
     }
@@ -245,6 +248,6 @@ public sealed class TemporaryAreaTests
         Assert.That(target.ShipRuntime.ActiveBehaviours, Is.Empty);
         world.AuthoritativeItems = true;
         Tick(world, abilities, 3);
-        Assert.That(target.ShipRuntime.Energy.Capacity, Is.EqualTo(10));
+        Assert.That(target.ShipRuntime.Energy.Capacity, Is.EqualTo(target.Definition.Enemy!.Stats.EnergyStorage * .5));
     }
 }

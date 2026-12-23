@@ -38,12 +38,14 @@ public partial class ToolBeamEffect : Node2D
         _mining = pulse.Kind == ToolKind.Mining;
         _start = new(segment.Length(), 0);
         _end = _mining ? (pulse.StrokeEnd - pulse.Origin).Rotated(-angle) : _start;
-        _beam.Rotation = 0;
-        _beam.Scale = new(_start.X, 1);
+        if (!_mining)
+        {
+            _beam.Rotation = 0;
+            _beam.Scale = new(_start.X, 1);
+        }
         _beam.Modulate = _mining ? _definition.MiningColor : _definition.RepairingColor;
         _beam.SetInstanceShaderParameter(MiningParameter, _mining);
         if (_impact != null) _impact.Visible = _mining;
-        Visible = true;
     }
 
     public void SetPhase(float phase)

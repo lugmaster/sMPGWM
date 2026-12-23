@@ -18,7 +18,7 @@ public sealed class WeaponGroupRestorationTests
     [TestCase(true, true)]
     public void WorldCapturePreservesWeaponConfigurationBeforePublishingRestoredShips(bool primary, bool secondary)
     {
-        var source = new GameWorld { AuthoritativeItems = true, Loadout = new DevelopmentLoadout() };
+        var source = new GameWorld { AuthoritativeItems = true, Loadout = new StartLoadout() };
         var target = new GameWorld
         {
             AuthoritativeItems = true,

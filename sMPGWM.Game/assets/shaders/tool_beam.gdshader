@@ -7,6 +7,7 @@ instance uniform bool impact = false;
 instance uniform vec2 cut_start;
 varying vec2 point;
 
+#include "res://assets/shaders/field_noise.gdshaderinc"
 #include "res://assets/shaders/impact_ripple.gdshaderinc"
 
 void vertex() {

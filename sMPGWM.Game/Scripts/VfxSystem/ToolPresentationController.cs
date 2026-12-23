@@ -71,14 +71,14 @@ public partial class ToolPresentationController : Node2D
         var pool = _pools[pulse.Profile];
         var seconds = now * SimulationTiming.DeltaSeconds;
         var effect = pool.Acquire(pulse.Tick * SimulationTiming.DeltaSeconds, seconds, local, pulse.Origin,
-            (pulse.Endpoint - pulse.Origin).Angle(), pulse.DurationTicks * SimulationTiming.DeltaSeconds);
+            0, pulse.DurationTicks * SimulationTiming.DeltaSeconds);
         if (effect == null) return;
         if (pulse.Kind == ToolKind.Mining && ship != null)
         {
             effect.Owner = ship;
             TrackMiner(ship, pulse, local);
         }
-        ((ToolBeamEffect)effect.Node).SetPulse(pulse);
+        effect.Beam!.SetPulse(pulse);
         pool.Refresh(effect, seconds);
     }
 

@@ -17,7 +17,8 @@ public sealed class ProjectileTargetTests
         world.ApproveSpawn(1, PlayerStartupData.Create());
         var shooter = world.Players[1].ControlledShip!;
         shooter.GlobalPosition = Vector2.Zero;
-        var target = world.SpawnEntity(new(Guid.NewGuid().ToString("N"), "fighter", new(1500, 0), 0, Vector2.Zero));
+        var boundary = Vector2.Right * (float)shooter.SensorCapabilities.Range;
+        var target = world.SpawnEntity(new(Guid.NewGuid().ToString("N"), "fighter", boundary, 0, Vector2.Zero));
         string? Resolve(int index) => index switch { 1 => shooter.EntityId, 2 => target.EntityId, _ => null };
         ProjectileTarget Select(long selection) => ProjectileTarget.Select(world, shooter, selection, Resolve, TargetCategories.Enemy);
         target.ShipRuntime.SetFaction(2);

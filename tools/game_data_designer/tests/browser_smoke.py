@@ -369,11 +369,11 @@ def check_loadout_equipment(page):
 
 
 def check_loadout_weapon_groups(page):
-    def development():
+    def starter():
         records = page.request.get('/records?document=loadouts/loadouts.yml').json()
-        return next(row for row in records if row['key'] == 'development')
+        return next(row for row in records if row['key'] == 'starter')
 
-    loadout = development()
+    loadout = starter()
     expected = loadout['value']
     index = len(expected['Equipment'])
     expected['Equipment'].append({'Slot': 'weapon_2', 'ItemId': 'laser_mk1'})
@@ -416,7 +416,7 @@ def check_loadout_weapon_groups(page):
     page.locator('#commit').click()
     expect(page.locator('#draft-count')).to_have_text('0')
     expected['Equipment'].pop(index)
-    assert development()['value'] == dict(expected, PrimaryWeapons=['weapon_1'], SecondaryWeapons=[])
+    assert starter()['value'] == dict(expected, PrimaryWeapons=['weapon_1'], SecondaryWeapons=[])
 
 
 def check_station_spawning_definition(page):

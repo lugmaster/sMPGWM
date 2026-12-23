@@ -1,4 +1,5 @@
 using Godot;
+using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.WeaponSystem;
 using Session = sMPGWM.Tests.NetworkSystem.TradingTransportScenario.Session;
@@ -9,7 +10,7 @@ internal static class PresentationTransportScenario
 {
     internal static async Task Run(Node host, string output, string mode, int port)
     {
-        using var session = await Session.Start(host, mode != "server", port, developmentLoadout: false);
+        using var session = await Session.Start(host, mode != "server", port);
         var network = session.Network;
         var world = network.GameWorld;
         var sync = network.SynchronizationCoordinator!;
@@ -112,8 +113,10 @@ internal static class PresentationTransportScenario
             if (shot.Item == 123 && shot.TargetContact && shot.ShieldImpact.LocalPoint == point) liveShots++;
             sawLostShot |= shot.Item == 124 && shot.ShieldImpact.LocalPoint == lostPoint;
         };
-        var deadline = Time.GetTicksMsec() + 8000;
+        ship.AbilitySelection.Replace([new("shieldBlock", AbilitySourceKind.Equipment, "shield_generator")]);
         Assert.That(ship.AbilitySelection.TryGetSource("shieldBlock", out var source), Is.True);
+        network.RequestAbilitySelection(ship.AbilitySelection.Entries, default);
+        var deadline = Time.GetTicksMsec() + 8000;
         network.ActivateAbility("shieldBlock", ship.EntityId, source);
         File.WriteAllText(ready, "");
         await session.Until(() =>

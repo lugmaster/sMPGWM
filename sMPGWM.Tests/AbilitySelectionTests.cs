@@ -95,12 +95,13 @@ public sealed class AbilitySelectionTests
     [Test]
     public void HeldBlockEndsWhenGeneratorIsSwappedAndDoesNotResumeFromASave()
     {
-        using var context = new TestWorldContext(new StartLoadout());
+        using var context = new TestWorldContext(new DevelopmentLoadout());
         using var restored = new TestWorldContext();
         using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
         var world = context.GameWorld;
         world.ApproveSpawn(1, new("fighter_m"));
         var ship = world.Players[1].ControlledShip!;
+        ship.AbilitySelection.Replace([new("shieldBlock", AbilitySourceKind.Equipment, "shield_generator")]);
         Assert.That(ship.AbilitySelection.TryGetSource("shieldBlock", out var source), Is.True);
         Assert.That(ship.RequestAbility(abilities, "shieldBlock", source, ship, 1), Is.EqualTo(AbilityActivationResult.Accepted));
         ship.ShipRuntime.AdvanceResources(1);
@@ -116,10 +117,10 @@ public sealed class AbilitySelectionTests
 
         var equipment = ship.EquipmentController;
         var inventory = ship.InventoryController;
-        inventory.ItemStore.CreateItems(inventory.ItemContainer, "electromagnetic_deflector", 1);
-        var deflector = inventory.InventorySnapshot.Slots[0]!;
+        var index = inventory.InventorySnapshot.EmptyAddresses[0];
+        var deflector = ItemFixture.Place(inventory.ItemStore, inventory.ItemContainer, index, "electromagnetic_deflector");
         var generator = equipment.EquipmentSnapshot.Slots[equipment.FindSlot(source.Key)]!;
-        Assert.That(world.Players[1].Transfer(new(0, ItemCellAddress.Inventory(0), deflector.Id,
+        Assert.That(world.Players[1].Transfer(new(0, ItemCellAddress.Inventory(index), deflector.Id,
             ItemCellAddress.Equipment(source.Key), generator.Id, inventory.Revision, equipment.Revision)), Is.EqualTo(TransferResult.Success));
         Assert.That(ship.ShipRuntime.IsBlocking, Is.False);
         Assert.That(shield.Visible, Is.False);
@@ -129,7 +130,7 @@ public sealed class AbilitySelectionTests
     [Test]
     public void SelectionAndCapabilitiesSurviveDeathRestorationAndRespawn()
     {
-        using var context = new TestWorldContext(new StartLoadout());
+        using var context = new TestWorldContext(new DevelopmentLoadout());
         using var restoredContext = new TestWorldContext();
         var world = context.GameWorld;
         var restored = restoredContext.GameWorld;
@@ -137,6 +138,7 @@ public sealed class AbilitySelectionTests
         world.ApproveSpawn(1, new("fighter"));
         var owner = world.Players[1];
         var ship = owner.ControlledShip!;
+        ship.AbilitySelection.Replace([new("shieldBlock", AbilitySourceKind.Equipment, "shield_generator")]);
         var entries = ship.AbilitySelection.Entries;
         Assert.That(ship.AbilitySelection.TryGetSource("shieldBlock", out var source), Is.True);
         ship.ShipRuntime.SetHealthCurrent(0);

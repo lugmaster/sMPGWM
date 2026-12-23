@@ -1,6 +1,8 @@
 using Godot;
 using sMPGWM.Scripts.AbilitySystem;
 using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.GamePlaySystem;
+using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.LoadoutSystem;
 using sMPGWM.Scripts.ProjectileSystem;
 using sMPGWM.Scripts.ShipSystem;
@@ -21,6 +23,12 @@ public sealed class PairedWeaponTests
         using var context = new TestWorldContext(new DevelopmentLoadout());
         var (ship, left, right) = Fit(context, "laser_mk2", "laser_mk1");
         var equipment = ship.EquipmentController;
+        var first = (WeaponItemDefinition)equipment.EquipmentSnapshot.Slots[equipment.FindSlot("weapon_1")]!.ItemDefinition;
+        var second = (WeaponItemDefinition)equipment.EquipmentSnapshot.Slots[equipment.FindSlot("weapon_2")]!.ItemDefinition;
+        Assert.That(first.AttackSpeed, Is.Not.EqualTo(second.AttackSpeed));
+        var rate = Math.Min(first.AttackSpeed, second.AttackSpeed);
+        var interval = SimulationTiming.StepsPerSecond / rate;
+        var volleyCost = ((EnergySupplyDefinition)first.Supply).EnergyPerShot + ((EnergySupplyDefinition)second.Supply).EnergyPerShot;
         equipment.ApplyWeaponGroupDefinition(["weapon_1", "weapon_2"], ["weapon_1", "weapon_2"]);
         ship.SetInput(new() { FireMask = mask, WeaponRevision = equipment.Revision });
         var energy = ship.ShipRuntime.Energy.Current;
@@ -34,28 +42,29 @@ public sealed class PairedWeaponTests
             publications++;
             Assert.That(left.Sequence, Is.EqualTo(right.Sequence).And.EqualTo(publications));
         };
-        for (var tick = 0; tick <= 24; tick++) simulation.Step(tick, _ => true);
+        for (var tick = 0; tick <= Math.Ceiling(2 * interval); tick++) simulation.Step(tick, _ => true);
         Assert.That(publications, Is.EqualTo(3));
         Assert.That(shots.Count, Is.EqualTo(6));
         for (var i = 0; i < shots.Count; i++)
         {
-            Assert.That(shots[i].Tick, Is.EqualTo(i / 2 * 12));
+            Assert.That(shots[i].Tick, Is.EqualTo(Math.Ceiling(i / 2 * interval)));
             Assert.That(shots[i].Muzzle, Is.EqualTo(i % 2));
             Assert.That(shots[i].Origin, Is.EqualTo(ship.GlobalTransform * ship.ShipRuntime.WeaponFixturePoints[i % 2]));
         }
-        Assert.That(ship.ShipRuntime.Energy.Current, Is.EqualTo(energy - 12));
-        Assert.That(ShipEnergyUsage.FiringDemand(ship.ShipRuntime, equipment.EquipmentSnapshot, ship.WeaponInput), Is.EqualTo(20));
+        Assert.That(ship.ShipRuntime.Energy.Current, Is.EqualTo(energy - 3 * volleyCost));
+        Assert.That(ShipEnergyUsage.FiringDemand(ship.ShipRuntime, equipment.EquipmentSnapshot, ship.WeaponInput), Is.EqualTo(rate * volleyCost));
         var values = ship.ShipWeaponController.GetEffectiveValues(equipment.FindSlot("weapon_1"));
-        Assert.That(values.AttackSpeed, Is.EqualTo(5));
-        Assert.That(values.Damage, Is.EqualTo(8.8).Within(1e-8));
-        Assert.That(values.SustainedDps, Is.EqualTo(44).Within(1e-8));
+        var boosted = first.Damage * (1 + first.SetBonusPercent / 100);
+        Assert.That(values.AttackSpeed, Is.EqualTo(rate));
+        Assert.That(values.Damage, Is.EqualTo(boosted).Within(1e-8));
+        Assert.That(values.SustainedDps, Is.EqualTo(boosted * rate).Within(1e-8));
     }
 
     [Test]
     public void SoloGroupKeepsItsOwnRateAndPairWaitsForOutstandingCooldown()
     {
         using var context = new TestWorldContext(new DevelopmentLoadout());
-        var (ship, left, right) = Fit(context, "laser_mk2", "laser_mk1");
+        var (ship, left, right) = Fit(context, "laser_mk2", "prototype_laser_mk3");
         var equipment = ship.EquipmentController;
         equipment.ApplyWeaponGroupDefinition(["weapon_1", "weapon_2"], ["weapon_1"]);
         ship.SetInput(new() { FireMask = 2, WeaponRevision = equipment.Revision });
@@ -69,8 +78,10 @@ public sealed class PairedWeaponTests
         for (var tick = 1; tick <= 10; tick++) simulation.Step(tick, _ => true);
         Assert.That(left.Sequence, Is.EqualTo(2));
         Assert.That(right.Sequence, Is.EqualTo(1));
-        Assert.That(left.NextEligibleTick, Is.EqualTo(22));
-        Assert.That(right.NextEligibleTick, Is.EqualTo(22));
+        Assert.That(left.LastAcceptedTick, Is.EqualTo(10));
+        Assert.That(right.LastAcceptedTick, Is.EqualTo(10));
+        Assert.That(left.NextEligibleTick, Is.EqualTo(25));
+        Assert.That(right.NextEligibleTick, Is.EqualTo(25));
         equipment.ApplyWeaponGroupDefinition(["weapon_1"], ["weapon_2"]);
         var solo = ship.ShipWeaponController.GetEffectiveValues(equipment.FindSlot("weapon_1"));
         Assert.That(solo.AttackSpeed, Is.EqualTo(6));

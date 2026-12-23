@@ -31,7 +31,9 @@ Set `SMPGWM_MINING_HOVER_CAPTURE` to an absolute PNG path to save the mining pre
 
 ## Starter combat balance
 
-Run `dotnet test sMPGWM.Tests --filter FullyQualifiedName~StarterCombatBalanceTests --logger "console;verbosity=normal"` to see the shot count, remaining hull and surviving enemies. These scenarios use the bundled loadout, weapon admission, reloads, energy use, shield regeneration and damage resolution at 60 physics steps per second. The player focuses one fighter at a time and blocks again when the battery is full. All incoming shots hit after a quarter-second reaction delay. The tests use fixed range and scripted misses, so movement, target selection and human aiming still need playtesting.
+Run `dotnet test sMPGWM.Tests --filter FullyQualifiedName~StarterCombatBalanceTests --logger "console;verbosity=normal"` to see shot and recharge counts, remaining hull and surviving enemies. The simulation uses the bundled starter loadout, weapon admission, reloads, energy use, shield regeneration and damage resolution at 60 physics steps per second.
+
+The player focuses one fighter at a time and activates Shield Recharge at or below half shield when power and cooldown permit. The scenarios vary recharge timing and shot accuracy. Fighters start firing after a quarter second and all their shots hit. At fixed range, perfect fire and prompt recharges let the starter survive five Tier 1 fighters. Six overwhelm it. Movement, target selection and human aiming still need playtesting.
 
 ## Optional integrations
 
@@ -42,7 +44,7 @@ dotnet test sMPGWM.Tests -p:RunSettingsFilePath= --filter 'FullyQualifiedName~St
 dotnet test sMPGWM.Tests -p:RunSettingsFilePath= --filter 'FullyQualifiedName~DesignerAbilityExportTests'
 ```
 
-The presentation transport scenario checks a live shot, a drone launch, a kit use and a Purge cast. It drops a second shot and Purge during movement recovery and verifies the client sees each shield contact, consumable use and accepted Purge cue once. The remote player activates Shield Block from the starter selection. The test checks that the shield remains visible while the battery drains and that releasing the button removes the effect on both peers.
+The presentation transport scenario checks a live shot, a drone launch, a kit use and a Purge cast. It drops a second shot and Purge during movement recovery and verifies the client sees each shield contact, consumable use and accepted Purge cue once. The remote player selects and activates Shield Block from the development loadout. The test checks that the shield remains visible while the battery drains and that releasing the button removes the effect on both peers.
 
 The orb transport scenario equips the remote player with Disruptive Explosion. It checks that the client can place and detonate an orb and that both peers agree on disruption and the cooldown deadline.
 

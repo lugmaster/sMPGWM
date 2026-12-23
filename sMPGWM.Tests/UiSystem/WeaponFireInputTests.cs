@@ -12,6 +12,54 @@ namespace sMPGWM.Tests.UiSystem;
 public sealed class WeaponFireInputTests
 {
     [Test]
+    public void SkippedPredictionStepHandlesLocalActionsAndKeepsTheClickForTheNextCommand()
+    {
+        var focused = InputController.IsWindowFocused;
+        using var context = new TestSessionContext();
+        try
+        {
+            Focus(true);
+            var world = context.GameWorld;
+            world.EnrollPlayer(1, "test:prediction-input");
+            world.ApproveSpawn(1, PlayerStartupData.Create());
+            context.UiCanvas.GetNode<Control>("Root/Hudlayer").Hide();
+            var player = context.GameSession.PlayerController;
+            var network = context.GameSession.NetworkManager;
+            var ship = player.PlayerSession!.ControlledShip!;
+            var enemy = world.AgentSpawner.Spawn("alien_fighter", ship.GlobalPosition + Vector2.Right * 300, 0, 2);
+            player.SetSessionActive(true);
+            player.SampleMovementInput(network.GetNetworkEntityIndex);
+            var before = ship.ShipInputState;
+            using var click = new InputEventMouseButton
+            {
+                ButtonIndex = MouseButton.Left, Pressed = true,
+                Position = ship.GetCanvasTransform() * (ship.GlobalPosition + Vector2.Up * 300)
+            };
+            player.InputController._UnhandledInput(click);
+            Input.ActionPress("TargetEnemySwitch");
+            Input.ActionRelease("TargetEnemySwitch");
+            Input.ActionPress("EnableAutoBreaking");
+
+            player.SampleMovementInput(network.GetNetworkEntityIndex, hasMovementStep: false);
+            Assert.That(player.ShipSensorController!.ScanTarget, Is.SameAs(enemy));
+            Assert.That(player.InputController.AutoBreakingEnabled, Is.Not.EqualTo(before.AutomaticBraking));
+            Assert.That(ship.ShipInputState, Is.EqualTo(before));
+            Assert.That(player.InputController.FirePress, Is.Null);
+
+            player.SampleMovementInput(network.GetNetworkEntityIndex);
+            Assert.That(ship.ShipInputState.FireMask, Is.EqualTo(1));
+            Assert.That(ship.ShipInputState.AlignBeforeFire, Is.True);
+            Assert.That(ship.ShipInputState.AimAngle, Is.EqualTo(Vector2.Up.Angle()).Within(.001));
+        }
+        finally
+        {
+            Input.ActionRelease("EnableAutoBreaking");
+            Input.ActionRelease("TargetEnemySwitch");
+            Focus(focused);
+        }
+    }
+
+    [Test]
     public void ClickTurnsToTheWorldPointBeforeOneShotAndManualRotationFiresMidTurn()
     {
         var focused = InputController.IsWindowFocused;
@@ -55,7 +103,10 @@ public sealed class WeaponFireInputTests
             for (var i = 0; i < 60 && shots.Count == 0; i++) Step();
             Assert.That(shots, Has.Count.EqualTo(1));
             Assert.That(ship.GlobalRotation, Is.EqualTo((target - ship.GlobalPosition).Angle()).Within(.001));
-            for (var i = 0; i < 10; i++) Step();
+            var primary = ship.EquipmentController.FindSlot("weapon_1");
+            var weapon = ship.EquipmentController.EquipmentSnapshot.Slots[primary]!.WeaponRuntimeState!;
+            var cooldown = weapon.NextEligibleTick;
+            while (tick < cooldown) Step();
             Assert.That(ship.ShipInputState.FireMask, Is.Zero);
             Assert.That(shots, Has.Count.EqualTo(1));
 

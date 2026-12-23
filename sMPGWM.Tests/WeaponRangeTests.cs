@@ -24,7 +24,7 @@ public sealed class WeaponRangeTests
         var second = equipment.FindSlot("weapon_2");
         ItemFixture.MoveAway(equipment.ItemStore, equipment.ItemContainer, first, second);
         ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, first, "rocket_launcher_mk1");
-        ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, second, "laser_mk1");
+        ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, second, "laser_mk2");
         equipment.ApplyWeaponGroupDefinition(["weapon_1"], ["weapon_2"]);
         var center = new Vector2(220, 350);
         ship.ShipPresentation.Present(center, 0);
@@ -38,7 +38,7 @@ public sealed class WeaponRangeTests
         Assert.That(ranges[0].Radius, Is.EqualTo(2250));
 
         ItemFixture.MoveAway(equipment.ItemStore, equipment.ItemContainer, first);
-        ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, first, "laser_mk2");
+        ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, first, "laser_mk3");
         equipment.ApplyWeaponGroupDefinition(["weapon_1", "weapon_2"], ["weapon_2"]);
         Assert.That(WeaponRange.Write(ship, ranges), Is.EqualTo(1));
         Assert.That(ranges[0].Radius, Is.EqualTo(1200));
@@ -67,7 +67,7 @@ public sealed class WeaponRangeTests
 
         var center = new Vector2(220, 350);
         ship.ShipPresentation.Present(center, angle);
-        ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, second, "laser_mk1");
+        ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, second, "laser_mk2");
         equipment.ApplyWeaponGroupDefinition([], ["weapon_2"]);
         AssertPoints(1200, 1200);
         ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, first, "rocket_launcher_mk1");
@@ -109,7 +109,7 @@ public sealed class WeaponRangeTests
         var second = equipment.FindSlot("weapon_2");
         ItemFixture.MoveAway(equipment.ItemStore, equipment.ItemContainer, first, second);
         ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, first, "rocket_launcher_mk1");
-        ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, second, "laser_mk1");
+        ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, second, "laser_mk2");
         equipment.ApplyWeaponGroupDefinition(["weapon_1"], ["weapon_2"]);
 
         var center = new Vector2(220, 350);

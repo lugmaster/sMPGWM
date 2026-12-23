@@ -41,30 +41,29 @@ public sealed class EnemyDefinitionTests
             Assert.That(enemy.Stats.DownTime, Is.EqualTo(source.Value<double>("DownTime")));
             Assert.That(enemy.Stats.EnergyProduction, Is.EqualTo(source.Value<double>("EnergyRegenerationPerSecond")));
             Assert.That(enemy.Stats.EnergyConsumption, Is.Zero);
-            Assert.That(enemy.Stats.EnergyStorage, Is.EqualTo(20));
+            Assert.That(enemy.Stats.EnergyStorage, Is.EqualTo(source.Value<double>("EnergyStorage")));
             Assert.That(enemy.Abilities, Has.Count.EqualTo(((JArray)source["Abilities"]!).Count));
             Assert.That(enemy.Drops, Is.EqualTo(new[] { new EnemyDrop("iron_ore", 1) }));
             Assert.That(enemy.Weapon, Is.EqualTo(new EnemyWeaponDefinition(WeaponDeliveryType.HitScan,
-                EnemyWeaponSupplyMode.Energy, data.WeaponPresentations.GetById("laser_standard"), "laser", 1.42, 15, 750, 0)
+                EnemyWeaponSupplyMode.Energy, data.WeaponPresentations.GetById("laser_standard"), "laser", 2.3, 10, 650, 0)
                 { EnergyPerShot = 2, Targets = TargetCategories.Enemy }));
             Assert.That(ship.Mechanical, Is.True);
         });
     }
 
-    [TestCase("alien_fighter", 750, 1188, 1625)]
-    [TestCase("alien_frigate", 1000, 1313, 1813)]
-    [TestCase("alien_destroyer", 1375, 1688, 2250)]
-    public void AlienCombatRangesAreConsistentAcrossTiers(string id, int weapon, int engage, int retreat)
+    [Test]
+    public void AlienCombatRangesMatchEachAuthoredTier()
     {
         var ships = GameplayTestData.Load().Ships;
-        for (var tier = 1; tier <= 5; tier++)
+        var source = GameplayTestData.Read("enemies.yml", "enemies.schema.yml");
+        foreach (var row in (JArray)source["Enemies"]!)
         {
-            var shipId = tier == 1 ? id : $"{id}_t{tier}";
+            var shipId = row.Value<string>("Name")!;
             var enemy = ships.GetById(shipId).Enemy!;
-            Assert.That(enemy.Weapon.Range, Is.EqualTo(weapon), shipId);
-            Assert.That(enemy.EngagementRange, Is.EqualTo(engage), shipId);
-            Assert.That(enemy.RetreatRange, Is.EqualTo(retreat), shipId);
-            Assert.That(enemy.BrakeRelativeToTarget, Is.EqualTo(id == "alien_fighter"), shipId);
+            Assert.That(enemy.Weapon.Range, Is.EqualTo(row["Weapon"]!.Value<double>("Range")), shipId);
+            Assert.That(enemy.EngagementRange, Is.EqualTo(row.Value<float>("engage_range")), shipId);
+            Assert.That(enemy.RetreatRange, Is.EqualTo(row.Value<float>("retreat_range")), shipId);
+            Assert.That(enemy.BrakeRelativeToTarget, Is.EqualTo(row.Value<bool>("BrakeRelativeToTarget")), shipId);
         }
     }
 
@@ -179,12 +178,14 @@ public sealed class EnemyDefinitionTests
         {
             row["engage_range"] = 520.5;
             row["retreat_range"] = 1000;
+            row["BrakeRelativeToTarget"] = true;
         });
         var enemy = data.Ships.GetById("alien_fighter").Enemy!;
         Assert.That(enemy.EngagementRange, Is.EqualTo(520.5f));
         Assert.That(enemy.RetreatRange, Is.EqualTo(1000));
-        Assert.That(enemy.Weapon.Range, Is.EqualTo(750));
-        Assert.That(data.Ships.GetById("alien_fighter_t2").Enemy!.RetreatRange, Is.EqualTo(1625));
+        Assert.That(enemy.BrakeRelativeToTarget, Is.True);
+        Assert.That(enemy.Weapon.Range, Is.EqualTo(650));
+        Assert.That(data.Ships.GetById("alien_fighter_t2").Enemy!.RetreatRange, Is.EqualTo(800));
     }
 
     [Test]
@@ -206,6 +207,23 @@ public sealed class EnemyDefinitionTests
             if (file == "conditions.yml") GameplayTestData.Find((JArray)document["Conditions"]!, "enemyStandby").Remove();
         }));
         Assert.That(error!.Message, Does.Contain("conditions.yml").And.Contain("enemyStandby"));
+    }
+
+    [TestCase("dead")]
+    [TestCase("energyDepleted")]
+    [TestCase("enemyStandby")]
+    public void BehavioursCanCheckButCannotGrantRuntimeOwnedConditions(string id)
+    {
+        const string schema = "behaviour_schema.yml";
+        var document = GameplayTestData.Read("behaviour_definitions.yml", schema);
+        var behaviour = GameplayTestData.Find((JArray)document["BehaviourDefinitions"]!, "infection");
+        behaviour["BlockedByConditions"] = new JArray(id);
+        SchemaAssertions.AssertSchema(document, schema, true);
+        behaviour["GrantedConditions"] = new JArray(id);
+        SchemaAssertions.AssertSchema(document, schema, false);
+        behaviour.Remove("GrantedConditions");
+        behaviour["GrantedConditionsAfterFirstTick"] = new JArray(id);
+        SchemaAssertions.AssertSchema(document, schema, false);
     }
 
     [Test]

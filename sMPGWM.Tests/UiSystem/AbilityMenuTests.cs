@@ -50,8 +50,8 @@ public sealed class AbilityMenuTests
         ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, repair, "repairing_laser_mk1");
         ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, slot, "cloaking_device");
         var before = equipment.EquipmentSnapshot;
-        Assign(Find("shield_generator", "shieldRecharge"), 0,
-            new EquipmentAbilityHotbarBinding("shield_generator", "shieldRecharge"));
+        var ability = before.Slots[equipment.FindSlot("shield_generator")]!.GetAbility(0).AbilityId;
+        Assign(Find("shield_generator", ability), 0, new EquipmentAbilityHotbarBinding("shield_generator", ability));
         Assign(Find("tool_1"), 1, new ToolHotbarBinding("tool_1"));
         Assign(Find("tool_2"), 3, new ToolHotbarBinding("tool_2"));
 

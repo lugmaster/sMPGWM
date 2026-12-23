@@ -205,8 +205,7 @@ internal static class TradingTransportScenario
                 _errors.Add, error => _errors.Add(error.ToString()), (_, _) => { });
         }
 
-        internal static async Task<Session> Start(Node host, bool client, int port, bool developmentLoadout = true,
-            RestoredWorldState? restored = null)
+        internal static async Task<Session> Start(Node host, bool client, int port, RestoredWorldState? restored = null)
         {
             var session = new Session(host);
             try
@@ -218,7 +217,7 @@ internal static class TradingTransportScenario
                     10, 30000, Address: client ? "127.0.0.1" : "", Port: port)
                 {
                     RestoredWorldState = restored,
-                    Population = DevelopmentWorldFixture.Create(developmentLoadout, false, 0),
+                    Population = DevelopmentWorldFixture.Create(developmentLoadout: true, includePirateStation: false, 0),
                     AsteroidLayout = new AsteroidFieldLayout(0, 1, [], [])
                 };
                 session._coordinator.Start(scope => session._session = GameSessionFactory.Create(scope, session._parent,

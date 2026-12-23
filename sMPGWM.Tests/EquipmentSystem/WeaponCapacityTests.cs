@@ -29,7 +29,7 @@ public sealed class WeaponCapacityTests
         Assert.That(inventory.ItemStore.TransferItem(weapon.Id, source, destination, equipment.Revision, inventory.Revision),
             Is.EqualTo(TransferResult.Success));
         Assert.That(state.IsReloading, Is.False);
-        Assert.That(state.Rounds, Is.EqualTo(59));
+        Assert.That(state.Rounds, Is.EqualTo(state.Capacity - 1));
         Assert.That(state.NextEligibleTick, Is.EqualTo(4));
     }
 

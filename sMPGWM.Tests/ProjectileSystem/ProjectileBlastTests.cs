@@ -93,10 +93,10 @@ public sealed class ProjectileBlastTests
         target.Teleport(shooter.GlobalPosition + Vector2.Right * 300, 0, Vector2.Zero);
         target.ShipRuntime.SetFaction(2);
         var equipment = shooter.EquipmentController;
-        var slot = equipment.FindSlot("weapon_2");
+        var slot = equipment.FindSlot("weapon_1");
         ItemFixture.MoveAway(world.ItemStore, equipment.ItemContainer, slot);
         ItemFixture.Place(world.ItemStore, equipment.ItemContainer, slot, "hazardous_rocket_launcher_mk1");
-        equipment.ApplyWeaponGroupDefinition(["weapon_2"], []);
+        equipment.ApplyWeaponGroupDefinition(["weapon_1"], []);
         shooter.ShipRuntime.CommitConfiguration(0);
         for (var tick = 1; tick <= 100; tick++) shooter.ShipRuntime.AdvanceResources(tick);
 

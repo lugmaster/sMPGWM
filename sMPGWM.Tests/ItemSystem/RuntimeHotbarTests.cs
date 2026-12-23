@@ -242,8 +242,8 @@ public sealed class RuntimeHotbarTests
             "battery_drones", "health_kit", "shield_kit", "energy_kit", "weapon_kit", "mining_kit"
         }));
 
-        var weapon = ItemCellAddress.Equipment("weapon_2");
-        var weaponSlot = equipment.FindSlot("weapon_2");
+        var weapon = ItemCellAddress.Equipment("weapon_1");
+        var weaponSlot = equipment.FindSlot("weapon_1");
         for (var tier = 1; tier <= 5; tier++)
         {
             var id = $"hazardous_rocket_launcher_mk{tier}";
@@ -259,7 +259,7 @@ public sealed class RuntimeHotbarTests
                     inventory.Revision, equipment.Revision)), Is.EqualTo(HotbarResult.Success));
             Assert.That(hotbar.Activate(position, _ => Assert.Fail(), request =>
             {
-                Assert.That(request.Binding, Is.EqualTo(new WeaponHotbarBinding("weapon_2")));
+                Assert.That(request.Binding, Is.EqualTo(new WeaponHotbarBinding("weapon_1")));
                 Assert.That(request.DefinitionId, Is.EqualTo(id));
             }), Is.EqualTo(HotbarResult.Success));
         }

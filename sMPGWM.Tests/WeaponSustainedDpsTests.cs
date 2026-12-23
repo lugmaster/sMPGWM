@@ -68,7 +68,7 @@ public sealed class WeaponSustainedDpsTests
         var effective = WeaponValueResolver.Resolve(weapon, stats);
         Assert.That(effective.ShieldDamageMultiplier, Is.EqualTo(1.3));
         Assert.That(effective.HullDamageMultiplier, Is.EqualTo(.75));
-        Assert.That(effective.SustainedDps, Is.EqualTo(60));
+        Assert.That(effective.SustainedDps, Is.EqualTo(weapon.Damage * weapon.AttackSpeed));
         revision = stats.WeaponRevision;
         Assert.Throws<InvalidOperationException>(() => stats.SetSource(source,
             [new(ShipStat.WeaponShieldDamage, StatModifierOperation.Flat, -125)]));
@@ -222,32 +222,34 @@ public sealed class WeaponSustainedDpsTests
     public void EnemyLaserMaintainsFullCadenceOnIntrinsicPowerWithoutReloads()
     {
         var ship = GameplayTestData.Load().Ships.GetById("alien_fighter");
-        var weapon = ship.Enemy!.Weapon;
-        using var runtime = new ShipRuntime(ship);
+        var enemy = ship.Enemy!;
+        var weapon = enemy.Weapon;
+        var stats = enemy.Stats with { EnergyProduction = weapon.EnergyPerShot * weapon.AttackSpeed };
+        using var runtime = new ShipRuntime(ship with { Enemy = enemy with { Stats = stats } });
         runtime.InitializeResources();
         var binding = runtime.BindEnemyWeapon(weapon);
         Assert.That(weapon.SupplyMode, Is.EqualTo(EnemyWeaponSupplyMode.Energy));
-        Assert.That(binding.EnergyPerShot, Is.EqualTo(2));
-        Assert.That(runtime.Energy.Capacity, Is.EqualTo(20));
-        Assert.That(runtime.Energy.Current, Is.EqualTo(20));
+        Assert.That(binding.EnergyPerShot, Is.EqualTo(weapon.EnergyPerShot).And.Positive);
+        Assert.That(runtime.Energy.Capacity, Is.EqualTo(stats.EnergyStorage));
+        Assert.That(runtime.Energy.Current, Is.EqualTo(stats.EnergyStorage));
         Assert.That(binding.Values.MagazineCapacity, Is.Zero);
         Assert.That(binding.Values.ReloadDurationTicks, Is.Zero);
-        Assert.That(binding.Values.SustainedDps, Is.EqualTo(21.3).Within(1e-10));
+        Assert.That(binding.Values.SustainedDps, Is.EqualTo(weapon.Damage * weapon.AttackSpeed).Within(1e-10));
         var shots = 0;
         for (var tick = 0; tick < 600; tick++)
         {
             runtime.AdvanceResources(tick);
             runtime.MaintainReloads(tick);
             if (!runtime.PrepareShotAdmission(binding, tick, true, out var admission)) continue;
-            Assert.That(tick, Is.EqualTo(shots * 4));
+            Assert.That(tick, Is.EqualTo(Math.Ceiling(shots * 60 / weapon.AttackSpeed)));
             Assert.That(runtime.CommitShotAdmission(admission), Is.True);
             Assert.That(binding.State.IsReloading, Is.False);
             shots++;
         }
-        Assert.That(shots, Is.EqualTo(150));
+        Assert.That(shots, Is.EqualTo(weapon.AttackSpeed * 10));
         Assert.That(binding.State.TryStartReload(600), Is.False);
         runtime.AdvanceResources(600);
-        Assert.That(runtime.Energy.Current, Is.EqualTo(20));
+        Assert.That(runtime.Energy.Current, Is.EqualTo(stats.EnergyStorage).Within(1e-9));
     }
 
     [TestCase(false)]
@@ -258,7 +260,9 @@ public sealed class WeaponSustainedDpsTests
         var ship = data.Ships.GetById("alien_fighter");
         var stats = ship.Enemy!.Stats with
             { EnergyProduction = 40, EnergyStorage = 20, ShieldRegenerationPerSecond = 4, ShieldRecoveryPerSecond = 9 };
-        using var runtime = new ShipRuntime(ship with { Enemy = ship.Enemy with { Stats = stats } });
+        // The penalty leaves exactly 30 energy per second for firing unless shield recharge also draws power.
+        var weapon = ship.Enemy.Weapon with { AttackSpeed = 15, EnergyPerShot = 2 };
+        using var runtime = new ShipRuntime(ship with { Enemy = ship.Enemy with { Stats = stats, Weapon = weapon } });
         runtime.InitializeResources();
         runtime.SetEnemyCombat(true);
         runtime.ResolveDamage(recovery ? runtime.Shield.Current : runtime.Shield.Current / 2);
@@ -268,7 +272,7 @@ public sealed class WeaponSustainedDpsTests
         runtime.CommitConfiguration(start);
         Assert.That(runtime.ShieldRegenerationPerSecond, Is.EqualTo(recovery ? 9 : 4));
         Assert.That(runtime.ShieldRechargeEnergyPerSecond, Is.EqualTo(recovery ? 0 : 4).Within(1e-9));
-        var binding = runtime.BindEnemyWeapon(ship.Enemy!.Weapon);
+        var binding = runtime.BindEnemyWeapon(weapon);
         Assert.That(data.AbilityDefinitions.TryGetBehaviour("energyProductionPenalty", out var penalty), Is.True);
         Assert.That(runtime.ApplyBehaviour(penalty, start, 1, out _), Is.True);
         Assert.That(runtime.ResolvedShipStats.EnergyProduction, Is.EqualTo(30));

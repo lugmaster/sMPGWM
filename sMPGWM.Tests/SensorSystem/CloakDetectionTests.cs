@@ -30,8 +30,7 @@ public sealed class CloakDetectionTests
         observer.Position = Vector2.Zero;
         target.Position = new(200, 0);
         target.ShipRuntime.SetFaction(2);
-        ItemFixture.Place(world.ItemStore, observer.EquipmentController.ItemContainer,
-            observer.EquipmentController.FindSlot("radar_scanner"), "basic_radar_scanner");
+        Assert.That(observer.SensorCapabilities.Range, Is.GreaterThan(200));
         var moduleSlot = target.EquipmentController.FindSlot("hightech_slot_1");
         ItemFixture.Place(world.ItemStore, target.EquipmentController.ItemContainer, moduleSlot, "cloaking_device");
         target.AdvanceResources(new SimulationStep(0));

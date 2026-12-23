@@ -29,7 +29,7 @@ public class ItemDisplayTests
     {
         var engine = GameplayTestData.Load().Items.GetById("ion_thruster");
         var display = ItemDisplayFormatter.Create(new ItemEntity(ItemEntityId.FromNetwork(1), engine, 1));
-        Assert.That(display.Tooltip.Split('\n'), Does.Contain("Passive energy: 16 /s").And.Contain("Extra afterburner energy: 4 /s"));
+        Assert.That(display.Tooltip.Split('\n'), Does.Contain("Passive energy: 110 /s").And.Contain("Extra afterburner energy: 25 /s"));
     }
 
     [Test]
@@ -46,14 +46,14 @@ public class ItemDisplayTests
 
         Assert.That(ammunitionLines, Does.Contain("Mass: 3").And.Contain("Supply: Ammunition")
             .And.Contain("AmmoCapacity: 80").And.Contain("ReloadDuration: 1500 ms")
-            .And.Contain("Damage: 2.8").And.Contain("SpreadDegrees: 6 degrees")
+            .And.Contain("Damage: 2.8").And.Contain("SpreadDegrees: 0 degrees")
             .And.Contain("EnergyConsumption: 5 /s").And.Contain("Range: 655")
             .And.Contain("Matching set damage bonus: 10%"));
         Assert.That(ammunition.Tooltip, Does.Not.Contain("EnergyPerShot:"));
         Assert.That(ammunitionLines, Does.Contain("Targets: Allied, Neutral, Enemy"));
         Assert.That(ammunition.Tooltip, Does.Not.Contain("Area affects:"));
         Assert.That(energyLines, Does.Contain("Mass: 3").And.Contain("Supply: Energy")
-            .And.Contain("EnergyPerShot: 2").And.Contain("Damage: 6").And.Contain("SpreadDegrees: 0 degrees")
+            .And.Contain("EnergyPerShot: 2").And.Contain("Damage: 4.15").And.Contain("SpreadDegrees: 0 degrees")
             .And.Contain("EnergyConsumption: 5 /s"));
         Assert.That(energy.Tooltip, Does.Not.Contain("AmmoCapacity:").And.Not.Contain("ReloadDuration:"));
         var cannon = ItemDisplayFormatter.Create(new ItemEntity(ItemEntityId.FromNetwork(4), definitions.GetById("hercules_mk1"), 1));
@@ -81,7 +81,7 @@ public class ItemDisplayTests
         var scanner = ItemDisplayFormatter.Create(new ItemEntity(ItemEntityId.FromNetwork(1),
             items.GetById("basic_radar_scanner"), 1));
         Assert.That(scanner.Quantity, Is.Null);
-        Assert.That(scanner.Tooltip.Split('\n'), Does.Contain("Mass: 8").And.Contain("EnergyConsumption: 5 /s")
+        Assert.That(scanner.Tooltip.Split('\n'), Does.Contain("Mass: 8").And.Contain("EnergyConsumption: 15 /s")
             .And.Contain("Range: 3850"));
         Assert.That(scanner.Tooltip, Does.Not.Contain("Radius:"));
 

@@ -83,11 +83,11 @@ Player loadouts select their starting cargo through two YAML catalogues.
 
 Set `config.reload_config_on_start` to `false` before modifying user overrides; when enabled, startup replaces them with packaged defaults. Missing files are copied from the packaged defaults. The adjacent schema files document the supported fields. Both catalogues participate in normal gameplay compatibility checks, so multiplayer peers need matching content.
 
-Player spawners select a loadout ID. The default `starter` loadout equips one Vulcan Mk1 and an Electromagnetic Deflector with Shield Recharge. Its inventory starts empty. The `development` loadout equips a Shield Blocker Mk1 and uses the `development` inventory. To give starter ships development cargo, set `StartingInventoryId` to `development` on the starter loadout.
+Player spawners select a loadout ID. The default `starter` loadout equips a Vulcan Mk1 and an Electromagnetic Deflector with Shield Recharge. Its inventory starts empty. The `development` loadout equips a Plasma Mk1 and a Shield Blocker Mk1 and uses the `development` inventory. Both start with an empty `SelectedAbilities` list.
 
 An equipment entry uses `Slot` and `ItemId`, weapon groups list slot keys, and a selected ability specifies `AbilityId`, `Kind`, and `Key`. Starting inventory entries use `ItemId` and `Quantity`. Several loadouts can reference the same inventory definition. Missing or unknown inventory references fail during definition loading.
 
-The development fixture equips `basic_radar_scanner` in the `radar_scanner` slot. Its cargo includes the basic and advanced units from `items/radar_scanner.yml`. Each has mass 8 and shares one `Range` value for detection and selected-target scanning. The basic scanner draws 5 energy per second for 1500 range. The advanced scanner draws 20 for 2500 range.
+Both loadouts equip `basic_radar_scanner` in the `radar_scanner` slot. The development inventory includes the basic and advanced units from `items/radar_scanner.yml`. Each has mass 8 and shares one `Range` value for detection and selected-target scanning. The basic scanner draws 15 energy per second for 3850 range. The advanced scanner draws 20 for 4050 range.
 
 Example fields within the existing starter loadout entry:
 
@@ -132,7 +132,7 @@ The [Godot bus layout](default_bus_layout.tres) routes Engines, Weapons, Explosi
 
 The `[audio]` section of [config.cfg](config/config.cfg) sets the default percentages and playback gains. All engines use `engine_gain_db` (+8 dB by default). Local and remote player ships also receive `player_engine_trim_db` (+0.42 dB, about 5% more linear volume). Remote and AI engines receive a 6 dB cut before distance attenuation.
 
-`weapon_gain_db` (−2 dB by default) applies to shots and impacts, including rockets. The local settings `weapon_fire_trim_db` and `weapon_impact_trim_db` add separate adjustments by weapon presentation ID. Unlisted presentations receive no extra adjustment. The Vulcan uses −10 dB for firing and −5 dB for impacts so sustained fire leaves room for hit feedback.
+`weapon_gain_db` (−2 dB by default) applies to shots and impacts, including rockets. The local settings `weapon_fire_trim_db` and `weapon_impact_trim_db` add separate adjustments by weapon presentation ID. Unlisted presentations receive no extra adjustment. The Vulcan uses an additional −5 dB for both firing and impacts.
 
 The host marks direct contacts with live ships and stations in the existing shot and projectile flags. Only the shooter hears these impacts through TargetHits. The sound stays at the contact point with reduced stereo panning and at most 2.5 dB of distance loss at the moment of contact. The cue confirms contact even if damage is blocked. Scenery, wrecks and other players' impacts retain ordinary spatial audio through Impacts or Explosions. Splash damage adds no extra cue.
 
@@ -160,6 +160,8 @@ Set `ExplosionId` on a ship or station presentation to choose a row in [explosio
 Omit `SoundId` for a silent animation or `ExplosionId` to disable both destruction effects. Station presentations, explosion definitions and sound effects use local overrides under `user://config/gameplay/`.
 
 Each sound group has a unique `Id` and a list of Godot resources in `SoundPaths`. The game loads each resource once at startup and plays it through positional audio players. Groups with several recordings skip the last clip on each play. Optional `PitchScales` work the same way for pitch. The SMG and heavy cannon each have one recording and use `[0.96, 1, 1.04]` to vary their shots.
+
+Disable looping on one-shot sounds such as weapon fire, impacts, explosions and tool pulses. Preparation rejects looping WAV, MP3, Ogg Vorbis and playlist streams in these roles. The mining hum, drones and shield recharge have dedicated playback lifetimes.
 
 Each positional one-shot pool has 24 voices. Sounds at least 1,600 pixels from the listener are culled except for the player's own direct target hits. When the pool fills, a nearer sound can replace a voice in a more distant 400-pixel band. The local player's weapon and impact sounds take priority over other ships for the first 15 ticks. After 15 ticks, sounds in the same band can reuse a voice. At distances of 400 pixels or more, simultaneous remote shots or impacts share a voice when they use the same sound group, gain, position and audio bus. Pool metrics include local starts, combined cues, peaks, culling, preemptions and dropped cues by audio bus.
 
@@ -261,7 +263,7 @@ Each entry in `Spawnings` has a unique `SpawningId` within its definition. The h
 
 When several entries are ready, the host fills available slots in YAML order. A blocked entry stays ready until space opens. A partial wave starts a new interval. Destroying the station stops launches and leaves existing ships in play.
 
-For example, `pirate_station_t1` uses `pirate_t1` to launch three fighters every 15 seconds, up to six live fighters. The `pirate_t2` definition allows four live ships in total.
+The `pirate_station_t1` station uses `pirate_t1` to launch one fighter every 12 seconds, up to two live fighters. The `pirate_t2` definition allows four live ships in total.
 
 | `pirate_station_t2` ship | Launch interval | Live cap per station | Main weapon | Automatic turrets |
 |---|---:|---:|---|---|
@@ -286,22 +288,23 @@ Each enemy has one built-in weapon that alternates between the fixture points in
 | `Ammunition` | Positive integer `AmmoCapacity` and positive `ReloadDuration` in milliseconds | The weapon automatically reloads after the last round. |
 | `Energy` | Omit both magazine fields or set them to zero | The weapon can fire without reloading while it has enough charge. |
 
-The tier 1 alien fighter can fire 15 laser pulses per second at two energy each while its reserve lasts. Its 55-point shield restores 3 points per second normally or 6 during free recovery after 3000 ms of downtime.
+The tier 1 alien fighter can fire 10 laser pulses per second at two energy each while its reserve lasts. It stores 15 energy and generates 7 per second. Its 55-point shield restores 3 points per second normally or 6 during free recovery after 3000 ms of downtime.
 
-Alien fighter top speeds are 535, 585, 635, 685 and 735 px/s from tier 1 to 5. Each can catch a player using a standard engine of the same tier at cruise speed. Sustained afterburner lets the player pull away. Only fighters use `BrakeRelativeToTarget` to account for a fleeing target's speed when braking.
+Alien fighter top speeds are 450, 465, 480, 495 and 510 px/s from tier 1 to 5. The optional `BrakeRelativeToTarget` setting accounts for a fleeing target's speed when braking. The bundled fighters leave it off.
 
-Fighters wait 250 ms before firing at a new target. They aim at the position they saw 15 physics steps ago, giving players time to strafe out of the line of fire. Losing or switching targets resets this delay. Fighters immediately stop tracking cloaked ships and ignore their radar blips.
+The default enemy settings use a 150 ms reaction time and a 250 ms aim delay. Fighters aim at the position they saw 15 physics steps ago. Switching targets during combat resets the aim history. Fighters immediately stop tracking cloaked ships and ignore their radar blips.
 
 ```yaml
-AbilityIds:
-  - ability: shieldCapacityBoost
-    cooldown: 30
+Abilities:
+  - AbilityId: shieldCapacityBoost
+    CooldownMs: 30000
+    Costs: []
 Drops:
   - ItemId: iron_ore
     Quantity: 1
 ```
 
-Enemy cooldowns use **seconds**. A successful cast starts the caster's timer, independent of the player's `CooldownMs` or energy cost. Zero allows immediate reuse subject to targeting and condition checks. The host spawns the listed resources once on destruction. Use `Drops: []` for no loot. Recycling refills shields, health and ammunition and clears ability cooldowns. Restoring a saved encounter preserves its current timers and ammunition.
+Enemy ability entries define their own cooldown in milliseconds and their own costs. A successful cast starts the caster's timer. Zero allows immediate reuse subject to targeting, cost and condition checks. The host spawns the listed resources once on destruction. Use `Drops: []` for no loot. Recycling refills shields, health and ammunition and clears ability cooldowns. Restoring a saved encounter preserves its current timers and ammunition.
 
 ## Current Features
 
@@ -351,7 +354,7 @@ The host simulates each ship's and station's energy reserve. Player ship equipme
 
 Player ships start and respawn with a full battery. Enemy ships and stations also start fully charged. Restored ships and stations recover their saved reserves. Clients receive the host's initial resource state before gameplay becomes ready.
 
-The starter reactor produces 240 energy per second. Equipped systems draw 230 while idle. The Electromagnetic Deflector uses another 4 per second during normal regeneration, leaving 6 per second for the battery. During free recovery, the full 10 per second goes to the battery.
+The starter reactor produces 242 energy per second. Equipped systems draw 230 while idle. The Electromagnetic Deflector uses another 4 per second during normal regeneration, leaving 8 per second for the battery. During free recovery, the full 12 per second goes to the battery.
 
 **Responsibilities during GamePlay Phase:** Update energy as production, equipment demand, and afterburner use change. Recalculate depletion and make the resulting power availability available to movement and shields. Equipment changes update the energy balance and storage limit; replacing or removing the battery clears the ship's stored charge. Keep the HUD and other players informed through the shared gameplay state.
 
@@ -399,7 +402,7 @@ Firing, switching weapon power, using an ability or tool, or changing installed 
 
 Each tier offers two shield generators with equal mass, capacity and passive draw. A Shield Blocker grants **Shield Block**. Hold its shortcut to reduce incoming damage by 70%, including damage that reaches the hull. Blocking diverts surplus reactor power and drains the battery by 25 energy per second even without incoming fire. A full tier 1 battery lasts four seconds under normal load. Releasing the shortcut, losing the shield or exhausting the battery ends the block. A deflector grants **Shield Recharge**, which restores up to half of an active shield for 20 energy and has a five-second cooldown.
 
-Both types regenerate passively, even under fire. On a tier 1 deflector, normal regeneration restores 4 points per second and free recovery restores 8. The tier 1 blocker restores 5 and 10 respectively. The shield flashes on activation and stays visible while you move and fire.
+Both types regenerate passively, even under fire. On a tier 1 deflector, normal regeneration restores 4 points per second and free recovery restores 12. The tier 1 blocker restores 5 and 10 respectively. The shield flashes on activation and stays visible while you move and fire.
 
 The Short Range Teleporter previews the ship's hull at the destination. The cursor and outline indicate when the hull would overlap an obstacle. Aiming at a new position or turning the ship refreshes the check immediately. With a stationary aim, the preview checks for moving obstacles every two physics ticks. Click to jump or cancel with right-click or Escape. Placement is checked again on click and by the host. A blocked or out-of-range destination costs no energy or cooldown.
 
@@ -501,7 +504,7 @@ Ships and stations share the same shield rules. Player equipment, enemy definiti
 
 A powered shield absorbs damage and restores `ShieldRegenerationPerSecond` points per second. Each point costs `EnergyPerShieldPoint`. Losing power immediately disables protection and drains charge according to `unpowered_drain_percent_per_second`.
 
-When charge reaches zero, regeneration pauses for `DownTime` milliseconds. With an energy surplus at the deadline, free recovery restores `ShieldRecoveryPerSecond` points per second until one full capacity has been restored in total. Further hits do not subtract from this total. A new break restarts downtime. Without a surplus at the deadline, the shield waits for one and resumes at its normal rate. Bundled recovery rates start at twice the normal rates. Each rate can be changed independently.
+When charge reaches zero, regeneration pauses for `DownTime` milliseconds. With an energy surplus at the deadline, free recovery restores `ShieldRecoveryPerSecond` points per second until one full capacity has been restored in total. Further hits do not subtract from this total. A new break restarts downtime. Without a surplus at the deadline, the shield waits for one and resumes at its normal rate. Each rate can be changed independently.
 
 Equipment and temporary abilities can change maximum capacity. Added capacity fills through normal recharge, while a reduced maximum caps the remaining charge. Removing the generator clears shield capacity and charge, so reinstalling it requires recharging. The HUD shows current and maximum shields and dims the shield display when protection is unavailable.
 

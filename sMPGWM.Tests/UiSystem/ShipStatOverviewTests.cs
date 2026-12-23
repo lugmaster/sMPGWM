@@ -330,7 +330,8 @@ public sealed class ShipStatOverviewTests
         var slots = new ItemEntity?[EquipmentSlotDefinition.Defaults.Count];
         slots[Slot("reactor")] = new(ItemEntityId.Create(), Data.Items.GetById("fusion_reactor"), 1);
         var laser = slots[Slot("weapon_1")] = Upgraded("laser_mk3", "yellow_stardust", "energy_consumption_decreased");
-        var other = slots[Slot("weapon_2")] = new ItemEntity(ItemEntityId.Create(), Data.Items.GetById("laser_mk1"), 1);
+        var slower = (WeaponItemDefinition)Data.Items.GetById("laser_mk1");
+        var other = slots[Slot("weapon_2")] = new ItemEntity(ItemEntityId.Create(), slower with { AttackSpeed = 5 }, 1);
         var snapshot = new EquipmentSnapshot(1, slots, new WeaponGroupConfiguration([
             new(Slot("weapon_1"), laser.Id, true, true), new(Slot("weapon_2"), other.Id, false, true)
         ]));

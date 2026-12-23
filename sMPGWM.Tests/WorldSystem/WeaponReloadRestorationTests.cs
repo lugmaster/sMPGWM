@@ -10,6 +10,7 @@ using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.StatSystem;
 using sMPGWM.Scripts.WeaponSystem;
 using sMPGWM.Scripts.WorldSystem;
+using sMPGWM.Tests.Support;
 
 namespace sMPGWM.Tests.WorldSystem;
 
@@ -23,6 +24,7 @@ public sealed class WeaponReloadRestorationTests
         try
         {
             var ship = world.Players[1].ControlledShip!;
+            FitHeavySecondary(ship);
             var runtime = ship.ShipRuntime;
             runtime.SetStatModifiers(new(StatContributionKind.Player, 1),
                 [new(ShipStat.WeaponReloadDuration, StatModifierOperation.Increased, 1)]);
@@ -95,6 +97,7 @@ public sealed class WeaponReloadRestorationTests
         try
         {
             var ship = world.Players[1].ControlledShip!;
+            FitHeavySecondary(ship);
             ship.GlobalPosition = new(10000, 10000);
             ship.SetInput(new(Vector2.Zero, 0, false, false, false, false, 2, ship.EquipmentController.Revision));
             weapons.Step(0, _ => true);
@@ -313,8 +316,8 @@ public sealed class WeaponReloadRestorationTests
         {
             var ship = world.Players[1].ControlledShip!;
             var state = Magazine(ship);
-            state.TryAccept(0, 15, true);
-            state.TryStartReload(1);
+            Assert.That(state.TryAccept(0, 15, true), Is.True);
+            Assert.That(state.TryStartReload(1), Is.True);
             var deadline = 1 + state.ReloadDurationTicks;
             Assert.That(state.ReloadDeadlineTick, Is.EqualTo(deadline));
             using var simulationAbilities = new AbilityRuntime(GameplayDefinitions.Current);
@@ -349,8 +352,8 @@ public sealed class WeaponReloadRestorationTests
             var ship = world.Players[1].ControlledShip!;
             var runtime = ship.ShipRuntime;
             var weapon = Magazine(ship);
-            weapon.TryAccept(0, 15, true);
-            weapon.TryStartReload(1);
+            Assert.That(weapon.TryAccept(0, 15, true), Is.True);
+            Assert.That(weapon.TryStartReload(1), Is.True);
             weapon.Restore(long.MaxValue - 1, weapon.NextEligibleTick, weapon.Sequence, weapon.LastAcceptedTick,
                 weapon.Rounds, weapon.ReloadStartTick, weapon.ReloadDeadlineTick);
             var before = runtime.CaptureState();
@@ -415,9 +418,18 @@ public sealed class WeaponReloadRestorationTests
     private static WeaponRuntimeState Magazine(ShipController ship) =>
         ship.EquipmentController.EquipmentSnapshot.Slots[ship.EquipmentController.FindSlot("weapon_1")]!.WeaponRuntimeState!;
 
+    private static void FitHeavySecondary(ShipController ship)
+    {
+        var equipment = ship.EquipmentController;
+        ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, equipment.FindSlot("hightech_slot_1"), "heavy_weapon_upgrade");
+        ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, equipment.FindSlot("weapon_2"), "hercules_mk1");
+        equipment.ApplyWeaponGroupDefinition(["weapon_1"], ["weapon_2"]);
+        ship.ShipRuntime.CommitConfiguration(0);
+    }
+
     private static GameWorld CreateWorld(bool spawn, ILoadout? loadout = null)
     {
-        var world = new GameWorld { AuthoritativeItems = true, Loadout = loadout ?? new DevelopmentLoadout() };
+        var world = new GameWorld { AuthoritativeItems = true, Loadout = loadout ?? new StartLoadout() };
         ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(world);
         if (spawn) world.ApproveSpawn(1, PlayerStartupData.Create());
         return world;

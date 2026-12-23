@@ -65,7 +65,7 @@ public sealed class ShipStatsPanelTests
             Assert.That(shipStats.GetChild(8).GetNode<Label>("Content/Value").Text, Is.EqualTo("19"));
             var defense = CheckSection(1, "Defense", "armor", "shield", "shield_regeneration_per_second",
                 "shield_recovery_per_second", "energy_per_shield_point", "shield_down_time");
-            Assert.That(defense.GetChild(3).GetNode<Label>("Content/Value").Text, Is.EqualTo("8/s"));
+            Assert.That(defense.GetChild(3).GetNode<Label>("Content/Value").Text, Is.EqualTo("12/s"));
             var energy = CheckSection(2, "Energy", "energy_storage", "energy_production", "energy_consumption");
             var consumption = energy.GetChild<ShipStatEntry>(2).GetTooltip();
             Assert.That(consumption, Does.Contain("Idle").And.Contain("Afterburner").And.Contain("Both groups"));

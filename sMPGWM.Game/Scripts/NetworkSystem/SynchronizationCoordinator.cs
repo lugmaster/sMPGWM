@@ -225,8 +225,7 @@ public partial class SynchronizationCoordinator : Node
         if (_prediction.AtCapacity || Math.Abs(PredictionTick - HostEstimate) > 32) { Recover(); return; }
         long target = (long)Math.Floor(HostEstimate) + Lead;
         int steps = PredictionTick < target - 1 ? 2 : PredictionTick > target + 1 ? 0 : 1;
-        // Keep short presses queued until there is a command to carry them.
-        if (steps != 0) PlayerController.SampleMovementInput(_entityIndex ??= NetworkManager.GetNetworkEntityIndex);
+        PlayerController.SampleMovementInput(_entityIndex ??= NetworkManager.GetNetworkEntityIndex, hasMovementStep: steps != 0);
         for (int n = 0; n < steps; n++)
         {
             _prediction.Step(Multiplayer.GetUniqueId(), PlayerController.PlayerSession!);

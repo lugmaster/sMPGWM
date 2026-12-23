@@ -36,7 +36,7 @@ public sealed class LoadoutValidationTests
         var items = _data.Items;
 
         Assert.DoesNotThrow(() => loadout.ValidateDefinitions(items));
-        var engine = name == "Development" ? "impuls_thruster" : "ion_thruster";
+        const string engine = "ion_thruster";
         var missing = Without(items, engine);
 
         var error = Assert.Throws<ArgumentException>(() => loadout.ValidateDefinitions(missing));
@@ -50,7 +50,7 @@ public sealed class LoadoutValidationTests
     {
         var loadout = CreateLoadout(name);
         var items = _data.Items;
-        var engine = name == "Development" ? "impuls_thruster" : "ion_thruster";
+        const string engine = "ion_thruster";
         var definitions = new ItemDefinition[items.All.Count];
         for (var index = 0; index < definitions.Length; index++)
             definitions[index] = items.All[index].Id == engine
@@ -67,14 +67,14 @@ public sealed class LoadoutValidationTests
     }
 
     [Test]
-    public void DevelopmentFixtureRemainsIndependentOfStarterMapping()
+    public void DevelopmentShieldRemainsIndependentOfStarterMapping()
     {
-        var items = Without(_data.Items, "advanced_tool_fixture");
+        var items = Without(_data.Items, "shield_blocker");
 
         Assert.DoesNotThrow(() => CreateLoadout("Starter").ValidateDefinitions(items));
         var error = Assert.Throws<ArgumentException>(() => CreateLoadout("Development").ValidateDefinitions(items));
 
-        Assert.That(error!.Message, Does.Contain("Development loadout").And.Contain("advanced_tool_fixture"));
+        Assert.That(error!.Message, Does.Contain("Development loadout").And.Contain("shield_blocker"));
     }
 
     [Test]

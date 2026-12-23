@@ -12,7 +12,7 @@ namespace sMPGWM.Tests.FileLoader;
 public sealed class TurretDefinitionTests
 {
     [Test]
-    public void LaserTurretSharesLaserEffectsAndStatsWithIndependentMountArt()
+    public void LaserTurretSharesLaserEffectsWithIndependentStatsAndMountArt()
     {
         var data = GameplayTestData.Load();
         var turret = (WeaponItemDefinition)data.Items.GetById("laser_turret_mk1");
@@ -21,9 +21,9 @@ public sealed class TurretDefinitionTests
         Assert.That(turret.Tier, Is.Null);
         Assert.That(turret.Targets, Is.EqualTo(TargetCategories.Enemy));
         Assert.That(turret.Presentation, Is.SameAs(laser.Presentation));
-        Assert.That(turret.Damage, Is.EqualTo(laser.Damage));
-        Assert.That(turret.AttackSpeed, Is.EqualTo(laser.AttackSpeed));
-        Assert.That(turret.Range, Is.EqualTo(laser.Range));
+        Assert.That(turret.Damage, Is.EqualTo(6));
+        Assert.That(turret.AttackSpeed, Is.EqualTo(5));
+        Assert.That(turret.Range, Is.EqualTo(1200));
         Assert.That(turret.EnergyConsumption, Is.EqualTo(laser.EnergyConsumption));
         Assert.That(turret.Supply, Is.EqualTo(laser.Supply));
         Assert.That(turret.TurretPresentation, Is.SameAs(data.TurretPresentations.GetById("gun_tower")));

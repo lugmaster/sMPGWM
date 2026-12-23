@@ -178,7 +178,7 @@ public partial class InputController : AbstractSingleton<InputController>
     }
 
     // Sample before the player supplies input to its ship.
-    public void SampleInput()
+    public void SampleInput(bool consumeFirePress = true)
     {
         if (!IsGameplayInputAvailable)
         {
@@ -209,11 +209,13 @@ public partial class InputController : AbstractSingleton<InputController>
             : Input.GetVector(Backwards, Forwards, StrafeLeft, StrafeRight);
         var previousFire = FireMask;
         UpdateInputs();
-        FirePress = PointerBlocked ? null : _pendingFirePress;
-        _pendingFirePress = null;
+        // A client can sample local actions on a physics tick without issuing a movement command.
         var pressed = (byte)(FireMask & ~previousFire);
-        if (FirePress == null && pressed != 0)
-            FirePress = (pressed, GetViewport().GetMousePosition());
+        if (PointerBlocked) _pendingFirePress = null;
+        else if (_pendingFirePress == null && pressed != 0)
+            _pendingFirePress = (pressed, GetViewport().GetMousePosition());
+        FirePress = consumeFirePress ? _pendingFirePress : null;
+        if (consumeFirePress) _pendingFirePress = null;
         DetectTargetSwitchPressed();
         if (Log.IsEnabled(LogLevel.Trace))
             Log.Trace($"Input sampled: direction={Direction} primary={PrimaryFirePressed} secondary={SecondaryFirePressed} pointerBlocked={PointerBlocked}.");

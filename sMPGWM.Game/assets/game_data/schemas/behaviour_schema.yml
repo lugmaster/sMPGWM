@@ -110,6 +110,8 @@ properties:
           type: array
           items:
             type: string
+            not:
+              enum: [dead, energyDepleted, enemyStandby]
             pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
             maxLength: 64
           minItems: 1
@@ -117,6 +119,8 @@ properties:
           type: array
           items:
             type: string
+            not:
+              enum: [dead, energyDepleted, enemyStandby]
             pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
             maxLength: 64
           minItems: 1

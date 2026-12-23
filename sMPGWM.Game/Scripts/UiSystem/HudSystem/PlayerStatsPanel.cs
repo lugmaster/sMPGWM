@@ -115,10 +115,8 @@ public partial class PlayerStatsPanel : PanelContainer
         var net = 0d;
         if (ship != null && state is { IsAlive: true })
         {
-            net = stats.EnergyProduction - _recharge.Draw;
-            if (!state.StationDocked)
-                net -= state.EnergyConsumption + ShipEnergyUsage.FiringDemand(
-                    state, ship.EquipmentController.EquipmentSnapshot, ship.WeaponInput);
+            var firing = ShipEnergyUsage.FiringDemand(state, ship.EquipmentController.EquipmentSnapshot, ship.WeaponInput);
+            net = stats.EnergyProduction - (state.ContinuousEnergyDemand + firing + _recharge.Draw);
         }
         var rate = Math.Round(net, 1);
         if (_energyRate != rate)

@@ -38,7 +38,7 @@ public sealed class ScannerSummaryTests
     [Test]
     public void SummaryDeduplicatesAbilitiesAndRebuildsOnlyAfterConfigurationChanges()
     {
-        using var context = new TestWorldContext(new DevelopmentLoadout());
+        using var context = new TestWorldContext(new StartLoadout());
         context.GameWorld.ApproveSpawn(1, PlayerStartupData.Create());
         var target = context.GameWorld.Players[1].ControlledShip!;
         target.EquipmentController.ApplyWeaponGroupDefinition(["weapon_1"], ["weapon_1"]);

@@ -33,8 +33,8 @@ public sealed class WorldPopulationTests
         var development = world.Players[2].ControlledShip!;
         Assert.That(starter.GlobalRotation, Is.EqualTo(first.Rotation).Within(.0001));
         Assert.That(development.GlobalRotation, Is.EqualTo(second.Rotation).Within(.0001));
-        Assert.That(Equipment(starter, "engine")!.DefinitionId, Is.EqualTo("ion_thruster"));
-        Assert.That(Equipment(development, "engine")!.DefinitionId, Is.EqualTo("impuls_thruster"));
+        Assert.That(Equipment(starter, "hull")!.DefinitionId, Is.EqualTo("steel_hull"));
+        Assert.That(Equipment(development, "hull")!.DefinitionId, Is.EqualTo("steel_alloy_hull"));
         Assert.That(CargoCount(starter, "iron_ore"), Is.Zero);
         Assert.That(CargoCount(development, "iron_ore"), Is.EqualTo(1250));
         for (var tier = 1; tier <= 5; tier++)
@@ -44,10 +44,10 @@ public sealed class WorldPopulationTests
             Assert.That(CargoCount(development, launcher), Is.EqualTo(1));
         }
         var inventoryRevision = development.InventoryController.ItemContainer.Revision;
-        var itemIdentity = Equipment(development, "engine")!.Id;
+        var itemIdentity = Equipment(development, "hull")!.Id;
         world.ApproveSpawn(2, new PlayerStartupData("fighter"));
         Assert.That(development.InventoryController.ItemContainer.Revision, Is.EqualTo(inventoryRevision));
-        Assert.That(Equipment(development, "engine")!.Id, Is.EqualTo(itemIdentity));
+        Assert.That(Equipment(development, "hull")!.Id, Is.EqualTo(itemIdentity));
         Assert.That(CargoCount(development, "iron_ore"), Is.EqualTo(1250));
     }
 
@@ -165,12 +165,14 @@ public sealed class WorldPopulationTests
         using var restored = new TestWorldContext();
         var world = source.GameWorld;
         TestWorldContext.InstallPirateStations(world, 1, stationId: "pirate_station_t1");
-        world.StepAgentSpawners(15);
-        Assert.That(world.Entities, Has.Count.EqualTo(3));
-        world.StepAgentSpawners(15);
-        Assert.That(world.Entities, Has.Count.EqualTo(6));
-        world.StepAgentSpawners(15);
-        Assert.That(world.Entities, Has.Count.EqualTo(6));
+        world.StepAgentSpawners(11);
+        Assert.That(world.Entities, Is.Empty);
+        world.StepAgentSpawners(1);
+        Assert.That(world.Entities, Has.Count.EqualTo(1));
+        world.StepAgentSpawners(12);
+        Assert.That(world.Entities, Has.Count.EqualTo(2));
+        world.StepAgentSpawners(12);
+        Assert.That(world.Entities, Has.Count.EqualTo(2));
         foreach (var ship in world.Entities.Values)
             Assert.That(ship.Definition.Id, Is.EqualTo("alien_fighter"));
 
@@ -180,14 +182,14 @@ public sealed class WorldPopulationTests
         world.Entities[dead].ShipRuntime.SetHealthCurrent(0);
         world.StepAgentSpawners(1);
         Assert.That(world.Entities.ContainsKey(dead), Is.False);
-        Assert.That(world.Entities, Has.Count.EqualTo(6));
+        Assert.That(world.Entities, Has.Count.EqualTo(2));
         world.StepAgentSpawners(5);
-        var state = world.CaptureState(3060, 0);
+        var state = world.CaptureState(42 * SimulationTiming.StepsPerSecond, 0);
         var resumed = restored.GameWorld;
         resumed.RestoreState(state);
         var loaded = resumed.CaptureStationSpawners();
         Assert.That(loaded, Has.Length.EqualTo(1));
-        Assert.That(loaded[0].Entities, Has.Length.EqualTo(6));
+        Assert.That(loaded[0].Entities, Has.Length.EqualTo(2));
         Assert.That(loaded[0].Entities, Is.EqualTo(state.SpaceStations!.Spawners[0].Entities));
         Assert.That(loaded[0].ElapsedMs, Is.EqualTo(5000));
     }
@@ -266,13 +268,13 @@ public sealed class WorldPopulationTests
     {
         using var host = new TestWorldContext();
         using var client = new TestWorldContext(authoritative: false);
-        TestWorldContext.InstallPirateStations(host.GameWorld, 1, stationId: "pirate_station_t1");
+        TestWorldContext.InstallPirateStations(host.GameWorld, 1, stationId: GameplayTestData.CappedStationId);
         host.GameWorld.StepAgentSpawners(15);
         var registry = new SessionEntityRegistry();
         using var wire = WorldTopologyCodec.Encode(host.GameWorld.CaptureTopology(), registry.GetOrAdd);
         Assert.That(WorldTopologyCodec.TryRead(wire, registry.Resolve, out var topology), Is.True);
         client.GameWorld.ApplyTopology(topology);
-        Assert.That(client.GameWorld.Entities, Has.Count.EqualTo(3));
+        Assert.That(client.GameWorld.Entities, Has.Count.EqualTo(2));
         foreach (var id in host.GameWorld.Entities.Keys)
             Assert.That(client.GameWorld.Entities[id].Definition.Id, Is.EqualTo("alien_fighter"));
     }

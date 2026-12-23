@@ -17,13 +17,14 @@ public sealed class StarterCombatBalanceTests
     public void LoadCatalogue() => _data = GameplayTestData.Load();
 
     [Test]
-    public void FighterEngagesInsideLaserRangeButOutsideVulcanRange()
+    public void VulcanAndLaserOutrangeTheFighterWithinItsPursuitRadius()
     {
         var fighter = _data.Ships.GetById("alien_fighter").Enemy!;
         var vulcan = (WeaponItemDefinition)_data.Items.GetById("vulcan_mk1");
         var laser = (WeaponItemDefinition)_data.Items.GetById("laser_mk1");
-        Assert.That(vulcan.Range, Is.GreaterThan(fighter.Weapon.Range).And.LessThan(fighter.EngagementRange));
-        Assert.That(laser.Range, Is.GreaterThan(fighter.EngagementRange).And.LessThan(fighter.RetreatRange));
+        Assert.That(fighter.EngagementRange, Is.LessThan(fighter.Weapon.Range));
+        Assert.That(vulcan.Range, Is.GreaterThan(fighter.Weapon.Range).And.LessThan(fighter.RetreatRange));
+        Assert.That(laser.Range, Is.EqualTo(vulcan.Range));
     }
 
     [TestCase(180)]
@@ -58,36 +59,52 @@ public sealed class StarterCombatBalanceTests
         var magazine = ((AmmunitionSupplyDefinition)weapon.Supply).AmmoCapacity;
         var fight = Fight(1);
         Assert.That(fight.Survivors, Is.Zero);
-        Assert.That(fight.Shots, Is.InRange(magazine - 5, magazine));
+        Assert.That(fight.Shots, Is.GreaterThan(magazine / 2).And.LessThanOrEqualTo(magazine * 3 / 5));
     }
 
     [Test]
-    public void TwoFightersLeaveMostOfTheHullEvenWithOneMissInFour()
+    public void TwoFightersLeaveTheHullIntactEvenWithOneMissInFour()
     {
-        var fight = Fight(2, missEvery: 4, blockDelay: SimulationTiming.StepsPerSecond / 4);
+        var fight = Fight(2, missEvery: 4, rechargeDelay: SimulationTiming.StepsPerSecond / 4);
         Assert.That(fight.Survivors, Is.Zero);
-        Assert.That(fight.HullFraction, Is.GreaterThan(.75));
+        Assert.That(fight.HullFraction, Is.EqualTo(1));
     }
 
     [Test]
-    public void ThreeFightersRequireAccurateFireAndTimelyBlocks()
+    public void ThreeFightersLeaveTheHullIntactWithAccurateFire()
     {
         var perfect = Fight(3);
         Assert.That(perfect.Survivors, Is.Zero);
-        Assert.That(perfect.HullFraction, Is.GreaterThan(0).And.LessThan(.35));
-        Assert.That(Fight(3, missEvery: 20).HullFraction, Is.Zero);
-        Assert.That(Fight(3, blockDelay: SimulationTiming.StepsPerSecond / 2).HullFraction, Is.Zero);
+        Assert.That(perfect.HullFraction, Is.EqualTo(1));
     }
 
     [Test]
-    public void FourFightersOverwhelmEvenPerfectFire()
+    public void FourFightersDamageTheHullAndDelayedRechargeMakesItWorse()
     {
         var fight = Fight(4);
+        Assert.That(fight.Survivors, Is.Zero);
+        Assert.That(fight.HullFraction, Is.InRange(.6, .8));
+        Assert.That(Fight(4, rechargeDelay: SimulationTiming.StepsPerSecond).HullFraction, Is.LessThan(.25));
+    }
+
+    [Test]
+    public void FiveFightersRequireAccurateFire()
+    {
+        var fight = Fight(5);
+        Assert.That(fight.Survivors, Is.Zero);
+        Assert.That(fight.HullFraction, Is.GreaterThan(0).And.LessThan(.25));
+        Assert.That(Fight(5, missEvery: 4).HullFraction, Is.Zero);
+    }
+
+    [Test]
+    public void SixFightersOverwhelmEvenPerfectFire()
+    {
+        var fight = Fight(6);
         Assert.That(fight.HullFraction, Is.Zero);
         Assert.That(fight.Survivors, Is.GreaterThanOrEqualTo(2));
     }
 
-    private (int Survivors, double HullFraction, long Shots) Fight(int count, int missEvery = 0, int blockDelay = 0)
+    private (int Survivors, double HullFraction, long Shots) Fight(int count, int missEvery = 0, int rechargeDelay = 0)
     {
         var ship = _data.Ships.GetById(PlayerStartupData.Create().ShipId);
         using var player = new ShipRuntime(ship);
@@ -107,7 +124,8 @@ public sealed class StarterCombatBalanceTests
         player.ApplyConfiguration(stats with { HealthCapacity = ship.Health }, InstalledShipConfiguration.FromEquipment(items));
         player.InitializeResources();
         Assert.That(primary!.DefinitionId, Is.EqualTo("vulcan_mk1"));
-        Assert.That(shield!.GetAbility(0).AbilityId, Is.EqualTo("shieldBlock"));
+        var recharge = shield!.GetAbility(0);
+        Assert.That(recharge.AbilityId, Is.EqualTo("shieldRecharge"));
         var weapon = (WeaponItemDefinition)primary.ItemDefinition;
         var vulcan = new ShipWeaponController.Binding(primary, weapon, player.ResolveWeaponValues(weapon), primary.WeaponExecutionPlan!, 1);
         var enemy = _data.Ships.GetById("alien_fighter");
@@ -123,18 +141,22 @@ public sealed class StarterCombatBalanceTests
                 lasers[i] = fighters[i].BindEnemyWeapon(enemy.Enemy!.Weapon);
             }
 
-            // Fixed range, no dodging. Focus fire and block during reloads.
+            // Fixed range, no dodging. Recharge when the shield falls to half capacity.
             const int reaction = SimulationTiming.StepsPerSecond / 4;
             var target = 0;
+            var readyTicks = 0;
+            var recharges = 0;
             for (var tick = 0; tick < 60 * SimulationTiming.StepsPerSecond; tick++)
             {
-                if (tick == vulcan.State.ReloadDeadlineTick) player.StopShieldBlock();
-                else if (vulcan.State.IsReloading && tick >= vulcan.State.ReloadStartTick + blockDelay &&
-                    !player.IsBlocking && player.ShieldProtectionAvailable && player.Energy.Current == player.Energy.Capacity)
+                if (!player.ShieldProtectionAvailable || player.Shield.Current > player.Shield.Capacity * .5 ||
+                    tick < shield.CooldownDeadlineTicks[0] || player.Energy.Current < recharge.EnergyCost)
+                    readyTicks = 0;
+                else if (readyTicks++ >= rechargeDelay)
                 {
-                    var result = abilities.ActivateEntry(shield.GetAbility(0), new(player, player, 0), tick,
+                    var result = abilities.ActivateEntry(recharge, new(player, player, 0), tick,
                         (long)shield.Id.Value, shield, 0);
                     Assert.That(result, Is.EqualTo(AbilityActivationResult.Accepted));
+                    recharges++;
                 }
                 player.AdvanceResources(tick);
                 var fired = Fire(player, vulcan, tick);
@@ -149,7 +171,7 @@ public sealed class StarterCombatBalanceTests
                 if (!fighters[target].IsAlive) target++;
                 if (!player.IsAlive || target == count)
                 {
-                    TestContext.Out.WriteLine($"Fighters {count}, miss interval {missEvery}, block delayed {blockDelay} ticks, " +
+                    TestContext.Out.WriteLine($"Fighters {count}, miss interval {missEvery}, {recharges} recharges delayed {rechargeDelay} ticks, " +
                         $"{vulcan.State.Sequence} shots, {player.Health.Current:0.#} hull, {count - target} enemies left");
                     return (count - target, player.Health.Current / player.Health.Capacity, vulcan.State.Sequence);
                 }
