@@ -1,0 +1,83 @@
+Version: "6.14"
+SchemaVersion: "6.0"
+ItemDropPresentations:
+- Id: crate
+  TexturePath: res://assets/world/item_drops/crate_drop.png
+- Id: titanium_ore
+  TexturePath: res://assets/world/item_drops/ore_drop.png
+  Tint: [0.5569, 0.9137, 0.9765]
+- Id: lithium_ore
+  TexturePath: res://assets/world/item_drops/ore_drop.png
+  Tint: [0.6118, 0.1373, 0.2667]
+- Id: aluminum_ore
+  TexturePath: res://assets/world/item_drops/ore_drop.png
+  Tint: [0.7608, 0.8196, 0.8784]
+- Id: iron_ore
+  TexturePath: res://assets/world/item_drops/ore_drop.png
+  Tint: [0.3059, 0.3373, 0.3882]
+- Id: uranium_ore
+  TexturePath: res://assets/world/item_drops/ore_drop.png
+  Tint: [0.7765, 0.9569, 0.549]
+- Id: copper_ore
+  TexturePath: res://assets/world/item_drops/ore_drop.png
+  Tint: [0.902, 0.4431, 0.102]
+- Id: rare_earth_ore
+  TexturePath: res://assets/world/item_drops/soil_drop.png
+  Tint: [0.6471, 0.8275, 0.9961]
+- Id: phosphate_rock
+  TexturePath: res://assets/world/item_drops/soil_drop.png
+  Tint: [0.7804, 0.7686, 0.4902]
+- Id: organic_regolith
+  TexturePath: res://assets/world/item_drops/soil_drop.png
+  Tint: [0.502, 0.502, 0]
+- Id: graphite_regolith
+  TexturePath: res://assets/world/item_drops/soil_drop.png
+  Tint: [0.1216, 0.1216, 0.1216]
+- Id: quartz_rock
+  TexturePath: res://assets/world/item_drops/crystal_drop.png
+  Tint: [0.2902, 0.4392, 0.5451]
+- Id: pale_cyan_crystal
+  TexturePath: res://assets/world/item_drops/crystal_drop.png
+  Tint: [0.6118, 0.898, 0.9255]
+- Id: cyan_white_crystal
+  TexturePath: res://assets/world/item_drops/crystal_drop.png
+  Tint: [0.851, 0.9725, 0.9882]
+- Id: pitch_violet_crystal
+  TexturePath: res://assets/world/item_drops/crystal_drop.png
+  Tint: [0.5059, 0.2824, 0.6667]
+- Id: emerald_green_crystal
+  TexturePath: res://assets/world/item_drops/crystal_drop.png
+  Tint: [0.1216, 0.6588, 0.4]
+- Id: amber_gold_crystal
+  TexturePath: res://assets/world/item_drops/crystal_drop.png
+  Tint: [0.9412, 0.7255, 0.1608]
+- Id: mixed_gases
+  TexturePath: res://assets/world/item_drops/crate_drop.png
+  Tint: [1, 1, 1]
+- Id: pale_cyan_shard
+  TexturePath: res://assets/world/item_drops/shard_drop.png
+  Tint: [0.6118, 0.898, 0.9255]
+- Id: cyan_white_shard
+  TexturePath: res://assets/world/item_drops/shard_drop.png
+  Tint: [0.851, 0.9725, 0.9882]
+- Id: pitch_violet_shard
+  TexturePath: res://assets/world/item_drops/shard_drop.png
+  Tint: [0.5059, 0.2824, 0.6667]
+- Id: emerald_green_shard
+  TexturePath: res://assets/world/item_drops/shard_drop.png
+  Tint: [0.1216, 0.6588, 0.4]
+- Id: amber_gold_shard
+  TexturePath: res://assets/world/item_drops/shard_drop.png
+  Tint: [0.9412, 0.7255, 0.1608]
+- Id: red_stardust
+  TexturePath: res://assets/world/item_drops/stardust_drop.png
+  Tint: [1, 0, 0]
+- Id: orange_stardust
+  TexturePath: res://assets/world/item_drops/stardust_drop.png
+  Tint: [1, 0.6471, 0]
+- Id: yellow_stardust
+  TexturePath: res://assets/world/item_drops/stardust_drop.png
+  Tint: [1, 1, 0]
+- Id: purple_stardust
+  TexturePath: res://assets/world/item_drops/stardust_drop.png
+  Tint: [0.6275, 0.1255, 0.9412]

@@ -83,23 +83,33 @@ public sealed class ItemDefinitionSchemaTests
     }
 
     [Test]
-    public void CategoryDocumentRequiresDefaultArtworkAndAFixedId()
+    public void CategoryRequiresAValidIdAndItsOwnPresentationOrSubcategories()
     {
         var document = GameplayTestData.Read("items/item_category_definitions.yml", CategorySchema);
-        document.Remove("DefaultDropTexturePath");
-        AssertSchema(document, CategorySchema, false);
-        Assert.Catch<ArgumentException>(() => ItemTestData.ParseCategories(document, _ => null!));
-        document["DefaultDropTexturePath"] = "user://item_drops/pack_a/My crate.PNG";
+        var categories = (JArray)document["Categories"]!;
+        var resource = GameplayTestData.Find(categories, "resource");
+        var material = GameplayTestData.Find(categories, "material");
+        var subcategories = resource["Subcategories"]!;
+        resource.Remove("Subcategories");
+        Reject();
+        resource["Subcategories"] = new JArray();
+        Reject();
+        resource["Subcategories"] = subcategories;
+        resource["DropPresentationId"] = "crate";
+        Reject();
+        resource.Remove("DropPresentationId");
+        material.Remove("DropPresentationId");
+        Reject();
+        material["DropPresentationId"] = "crate";
         AssertSchema(document, CategorySchema, true);
-        var row = (JObject)document["Categories"]![0]!;
-        row["ItemKind"] = row["Id"]!;
-        AssertSchema(document, CategorySchema, false);
-        Assert.Catch<ArgumentException>(() => ItemTestData.ParseCategories(document, _ => null!));
-        row.Remove("ItemKind");
-        row["Id"] = "salvage";
-        AssertSchema(document, CategorySchema, false);
-        Assert.That(() => ItemTestData.ParseCategories(document, _ => null!),
-            Throws.InstanceOf<ArgumentException>().With.Message.Contains("salvage"));
+        material["Id"] = "unknown_category";
+        Reject();
+
+        void Reject()
+        {
+            AssertSchema(document, CategorySchema, false);
+            Assert.Catch<ArgumentException>(() => ItemTestData.ParseCategories(document, _ => null!));
+        }
     }
 
     [TestCase("user://item_drops/no_pack.png")]
@@ -111,58 +121,113 @@ public sealed class ItemDefinitionSchemaTests
     [TestCase("C:/assets/ore.png")]
     public void PickupPathsRequirePngFilesInTheDropDirectories(string path)
     {
-        var document = GameplayTestData.Read("items/item_category_definitions.yml", CategorySchema);
-        var resources = GameplayTestData.Find((JArray)document["Categories"]!, "resource");
-        resources["DropGroups"]![0]!["DropTexturePath"] = path;
-        AssertSchema(document, CategorySchema, false);
-        Assert.That(() => ItemTestData.ParseCategories(document, _ => null!),
-            Throws.InstanceOf<ArgumentException>().With.Message.Contains("resource"));
+        var source = ItemCatalogueLoader.DropPresentationSource;
+        var document = GameplayTestData.Read(source.FileName, source.SchemaName);
+        var drop = GameplayTestData.Find((JArray)document[source.RootKey]!, "titanium_ore");
+        drop["TexturePath"] = path;
+        AssertSchema(document, source.SchemaName, false);
+        Assert.That(() => ItemCatalogueLoader.LoadDropPresentations(_ => document),
+            Throws.InstanceOf<ArgumentException>().With.Message.Contains("titanium_ore"));
     }
 
     [Test]
-    public void DropGroupsRequireMembersWithOptionalNormalizedRgbTints()
+    public void PresentationRequiresATextureAndAllowsAnOptionalNormalizedRgbTint()
     {
-        var document = GameplayTestData.Read("items/item_category_definitions.yml", CategorySchema);
-        var resources = GameplayTestData.Find((JArray)document["Categories"]!, "resource");
-        var members = (JArray)resources["DropGroups"]![0]!["Members"]!;
-        var member = (JObject)members[0]!;
-        member["Tint"] = new JArray(1, .5);
-        AssertSchema(document, CategorySchema, false);
-        Assert.Catch<ArgumentException>(() => ItemTestData.ParseCategories(document, _ => null!));
-        member["Tint"] = new JArray(1, .5, 1.1);
-        AssertSchema(document, CategorySchema, false);
-        Assert.Catch<ArgumentException>(() => ItemTestData.ParseCategories(document, _ => null!));
-        member.Remove("Tint");
-        AssertSchema(document, CategorySchema, true);
-        var parsed = ItemTestData.ParseCategories(document, _ => null!);
-        Assert.That(parsed["resource"].DropGroups[0].Members[0].Tint, Is.Null);
-        members.Clear();
-        AssertSchema(document, CategorySchema, false);
+        var source = ItemCatalogueLoader.DropPresentationSource;
+        var document = GameplayTestData.Read(source.FileName, source.SchemaName);
+        var drop = GameplayTestData.Find((JArray)document[source.RootKey]!, "titanium_ore");
+        drop["Tint"] = new JArray(1, .5);
+        Reject();
+        drop["Tint"] = new JArray(1, .5, 1.1);
+        Reject();
+        drop.Remove("Tint");
+        drop["TexturePath"] = "user://item_drops/pack_a/My ore.PNG";
+        AssertSchema(document, source.SchemaName, true);
+        var parsed = ItemCatalogueLoader.LoadDropPresentations(_ => document);
+        Assert.That(parsed.GetById("titanium_ore").Tint, Is.Null);
+        drop.Remove("TexturePath");
+        Reject();
+
+        void Reject()
+        {
+            AssertSchema(document, source.SchemaName, false);
+            Assert.Catch<ArgumentException>(() => ItemCatalogueLoader.LoadDropPresentations(_ => document));
+        }
     }
 
     [Test]
     public void UnknownCategoryCannotBeUsedInEitherItemSchemaOrTheParser()
     {
         var document = OneItem("materials");
-        document["Items"]![0]!["CategoryId"] = "salvage";
+        document["Items"]![0]!["CategoryId"] = "unknown_category";
         AssertSchema(document, "items/materials.schema.yml", false);
         AssertSchema(document, "items/item_schema.yml", false);
         Assert.That(() => Parse(document), Throws.InstanceOf<ArgumentException>().With.Message.Contains("CategoryId"));
     }
 
-    [TestCase("not_a_member")]
-    [TestCase("hydrogen")]
-    [TestCase("iron_ore")]
-    public void DropMembersMustExistBelongToTheirCategoryAndAppearOnce(string id)
+    [Test]
+    public void ResourceRequiresASubcategoryFromItsOwnCategory()
+    {
+        var document = OneItem("resources", "iron_ore");
+        var item = (JObject)document["Items"]![0]!;
+        item.Remove("SubcategoryId");
+        AssertRejected(document, "resources");
+        AssertSchema(document, "items/item_schema.yml", false);
+        item["SubcategoryId"] = "red_stardust";
+        Assert.That(() => Parse(document), Throws.InstanceOf<ArgumentException>()
+            .With.Message.Contains("red_stardust").And.Message.Contains("resource"));
+    }
+
+    [TestCase("resource")]
+    [TestCase("material")]
+    public void UnknownDropPresentationIdentifiesTheCategory(string categoryId)
     {
         var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
         {
             if (file != "item_category_definitions.yml") return;
-            var resources = GameplayTestData.Find((JArray)document["Categories"]!, "resource");
-            var members = (JArray)resources["DropGroups"]![1]!["Members"]!;
-            members.Add(new JObject { ["ItemId"] = id });
+            var category = GameplayTestData.Find((JArray)document["Categories"]!, categoryId);
+            var owner = category["Subcategories"]?[0] ?? category;
+            owner["DropPresentationId"] = "missing_drop";
         }));
-        Assert.That(error!.Message, Does.Contain("resource").And.Contain(id));
+        Assert.That(error!.Message, Does.Contain(categoryId).And.Contain("DropPresentationId").And.Contain("missing_drop"));
+    }
+
+    [Test]
+    public void SubcategoryIdsMustBeUniqueWithinTheirCategory()
+    {
+        var error = Assert.Catch<ArgumentException>(() => GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file != "item_category_definitions.yml") return;
+            var resource = GameplayTestData.Find((JArray)document["Categories"]!, "resource");
+            var entries = (JArray)resource["Subcategories"]!;
+            entries.Add(GameplayTestData.Find(entries, "titanium_ore").DeepClone());
+        }));
+        Assert.That(error!.Message, Does.Contain("resource").And.Contain("duplicate").And.Contain("titanium_ore"));
+    }
+
+    [Test]
+    public void DifferentItemsAndSubcategoriesCanShareOnePresentation()
+    {
+        var data = GameplayTestData.Load(edit: (file, document) =>
+        {
+            if (file == "item_category_definitions.yml")
+            {
+                var resource = GameplayTestData.Find((JArray)document["Categories"]!, "resource");
+                var entries = (JArray)resource["Subcategories"]!;
+                entries.Add(new JObject { ["Id"] = "metals", ["DropPresentationId"] = "titanium_ore" });
+            }
+            if (file != "resources.yml") return;
+            var items = (JArray)document["Items"]!;
+            GameplayTestData.Find(items, "iron_ore")["SubcategoryId"] = "metals";
+            GameplayTestData.Find(items, "copper_ore")["SubcategoryId"] = "metals";
+        });
+        var titanium = data.ItemDropPresentations.GetById("titanium_ore");
+        Assert.That(titanium.TexturePath, Is.EqualTo("res://assets/world/item_drops/ore_drop.png"));
+        Assert.That(titanium.Tint, Is.EqualTo(new Godot.Color(.5569f, .9137f, .9765f)));
+        Assert.That(data.Items.GetById("iron_ore").SubcategoryId, Is.EqualTo("metals"));
+        foreach (var id in new[] { "iron_ore", "copper_ore", "titanium_ore" })
+            Assert.That(data.Items.GetById(id).DropPresentation, Is.SameAs(titanium));
+        Assert.That(data.Items.GetById("steel").DropPresentation, Is.SameAs(data.ItemDropPresentations.GetById("crate")));
     }
 
     [Test]

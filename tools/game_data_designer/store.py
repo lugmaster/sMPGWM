@@ -28,7 +28,7 @@ from .yaml_io import at_pointer, encode, parse_yaml, render_yaml, schema_valid, 
 
 
 class Store:
-    DATABASE_FORMAT = "21"
+    DATABASE_FORMAT = "22"
     EXPORT_MAJOR = 6
     EXPORT_DIRECTORY = re.compile(rf"game_data_v{EXPORT_MAJOR}\.([0-9]+)")
     COLLECTION_DOCUMENTS = frozenset(collection.document for collection in describe_collections())
@@ -346,8 +346,6 @@ class Store:
 
     @staticmethod
     def _settings_pointer(document):
-        if document == CATEGORY_DOCUMENT:
-            return ['DefaultDropTexturePath']
         if document == 'sound_effects.yml':
             return ['ShipSounds']
         if document == 'worlds/asteroids/asteroid_fields.yml':
@@ -419,8 +417,7 @@ class Store:
             if not isinstance(draft, dict) or set(draft) != {"id", "value"}:
                 raise DesignerError("Each draft requires id and value", 422)
             record_id = draft["id"]
-            expected_type = str if record_id == "document:" + CATEGORY_DOCUMENT else dict
-            if not isinstance(draft["value"], expected_type):
+            if not isinstance(draft["value"], dict):
                 raise DesignerError("Invalid draft value type", 422)
             if type(record_id) not in (str, int) or record_id in selected_ids:
                 raise DesignerError("Draft IDs must be unique record IDs", 422)

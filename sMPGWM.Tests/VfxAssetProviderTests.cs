@@ -1,7 +1,6 @@
 using Godot;
 using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.GameplayDataSystem;
-using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.VfxSystem;
 
 namespace sMPGWM.Tests;
@@ -9,6 +8,9 @@ namespace sMPGWM.Tests;
 [Category("Godot")]
 public sealed class VfxAssetProviderTests
 {
+    private static (Texture2D Texture, Color Tint) CurrentSprite(string id) =>
+        VfxAssetProvider.Current.GetLootSprite(GameplayDefinitions.Current.Items.GetById(id).DropPresentation);
+
     [TestCase("ore", "iron_ore", "copper_ore", "titanium_ore", "lithium_ore", "aluminum_ore", "uranium_ore")]
     [TestCase("soil", "graphite_regolith", "organic_regolith", "rare_earth_ore", "phosphate_rock")]
     [TestCase("crystal", "quartz_rock", "pale_cyan_crystal", "cyan_white_crystal", "pitch_violet_crystal",
@@ -18,30 +20,28 @@ public sealed class VfxAssetProviderTests
     [TestCase("crate", "mixed_gases", "steel", "rare_earth_elements", "silicon_conductor", "ion_thruster", "health_kit")]
     public void DropsShareTheirFamilySprite(string sprite, params string[] ids)
     {
-        var assets = VfxAssetProvider.Current;
-        var expected = assets.GetLootSprite(ids[0]).Texture;
+        var expected = CurrentSprite(ids[0]).Texture;
         Assert.That(expected.ResourcePath, Is.EqualTo($"res://assets/world/item_drops/{sprite}_drop.png"));
         foreach (var id in ids)
-            Assert.That(assets.GetLootSprite(id).Texture, Is.SameAs(expected), id);
+            Assert.That(CurrentSprite(id).Texture, Is.SameAs(expected), id);
     }
 
     [Test]
     public void DropTintsPreserveDepositHuesAndKeepDarkMineralsVisible()
     {
-        var assets = VfxAssetProvider.Current;
-        var copper = assets.GetLootSprite("copper_ore").Tint;
+        var copper = CurrentSprite("copper_ore").Tint;
         Assert.That(copper.H, Is.EqualTo(new Color("e6711a").H).Within(.001f));
-        Assert.That(assets.GetLootSprite("graphite_regolith").Tint.V * (189f / 255f), Is.GreaterThan(.6f));
+        Assert.That(CurrentSprite("graphite_regolith").Tint.V * (189f / 255f), Is.GreaterThan(.6f));
         foreach (var hue in new[] { "pale_cyan", "cyan_white", "pitch_violet", "emerald_green", "amber_gold" })
-            Assert.That(assets.GetLootSprite(hue + "_shard").Tint, Is.EqualTo(assets.GetLootSprite(hue + "_crystal").Tint));
-        Assert.That(assets.GetLootSprite("mixed_gases").Tint.V, Is.EqualTo(255f / 189f).Within(.001f));
-        Assert.That(assets.GetLootSprite("steel").Tint, Is.EqualTo(Colors.White));
+            Assert.That(CurrentSprite(hue + "_shard").Tint, Is.EqualTo(CurrentSprite(hue + "_crystal").Tint));
+        Assert.That(CurrentSprite("mixed_gases").Tint.V, Is.EqualTo(255f / 189f).Within(.001f));
+        Assert.That(CurrentSprite("steel").Tint, Is.EqualTo(Colors.White));
     }
 
     [Test]
-    public void LoosePngCanReplaceOneCategoryAndOneGroupWithOrWithoutTint()
+    public void LoosePngCanBeSharedByTintedAndUntintedPresentations()
     {
-        const string path = "user://item_drops/scrapyard/Old alloy.v2.PNG";
+        const string path = "user://item_drops/minerals/Metal.v2.PNG";
         var local = ProjectSettings.GlobalizePath(path);
         Directory.CreateDirectory(Path.GetDirectoryName(local)!);
         using var image = Image.CreateEmpty(2, 1, false, Image.Format.Rgba8);
@@ -51,39 +51,35 @@ public sealed class VfxAssetProviderTests
         {
             var data = GameplayTestData.Load(edit: (file, document) =>
             {
+                if (file == "item_drop_presentations.yml")
+                {
+                    var drops = (JArray)document["ItemDropPresentations"]!;
+                    drops.Add(new JObject { ["Id"] = "metal", ["TexturePath"] = path });
+                    GameplayTestData.Find(drops, "copper_ore")["TexturePath"] = path;
+                }
                 if (file != "item_category_definitions.yml") return;
                 var categories = (JArray)document["Categories"]!;
-                GameplayTestData.Find(categories, "material")["DropTexturePath"] = path;
+                GameplayTestData.Find(categories, "material")["DropPresentationId"] = "metal";
                 var resource = GameplayTestData.Find(categories, "resource");
-                resource["DropTexturePath"] = "res://assets/world/item_drops/shard_drop.png";
-                foreach (JObject group in resource["DropGroups"]!)
-                {
-                    if ((string?)group["DropTexturePath"] != "res://assets/world/item_drops/ore_drop.png") continue;
-                    group["DropTexturePath"] = path;
-                    foreach (JObject member in group["Members"]!)
-                        if ((string?)member["ItemId"] == "iron_ore") member.Remove("Tint");
-                }
+                var entries = (JArray)resource["Subcategories"]!;
+                foreach (var id in new[] { "iron_ore", "titanium_ore" })
+                    GameplayTestData.Find(entries, id)["DropPresentationId"] = "metal";
             });
             var assets = new VfxAssetProvider([], [], []);
-            assets.PrepareLoot(data.ItemCategories, data.Items.All);
+            assets.PrepareLoot(data.ItemDropPresentations.All);
             File.Delete(local);
-            var texture = assets.GetLootSprite("steel").Texture;
+            var texture = assets.GetLootSprite(data.Items.GetById("steel").DropPresentation).Texture;
             Assert.That(texture, Is.TypeOf<ImageTexture>());
             using var decoded = texture.GetImage();
             Assert.That(decoded.GetPixel(0, 0), Is.EqualTo(image.GetPixel(0, 0)));
             foreach (var item in data.Items.All)
-                if (item.CategoryId == "material")
-                    Assert.That(assets.GetLootSprite(item.Id), Is.EqualTo((texture, Colors.White)), item.Id);
-            foreach (var metal in new[] { "iron", "copper", "titanium", "lithium", "aluminum", "uranium" })
-            {
-                var id = metal + "_ore";
-                var sprite = assets.GetLootSprite(id);
-                Assert.That(sprite.Texture, Is.SameAs(texture), id);
-                Assert.That(sprite.Tint, Is.EqualTo(metal == "iron" ? Colors.White : VfxAssetProvider.Current.GetLootSprite(id).Tint), id);
-            }
-            Assert.That(assets.GetLootSprite("mixed_gases").Texture, Is.SameAs(assets.GetLootSprite("pale_cyan_shard").Texture));
-            foreach (var id in new[] { "quartz_rock", "organic_regolith", "silicon_conductor", "purple_stardust" })
-                Assert.That(assets.GetLootSprite(id), Is.EqualTo(VfxAssetProvider.Current.GetLootSprite(id)), id);
+                if (item.CategoryId == "material" || item.Id is "iron_ore" or "titanium_ore")
+                    Assert.That(assets.GetLootSprite(item.DropPresentation), Is.EqualTo((texture, Colors.White)), item.Id);
+            var copper = assets.GetLootSprite(data.Items.GetById("copper_ore").DropPresentation);
+            Assert.That(copper.Texture, Is.SameAs(texture));
+            Assert.That(copper.Tint, Is.EqualTo(CurrentSprite("copper_ore").Tint));
+            foreach (var id in new[] { "uranium_ore", "mixed_gases", "quartz_rock", "organic_regolith", "silicon_conductor", "purple_stardust" })
+                Assert.That(assets.GetLootSprite(data.Items.GetById(id).DropPresentation), Is.EqualTo(CurrentSprite(id)), id);
         }
         finally { File.Delete(local); }
     }
@@ -96,14 +92,12 @@ public sealed class VfxAssetProviderTests
     [TestCase("res://assets/world/outside.png")]
     [TestCase("res://assets/world/item_drops/missing.png")]
     [TestCase("user://item_drops/test/missing.png")]
-    public void EvenUnusedCategoryTexturesMustBeValid(string path)
+    public void EvenUnusedPresentationTexturesMustBeValid(string path)
     {
-        var original = GameplayDefinitions.Current.ItemCategories;
-        var category = original.GetById("material") with { DropTexturePath = path };
+        var drop = new ItemDropPresentationDefinition("unused", path, null);
         var assets = new VfxAssetProvider([], [], []);
-        var categories = new ItemCategoryDefinitions([category], original.DefaultDropTexturePath);
-        var error = Assert.Throws<InvalidOperationException>(() => assets.PrepareLoot(categories, []));
-        Assert.That(error!.Message, Does.Contain("material").And.Contain(path));
+        var error = Assert.Throws<InvalidOperationException>(() => assets.PrepareLoot([drop]));
+        Assert.That(error!.Message, Does.Contain("unused").And.Contain(path));
     }
 
     [Test]

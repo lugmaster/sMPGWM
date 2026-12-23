@@ -46,7 +46,7 @@ public partial class LootPresentation : Node2D
         for (var i = 0; i < drops.Count; i++)
         {
             var drop = drops[i];
-            var (texture, tint) = assets.GetLootSprite(drop.ItemDefinition.Id);
+            var (texture, tint) = assets.GetLootSprite(drop.ItemDefinition.DropPresentation);
             DrawTextureRect(texture, new Rect2(drop.Position - SpriteSize * .5f, SpriteSize), false, tint);
         }
     }

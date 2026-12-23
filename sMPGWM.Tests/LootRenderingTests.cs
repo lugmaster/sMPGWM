@@ -16,11 +16,14 @@ internal static class LootRenderingTests
         var directory = Path.Combine(staging, "assets/game_data/entities/items");
         var definitions = GameplayTestData.Read("items/item_category_definitions.yml", "items/item_category_schema.yml");
         var categories = (JArray)definitions["Categories"]!;
-        GameplayTestData.Find(categories, "material")["DropTexturePath"] = Sprite;
+        GameplayTestData.Find(categories, "material")["DropPresentationId"] = "quartz_rock";
         var resources = GameplayTestData.Find(categories, "resource");
-        resources.Remove("DropGroups");
-        resources["DropTexturePath"] = Sprite;
+        var subcategories = (JArray)resources["Subcategories"]!;
+        GameplayTestData.Find(subcategories, "mixed_gases")["DropPresentationId"] = "quartz_rock";
         File.WriteAllText(Path.Combine(directory, "item_category_definitions.yml"), definitions.ToString());
+        var drops = GameplayTestData.Read("item_drop_presentations.yml", "item_drop_presentations.schema.yml");
+        GameplayTestData.Find((JArray)drops["ItemDropPresentations"]!, "quartz_rock").Remove("Tint");
+        File.WriteAllText(Path.Combine(staging, "assets/game_data/entities/item_drop_presentations.yml"), drops.ToString());
     }
 
     internal static async Task<int> Run(string reportPath)

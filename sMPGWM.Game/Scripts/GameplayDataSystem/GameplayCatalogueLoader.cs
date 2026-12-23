@@ -141,7 +141,7 @@ public static class GameplayCatalogueLoader
         Abilities.Source, EffectSource, BehaviourSource, Targeting.Source, Classifications.Source,
         Stats.Source, MassClasses.Source, Conditions.Source, Projectiles.Source, DamageSources.Source, WeaponArchetypes.Source, PresentationCatalogues.Source,
         SoundEffectDefinitions.Source, ExplosionSource, ShipPresentationSource, SpaceStationPresentationSource, EnemySource,
-        SpawningDefinitionSource, TurretPresentationSource,
+        SpawningDefinitionSource, TurretPresentationSource, ItemCatalogueLoader.DropPresentationSource,
         EquipmentCatalogueLoader.ModifierSource, EquipmentCatalogueLoader.CategorySource, EquipmentCatalogueLoader.TierSource,
         EquipmentCatalogueLoader.ShardQualitySource, EquipmentCatalogueLoader.StardustQualitySource,
         LoadoutCatalogueLoader.LoadoutSource, LoadoutCatalogueLoader.InventorySource, CraftingCatalogueLoader.Source,
@@ -153,7 +153,8 @@ public static class GameplayCatalogueLoader
         Func<string, IconDefinition> resolveIcon, Func<string, bool> textureAvailable)
     {
         var tabs = ItemCatalogueLoader.LoadTabs(read, resolveIcon);
-        var categories = ItemCatalogueLoader.LoadCategories(read, resolveIcon);
+        var drops = ItemCatalogueLoader.LoadDropPresentations(read);
+        var categories = ItemCatalogueLoader.LoadCategories(read, resolveIcon, drops);
         CatalogueParser.WithSource(ItemCatalogueLoader.CategorySource, () =>
         {
             foreach (var category in categories.All)
@@ -212,6 +213,7 @@ public static class GameplayCatalogueLoader
             StationLoadouts = EconomyCatalogueLoader.LoadStationLoadouts(read),
             TradingPolicy = EconomyCatalogueLoader.LoadTradingPolicy(read),
             ItemTabs = tabs,
+            ItemDropPresentations = drops,
             Loadouts = loadouts,
             StartingInventories = inventories
         };

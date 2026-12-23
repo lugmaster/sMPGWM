@@ -16,7 +16,8 @@ public sealed class ItemCatalogueLoadingTests
         Assert.That(categories, Has.Count.EqualTo(24));
         GameplayTestData.Find(categories, "material").Remove();
         FileLoader.SchemaAssertions.AssertSchema(document, source.DefaultDirectory + source.SchemaName, false);
-        var error = Assert.Throws<CatalogueLoadException>(() => ItemCatalogueLoader.LoadCategories(_ => document, _ => null!));
+        var error = Assert.Throws<CatalogueLoadException>(() => ItemCatalogueLoader.LoadCategories(
+            _ => document, _ => null!, ItemCatalogueLoader.LoadDropPresentations(Read)));
         Assert.That(error!.CatalogueSource, Is.EqualTo(source));
         Assert.That(error.Message, Does.Contain("Categories"));
     }
@@ -29,7 +30,7 @@ public sealed class ItemCatalogueLoadingTests
     {
         var document = ItemSchemaTestData.OneItem(other);
         FileLoader.SchemaAssertions.AssertSchema(document, $"items/{file}.schema.yml", false);
-        var categories = ItemCatalogueLoader.LoadCategories(Read, _ => null!);
+        var categories = LoadCategories();
         var error = Assert.Throws<CatalogueLoadException>(() => ItemCatalogueLoader.LoadItems(
             source => source.FileName == file + ".yml" ? document : Read(source),
             categories, _ => null!, GameplayTestData.LoadWeapons()));
@@ -38,16 +39,16 @@ public sealed class ItemCatalogueLoadingTests
     }
 
     [Test]
-    public void InvalidGroupPathNamesTheOwningCategoryDuringSchemaValidation()
+    public void InvalidTexturePathNamesThePresentationDuringSchemaValidation()
     {
-        var source = ItemCatalogueLoader.CategorySource;
+        var source = ItemCatalogueLoader.DropPresentationSource;
         var document = Read(source);
-        var category = GameplayTestData.Find((JArray)document["Categories"]!, "resource");
-        category["DropGroups"]![0]!["DropTexturePath"] = "user://item_drops/../bad.png";
-        var schema = File.ReadAllText(Path.Combine(GameplayTestData.DirectoryPath, "schemas", "items", source.SchemaName));
+        var drop = GameplayTestData.Find((JArray)document[source.RootKey]!, "titanium_ore");
+        drop["TexturePath"] = "user://item_drops/../bad.png";
+        var schema = File.ReadAllText(Path.Combine(GameplayTestData.DirectoryPath, "schemas", source.SchemaName));
         var result = YamlParser.ValidateAndReturn(document.ToString(), schema,
             source.UserPath, source.SchemaPath);
-        Assert.That(result.Error!.Message, Does.Contain("resource").And.Contain("DropTexturePath"));
+        Assert.That(result.Error!.Message, Does.Contain("titanium_ore").And.Contain("TexturePath"));
     }
 
     [Test]
@@ -56,7 +57,7 @@ public sealed class ItemCatalogueLoadingTests
         var reads = new List<string>();
         var expectedIds = new List<string>();
         var documents = new Dictionary<string, JObject>();
-        var categories = ItemCatalogueLoader.LoadCategories(Read, _ => null!);
+        var categories = LoadCategories();
         var items = ItemCatalogueLoader.LoadItems(source =>
         {
             reads.Add(source.UserPath);
@@ -87,7 +88,7 @@ public sealed class ItemCatalogueLoadingTests
     [Test]
     public void DuplicateAcrossDocumentsNamesBothSourcesAndTheDefinition()
     {
-        var categories = ItemCatalogueLoader.LoadCategories(Read, _ => null!);
+        var categories = LoadCategories();
         var error = Assert.Throws<CatalogueLoadException>(() => ItemCatalogueLoader.LoadItems(source =>
         {
             var document = Read(source);
@@ -101,7 +102,7 @@ public sealed class ItemCatalogueLoadingTests
     [Test]
     public void MismatchedVersionNamesTheActualSource()
     {
-        var categories = ItemCatalogueLoader.LoadCategories(Read, _ => null!);
+        var categories = LoadCategories();
         var error = Assert.Throws<CatalogueLoadException>(() => ItemCatalogueLoader.LoadItems(source =>
         {
             var document = Read(source);
@@ -111,6 +112,9 @@ public sealed class ItemCatalogueLoadingTests
         Assert.That(error!.CatalogueSource.FileName, Is.EqualTo("hull.yml"));
         Assert.That(error.Message, Does.Contain("Version").And.Contain("mismatch"));
     }
+
+    private static DefinitionSet<ItemCategoryDefinition> LoadCategories() =>
+        ItemCatalogueLoader.LoadCategories(Read, _ => null!, ItemCatalogueLoader.LoadDropPresentations(Read));
 
     private static JObject Read(CatalogueSource source) =>
         GameplayTestData.Read(source.DefaultDirectory + source.FileName, source.DefaultDirectory + source.SchemaName);

@@ -14,7 +14,7 @@ public sealed class VfxAssetProvider
     internal int PoolNodeCount { get; }
     private static VfxAssetProvider? _current;
     private readonly Dictionary<string, Resource> _resources = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, (Texture2D Texture, Color Tint)> _lootSprites = new(StringComparer.Ordinal);
+    private readonly Dictionary<ItemDropPresentationDefinition, (Texture2D Texture, Color Tint)> _lootSprites = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<(Texture2D, Rect2I, Vector2I, TracerGlowStyle), PreparedTracerGlow> _tracerGlows = new();
     private readonly Dictionary<SoundEffectDefinition, PreparedSoundEffect> _sounds = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<ExplosionDefinition, PreparedExplosionAnimation> _explosions = new(ReferenceEqualityComparer.Instance);
@@ -36,7 +36,7 @@ public sealed class VfxAssetProvider
     {
         if (_current != null) return;
         var assets = new VfxAssetProvider(data.Explosions.All, data.WeaponPresentations.All, data.ToolPresentations.All);
-        assets.PrepareLoot(data.ItemCategories, data.Items.All);
+        assets.PrepareLoot(data.ItemDropPresentations.All);
         assets._drones = DronePresentationProfile.Prepare(data);
         assets._kitColors = new Color?[data.Items.All.Count];
         for (var i = 0; i < assets._kitColors.Length; i++)
@@ -128,29 +128,16 @@ public sealed class VfxAssetProvider
     internal DronePresentationProfile? GetDroneProfile(int item) =>
         (uint)item < _drones.Length ? _drones[item] : null;
     internal Color? GetKitColor(int item) => (uint)item < _kitColors.Length ? _kitColors[item] : null;
-    internal (Texture2D Texture, Color Tint) GetLootSprite(string itemId) => _lootSprites[itemId];
+    internal (Texture2D Texture, Color Tint) GetLootSprite(ItemDropPresentationDefinition definition) => _lootSprites[definition];
     public PreparedSoundEffect GetSound(SoundEffectDefinition definition) => _sounds[definition];
     internal Texture2D GetTurretTexture(TurretPresentationDefinition definition) => (Texture2D)_resources[definition.TexturePath];
 
-    internal void PrepareLoot(ItemCategoryDefinitions categories, IReadOnlyList<ItemDefinition> items)
+    internal void PrepareLoot(IReadOnlyList<ItemDropPresentationDefinition> presentations)
     {
         var textures = new DropTextureLoader();
-        var fallback = textures.Load(categories.DefaultDropTexturePath, "DefaultDropTexturePath");
-        var defaults = new Dictionary<string, Texture2D>(categories.All.Count, StringComparer.Ordinal);
-        _lootSprites.EnsureCapacity(items.Count);
-        foreach (var category in categories.All)
-        {
-            var texture = category.DropTexturePath == null ? fallback : textures.Load(category.DropTexturePath, category.Id);
-            defaults.Add(category.Id, texture);
-            foreach (var group in category.DropGroups)
-            {
-                var sprite = group.DropTexturePath == null ? texture : textures.Load(group.DropTexturePath, category.Id);
-                foreach (var member in group.Members)
-                    _lootSprites.Add(member.ItemId, (sprite, DropTint(member.Tint)));
-            }
-        }
-        foreach (var item in items)
-            _lootSprites.TryAdd(item.Id, (defaults[item.CategoryId], Colors.White));
+        _lootSprites.EnsureCapacity(presentations.Count);
+        foreach (var drop in presentations)
+            _lootSprites.Add(drop, (textures.Load(drop.TexturePath, drop.Id), DropTint(drop.Tint)));
     }
 
     private static Color DropTint(Color? tint)

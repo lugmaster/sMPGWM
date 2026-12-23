@@ -6,6 +6,7 @@ from .reference import Reference
 
 
 CATEGORY_DOCUMENT = 'items/item_category_definitions.yml'
+DROP_DOCUMENT = 'item_drop_presentations.yml'
 ITEM_CATEGORIES = {
     'items/battery.yml': ['battery'],
     'items/drone.yml': ['drone'],
@@ -51,6 +52,7 @@ _ROOT_CATALOGUES = (
     ('weapon_archetypes', 'weapon_archetypes.schema', 'WeaponArchetypes', 'weapon_archetypes', 'Id'),
     ('sound_effects', 'sound_effects.schema', 'SoundEffects', 'sound_effects', 'Id'),
     ('explosion_definitions', 'explosion_definitions.schema', 'ExplosionDefinitions', 'explosions', 'Id'),
+    ('item_drop_presentations', 'item_drop_presentations.schema', 'ItemDropPresentations', 'item_drop_presentations', 'Id'),
     ('ship_presentations', 'ship_presentations.schema', 'ShipPresentations', 'ship_presentations', 'Id'),
     ('ship_definitions', 'ship_schema', 'Ships', 'ships', 'Name'),
     ('enemies', 'enemies.schema', 'Enemies', 'enemies', 'Name'),
@@ -150,6 +152,8 @@ ROW_REFERENCES = {
 
 
 def gameplay_references(document):
+    if document == CATEGORY_DOCUMENT:
+        return {**_GAMEPLAY_SCALARS, 'DropPresentationId': 'item_drop_presentations'}, _GAMEPLAY_ARRAYS
     if document in ('ship_definitions.yml', 'space_station_definitions.yml'):
         return _GAMEPLAY_SCALARS, {**_GAMEPLAY_ARRAYS, 'TurretIds': 'items'}
     if document == 'spawning_definition.yml':

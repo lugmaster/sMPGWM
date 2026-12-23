@@ -132,7 +132,9 @@ Stations and enemies start with full `EnergyStorage`. Their `EnergyRegenerationP
 
 Each item's `CategoryId` selects its gameplay rules and the defaults in [item_category_definitions.yml](assets/game_data/entities/items/item_category_definitions.yml). Category IDs are fixed. Recipes must match the category of their primary output. The inventory groups categories by `TabCategoryId`. Hulls and shield generators appear in Modules. Each item keeps its inventory `Icon` independently of the pickup sprite.
 
-In [Game Data Designer](../tools/game_data_designer/README.md), choose a bundled sprite or upload a PNG on the category. **Use default** removes its override. The game resolves a group's `DropTexturePath` first, then the category's, then `DefaultDropTexturePath` (the shared crate). Each item can appear in at most one group in its own category. An optional member `Tint` contains three RGB channels from 0 to 1. This applies the highlight correction for grayscale sprites. Omit the tint for full-color artwork.
+Resources, shards and stardust each select a `SubcategoryId` within their category. Each subcategory has a `DropPresentationId` pointing to [item_drop_presentations.yml](assets/game_data/entities/item_drop_presentations.yml). Other categories select a presentation directly. Drones and kits remain separate categories on the Consumables tab.
+
+Each presentation specifies a PNG `TexturePath` and an optional `Tint` of three RGB channels from 0 to 1. The six metals share one ore texture and use different tints. Multiple subcategories can share a presentation when they need the same texture and tint. Omit `Tint` to preserve the PNG's original colors. See the [titanium example](../docs/item-drop-visuals-handoff.md) and [Designer instructions](../tools/game_data_designer/README.md#edit-item-categories-and-pickup-sprites).
 
 The game currently spawns and replicates only resource pickups. They glow orange. Other categories appear with a red glow in rendering previews. Changing a sprite leaves pickup eligibility, pickup range and inventory behavior unchanged.
 
@@ -140,10 +142,10 @@ The game currently spawns and replicates only resource pickups. They glow orange
 
 1. Close the game and back up any local overrides. On Windows, `user://` is `%APPDATA%\Godot\app_userdata\sMPGWM\`.
 2. Keep `reload_config_on_start = false` under `[config]` in the packaged [config.cfg](config/config.cfg) and any existing `user://config/config.cfg`. The shipped default is false. Enabling it replaces user data with the packaged defaults on startup.
-3. Copy the contents of the versioned export directory into `user://`, merging `config/` and any `item_drops/` directory. Replace older development YAML with a complete current bundle or set it aside so the game can seed missing files. For later artwork-only edits to the same catalogue, updating `user://config/items/item_category_definitions.yml` and any referenced PNGs is sufficient.
+3. Copy the contents of the versioned export directory into `user://`, merging `config/` and any `item_drops/` directory. Replace older development YAML with a complete current bundle or set it aside so the game can seed missing files. For later artwork-only edits to the same catalogue, update `user://config/gameplay/item_drop_presentations.yml` and any referenced PNGs.
 4. Restart the game after installing or changing artwork. Bundled textures use `res://assets/world/item_drops/<file>.png`. Loose PNGs go directly under `user://item_drops/<pack>/`, where pack names use letters, digits, underscores or hyphens. Each loose PNG may be up to 4 MiB and 1024 pixels per axis. The game decodes these files at startup without a Godot import or rebuild.
 
-Multiplayer compatibility checks include category YAML, including the paths and tints. Loose PNG bytes are excluded. Install the same bundle on each peer to see the same artwork.
+Multiplayer compatibility checks include the category and presentation YAML. Loose PNG bytes are excluded. Install the same bundle on each peer to see the same artwork.
 
 ### Music and volume
 

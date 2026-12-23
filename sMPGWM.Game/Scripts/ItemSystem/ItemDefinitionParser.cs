@@ -5,6 +5,7 @@ using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
 using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.VfxSystem;
 
 namespace sMPGWM.Scripts.ItemSystem;
 
@@ -13,10 +14,14 @@ public static class ItemDefinitionParser
     private static readonly string[] CommonFields =
         ["Id", "DisplayName", "CategoryId", "Description", "Icon", "CanStack", "StackLimit", "Mass", "Tier", "Abilities", "RuntimeSlots", "BehaviourGrants"];
     private static readonly string[] CategoryFields = ["Id", "DisplayName", "Description", "Icon", "CanStack", "StackLimit",
-        "TabCategoryId", "EquipmentCategoryId", "DropTexturePath", "DropGroups"];
+        "TabCategoryId", "EquipmentCategoryId"];
+    private static readonly string[] DirectDropFields = ["DropPresentationId"];
+    private static readonly string[] CategorizedDropFields = ["Subcategories"];
+    private static readonly string[] SubcategoryFields = ["Id", "DropPresentationId"];
+    private static readonly string[] DropPresentationFields = ["Id", "TexturePath", "Tint"];
     private static readonly string[] TabFields = ["Id", "DisplayName", "Description", "Icon"];
-    private static readonly string[] IngredientFields = ["BaseValue", "OfferedModifierIds"];
-    private static readonly string[] ResourceFields = ["BaseValue"];
+    private static readonly string[] IngredientFields = ["BaseValue", "OfferedModifierIds", "SubcategoryId"];
+    private static readonly string[] ResourceFields = ["BaseValue", "SubcategoryId"];
     private static readonly string[] EngineFields = ["Speed", "AfterBurnerSpeed", "RotationSpeed", "Acceleration",
         "AfterBurnerAcceleration", "EnergyConsumption", "AfterBurnerEnergyConsumption"];
     private static readonly string[] HullFields = ["Armor"];
@@ -39,19 +44,31 @@ public static class ItemDefinitionParser
     private static readonly string[] EnergyFields = ["Mode", "EnergyPerShot"];
     private static readonly string[] GrantFields = ["BehaviourId", "While", "Lifetime"];
 
-    internal static ItemCategoryDefinition ParseCategory(JToken row, Func<string, IconDefinition> resolveIcon)
+    internal static ItemDropPresentationDefinition ParseDropPresentation(JToken row)
     {
-        CheckFields((JObject)row, CategoryFields);
+        CheckFields((JObject)row, DropPresentationFields);
+        var path = RequiredString(row, "TexturePath");
+        if (!DropTextureLoader.IsValidPath(path))
+            throw new ArgumentException($"TexturePath: invalid pickup PNG path '{path}'.");
+        return new(Identifier(row["Id"], "Id"), path,
+            row["Tint"] == null ? null : GameplayDefinitionParser.Tint(row, "Tint"));
+    }
+
+    internal static ItemCategoryDefinition ParseCategory(JToken row, Func<string, IconDefinition> resolveIcon,
+        DefinitionSet<ItemDropPresentationDefinition> drops)
+    {
         var id = RequiredString(row, "Id");
         FieldsFor(id);
+        var hasSubcategories = id is "resource" or "shard" or "stardust";
+        CheckFields((JObject)row, CategoryFields, hasSubcategories ? CategorizedDropFields : DirectDropFields);
         var (canStack, limit) = ResolveStacking(row, false, 1);
         if (id == "turret" && (row["TabCategoryId"] != null || canStack))
             throw new ArgumentException("Turrets cannot stack or have a TabCategoryId.");
         return new ItemCategoryDefinition(id, RequiredString(row, "DisplayName"),
             resolveIcon(row["Icon"] is null ? "IconsOne.Software.WarningSignCircleQuestionMarkHelp" : IconKey(row)))
         {
-            DropTexturePath = row["DropTexturePath"] == null ? null : DropPath(row, "DropTexturePath"),
-            DropGroups = ReadDropGroups(row),
+            DropPresentation = hasSubcategories ? null : GameplayDefinitionParser.RequiredReference(row, "DropPresentationId", drops),
+            Subcategories = hasSubcategories ? ReadSubcategories(row, drops) : null,
             Description = RequiredString(row, "Description"),
             TabCategoryId = id == "turret" ? null : RequiredString(row, "TabCategoryId"),
             EquipmentCategoryId = row["EquipmentCategoryId"] is null ? null : RequiredString(row, "EquipmentCategoryId"),
@@ -81,6 +98,16 @@ public static class ItemDefinitionParser
         if (source != null && !ItemCatalogueLoader.AcceptsCategory(source, categoryId))
             throw new ArgumentException($"CategoryId '{categoryId}' is incompatible with {source.FileName}.");
         CheckFields((JObject)row, CommonFields, FieldsFor(categoryId));
+        string? subcategoryId = null;
+        ItemDropPresentationDefinition drop;
+        if (category.Subcategories is { } subcategories)
+        {
+            subcategoryId = Identifier(row["SubcategoryId"], "SubcategoryId");
+            if (!subcategories.TryGetValue(subcategoryId, out var presentation))
+                throw new ArgumentException($"Unknown SubcategoryId '{subcategoryId}' in category '{categoryId}'.");
+            drop = presentation;
+        }
+        else drop = category.DropPresentation ?? throw new ArgumentException($"Category '{categoryId}' requires DropPresentationId.");
         var (canStack, limit) = ResolveStacking(row, category.CanStack, category.StackLimit);
         var id = RequiredString(row, "Id");
         var name = RequiredString(row, "DisplayName");
@@ -240,7 +267,11 @@ public static class ItemDefinitionParser
             (!double.IsFinite(tool.EnergyConsumption + tool.EnergyPerSec) || tool.Range > float.MaxValue / 4 ||
              tool is RepairingLaserItemDefinition repair && !double.IsFinite(repair.Repaired * tool.PulseInterval)))
             throw new ArgumentException("Tool values exceed runtime numeric bounds.");
-        return item with { Tier = tier, CategoryId = categoryId, Abilities = abilities, RuntimeSlots = runtimeSlots, BehaviourGrants = grants };
+        return item with
+        {
+            Tier = tier, CategoryId = categoryId, SubcategoryId = subcategoryId, DropPresentation = drop,
+            Abilities = abilities, RuntimeSlots = runtimeSlots, BehaviourGrants = grants
+        };
 
         WeaponItemDefinition ReadWeapon()
         {
@@ -301,37 +332,25 @@ public static class ItemDefinitionParser
         _ => throw new ArgumentException($"CategoryId: unsupported category '{categoryId}'.")
     };
 
-    internal static string DropPath(JToken row, string field)
+    private static IReadOnlyDictionary<string, ItemDropPresentationDefinition> ReadSubcategories(
+        JToken row, DefinitionSet<ItemDropPresentationDefinition> drops)
     {
-        var path = RequiredString(row, field);
-        if (!VfxSystem.DropTextureLoader.IsValidPath(path))
-            throw new ArgumentException($"{field}: invalid pickup PNG path '{path}'.");
-        return path;
-    }
-
-    private static IReadOnlyList<ItemDropGroup> ReadDropGroups(JToken row)
-    {
-        if (row["DropGroups"] == null) return [];
-        if (row["DropGroups"] is not JArray groups) throw new ArgumentException("DropGroups: expected an array.");
-        var result = new ItemDropGroup[groups.Count];
-        for (var i = 0; i < groups.Count; i++)
+        if (row["Subcategories"] is not JArray { Count: > 0 } entries)
+            throw new ArgumentException("Subcategories: expected a nonempty array.");
+        var result = new Dictionary<string, ItemDropPresentationDefinition>(entries.Count, StringComparer.Ordinal);
+        for (var i = 0; i < entries.Count; i++)
         {
-            if (groups[i] is not JObject group || group["Members"] is not JArray { Count: > 0 } members)
-                throw new ArgumentException($"DropGroups[{i}].Members: expected a nonempty array.");
-            CheckFields(group, ["DropTexturePath", "Members"], prefix: $"DropGroups[{i}].");
-            var path = group["DropTexturePath"] == null ? null : DropPath(group, "DropTexturePath");
-            var entries = new ItemDropMember[members.Count];
-            for (var j = 0; j < entries.Length; j++)
-            {
-                if (members[j] is not JObject member)
-                    throw new ArgumentException($"DropGroups[{i}].Members[{j}]: expected an object.");
-                CheckFields(member, ["ItemId", "Tint"], prefix: $"DropGroups[{i}].Members[{j}].");
-                entries[j] = new ItemDropMember(RequiredString(member, "ItemId"),
-                    member["Tint"] == null ? null : GameplayDefinitionParser.Tint(member, "Tint"));
-            }
-            result[i] = new ItemDropGroup(path, Array.AsReadOnly(entries));
+            if (entries[i] is not JObject entry)
+                throw new ArgumentException($"Subcategories[{i}]: expected an object.");
+            CheckFields(entry, SubcategoryFields, prefix: $"Subcategories[{i}].");
+            var id = Identifier(entry["Id"], $"Subcategories[{i}].Id");
+            var dropId = Identifier(entry["DropPresentationId"], $"Subcategories[{i}].DropPresentationId");
+            if (!drops.TryGetById(dropId, out var presentation))
+                throw new ArgumentException($"Subcategory '{id}': unknown DropPresentationId '{dropId}'.");
+            if (!result.TryAdd(id, presentation))
+                throw new ArgumentException($"Subcategories: duplicate Id '{id}'.");
         }
-        return Array.AsReadOnly(result);
+        return result.AsReadOnly();
     }
 
     private static long ReadBaseValue(JToken row)

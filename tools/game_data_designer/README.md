@@ -38,19 +38,21 @@ Choose **Expand** in a node header for a larger editor. Each entry shows its sca
 
 ## Edit item categories and pickup sprites
 
-Open `items/item_category_definitions` and expand **Materials**. In **Pickup sprite**, select a bundled file or choose **Upload PNG**. The preview shows the effective image. Choose **Commit drafts** to export. The change applies to the whole category and leaves inventory `Icon` fields alone. Products continue to use their existing sprite. **Use default** removes the override from Materials. Change **Default pickup sprite** on the document settings node to replace the inherited crate everywhere.
+Open `item_drop_presentations` and expand `titanium_ore`. In **Pickup sprite**, select a bundled PNG or choose **Upload PNG**. The preview shows the texture with its optional `Tint`. Set the three RGB channels from 0 to 1 for grayscale artwork, or remove `Tint` to keep the original PNG colors. Editing a presentation affects every reference to it. Inventory icons are independent.
 
-Item category IDs are fixed. Edit a category's display name, description, tab, icon and pickup artwork in place. Each item file fixes its `CategoryId` except `items/hull.yml`, which accepts three hull weights. Recipes must match the category of their primary output. Hulls and shield generators appear in Modules.
+In `items/item_category_definitions`, expand **Resources**. Each entry under `Subcategories` has an `Id` unique within Resources and a `DropPresentationId`. Select the same presentation for multiple subcategories to share both the texture and tint. For different colors on the same sprite, give each presentation its own `Tint` and select the same PNG. Choose **Commit drafts** to export.
 
-Use the optional `DropGroups` list for exceptions. A group can override the category sprite for several members, such as the six ores in Resources. Each member needs an `ItemId` from that category and may specify three `Tint` channels between 0 and 1. List an item only once. The sprite comes from the group first, then the category, then the document default. A group without a sprite can supply tints alone, as in Shards and Stardust. Remove a member's `Tint` or choose **Clear group tints** for original PNG colors. Tinted previews include the highlight correction for the six-tone grayscale art.
+In `items/resources`, choose the item's `SubcategoryId`. Shards and stardust use the same structure with their own subcategory lists. All other categories have a single `DropPresentationId`. To give Materials a distinct sprite, create a presentation, refresh the board and select it on Materials. Other categories can keep using `crate`.
+
+Item category IDs are fixed. Edit the display name, description, tab and icon on the category. Each item file fixes its `CategoryId` except `items/hull.yml`, which accepts three hull weights. Recipes must match the category of their primary output. Hulls and shield generators appear in Modules.
 
 Bundled artwork uses `res://assets/world/item_drops/<name>.png`. Uploads are staged under `user://item_drops/designer/<name>.png`. The API also accepts a custom pack name made of ASCII letters, digits, underscores and hyphens. Choose a portable filename without directories. PNGs must be at most 4 MiB and 1024 pixels per axis. If an upload would replace a different staged PNG, the designer gives it a unique suffix. Uploads survive restarts and only referenced files are included in each bundle.
 
 ### Install a bundle
 
 1. Close the game and back up any existing local overrides. Use a mod-enabled build with `reload_config_on_start = false` in the packaged `config/config.cfg`. Set the same value in an existing `user://config/config.cfg` so startup keeps your edits.
-2. Open the exported `game_data_v6.<minor>` folder. If only pickup artwork changed and the installed items match, copy just `config/items/item_category_definitions.yml` and any `item_drops/` into the corresponding locations under Godot's `user://` directory. This leaves every item file untouched. For item edits, install `config/items/` together to keep catalogue versions consistent. For renames affecting recipes, equipment, enemies or other references, install the entire `config/` folder as well. Keep the pack folder and filename case intact.
-3. Restart to load the new YAML and PNGs. Only resources currently spawn as live pickups. Preview the other categories in the designer. Give all peers the same bundle. Multiplayer compatibility checks include category YAML and exclude loose PNG bytes.
+2. Open the exported `game_data_v6.<minor>` folder and copy `config/` and any `item_drops/` into Godot's `user://` directory. Keep the pack folder and filename case intact. For artwork-only edits with unchanged references, copy `config/gameplay/item_drop_presentations.yml` and any referenced PNGs.
+3. Restart to load the new YAML and PNGs. Only resources currently spawn as live pickups. Preview the other categories in the designer. Give all peers the same bundle. Multiplayer compatibility checks include category and presentation YAML and exclude loose PNG bytes.
 
 ## Stat Browser
 
@@ -259,7 +261,7 @@ The Consumables tab groups `items/drone.yml` and `items/kit.yml`. Drones require
 
 Set `EffectColor` on every consumable using red, green and blue values from 0 to 1. It tints the rising particles on kits and the lights and laser beams on drones.
 
-A drone's categories override the shared ability's categories. Range, visibility, life state and `MechanicalOnly` still apply. For example, a salvage drone can revive an enemy wreck when its `Targets` includes `Enemy`. A kit using `raiseHealth` repairs only the user. Other sources keep the ability's own categories.
+A drone's categories override the shared ability's categories. Range, visibility, life state and `MechanicalOnly` still apply. The Rapid Repair Drone above can use `raiseHealth` on an ally because its `Targets` includes `Allied`. A kit using `raiseHealth` repairs only the user. Other sources keep the ability's own categories.
 
 Consumables require a ship target. They cannot place areas, teleport or cloak. A kit cannot target a wreck, aim a projectile or trigger an area effect.
 
@@ -389,7 +391,7 @@ To use a copied backup, place its complete version folder under `tools/game_data
 
 | Location | Purpose |
 | --- | --- |
-| Podman named volume `designer-data-v21` (prefixed by the Compose project) | SQLite database at `/data/designer-6.0.sqlite3` with format marker `21` and a separate table of staged PNG bytes |
+| Podman named volume `designer-data-v22` (prefixed by the Compose project) | SQLite database at `/data/designer-6.0.sqlite3` with format marker `22` and a separate table of staged PNG bytes |
 | `sMPGWM.Game/assets/game_data` → `/seed` | Read-only initial import source |
 | `sMPGWM.Game/assets/world/item_drops` → `/bundled-drops` | Read-only bundled PNGs for validation and previews |
 | `tools/game_data_designer/exports` → `/exports` | Exported version folders available on Windows |
@@ -417,7 +419,7 @@ Run `.\tools\game_data_designer\start.ps1` and reload the page. Compose uses a s
 | GET | `/exports` | List successful exports |
 | POST | `/exports` | Generate a versioned bundle of YAML and referenced loose PNGs |
 | GET | `/designer/drop-texture?path=...` | Preview a bundled or staged PNG by its Godot path |
-| POST | `/designer/drop-texture?pack=scrapyard&filename=scrap.png` | Upload raw PNG bytes and receive the staged Godot path |
+| POST | `/designer/drop-texture?pack=minerals&filename=ore.png` | Upload raw PNG bytes and receive the staged Godot path |
 | GET | `/designer/snapshot` | Consistent data revision, schemas, records, and reference metadata |
 | POST | `/designer/validate` | Validate a full document against schemas and catalogue constraints without saving |
 | POST | `/designer/commit` | Commit all drafts and export once, guarded by database identity/revision |

@@ -71,6 +71,12 @@ export function relationChoices(snapshot, document, prefix, getDraft) {
   const rules = snapshot.reference_rules.filter(rule => rule.document === document);
   const equipment = prefix[0] === 'Loadouts' && loadoutEquipmentChoices(snapshot.records, getDraft);
   return (path, formValue) => {
+    if (path.at(-1) === 'SubcategoryId') {
+      const record = snapshot.records.find(row => row.kind === 'categories' && row.key === formValue.CategoryId);
+      const category = record && (getDraft?.(record.id) ?? record.value);
+      return (category?.Subcategories ?? []).map(({Id, DropPresentationId}) =>
+        ({value: Id, label: Id, presentationId: DropPresentationId}));
+    }
     if (equipment && path.length === 3 && weaponGroups.includes(path[2]))
       return equipment(formValue, path[2]);
     if (equipment && path[2] === 'Equipment' && path.length === 5 && (path[4] === 'Slot' || path[4] === 'ItemId'))
@@ -83,11 +89,9 @@ export function relationChoices(snapshot, document, prefix, getDraft) {
         continue;
       }
       const where = rule.target_where;
-      const member = prefix[0] === 'Categories' && path.at(-1) === 'ItemId';
       const targets = snapshot.records.filter(record => {
         if (record.kind !== rule.target_kind) return false;
         const value = getDraft?.(record.id) ?? record.value;
-        if (member && value.CategoryId !== formValue.Id) return false;
         return !where || (where.in ?? [where.equals]).includes(value[where.field]);
       });
       if (rule.target_field) {

@@ -5,6 +5,7 @@ Items:
   DisplayName: Mixed Gases
   Description: "Sold by trading stations in systems with gas worlds. Refine into hydrogen, oxygen, nitrogen or helium."
   CategoryId: resource
+  SubcategoryId: mixed_gases
   BaseValue: 12
   StackLimit: 50
   Mass: 10
@@ -12,6 +13,7 @@ Items:
   DisplayName: Titanium Ore
   Description: "Titanium Ore for crafting."
   CategoryId: resource
+  SubcategoryId: titanium_ore
   BaseValue: 35
   StackLimit: 50
   Mass: 10
@@ -19,6 +21,7 @@ Items:
   DisplayName: Lithium Ore
   Description: "Lithium Ore for crafting."
   CategoryId: resource
+  SubcategoryId: lithium_ore
   BaseValue: 30
   StackLimit: 50
   Mass: 10
@@ -26,6 +29,7 @@ Items:
   DisplayName: Aluminum Ore
   Description: "Aluminum Ore for crafting."
   CategoryId: resource
+  SubcategoryId: aluminum_ore
   BaseValue: 18
   StackLimit: 50
   Mass: 10
@@ -33,6 +37,7 @@ Items:
   DisplayName: Iron Ore
   Description: "Iron Ore for crafting."
   CategoryId: resource
+  SubcategoryId: iron_ore
   BaseValue: 20
   StackLimit: 25
   Mass: 15
@@ -40,6 +45,7 @@ Items:
   DisplayName: Uranium Ore
   Description: "Uranium Ore for crafting."
   CategoryId: resource
+  SubcategoryId: uranium_ore
   BaseValue: 80
   StackLimit: 50
   Mass: 10
@@ -47,6 +53,7 @@ Items:
   DisplayName: Rare Earth Ore
   Description: "Rare Earth Ore for crafting."
   CategoryId: resource
+  SubcategoryId: rare_earth_ore
   BaseValue: 100
   StackLimit: 50
   Mass: 10
@@ -54,6 +61,7 @@ Items:
   DisplayName: Phosphate Rock
   Description: "Phosphate Rock for crafting."
   CategoryId: resource
+  SubcategoryId: phosphate_rock
   BaseValue: 14
   StackLimit: 50
   Mass: 10
@@ -61,6 +69,7 @@ Items:
   DisplayName: Organic Regolith
   Description: "Organic Regolith for crafting."
   CategoryId: resource
+  SubcategoryId: organic_regolith
   BaseValue: 10
   StackLimit: 50
   Mass: 10
@@ -68,6 +77,7 @@ Items:
   DisplayName: Copper Ore
   Description: "Copper Ore for crafting."
   CategoryId: resource
+  SubcategoryId: copper_ore
   BaseValue: 25
   StackLimit: 50
   Mass: 10
@@ -75,6 +85,7 @@ Items:
   DisplayName: Quartz Rock
   Description: "Quartz Rock for crafting."
   CategoryId: resource
+  SubcategoryId: quartz_rock
   BaseValue: 40
   StackLimit: 50
   Mass: 10
@@ -82,6 +93,7 @@ Items:
   DisplayName: Graphite Regolith
   Description: "Graphite Regolith for crafting."
   CategoryId: resource
+  SubcategoryId: graphite_regolith
   BaseValue: 50
   StackLimit: 50
   Mass: 10
@@ -89,6 +101,7 @@ Items:
   DisplayName: Pale-Cyan Crystal
   Description: "Pale-Cyan Crystal for crafting."
   CategoryId: resource
+  SubcategoryId: pale_cyan_crystal
   BaseValue: 45
   StackLimit: 50
   Mass: 10
@@ -96,6 +109,7 @@ Items:
   DisplayName: Cyan-White Crystal
   Description: "Cyan-White Crystal for crafting."
   CategoryId: resource
+  SubcategoryId: cyan_white_crystal
   BaseValue: 60
   StackLimit: 50
   Mass: 10
@@ -103,6 +117,7 @@ Items:
   DisplayName: Pitch-Violet Crystal
   Description: "Pitch-Violet Crystal for crafting."
   CategoryId: resource
+  SubcategoryId: pitch_violet_crystal
   BaseValue: 8
   StackLimit: 50
   Mass: 10
@@ -110,6 +125,7 @@ Items:
   DisplayName: Emerald-Green Crystal
   Description: "Emerald-Green Crystal for crafting."
   CategoryId: resource
+  SubcategoryId: emerald_green_crystal
   BaseValue: 7
   StackLimit: 50
   Mass: 10
@@ -117,6 +133,7 @@ Items:
   DisplayName: Amber-Gold Crystal
   Description: "Amber-Gold Crystal for crafting."
   CategoryId: resource
+  SubcategoryId: amber_gold_crystal
   BaseValue: 9
   StackLimit: 50
   Mass: 10

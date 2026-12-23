@@ -1,10 +1,6 @@
 const endpoint = '/designer/drop-texture';
 const images = new Map();
 
-export function effectiveTexture(defaultPath, category, group) {
-    return group?.DropTexturePath ?? category?.DropTexturePath ?? defaultPath;
-}
-
 // Match the game's HSV value lift for the six-tone grayscale art.
 export function dropTint(rgb) {
     if (!rgb) return [1, 1, 1];
@@ -22,7 +18,14 @@ function imageFor(path) {
     return images.get(path);
 }
 
-export function previewTexture(container, path, tint) {
+export function previewTexture(container, presentation) {
+    const path = presentation?.TexturePath;
+    const tint = presentation?.Tint;
+    const key = JSON.stringify([path, tint]);
+    if (container.dataset.preview === key) return;
+    container.dataset.preview = key;
+    container.replaceChildren();
+    if (!path) return;
     const canvas = document.createElement('canvas');
     canvas.className = 'drop-preview';
     canvas.width = canvas.height = 66;
@@ -46,14 +49,18 @@ export function previewTexture(container, path, tint) {
     });
 }
 
-export function texturePicker(wrapper, paths, current, inherited, change) {
-    const path = current ?? inherited;
+export function texturePicker(wrapper, paths, presentation, change) {
+    const current = presentation.TexturePath;
     const picker = document.createElement('div');
     picker.className = 'drop-picker';
-    previewTexture(picker, path);
+    const preview = document.createElement('span');
+    const refresh = () => previewTexture(preview, presentation);
+    refresh();
     const select = document.createElement('select');
     select.className = 'schema-input';
-    if (inherited) select.add(new Option('Inherited · ' + inherited.split('/').pop(), ''));
+    const placeholder = new Option('Choose PNG…', '');
+    placeholder.disabled = true;
+    select.add(placeholder);
     for (const texture of paths) {
         const filename = texture.split('/').pop();
         const label = texture.startsWith('res://') ? 'Bundled · ' + filename : texture.slice('user://item_drops/'.length);
@@ -61,7 +68,7 @@ export function texturePicker(wrapper, paths, current, inherited, change) {
     }
     if (current && !paths.includes(current)) select.add(new Option('Unavailable · ' + current, current));
     select.value = current ?? '';
-    select.title = path;
+    select.title = current;
     select.addEventListener('change', () => change(select.value));
     const actions = document.createElement('div');
     const upload = document.createElement('button');
@@ -97,16 +104,7 @@ export function texturePicker(wrapper, paths, current, inherited, change) {
         }
     };
     actions.append(upload, input);
-    if (inherited) {
-        const reset = document.createElement('button');
-        reset.type = 'button';
-        reset.className = 'schema-button';
-        reset.textContent = 'Use default';
-        reset.disabled = !current;
-        reset.onclick = () => change('');
-        actions.append(reset);
-    }
-    picker.append(select, actions, status);
+    picker.append(preview, select, actions, status);
     wrapper.append(picker);
-    return select;
+    return {select, refresh};
 }

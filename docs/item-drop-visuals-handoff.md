@@ -1,21 +1,37 @@
 # Pickup sprites
 
-Open [item category definitions](../sMPGWM.Game/assets/game_data/entities/items/item_category_definitions.yml) in [Game Data Designer](../tools/game_data_designer/README.md#edit-item-categories-and-pickup-sprites). Category IDs are fixed. To change the pickup sprite for Materials, choose a PNG on that category. Products keep their own sprite. **Use default** restores inheritance. Inventory icons are configured separately.
+## Titanium ore
 
-[Sprite selection](../sMPGWM.Game/Scripts/VfxSystem/VfxAssetProvider.cs) uses a group's `DropTexturePath`, then the category path, then `DefaultDropTexturePath` from the category document. Each item can belong to at most one group in its category. A group can supply member tints without a texture override, as in Shards and Stardust.
+In [resources.yml](../sMPGWM.Game/assets/game_data/entities/items/resources.yml), titanium ore has `CategoryId: resource` and `SubcategoryId: titanium_ore`. The [resource category](../sMPGWM.Game/assets/game_data/entities/items/item_category_definitions.yml) maps that subcategory to a presentation.
 
-| Resource sprite | Members |
+```yaml
+Subcategories:
+- Id: titanium_ore
+  DropPresentationId: titanium_ore
+```
+
+The referenced entry in [item_drop_presentations.yml](../sMPGWM.Game/assets/game_data/entities/item_drop_presentations.yml) supplies both the sprite and color.
+
+```yaml
+ItemDropPresentations:
+- Id: titanium_ore
+  TexturePath: res://assets/world/item_drops/ore_drop.png
+  Tint: [0.5569, 0.9137, 0.9765]
+```
+
+The three IDs can differ. Several items can select one subcategory. Several subcategories can reference one presentation. Shards and stardust use their own subcategory lists. Other categories reference a presentation directly.
+
+## Bundled artwork
+
+| Texture | Items |
 | --- | --- |
 | Ore | Iron, copper, titanium, lithium, aluminum, uranium |
 | Soil | Graphite regolith, organic regolith, rare earth ore, phosphate rock |
 | Crystal | Quartz rock and the five crystals |
-| Inherited crate | Mixed gases |
+| Shard | Five shard colors |
+| Stardust | Red, orange, yellow and purple stardust |
+| Crate | Mixed gases with a white tint, other categories untinted |
 
-Preserve all 26 authored color values, including the asteroid-matched swatches. Keep the six-tone highlight correction for tinted artwork. Let modders disable tinting when replacing grayscale artwork with a full-color PNG. Untinted art should retain its original colors.
+[Game Data Designer](../tools/game_data_designer/README.md#edit-item-categories-and-pickup-sprites) previews the same highlight correction as the game for tinted grayscale art. Omit `Tint` for full-color artwork.
 
-## Acceptance checks
-
-- Use a fresh [Designer database](../tools/game_data_designer/store.py#L47) to pick up the revised schemas. Export and reload a replacement sprite. Verify a material-only replacement changes no item file, inventory icon or other category. Reset it and verify inheritance.
-- Install a bundle in an exported build and restart twice. Check the resource category in live loot. Replace the ore group and verify all six metals change together. Check the other groups, mixed gases, shards and stardust. Test invalid paths, corrupt PNGs, unknown categories and bad memberships.
-- Preserve [LootPresentation](../sMPGWM.Game/Scripts/VfxSystem/LootPresentation.cs) at 22×22 with nearest filtering and 36×36 glows. Keep orange for resources and red for other items regardless of source. Live spawning and [replication](../sMPGWM.Game/Scripts/NetworkSystem/WorldResourceCodec.cs#L100) currently accept resources only. Verify other categories through previews and rendering tests. Leave drop eligibility, pickup range and network payloads unchanged.
-- Update [schema tests](../sMPGWM.Tests/ItemSystem/ItemDefinitionSchemaTests.cs), [asset tests](../sMPGWM.Tests/VfxAssetProviderTests.cs) and [Designer tests](../tools/game_data_designer/tests). Run `python -B tools/validate_gameplay_data.py`, the [Designer suite](../tools/game_data_designer/README.md#operations-and-tests) and affected .NET and Godot tests.
+[Startup](../sMPGWM.Game/Scripts/VfxSystem/VfxAssetProvider.cs) loads each PNG once and prepares the texture and tint for each presentation. [LootPresentation](../sMPGWM.Game/Scripts/VfxSystem/LootPresentation.cs) draws a 22×22 sprite with nearest filtering and a 36×36 glow. Resources glow orange. Other categories glow red in previews. Only resources currently spawn and replicate as pickups.

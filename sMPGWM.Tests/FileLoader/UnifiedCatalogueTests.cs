@@ -27,7 +27,8 @@ public sealed class UnifiedCatalogueTests
 
         Assert.That(sources, Is.EquivalentTo(SchemaAssertions.CatalogueSources()));
         Assert.That(sources[0], Is.EqualTo(ItemCatalogueLoader.TabSource));
-        Assert.That(sources[1], Is.EqualTo(ItemCatalogueLoader.CategorySource));
+        Assert.That(sources[1], Is.EqualTo(ItemCatalogueLoader.DropPresentationSource));
+        Assert.That(sources[2], Is.EqualTo(ItemCatalogueLoader.CategorySource));
         var shipPresentations = sources.IndexOf(GameplayCatalogueLoader.ShipPresentationSource);
         var stationPresentations = sources.IndexOf(GameplayCatalogueLoader.SpaceStationPresentationSource);
         var explosions = sources.IndexOf(GameplayCatalogueLoader.ExplosionSource);

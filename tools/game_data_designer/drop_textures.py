@@ -6,7 +6,7 @@ import uuid
 
 from PIL import Image
 
-from .catalog import CATEGORY_DOCUMENT
+from .catalog import DROP_DOCUMENT
 from .errors import DesignerError
 
 
@@ -43,16 +43,6 @@ def _validate_png(raw):
             image.load()
     except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as error:
         raise DesignerError('Invalid pickup PNG', 422) from error
-
-
-def _paths(categories):
-    yield 'DefaultDropTexturePath', categories['DefaultDropTexturePath']
-    for category in categories['Categories']:
-        if 'DropTexturePath' in category:
-            yield category['Id'], category['DropTexturePath']
-        for group in category.get('DropGroups', []):
-            if 'DropTexturePath' in group:
-                yield category['Id'], group['DropTexturePath']
 
 
 def _read_file(root, relative):
@@ -115,15 +105,15 @@ class DropTextures:
     def referenced_files(self, documents):
         files = {}
         seen = set()
-        if CATEGORY_DOCUMENT in documents:
-            for owner, path in _paths(documents[CATEGORY_DOCUMENT]):
-                if path in seen:
-                    continue
-                seen.add(path)
-                try:
-                    raw = self.read(path)
-                except DesignerError as error:
-                    raise DesignerError(f'{CATEGORY_DOCUMENT}: {owner}: {error}', 422) from error
-                if path.startswith(LOOSE):
-                    files[path.removeprefix('user://')] = raw
+        for presentation in documents.get(DROP_DOCUMENT, {}).get('ItemDropPresentations', []):
+            path = presentation['TexturePath']
+            if path in seen:
+                continue
+            seen.add(path)
+            try:
+                raw = self.read(path)
+            except DesignerError as error:
+                raise DesignerError(f"{DROP_DOCUMENT}: {presentation['Id']}: {error}", 422) from error
+            if path.startswith(LOOSE):
+                files[path.removeprefix('user://')] = raw
         return files

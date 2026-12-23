@@ -79,11 +79,11 @@ class ApiTests(DatabaseTest):
         png = self.client.get(endpoint, params={'path': crate})
         self.assertEqual('image/png', png.headers['content-type'])
         self.assertTrue(png.content.startswith(b'\x89PNG'))
-        params = dict(pack='scrapyard', filename='Wreck scrap.PNG')
+        params = dict(pack='minerals', filename='Iron ore.PNG')
         first = self.client.post(endpoint, params=params, content=png.content)
         self.assertEqual(201, first.status_code, first.text)
         path = first.json()['path']
-        self.assertEqual('user://item_drops/scrapyard/Wreck scrap.PNG', path)
+        self.assertEqual('user://item_drops/minerals/Iron ore.PNG', path)
         image = BytesIO()
         Image.new('RGB', (12, 8), 'red').save(image, 'PNG')
         second = self.client.post(endpoint, params=params, content=image.getvalue())

@@ -138,9 +138,7 @@ def validate_documents(documents: dict, schemas: dict) -> list[str]:
         items = {key: value_at(documents[entity.document], entity.pointer)
                  for (kind, key), entity in entities.items() if kind == 'items'}
         categories = {row['Id']: row for row in documents.get(CATEGORY_DOCUMENT, {}).get('Categories', [])}
-        errors.extend(_drop_group_rules(items, categories))
-        if errors:
-            return errors
+        errors.extend(_subcategory_rules(items, categories))
         for reference in world_resources:
             if items[reference.target_key]['CategoryId'] != 'resource':
                 location = _location(reference.document, documents[reference.document], reference.pointer)
@@ -160,18 +158,19 @@ def validate_documents(documents: dict, schemas: dict) -> list[str]:
     return errors
 
 
-def _drop_group_rules(items, categories):
+def _subcategory_rules(items, categories):
     errors = []
+    subcategories = {}
     for key, category in categories.items():
-        seen = set()
-        for group in category.get('DropGroups', []):
-            for member in group['Members']:
-                item_id = member['ItemId']
-                if item_id in seen:
-                    errors.append(f'{CATEGORY_DOCUMENT}: {key}: duplicate DropGroups member {item_id}')
-                if items[item_id]['CategoryId'] != key:
-                    errors.append(f'{CATEGORY_DOCUMENT}: {key}: DropGroups member {item_id} belongs to another category')
-                seen.add(item_id)
+        subcategories[key] = set()
+        for row in category.get('Subcategories', []):
+            if row['Id'] in subcategories[key]:
+                errors.append(f"{CATEGORY_DOCUMENT}: {key}: duplicate subcategory {row['Id']!r}")
+            subcategories[key].add(row['Id'])
+    for key, item in items.items():
+        category = item['CategoryId']
+        if 'SubcategoryId' in item and item['SubcategoryId'] not in subcategories[category]:
+            errors.append(f"{key}: unknown SubcategoryId {item['SubcategoryId']!r} for category {category!r}")
     return errors
 
 

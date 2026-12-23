@@ -1,16 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {effectiveTexture, dropTint} from '../frontend/drop-textures.js';
+import {dropTint} from '../frontend/drop-textures.js';
 import {relationChoices} from '../frontend/relations.js';
 
-test('pickup preview inherits through groups, categories and the shared crate', () => {
-    const crate = 'res://assets/world/item_drops/crate_drop.png';
-    const scrap = 'user://item_drops/pack/scrap.png';
-    const ore = 'res://assets/world/item_drops/ore_drop.png';
-    const category = {DropTexturePath: scrap};
-    assert.equal(effectiveTexture(crate, category, {DropTexturePath: ore}), ore);
-    assert.equal(effectiveTexture(crate, category, {}), scrap);
-    assert.equal(effectiveTexture(crate, {}), crate);
+test('pickup preview preserves original colors or lifts a presentation tint', () => {
     assert.deepEqual(dropTint(), [1, 1, 1]);
     assert.deepEqual(dropTint([1, 1, 1]), Array(3).fill(255 / 189));
     const [red, green, blue] = dropTint([.3, .15, 0]);
@@ -19,23 +12,30 @@ test('pickup preview inherits through groups, categories and the shared crate', 
     assert.equal(blue, 0);
 });
 
-test('item files and pickup groups restrict choices to matching category IDs', () => {
+test('items use their category’s subcategories and may share presentation IDs', () => {
     const categories = 'items/item_category_definitions.yml';
-    const items = 'items/materials.yml';
-    const category = key => ({kind: 'categories', key, value: {Id: key}});
+    const items = 'items/resources.yml';
+    const resource = {Id: 'resource', Subcategories: [{Id: 'metal', DropPresentationId: 'iron_ore'}]};
     const snapshot = {
-        records: [category('material'), category('product'),
-            {kind: 'items', key: 'water', value: {CategoryId: 'material'}},
-            {kind: 'items', key: 'silicon_conductor', value: {CategoryId: 'product'}}],
+        records: [
+            {id: 1, kind: 'categories', key: 'resource', value: resource},
+            {id: 2, kind: 'categories', key: 'shard', value: {Id: 'shard', Subcategories: [{Id: 'cyan'}]}},
+            {id: 3, kind: 'item_drop_presentations', key: 'iron_ore', value: {Id: 'iron_ore'}},
+        ],
         reference_rules: [
             {document: items, path: ['Items', '*', 'CategoryId'], target_kind: 'categories',
-                target_where: {field: 'Id', in: ['material']}},
-            {document: categories, path: ['**', 'ItemId'], target_kind: 'items'},
+                target_where: {field: 'Id', in: ['resource']}},
+            {document: categories, path: ['**', 'DropPresentationId'], target_kind: 'item_drop_presentations'},
         ],
     };
-    const choices = relationChoices(snapshot, items, ['Items', 0]);
-    assert.deepEqual(choices(['Items', 0, 'CategoryId'], {}).map(o => o.value), ['material']);
-    const members = relationChoices(snapshot, categories, ['Categories', 0]);
-    const options = members(['Categories', 0, 'DropGroups', 0, 'Members', 0, 'ItemId'], {Id: 'material'});
-    assert.deepEqual(options.map(o => o.value), ['water']);
+    const drafts = new Map();
+    const choices = relationChoices(snapshot, items, ['Items', 0], id => drafts.get(id));
+    assert.deepEqual(choices(['Items', 0, 'CategoryId'], {}).map(o => o.value), ['resource']);
+    const subcategories = () => choices(['Items', 0, 'SubcategoryId'], {CategoryId: 'resource'});
+    assert.deepEqual(subcategories().map(o => o.value), ['metal']);
+    drafts.set(1, {...resource, Subcategories: [...resource.Subcategories, {Id: 'alloy', DropPresentationId: 'iron_ore'}]});
+    assert.deepEqual(subcategories().map(o => [o.value, o.presentationId]), [['metal', 'iron_ore'], ['alloy', 'iron_ore']]);
+    const presentations = relationChoices(snapshot, categories, ['Categories', 0]);
+    assert.deepEqual(presentations(['Categories', 0, 'Subcategories', 0, 'DropPresentationId'], resource)
+        .map(o => o.value), ['iron_ore']);
 });

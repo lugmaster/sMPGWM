@@ -1,5 +1,6 @@
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
+using sMPGWM.Scripts.VfxSystem;
 
 namespace sMPGWM.Scripts.ItemSystem;
 
@@ -14,6 +15,8 @@ public abstract record ItemDefinition(string id, string displayName, string cate
     public System.Collections.Generic.IReadOnlyList<ItemBehaviourGrant> BehaviourGrants { get; init; } = System.Array.Empty<ItemBehaviourGrant>();
     public string CategoryName { get; } = categoryName;
     public string CategoryId { get; init; } = "";
+    public string? SubcategoryId { get; init; }
+    public ItemDropPresentationDefinition DropPresentation { get; init; } = null!;
     public bool CanStack { get; } = canStack;
     public int StackLimit { get; } = stackLimit;
 }

@@ -170,7 +170,10 @@ function editRecord(id, value) {
 function itemOptions() {
   return {
     textures: snapshot.drop_textures,
-    defaultTexture: () => recordValue('document:' + categoryDocument),
+    dropPresentation(id) {
+      const record = snapshot.records.find(row => row.kind === 'item_drop_presentations' && row.key === id);
+      return record && (draftValue(record.id) ?? record.value);
+    },
   };
 }
 

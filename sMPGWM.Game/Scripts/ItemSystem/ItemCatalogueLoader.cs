@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 using sMPGWM.Scripts.GameplayDataSystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
+using sMPGWM.Scripts.VfxSystem;
 
 namespace sMPGWM.Scripts.ItemSystem;
 
@@ -10,6 +11,8 @@ internal static class ItemCatalogueLoader
 {
     private const int CategoryCount = 24;
 
+    internal static readonly CatalogueSource DropPresentationSource =
+        new("item_drop_presentations.yml", "item_drop_presentations.schema.yml", "ItemDropPresentations");
     internal static readonly CatalogueSource CategorySource =
         new("item_category_definitions.yml", "item_category_schema.yml", "Categories", UserDirectory: "items/", DefaultDirectory: "items/");
     internal static readonly CatalogueSource TabSource =
@@ -40,16 +43,20 @@ internal static class ItemCatalogueLoader
         }), TabSource);
     }
 
-    internal static ItemCategoryDefinitions LoadCategories(Func<CatalogueSource, JObject> read,
-        Func<string, IconDefinition> resolveIcon) =>
+    internal static DefinitionSet<ItemDropPresentationDefinition> LoadDropPresentations(Func<CatalogueSource, JObject> read) =>
+        new(CatalogueParser.Load(new Catalogue<ItemDropPresentationDefinition>(DropPresentationSource,
+            ItemDefinitionParser.ParseDropPresentation), read), DropPresentationSource);
+
+    internal static DefinitionSet<ItemCategoryDefinition> LoadCategories(Func<CatalogueSource, JObject> read,
+        Func<string, IconDefinition> resolveIcon, DefinitionSet<ItemDropPresentationDefinition> drops) =>
         CatalogueParser.WithSource(CategorySource, () =>
         {
             var document = read(CategorySource);
             var categories = CatalogueParser.Parse(document, CategorySource,
-                row => ItemDefinitionParser.ParseCategory(row, resolveIcon));
+                row => ItemDefinitionParser.ParseCategory(row, resolveIcon, drops));
             if (categories.Length != CategoryCount)
                 throw new ArgumentException($"Categories: expected all {CategoryCount} item categories.");
-            return new ItemCategoryDefinitions(categories, ItemDefinitionParser.DropPath(document, "DefaultDropTexturePath"));
+            return new DefinitionSet<ItemCategoryDefinition>(categories, CategorySource);
         });
 
     internal static bool AcceptsCategory(CatalogueSource source, string categoryId) => source.FileName switch
@@ -98,23 +105,7 @@ internal static class ItemCatalogueLoader
                 return true;
             });
         }
-        var items = new DefinitionSet<ItemDefinition>(definitions.ToArray(), "items", sources);
-        return CatalogueParser.WithSource(CategorySource, () =>
-        {
-            var members = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var category in categories.All)
-            foreach (var group in category.DropGroups)
-            foreach (var member in group.Members)
-            {
-                if (!items.TryGetById(member.ItemId, out var item))
-                    throw new ArgumentException($"Category '{category.Id}', DropGroups: unknown ItemId '{member.ItemId}'.");
-                if (item.CategoryId != category.Id)
-                    throw new ArgumentException($"Category '{category.Id}', DropGroups: '{member.ItemId}' belongs to '{item.CategoryId}'.");
-                if (!members.Add(member.ItemId))
-                    throw new ArgumentException($"Category '{category.Id}', DropGroups: duplicate ItemId '{member.ItemId}'.");
-            }
-            return items;
-        });
+        return new DefinitionSet<ItemDefinition>(definitions.ToArray(), "items", sources);
     }
 
     private static void RequireVersion(JObject document) => GameDataVersion.Require(document);

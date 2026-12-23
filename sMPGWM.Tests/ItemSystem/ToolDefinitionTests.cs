@@ -142,7 +142,7 @@ public sealed class ToolDefinitionTests
     {
         var document = GameplayTestData.Read("items/mining_laser.yml", "items/mining_laser.schema.yml");
         document["Items"]![0]![field] = JToken.Parse(value);
-        var categories = ItemCatalogueLoader.LoadCategories(Read, _ => null!);
+        var categories = ItemCatalogueLoader.LoadCategories(Read, _ => null!, ItemCatalogueLoader.LoadDropPresentations(Read));
         var weapons = GameplayTestData.LoadWeapons();
         Assert.Throws<ArgumentException>(() => ItemDefinitionParser.ParseItem(document["Items"]![0]!, categories.GetById, _ => null!, weapons));
     }

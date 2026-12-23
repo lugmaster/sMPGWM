@@ -666,70 +666,73 @@ def check_pickup_sprites(page):
     page.goto('/')
     select = page.locator('#entity-select')
     categories = 'items/item_category_definitions.yml'
+    presentations = 'item_drop_presentations.yml'
+    crate = 'res://assets/world/item_drops/crate_drop.png'
+    soil = 'res://assets/world/item_drops/soil_drop.png'
+    loose = 'user://item_drops/designer/powder.png'
+
+    select.select_option(presentations)
+    page.locator('#create-open').click()
+    expect(page.locator(f'#create-entity option[value="{categories}"]')).to_have_count(0)
+    create = page.locator('#create-form')
+    prefix = ['ItemDropPresentations', 0]
+    field(create, prefix + ['Id']).fill('test_powder')
+    sprite = field(create, prefix + ['TexturePath'])
+    sprite.select_option(soil)
+    expect(create.locator('canvas.drop-preview')).to_have_attribute('title', soil)
+    upload = page.request.get('/designer/drop-texture', params={'path': soil}).body()
+    create.locator('input[type=file]').set_input_files(dict(name='powder.png', mimeType='image/png', buffer=upload))
+    expect(sprite).to_have_value(loose)
+    create.get_by_role('button', name='Add field').click()
+    field(create, prefix + ['Tint', 0]).fill('1')
+    page.wait_for_function("""() => {
+        const canvas = document.querySelector('#create-form canvas.drop-preview');
+        const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+        return pixels.some((channel, i) => i % 4 === 0 && channel > 0 && pixels[i + 1] === 0);
+    }""")
+    create.get_by_role('button', name='Remove').click()
+    expect(create.locator('.drop-tint')).to_have_count(0)
+    page.locator('#create-submit').click()
+    expect(page.locator('#create-dialog')).not_to_be_visible()
+    page.locator('#refresh').click()
+
     select.select_option(categories)
     page.locator('#fit').click()
     material = page.get_by_role('article', name='categories: Materials', exact=True)
     product = page.get_by_role('article', name='categories: Products', exact=True)
-    crate = 'res://assets/world/item_drops/crate_drop.png'
-    soil = 'res://assets/world/item_drops/soil_drop.png'
-    loose = 'user://item_drops/designer/material.png'
     expect(page.locator('#create-open')).to_be_disabled()
     expect(material.get_by_role('button', name='Create from this entry')).to_have_count(0)
-    expect(material.locator('input[data-path$=\'"Id"]\']')).not_to_be_editable()
-    expect(material.locator('input[data-path$=\'"DisplayName"]\']')).to_be_editable()
-    shared = field(page, ['DefaultDropTexturePath'])
-    expect(shared).to_have_value(crate)
-    shared.select_option(soil)
-    for node in (material, product):
-        expect(node.locator('canvas.drop-preview')).to_have_attribute('title', soil)
-    shared.select_option(crate)
-    expect(page.locator('#draft-count')).to_have_text('0')
-
-    upload = page.request.get('/designer/drop-texture', params={'path': soil}).body()
-    material.locator('input[type=file]').set_input_files(dict(name='material.png', mimeType='image/png', buffer=upload))
-    expect(material.locator('.drop-picker select')).to_have_value(loose)
+    expect(material.locator('input[id$="/Id"]')).not_to_be_editable()
+    expect(material.get_by_label('DisplayName')).to_be_editable()
+    material.locator('.drop-choice select').select_option(label='test_powder')
+    expect(material.locator('canvas.drop-preview')).to_have_attribute('title', loose)
     expect(product.locator('canvas.drop-preview')).to_have_attribute('title', crate)
-    page.wait_for_function("""path => [...document.querySelectorAll('canvas.drop-preview')].some(canvas =>
-        canvas.title === path && canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some(Boolean))""",
-                           arg=loose)
-    page.locator('#commit').click()
-    expect(page.locator('#draft-count')).to_have_text('0')
-    page.reload()
-    expect(material.locator('.drop-picker select')).to_have_value(loose)
-    material.get_by_role('button', name='Use default').press('Enter')
-    expect(material.locator('canvas.drop-preview')).to_have_attribute('title', crate)
-    page.locator('#commit').click()
-    expect(page.locator('#draft-count')).to_have_text('0')
-
-    select.select_option('items/materials.yml')
-    page.locator('#create-open').click()
-    expect(page.locator(f'#create-entity option[value="{categories}"]')).to_have_count(0)
-    create = page.locator('#create-form')
-    category = field(create, ['Items', 0, 'CategoryId'])
-    expect(category).to_have_value('material')
-    expect(category).not_to_be_editable()
-    for key, value in (('Id', 'wreck_scrap'), ('DisplayName', 'Wreck Scrap'), ('Description', 'Scrap'), ('Mass', '10')):
-        field(create, ['Items', 0, key]).fill(value)
-    page.locator('#create-submit').click()
-    expect(page.locator('#create-dialog')).not_to_be_visible()
-    page.locator('#refresh').click()
-    select.select_option(categories)
     resources = page.get_by_role('article', name='categories: Resources', exact=True)
     resources.get_by_role('button', name='Expand editor').press('Enter')
     editor = page.locator('#editor-dialog')
-    editor.locator('.drop-picker select').nth(1).select_option(loose)
-    editor.get_by_role('button', name='Clear group tints').first.click()
-    expect(editor.locator('.drop-member canvas').nth(5)).to_have_attribute('title', loose)
+    editor.get_by_role('button', name='Add item').click()
+    editor.locator('input[id$="/Id"]').last.fill('powder')
+    for index in (0, -1):
+        editor.locator('.drop-choice select').nth(index).select_option(label='test_powder')
+        expect(editor.locator('canvas.drop-preview').nth(index)).to_have_attribute('title', loose)
     editor.get_by_role('button', name='Done').click()
     page.locator('#commit').click()
     expect(page.locator('#draft-count')).to_have_text('0')
     page.reload()
+    expect(material.locator('canvas.drop-preview')).to_have_attribute('title', loose)
     saved = page.request.get('/document?path=' + categories).json()['Categories']
     resource = next(row for row in saved if row['Id'] == 'resource')
-    assert all('Tint' not in row for row in resource['DropGroups'][0]['Members'])
-    assert resource['DropGroups'][0]['DropTexturePath'] == loose
-    items = page.request.get('/document?path=items/materials.yml').json()['Items']
-    assert next(item for item in items if item['Id'] == 'wreck_scrap')['CategoryId'] == 'material'
+    assert resource['Subcategories'][0]['DropPresentationId'] == 'test_powder'
+    assert resource['Subcategories'][-1] == dict(Id='powder', DropPresentationId='test_powder')
+
+    select.select_option('items/resources.yml')
+    page.locator('#create-open').click()
+    expect(field(create, ['Items', 0, 'CategoryId'])).to_have_value('resource')
+    subcategory = field(create, ['Items', 0, 'SubcategoryId'])
+    expect(subcategory.locator('option:enabled')).to_have_text([row['Id'] for row in resource['Subcategories']])
+    subcategory.select_option(label='powder')
+    expect(create.locator('canvas.drop-preview')).to_have_attribute('title', loose)
+    page.keyboard.press('Escape')
 
 
 def check_draft_workflow(page):

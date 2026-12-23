@@ -159,7 +159,7 @@ internal static class GameplayTestData
             Read(source.DefaultDirectory + source.FileName, source.DefaultDirectory + source.SchemaName);
         var (sounds, explosions) = LoadEffects();
         var weapons = GameplayCatalogueLoader.LoadWeapons(ReadSource, explosions, sounds, _ => true);
-        var categories = ItemCatalogueLoader.LoadCategories(ReadSource, _ => null!);
+        var categories = ItemCatalogueLoader.LoadCategories(ReadSource, _ => null!, ItemCatalogueLoader.LoadDropPresentations(ReadSource));
         var items = ItemCatalogueLoader.LoadItems(ReadSource, categories, _ => null!, weapons);
         return GameplayCatalogueLoader.LoadShips(source =>
         {

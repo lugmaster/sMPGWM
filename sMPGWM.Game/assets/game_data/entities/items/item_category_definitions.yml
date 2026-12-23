@@ -1,6 +1,5 @@
 Version: "6.14"
 SchemaVersion: "6.0"
-DefaultDropTexturePath: res://assets/world/item_drops/crate_drop.png
 Categories:
 - Id: engine
   EquipmentCategoryId: engine
@@ -8,202 +7,212 @@ Categories:
   DisplayName: Engines
   Icon: IconsOne.Travel.CarVeichleEngine
   Description: "Engines move ships. Each engine draws a fixed amount of extra energy per second while its afterburner is active."
+  DropPresentationId: crate
 - Id: light_hull
   EquipmentCategoryId: hull
   TabCategoryId: modules
   DisplayName: Light Hulls
   Icon: IconsTwo.Lorc.ZebraShield
   Description: "Thin plating keeps the ship light at the cost of armor."
+  DropPresentationId: crate
 - Id: medium_hull
   EquipmentCategoryId: hull
   TabCategoryId: modules
   DisplayName: Medium Hulls
   Icon: IconsTwo.Lorc.SlashedShield
   Description: "Alloy plating balances armor and mass."
+  DropPresentationId: crate
 - Id: heavy_hull
   EquipmentCategoryId: hull
   TabCategoryId: modules
   DisplayName: Heavy Hulls
   Icon: IconsTwo.Lorc.LayeredArmor
   Description: "Thick plating provides the most armor at the highest mass."
+  DropPresentationId: crate
 - Id: shield_generator
   EquipmentCategoryId: shield_generator
   TabCategoryId: modules
   DisplayName: Shield Generators
   Icon: IconsTwo.Lorc.ShieldBounces
   Description: "Provide protection against attacks. Shields consume Energy"
+  DropPresentationId: crate
 - Id: reactor
   EquipmentCategoryId: reactor
   TabCategoryId: modules
   DisplayName: Reactors
   Icon: IconsOne.Weather.AtomicEnergyNuclearPowerPlant
   Description: "Delivers the ships energy. Without energy no weapons, no shield, no moving"
+  DropPresentationId: crate
 - Id: battery
   EquipmentCategoryId: battery
   TabCategoryId: modules
   DisplayName: Battery
   Icon: IconsOne.Software.BatteryPowerLevelCharging
   Description: "A Battery can store overgenerated energy from a ships reactors"
+  DropPresentationId: crate
 - Id: radar_scanner
   EquipmentCategoryId: radar_system
   TabCategoryId: modules
   DisplayName: Radar Scanners
   Icon: IconsTwo.Lorc.RadarDish
   Description: "Detect ships and reveal information about the selected ship within a shared range."
+  DropPresentationId: crate
 - Id: hightech_slot
   EquipmentCategoryId: hightech_slot
   TabCategoryId: modules
   DisplayName: High-tech Modules
   Icon: IconsTwo.Lorc.Circuitry
   Description: "Install up to two different modules to unlock abilities or passive bonuses."
+  DropPresentationId: crate
 - Id: tool_fixture
   EquipmentCategoryId: tool_fixture
   TabCategoryId: modules
   DisplayName: Tool Fixture
   Icon: IconsTwo.Delapouite.Lockpicks
   Description: "Each laser and each equipped consumable type occupies one position."
+  DropPresentationId: crate
 - Id: light_weapon
   EquipmentCategoryId: weapon
   TabCategoryId: weapons
   DisplayName: Light Weapons
   Icon: IconsOne.Warfare.WeaponSniperRifleGun
   Description: "Fits any weapon mount."
+  DropPresentationId: crate
 - Id: mining_lasers
   EquipmentCategoryId: mining_tool
   TabCategoryId: tools
   DisplayName: Mining Lasers
   Icon: IconsTwo.Lorc.BubblingBeam
   Description: "A mining laser that uses one tool slot. Can be used to harvest asteroids."
+  DropPresentationId: crate
 - Id: repairing_lasers
   EquipmentCategoryId: repairing_tool
   TabCategoryId: tools
   DisplayName: Repairing Lasers
   Icon: IconsTwo.Lorc.AutoRepair
   Description: "A repairing laser that uses one tool slot. Can be used to repair damaged ships."
+  DropPresentationId: crate
 - Id: medium_weapon
   EquipmentCategoryId: weapon
   TabCategoryId: weapons
   DisplayName: Medium Weapons
   Icon: IconsOne.Warfare.WeaponSniperRifleGun
   Description: "Fits a medium or heavy weapon mount."
+  DropPresentationId: crate
 - Id: heavy_weapon
   EquipmentCategoryId: weapon
   TabCategoryId: weapons
   DisplayName: Heavy Weapons
   Icon: IconsOne.Warfare.AmmoRocketMissileRPG
   Description: "Requires the heavy weapon upgrade and the second mount."
+  DropPresentationId: crate
 - Id: psionic_runtime
   TabCategoryId: runtimes
   DisplayName: Psionic Runtimes
   Icon: IconsTwo.Lorc.Brain
   Description: "Install in a psionic amplifier to grant a reusable skill."
+  DropPresentationId: crate
 - Id: drone
   TabCategoryId: consumable
   CanStack: true
   DisplayName: Drones
   Icon: IconsOne.Alchemy.PotionVialBottleHeartHealthLifeFull
   Description: "Use a drone on your own ship, an ally or an enemy. Each drone has its own target requirements."
+  DropPresentationId: crate
 - Id: kit
   TabCategoryId: consumable
   CanStack: true
   DisplayName: Kits
   Icon: IconsTwo.Delapouite.Lockpicks
   Description: "Use a kit on your own ship only."
+  DropPresentationId: crate
 - Id: resource
   TabCategoryId: crafting
   CanStack: true
   DisplayName: Resources
   Icon: IconsOne.Alchemy.Arsenic
   Description: "Materials and cargo carried in a ship's inventory."
-  DropGroups:
-  - DropTexturePath: res://assets/world/item_drops/ore_drop.png
-    Members:
-    - ItemId: titanium_ore
-      Tint: [0.5569, 0.9137, 0.9765]
-    - ItemId: lithium_ore
-      Tint: [0.6118, 0.1373, 0.2667]
-    - ItemId: aluminum_ore
-      Tint: [0.7608, 0.8196, 0.8784]
-    - ItemId: iron_ore
-      Tint: [0.3059, 0.3373, 0.3882]
-    - ItemId: uranium_ore
-      Tint: [0.7765, 0.9569, 0.549]
-    - ItemId: copper_ore
-      Tint: [0.902, 0.4431, 0.102]
-  - DropTexturePath: res://assets/world/item_drops/soil_drop.png
-    Members:
-    - ItemId: rare_earth_ore
-      Tint: [0.6471, 0.8275, 0.9961]
-    - ItemId: phosphate_rock
-      Tint: [0.7804, 0.7686, 0.4902]
-    - ItemId: organic_regolith
-      Tint: [0.502, 0.502, 0]
-    - ItemId: graphite_regolith
-      Tint: [0.1216, 0.1216, 0.1216]
-  - DropTexturePath: res://assets/world/item_drops/crystal_drop.png
-    Members:
-    - ItemId: quartz_rock
-      Tint: [0.2902, 0.4392, 0.5451]
-    - ItemId: pale_cyan_crystal
-      Tint: [0.6118, 0.898, 0.9255]
-    - ItemId: cyan_white_crystal
-      Tint: [0.851, 0.9725, 0.9882]
-    - ItemId: pitch_violet_crystal
-      Tint: [0.5059, 0.2824, 0.6667]
-    - ItemId: emerald_green_crystal
-      Tint: [0.1216, 0.6588, 0.4]
-    - ItemId: amber_gold_crystal
-      Tint: [0.9412, 0.7255, 0.1608]
-  - Members:
-    - ItemId: mixed_gases
-      Tint: [1, 1, 1]
+  Subcategories:
+  - Id: titanium_ore
+    DropPresentationId: titanium_ore
+  - Id: lithium_ore
+    DropPresentationId: lithium_ore
+  - Id: aluminum_ore
+    DropPresentationId: aluminum_ore
+  - Id: iron_ore
+    DropPresentationId: iron_ore
+  - Id: uranium_ore
+    DropPresentationId: uranium_ore
+  - Id: copper_ore
+    DropPresentationId: copper_ore
+  - Id: rare_earth_ore
+    DropPresentationId: rare_earth_ore
+  - Id: phosphate_rock
+    DropPresentationId: phosphate_rock
+  - Id: organic_regolith
+    DropPresentationId: organic_regolith
+  - Id: graphite_regolith
+    DropPresentationId: graphite_regolith
+  - Id: quartz_rock
+    DropPresentationId: quartz_rock
+  - Id: pale_cyan_crystal
+    DropPresentationId: pale_cyan_crystal
+  - Id: cyan_white_crystal
+    DropPresentationId: cyan_white_crystal
+  - Id: pitch_violet_crystal
+    DropPresentationId: pitch_violet_crystal
+  - Id: emerald_green_crystal
+    DropPresentationId: emerald_green_crystal
+  - Id: amber_gold_crystal
+    DropPresentationId: amber_gold_crystal
+  - Id: mixed_gases
+    DropPresentationId: mixed_gases
 - Id: material
   TabCategoryId: crafting
   CanStack: true
   DisplayName: Materials
   Icon: IconsTwo.Delapouite.CargoCrate
   Description: "Materials for crafting."
+  DropPresentationId: crate
 - Id: product
   TabCategoryId: crafting
   CanStack: true
   DisplayName: Products
   Icon: IconsTwo.Delapouite.Cpu
   Description: "Products for crafting."
+  DropPresentationId: crate
 - Id: shard
   TabCategoryId: upgrades
   DisplayName: Shards
   Icon: IconsTwo.Lorc.CrystalShine
   Description: "Shards add flat modifiers to equipment."
-  DropTexturePath: res://assets/world/item_drops/shard_drop.png
-  DropGroups:
-  - Members:
-    - ItemId: pale_cyan_shard
-      Tint: [0.6118, 0.898, 0.9255]
-    - ItemId: cyan_white_shard
-      Tint: [0.851, 0.9725, 0.9882]
-    - ItemId: pitch_violet_shard
-      Tint: [0.5059, 0.2824, 0.6667]
-    - ItemId: emerald_green_shard
-      Tint: [0.1216, 0.6588, 0.4]
-    - ItemId: amber_gold_shard
-      Tint: [0.9412, 0.7255, 0.1608]
+  Subcategories:
+  - Id: pale_cyan_shard
+    DropPresentationId: pale_cyan_shard
+  - Id: cyan_white_shard
+    DropPresentationId: cyan_white_shard
+  - Id: pitch_violet_shard
+    DropPresentationId: pitch_violet_shard
+  - Id: emerald_green_shard
+    DropPresentationId: emerald_green_shard
+  - Id: amber_gold_shard
+    DropPresentationId: amber_gold_shard
 - Id: stardust
   TabCategoryId: upgrades
   DisplayName: Stardust
   Icon: IconsTwo.Delapouite.Sparkles
   Description: "Stardust adds percentage modifiers to equipment."
-  DropTexturePath: res://assets/world/item_drops/stardust_drop.png
-  DropGroups:
-  - Members:
-    - ItemId: red_stardust
-      Tint: [1, 0, 0]
-    - ItemId: orange_stardust
-      Tint: [1, 0.6471, 0]
-    - ItemId: yellow_stardust
-      Tint: [1, 1, 0]
-    - ItemId: purple_stardust
-      Tint: [0.6275, 0.1255, 0.9412]
+  Subcategories:
+  - Id: red_stardust
+    DropPresentationId: red_stardust
+  - Id: orange_stardust
+    DropPresentationId: orange_stardust
+  - Id: yellow_stardust
+    DropPresentationId: yellow_stardust
+  - Id: purple_stardust
+    DropPresentationId: purple_stardust
 - Id: turret
   DisplayName: Turrets
   Icon: IconsTwo.Delapouite.LaserTurret
   Description: "Automatic weapons mounted directly on ships and stations."
+  DropPresentationId: crate

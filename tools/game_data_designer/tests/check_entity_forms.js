@@ -61,11 +61,11 @@ async () => {
                     if (control.tagName !== 'SELECT' || control.value !== current) fail('incorrect effect kind');
                     return;
                 }
-                const fixedId = record.kind === 'categories' && pointer.at(-1) === 'Id';
+                const fixedId = record.kind === 'categories' && pointer.length === record.pointer.length + 1 && pointer.at(-1) === 'Id';
                 if (Boolean(control.readOnly) !== (fixedId || Object.hasOwn(active, 'const'))) fail('incorrect editability');
                 if (control.tagName === 'SELECT') {
                     if (!control.value || control.selectedOptions[0].disabled) fail('unavailable choice');
-                    if (['DropTexturePath', 'DefaultDropTexturePath'].includes(pointer.at(-1))) {
+                    if (record.kind === 'item_drop_presentations' && pointer.at(-1) === 'TexturePath') {
                         if (control.value !== current || !snapshot.drop_textures.includes(current)) fail('incorrect pickup sprite');
                         return;
                     }

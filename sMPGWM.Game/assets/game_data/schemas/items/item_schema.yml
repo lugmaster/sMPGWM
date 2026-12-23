@@ -1180,6 +1180,7 @@ definitions:
     - DisplayName
     - Description
     - CategoryId
+    - SubcategoryId
     - Mass
     - BaseValue
     not:
@@ -1199,6 +1200,10 @@ definitions:
         pattern: \S
       CategoryId:
         const: resource
+      SubcategoryId:
+        type: string
+        pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+        maxLength: 64
       Description:
         type: string
         pattern: \S
@@ -1956,6 +1961,7 @@ definitions:
     - DisplayName
     - Description
     - CategoryId
+    - SubcategoryId
     - Mass
     - BaseValue
     - OfferedModifierIds
@@ -1976,6 +1982,10 @@ definitions:
         pattern: \S
       CategoryId:
         const: shard
+      SubcategoryId:
+        type: string
+        pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+        maxLength: 64
       Description:
         type: string
         pattern: \S
@@ -2034,6 +2044,7 @@ definitions:
     - DisplayName
     - Description
     - CategoryId
+    - SubcategoryId
     - Mass
     - BaseValue
     - OfferedModifierIds
@@ -2054,6 +2065,10 @@ definitions:
         pattern: \S
       CategoryId:
         const: stardust
+      SubcategoryId:
+        type: string
+        pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+        maxLength: 64
       Description:
         type: string
         pattern: \S

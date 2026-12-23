@@ -23,6 +23,7 @@ properties:
       - DisplayName
       - Description
       - CategoryId
+      - SubcategoryId
       - Mass
       - BaseValue
       - OfferedModifierIds
@@ -43,6 +44,10 @@ properties:
           pattern: \S
         CategoryId:
           const: shard
+        SubcategoryId:
+          type: string
+          pattern: ^[a-z][A-Za-z0-9_]*(?![\s\S])
+          maxLength: 64
         Description:
           type: string
           pattern: \S
