@@ -44,10 +44,11 @@ run_godot() {
         fail "Godot reported errors."
     fi
 }
-# The main scene UID cannot resolve until the first scan builds the UID cache.
-sed -i '/^run\/main_scene="uid:/d' project.godot
+# Keep the resolved startup paths even if the import rewrites project.godot.
+python3 "$tools/prepare_project.py" "$project"
+cp project.godot "$work/project.godot"
 run_godot --import
-cp /src/project.godot project.godot
+cp "$work/project.godot" project.godot
 run_godot "--export-$mode" Linux "$dist/sMPGWM.x86_64"
 [[ $mode != debug ]] || cp steam_appid.txt "$dist/"
 

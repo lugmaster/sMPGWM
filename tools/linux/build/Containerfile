@@ -21,6 +21,6 @@ RUN if ! (command -v curl && command -v unzip); then \
 WORKDIR /opt/smpgwm
 COPY fetch.sh ./
 RUN bash fetch.sh editor && /opt/godot/godot --version
-COPY linux.cfg export.sh verify.gd ./
+COPY linux.cfg export.sh prepare_project.py verify.gd ./
 ENTRYPOINT ["bash", "/opt/smpgwm/export.sh"]
 CMD ["Debug"]

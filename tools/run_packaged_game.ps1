@@ -6,7 +6,7 @@ $repositoryPath = Split-Path $PSScriptRoot -Parent
 $sourcePath = Join-Path $repositoryPath 'sMPGWM.Game'
 $linuxBuilder = Join-Path $PSScriptRoot 'linux\manage.py'
 $exportsPath = 'C:\Users\lober\Documents\Godot\Exports'
-$destinationPath = 'G:\Andere Computer\Mein Laptop\flatEarthUniverse\game_exports'
+$destinationPath = 'G:\Meine Ablage\sMPGWM\game_exports'
 
 if (-not (Test-Path -LiteralPath $godotExe -PathType Leaf)) {
     throw "Godot executable missing: $godotExe"
@@ -29,14 +29,16 @@ New-Item -ItemType Directory -Path $exportPath -Force | Out-Null
 $gameExe = Join-Path $exportPath 'sMPGWM.exe'
 
 function Invoke-GodotPackagingStep([string]$step, [string[]]$options) {
+    Write-Host "Running Godot $step..."
     $arguments = @('--headless', '--path', ('"' + $projectPath + '"')) + $options
     $outputLog = "$exportPath.$step.stdout.log"
     $errorLog = "$exportPath.$step.stderr.log"
     $process = Start-Process -FilePath $godotExe -ArgumentList $arguments -WindowStyle Hidden -Wait -PassThru `
         -RedirectStandardOutput $outputLog -RedirectStandardError $errorLog
-    if ($process.ExitCode -ne 0 -or
-        (Select-String -LiteralPath $outputLog, $errorLog -Pattern '\b(?:ERROR|SCRIPT ERROR):')) {
-        throw "Godot $step failed. See $outputLog and $errorLog."
+    $failure = Select-String -LiteralPath $errorLog, $outputLog -Pattern '\b(?:ERROR|SCRIPT ERROR):' | Select-Object -First 1
+    if ($process.ExitCode -ne 0 -or $failure) {
+        $reason = if ($failure) { $failure.Line } else { "Exit code $($process.ExitCode)" }
+        throw "Godot $step failed. $reason`nSee $outputLog and $errorLog."
     }
 }
 
@@ -53,12 +55,13 @@ try {
     & dotnet build (Join-Path $projectPath 'sMPGWM.csproj') --configuration Debug
     if ($LASTEXITCODE -ne 0) { throw "Editor assembly build failed with exit code $LASTEXITCODE." }
 
-    # The first scan builds the UID cache needed to resolve the main scene.
+    # Keep the resolved startup paths even if the import rewrites project.godot.
+    & python (Join-Path $PSScriptRoot 'linux\build\prepare_project.py') $projectPath
+    if ($LASTEXITCODE -ne 0) { throw 'Could not resolve startup resources for the Windows export.' }
     $settings = Join-Path $projectPath 'project.godot'
-    $original = [IO.File]::ReadAllText($settings)
-    [IO.File]::WriteAllText($settings, ($original -replace '(?m)^run/main_scene="uid:.*$', ''))
+    $exportSettings = [IO.File]::ReadAllBytes($settings)
     Invoke-GodotPackagingStep 'import' @('--import')
-    [IO.File]::WriteAllText($settings, $original)
+    [IO.File]::WriteAllBytes($settings, $exportSettings)
     Invoke-GodotPackagingStep 'export' @('--export-debug', '"Windows Desktop"', ('"' + $gameExe + '"'))
 } finally {
     $stage = Get-Item -LiteralPath $projectPath -Force

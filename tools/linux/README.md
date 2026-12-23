@@ -12,13 +12,17 @@ tree. It uses isolated project copies so the editor can stay open. The
 Windows export uses the local Windows Desktop preset. The Linux export uses
 the Podman builder and stores Unix execute permissions in the ZIP.
 
+Both builds resolve the main scene and audio bus layout UIDs to `res://` paths
+in the temporary project before import. This keeps both resources configured
+while Godot builds its UID cache and leaves the original `project.godot` unchanged.
+
 Both files use the first nine characters of the Git commit ID.
 
 - `sMPGWM_<commit>.zip` contains the Windows game.
 - `sMPGWM_<commit>_linux.zip` contains the native Steam Deck build.
 
 The script saves both under `C:\Users\lober\Documents\Godot\Exports` and
-copies them to `G:\Andere Computer\Mein Laptop\flatEarthUniverse\game_exports`
+copies them to `G:\Meine Ablage\sMPGWM\game_exports`
 after both archives are complete. Extract the entire Linux ZIP into its own
 directory on the Deck. The executable is `sMPGWM.x86_64` at the archive root.
 
