@@ -60,6 +60,8 @@ internal static class LanAccountRestorationScenario
             await restart.Until(() => File.Exists(done), "restored fine payment");
             Assert.That(Remote(resumed).Account!.Revision, Is.EqualTo(2));
             File.WriteAllText(accepted, "");
+            // Keep the host alive until the returning client has observed the payment confirmation.
+            await restart.Until(() => resumed.Players.Count == 1, "returning player disconnect");
             return;
         }
 

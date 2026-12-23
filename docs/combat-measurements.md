@@ -53,3 +53,9 @@ Each pool received 225 local and 2,025 remote requests. Remote starts are inferr
 The tests verify separate left and right sources, panning, routing, gain, tick boundaries and local priority. The two Master recordings had stereo RMS levels of −17.73 and −17.72 dBFS, respectively, and no full-scale samples. The right channel was louder by 1.91 and 1.92 dB. These whole-mix levels cannot establish whether a player can distinguish individual bearings.
 
 **Review pending.** Keep the current mix in game. Listen to both [profile captures](../sMPGWM.Tests/README.md#optional-integrations) at the same volume before deciding whether the extra remote coverage helps directional clarity or masks local fire.
+
+## Integration checks
+
+All 1,176 default entries passed. The designer export, rendered host repair, combat profile and final 11-scenario ENet run also passed. The shot scenario passed in all three ENet suite runs in addition to the ten isolated runs above.
+
+During validation the [wallet restoration test](../sMPGWM.Tests/NetworkSystem/LanAccountRestorationScenario.cs) exposed a separate race. The host could exit immediately after confirming the payment. A returning client logged a host disconnect during teardown and crashed in native Godot code. The test now keeps the host alive until the returning client disconnects, as for the other clients. Three isolated reruns and the final suite passed with this change. The native crash site remains unknown. No game disconnect handling changed.
