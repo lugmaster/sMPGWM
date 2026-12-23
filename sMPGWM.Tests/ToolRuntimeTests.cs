@@ -50,6 +50,11 @@ public sealed class ToolRuntimeTests
         for (var tick = 40; tick < 400; tick++) runtime.AdvanceResources(tick);
         Assert.That(runtime.EnergyDepleted, Is.True);
         Assert.That(runtime.Energy.Current, Is.Zero);
+        var saved = runtime.CaptureState();
+        Assert.That(saved.ToolEnergyConsumption, Is.Zero);
+        Assert.That(saved.Hightech.MiningActive, Is.False);
+        Assert.That(saved.Conditions, Does.Not.Contain("energyDepleted"));
+        Assert.That(runtime.Conditions, Does.Contain("energyDepleted"));
         runtime.ShutDownTools();
         Assert.That(runtime.EnergyDepleted, Is.False);
         runtime.AdvanceResources(400);

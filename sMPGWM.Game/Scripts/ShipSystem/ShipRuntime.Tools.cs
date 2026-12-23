@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 using sMPGWM.Scripts.ItemSystem;
 
@@ -25,18 +26,26 @@ public sealed partial class ShipRuntime
     private void ReconcileTools(ItemEntity?[] slots)
     {
         if (!MiningActive && !RepairActive) return;
+        var active = ResolveTools(slots, MiningActive, RepairActive, _equipmentSourceItems);
+        SetTools(active.Mining, active.Repair, active.Demand, publish: false);
+    }
+
+    internal static (bool Mining, bool Repair, double Demand) ResolveTools(IReadOnlyList<ItemEntity?> slots,
+        bool requestMining, bool requestRepair, ItemEntityId?[]? previousItems = null)
+    {
         var mining = false;
         var repair = false;
         var demand = 0d;
-        for (var i = 0; i < slots.Length; i++)
+        for (var i = 0; i < slots.Count; i++)
         {
-            if (slots[i] is not { ItemDefinition: ToolItemDefinition tool } item || _equipmentSourceItems[i] != item.Id) continue;
-            if (MiningActive && tool is MiningLaserItemDefinition) mining = true;
-            else if (RepairActive && tool is RepairingLaserItemDefinition) repair = true;
+            if (slots[i] is not { ItemDefinition: ToolItemDefinition tool } item ||
+                previousItems != null && previousItems[i] != item.Id) continue;
+            if (requestMining && tool is MiningLaserItemDefinition) mining = true;
+            else if (requestRepair && tool is RepairingLaserItemDefinition) repair = true;
             else continue;
             demand += tool.EnergyPerSec;
         }
-        SetTools(mining, repair, demand, publish: false);
+        return (mining, repair, demand);
     }
 
     internal void SetTools(bool mining, bool repair, double demand, bool publish = true, long? activationTick = null)

@@ -104,7 +104,7 @@ public sealed partial class ShipRuntime
             state.CloakCooldownTicks < 0 || state.CloakCooldownTicks > long.MaxValue - state.AuthoritativeTick ||
             hightech.IsCloaked != (state.CloakOwner > 0) || !hightech.IsCloaked && state.CloakCooldownTicks != 0 ||
             !hightech.IsCloaked && state.CloakAbilityId != "" ||
-            hightech.IsBlocking || IsEnemy && hightech != default)
+            hightech.IsBlocking || hightech.MiningActive || IsEnemy && hightech != default)
             throw new ArgumentException("Invalid restored high-tech state.");
         if (hightech.IsCloaked)
         {

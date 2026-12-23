@@ -9,6 +9,7 @@ using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.ToolSystem;
 using sMPGWM.Scripts.WeaponSystem;
 using sMPGWM.Scripts.WorldSystem;
+using sMPGWM.Tests.Support;
 
 namespace sMPGWM.Tests;
 
@@ -228,6 +229,40 @@ public sealed class ToolSimulationTests
             Assert.That(asteroid.Snapshot.CurrentHardness, Is.EqualTo(initial - 6));
         }
         finally { world.Clear(); world.Free(); }
+    }
+
+    [Test]
+    public void CaptureDropsMiningLockAndRestoresOnlyRepairDemand()
+    {
+        using var source = new TestWorldContext(new DevelopmentLoadout());
+        using var target = new TestWorldContext();
+        var world = source.GameWorld;
+        using var tools = new ToolSimulation(world);
+        world.ApproveSpawn(1, PlayerStartupData.Create());
+        var ship = world.Players[1].ControlledShip!;
+        Equip(ship, "mining_laser_mk1", "tool_1");
+        Equip(ship, "repairing_laser_mk1", "tool_2");
+        AsteroidRuntimeTestData.InstallMiningTarget(world, ship.GlobalPosition + Vector2.Up * 220);
+        Toggle(ship, tools, "tool_2");
+        var runtime = ship.ShipRuntime;
+        var repairDemand = runtime.ToolEnergyConsumption;
+        Assert.That(repairDemand, Is.Positive);
+        Toggle(ship, tools, "tool_1", 1, 1);
+        var demand = runtime.ToolEnergyConsumption;
+        Assert.That(demand, Is.GreaterThan(repairDemand));
+
+        var saved = world.CaptureState(runtime.AuthoritativeTick, 0);
+        Assert.That(runtime.MiningActive && runtime.RepairActive, Is.True);
+        Assert.That(runtime.MiningTarget.Id, Is.EqualTo(1));
+        Assert.That(runtime.ToolEnergyConsumption, Is.EqualTo(demand));
+        target.GameWorld.RestoreState(new RestoredWorldState(saved.CompletedTick, 0, saved.NextSpawnIndex,
+            saved.Ships, saved.Players));
+        var restored = target.GameWorld.Players[1].ControlledShip!.ShipRuntime;
+        Assert.That(restored.MiningActive, Is.False);
+        Assert.That(restored.MiningTarget.Id, Is.Zero);
+        Assert.That(restored.RepairActive, Is.True);
+        Assert.That(restored.ToolEnergyConsumption, Is.EqualTo(repairDemand));
+        Assert.That(restored.EnergyConsumption, Is.EqualTo(runtime.EnergyConsumption - demand + repairDemand));
     }
 
     [Test]

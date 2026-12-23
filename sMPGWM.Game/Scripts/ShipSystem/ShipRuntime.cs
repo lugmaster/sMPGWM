@@ -113,18 +113,24 @@ public sealed partial class ShipRuntime : IDisposable
         if (!_initialized || _committing) throw new InvalidOperationException("Capture requires initialized gameplay state between commits.");
         var behaviours = new BehaviourInstance[ActiveBehaviours.Count];
         for (var i = 0; i < behaviours.Length; i++) behaviours[i] = ActiveBehaviours[i];
+        // A save carries neither held input nor an asteroid lock. Live replication keeps both flags.
+        var hightech = Hightech with { Block = null, MiningActive = false };
+        var toolDemand = MiningActive ? ResolveTools(_abilityEquipment, false, RepairActive).Demand : ToolEnergyConsumption;
+        var conditions = new List<string>(_conditions);
+        if (EnergyDepleted && MiningActive && !EnergySystem.EnergySystem.IsDepleted(_energySystem.Current,
+                ResolvedShipStats.EnergyProduction, hightech.Demand(ResolvedShipStats, AfterburnerActive, toolDemand)))
+            conditions.Remove("energyDepleted");
         return new(BaseStats, InstalledShipConfiguration, _shieldSystem.Current, _energySystem.Current,
             Revision, ConfigurationRevision, AuthoritativeTick, _lastResourceTick, ShieldDowntimeDeadline,
             FactionId, AfterburnerActive, _initialized,
-            Array.AsReadOnly(behaviours), Array.AsReadOnly(_conditions.ToArray()))
+            Array.AsReadOnly(behaviours), conditions.AsReadOnly())
             { HealthCurrent = _healthSystem.Current, ShieldRecoveryRestored = ShieldRecoveryRestored,
                 EnemyWeapon = CaptureEnemyWeapon(),
                 Turrets = Turrets?.Capture() ?? [],
                 AttackPermissions = AttackPermissions,
                 WeaponReactivationTick = WeaponReactivationTick,
-                ToolEnergyConsumption = ToolEnergyConsumption,
-                // A saved game has no held input. The live network state still includes the block.
-                Hightech = Hightech with { Block = null },
+                ToolEnergyConsumption = toolDemand,
+                Hightech = hightech,
                 CloakAbilityId = _cloakAbilityId,
                 CloakOwner = _cloakOwner,
                 CloakCooldownTicks = _cloakCooldownTicks,

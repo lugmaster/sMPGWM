@@ -80,19 +80,8 @@ public sealed class ToolSimulation(GameWorld world) : IDisposable
 
     private static void UpdateDemand(ShipController ship, bool mining, bool repair, long tick)
     {
-        var slots = ship.EquipmentController.EquipmentSnapshot.Slots;
-        var demand = 0d;
-        var hasMining = false;
-        var hasRepair = false;
-        for (var index = 0; index < slots.Count; index++)
-        {
-            if (slots[index]?.ItemDefinition is not ToolItemDefinition tool) continue;
-            if (tool is MiningLaserItemDefinition && mining) hasMining = true;
-            else if (tool is RepairingLaserItemDefinition && repair) hasRepair = true;
-            else continue;
-            demand += tool.EnergyPerSec;
-        }
-        ship.ShipRuntime.SetTools(hasMining, hasRepair, demand, activationTick: tick);
+        var active = ShipRuntime.ResolveTools(ship.EquipmentController.EquipmentSnapshot.Slots, mining, repair);
+        ship.ShipRuntime.SetTools(active.Mining, active.Repair, active.Demand, activationTick: tick);
     }
 
     public void Step(long tick, Func<int, bool> ready)
