@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using Godot;
+using sMPGWM.Scripts.InputSystem;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
@@ -13,6 +14,16 @@ public partial class StationBoardingMenu : GameOverlayMenu
     protected override string ScreenTitle => "Station";
     internal StationTradingMenu Trading => GetNode<StationTradingMenu>("%Trading");
     internal StationCraftingMenu Crafting => GetNode<StationCraftingMenu>("%Crafting");
+
+    protected override void OnReady()
+    {
+        base.OnReady();
+        KeyBindingSettings.BindingsChanged += RefreshBindings;
+        RefreshBindings();
+    }
+
+    private void RefreshBindings() => GetNode<Button>("%CloseButton").Text =
+        "Back to Communications [" + StationInputBindings.Label("MainMenu") + "]";
 
     internal void Bind(IInventoryView inventory, string stationName, NetworkManager? network, long stationId)
     {
@@ -61,6 +72,7 @@ public partial class StationBoardingMenu : GameOverlayMenu
     public override void _ExitTree()
     {
         _bindingGeneration++;
+        KeyBindingSettings.BindingsChanged -= RefreshBindings;
         base._ExitTree();
     }
 }

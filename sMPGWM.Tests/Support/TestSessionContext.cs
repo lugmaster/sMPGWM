@@ -89,6 +89,7 @@ internal sealed class TestSessionContext : IDisposable
         world.EnrollPlayer(1, "test:" + stationType);
         world.ApproveSpawn(1, PlayerStartupData.Create());
         var ship = world.LocalParticipant!.ControlledShip!;
+        Assert.That(ship.ShipRuntime.TryToggleWeaponSystems(ship.ShipRuntime.AuthoritativeTick), Is.True);
         foreach (var station in world.SpaceStations)
         {
             if (station.Definition.Id != stationType) continue;

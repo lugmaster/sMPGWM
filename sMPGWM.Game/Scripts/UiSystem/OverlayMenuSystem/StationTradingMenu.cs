@@ -6,7 +6,6 @@ using Godot;
 using sMPGWM.Scripts.EconomySystem;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.GameplayDataSystem;
-using sMPGWM.Scripts.InputSystem;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.NetworkSystem;
@@ -65,7 +64,6 @@ public partial class StationTradingMenu : VBoxContainer
         _playerView.DropRequested = data => Drop(false, data);
         _stationView.GetNode<ItemGrid>("%ItemGrid").GuiInput += VendorPanelInput;
         _playerView.GetNode<ItemGrid>("%ItemGrid").GuiInput += CargoPanelInput;
-        RefreshBindings();
         _tradingVisuals.Refresh(null);
     }
 
@@ -74,8 +72,6 @@ public partial class StationTradingMenu : VBoxContainer
         Unbind();
         _bound = true;
         _vendorPreparationFailed = false;
-        KeyBindingSettings.BindingsChanged += RefreshBindings;
-        RefreshBindings();
         MouseBehaviorRecursive = MouseBehaviorRecursiveEnum.Inherited;
         FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Inherited;
         _stationView.SetGridInteractionEnabled(true);
@@ -124,7 +120,6 @@ public partial class StationTradingMenu : VBoxContainer
 
     internal void Unbind()
     {
-        KeyBindingSettings.BindingsChanged -= RefreshBindings;
         _bound = false;
         _bindingGeneration++;
         _preparingVendor = false;
@@ -144,10 +139,6 @@ public partial class StationTradingMenu : VBoxContainer
         }
         _network = null;
     }
-
-    private void RefreshBindings() => GetNode<Label>("%DepartureHint").Text =
-        "Ctrl+click: transfer stack  |  Shift+click: split  |  Shift+right-click: half  |  " +
-        StationInputBindings.Label("LiftOff") + ": Lift Off";
 
     private void RefreshTrading()
     {
@@ -560,7 +551,7 @@ public partial class StationTradingMenu : VBoxContainer
         if (_totals != null) RefreshHint();
     }
 
-    private void RefreshHint() => _totals.Text = "Move a stack to trade. Shift+click to split; Shift+right-click to pick up half.";
+    private void RefreshHint() => _totals.Text = "Move a stack to trade. Hover over an item to see prices.";
 
     public override void _Notification(int what) => _gestures?.Notification(what);
 
@@ -585,7 +576,6 @@ public partial class StationTradingMenu : VBoxContainer
     public override void _ExitTree()
     {
         Unbind();
-        KeyBindingSettings.BindingsChanged -= RefreshBindings;
         if (_stationView != null)
         {
             _stationView.CellCreated -= RegisterVendor; _stationView.ViewChanging -= ViewChanging;

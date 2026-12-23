@@ -74,8 +74,10 @@ public sealed class SystemSoundTests
         var ship = context.GameWorld.Players[1].ControlledShip!;
         var hub = station.GetHubPosition(ship.Docking.HubIndex);
         var sounds = GameplayDefinitions.Current.SoundEffects;
-        var landing = context.SceneWorld.GetNode<AudioStreamPlayer2D>("ShipSounds/SystemVoice0");
-        var takeOff = context.SceneWorld.GetNode<AudioStreamPlayer2D>("ShipSounds/SystemVoice1");
+        var shutdown = context.SceneWorld.GetNode<AudioStreamPlayer2D>("ShipSounds/SystemVoice0");
+        var landing = context.SceneWorld.GetNode<AudioStreamPlayer2D>("ShipSounds/SystemVoice1");
+        var takeOff = context.SceneWorld.GetNode<AudioStreamPlayer2D>("ShipSounds/SystemVoice2");
+        Assert.That(shutdown.Stream.ResourcePath, Is.EqualTo(sounds.WeaponSystemToggle.SoundPaths[0]));
         Assert.That(landing.Stream.ResourcePath, Is.EqualTo(sounds.Landing.SoundPaths[0]));
         Assert.That(landing.GlobalPosition, Is.EqualTo(hub));
         context.GameWorld.StepStationDocking(new(tick + 1));
@@ -84,7 +86,7 @@ public sealed class SystemSoundTests
         Assert.That(takeOff.Stream.ResourcePath, Is.EqualTo(sounds.TakeOff.SoundPaths[0]));
         Assert.That(takeOff.GlobalPosition, Is.EqualTo(hub));
         Assert.That(context.GameWorld.TryLiftOff(ship), Is.EqualTo(StationDockingResult.InvalidState));
-        Assert.That(context.SceneWorld.GetNode<AudioStreamPlayer2D>("ShipSounds/SystemVoice2").Stream, Is.Null);
+        Assert.That(context.SceneWorld.GetNode<AudioStreamPlayer2D>("ShipSounds/SystemVoice3").Stream, Is.Null);
     }
 
     [Test]

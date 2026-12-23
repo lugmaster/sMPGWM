@@ -71,6 +71,10 @@ internal static class StationFineTransportScenario
         if (warnings.Count != 1 || warnings[0] != station.Id) throw new InvalidOperationException("Wrong warning station or count.");
         StationDockingResult? answer = null;
         network.StationRequestFinished += result => answer = result;
+        if (!network.PayStationFine(station.Id)) throw new InvalidOperationException("Fine request failed.");
+        await session.Until(() => answer == StationDockingResult.WeaponsActive, "armed fine payment rejected");
+        network.ToggleWeaponSystems();
+        await session.Until(() => !runtime.WeaponSystemsEnabled, "weapon shutdown before payment");
         if (!network.RequestStationPermission(station.Id)) throw new InvalidOperationException("Permission request failed.");
         await session.Until(() => answer == StationDockingResult.FineDue, "landing denial");
         if (owner.Account.Balance != startingBalance || !network.PayStationFine(station.Id))

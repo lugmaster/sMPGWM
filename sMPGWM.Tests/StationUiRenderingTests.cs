@@ -49,16 +49,19 @@ public static class StationUiRenderingTests
             var stats = hud.GetNode<PlayerStatsPanel>("StatsAnchor/PlayerStatsPanel");
             stats.Bind(network);
             var communications = hud.GetNode<StationCommunications>("RadarAnchor/StationCommunications");
-            communications.Open(1, "Trading Station");
-            communications.SetAnswer("Granted");
-            await DrawFrame(tree);
             var bounds = new Rect2(Vector2.Zero, viewport.Size);
-            var commsRect = communications.GetGlobalRect();
-            var radarRect = hud.GetNode<Control>("RadarAnchor/RadarControl").GetGlobalRect();
-            Assert.That(bounds.Encloses(commsRect), Is.True, "Communications must fit inside the viewport.");
-            Assert.That(commsRect.End.Y, Is.LessThanOrEqualTo(radarRect.Position.Y), "Communications must sit above the radar.");
-            AssertPixels(viewport, commsRect);
-            Capture(viewport, "communications");
+            foreach (var dialogue in new[] { StationDialogue.WeaponsActive, StationDialogue.RequestPermission,
+                         StationDialogue.Land, StationDialogue.Board })
+            {
+                communications.Open(1, "Trading Station", dialogue);
+                await DrawFrame(tree);
+                var commsRect = communications.GetGlobalRect();
+                var radarRect = hud.GetNode<Control>("RadarAnchor/RadarControl").GetGlobalRect();
+                Assert.That(bounds.Encloses(commsRect), Is.True, "Communications must fit inside the viewport.");
+                Assert.That(commsRect.End.Y, Is.LessThanOrEqualTo(radarRect.Position.Y), "Communications must sit above the radar.");
+                AssertPixels(viewport, commsRect);
+                Capture(viewport, dialogue == StationDialogue.RequestPermission ? "communications" : "communications-" + dialogue);
+            }
             communications.Close();
 
             var host = new CenterContainer();

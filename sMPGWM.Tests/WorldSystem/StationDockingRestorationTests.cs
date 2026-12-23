@@ -149,6 +149,7 @@ public sealed class StationDockingRestorationTests
                 station.Position + new Vector2(400, 0), 0, Vector2.Zero));
             world.StepSpaceStations(new SimulationStep(0));
             ship = world.Players[1].ControlledShip!;
+            Assert.That(ship.ShipRuntime.TryToggleWeaponSystems(0), Is.True);
             Assert.That(world.RequestLandingPermission(ship, station.Id, 0), Is.EqualTo(StationDockingResult.Granted));
             return world;
         }

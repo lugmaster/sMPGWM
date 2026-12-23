@@ -7,7 +7,5 @@ public enum InputContext
     MenuShortcuts,
     MenuInteraction,
     InventoryInteraction,
-    StationControls,
-    Docked,
     Communications
 }

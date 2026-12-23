@@ -11,5 +11,6 @@ public enum StationDockingResult
     LiftedOff,
     FineDue,
     InsufficientFunds,
-    FinePaid
+    FinePaid,
+    WeaponsActive
 }

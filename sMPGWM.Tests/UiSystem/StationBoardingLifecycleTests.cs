@@ -1,4 +1,3 @@
-using System.Reflection;
 using Godot;
 using sMPGWM.Scripts.EquipmentSystem;
 using sMPGWM.Scripts.InventorySystem;
@@ -6,6 +5,7 @@ using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.SpaceStationSystem;
 using sMPGWM.Scripts.UiSystem;
+using sMPGWM.Scripts.UiSystem.HudSystem;
 using sMPGWM.Scripts.UiSystem.OverlayMenuSystem;
 using sMPGWM.Scripts.UiSystem.OverlayMenuSystem.InventoryMenu;
 using sMPGWM.Tests.Support;
@@ -54,7 +54,7 @@ public sealed class StationBoardingLifecycleTests
     }
 
     [Test]
-    public void LiftoffSuspendsBoardingAndNextVisitReusesCellsWithFreshCargo()
+    public void EscapeReturnsToDockedMenuAndReboardingReusesCellsWithFreshCargoUntilExplicitTakeoff()
     {
         using var context = new TestSessionContext();
         var world = context.GameWorld;
@@ -66,9 +66,19 @@ public sealed class StationBoardingLifecycleTests
         var station = world.SpaceStations[0];
         canvas.BindInventory(ship.InventoryController, ship.EquipmentController);
         canvas.PrepareInventoryPresentationAsync(CancellationToken.None).GetAwaiter().GetResult();
-        canvas.SetNavigationEnabled(true);
-        Dock();
-        Open();
+        var player = context.GameSession.PlayerController;
+        player.SetSessionActive(true);
+        Assert.That(ship.ShipRuntime.TryToggleWeaponSystems(ship.ShipRuntime.AuthoritativeTick), Is.True);
+        ship.GlobalPosition = station.Position;
+        Assert.That(network.RequestStationPermission(station.Id), Is.True);
+        ship.GlobalPosition = station.GetHubPosition(ship.Docking.HubIndex);
+        Assert.That(network.RequestStationLanding(), Is.True);
+        world.StepStationDocking(new(ship.Docking.LandingStartTick + StationDockingRules.LandingDurationTicks));
+        player.SampleMovementInput(network.GetNetworkEntityIndex);
+        canvas._Process(0);
+        var communications = canvas.GetNode<StationCommunications>("%PlayerHud/RadarAnchor/StationCommunications");
+        Assert.That(communications.Dialogue, Is.EqualTo(StationDialogue.Board));
+        Press(Key.Key1);
         var host = canvas.GetNode<Control>("Root/StationBoardingHost");
         var menu = host.GetChild<StationBoardingMenu>(0);
         var cargo = menu.Trading.GetNode<InventoryContainer>("%Inventories/PlayerInventory/InventoryContainer");
@@ -77,8 +87,11 @@ public sealed class StationBoardingLifecycleTests
         var vendorCell = vendor.Cells[0];
         var binding = cargoCell.Binding;
         Assert.That(canvas.HasBlockingWindow, Is.True);
-        menu.GetNode<Button>("%CloseButton").EmitSignal(Button.SignalName.Pressed);
-        Assert.That(ship.Docking.IsDocked, Is.False, "Closing boarding must still request liftoff.");
+        Press(Key.Escape);
+        Assert.That(ship.Docking.IsDocked, Is.True);
+        Assert.That(player.PlayerInputPolicy.CanControlPlayer, Is.False);
+        Assert.That(communications.Visible, Is.True);
+        Assert.That(communications.Dialogue, Is.EqualTo(StationDialogue.Board));
         Assert.That(host.Visible, Is.False);
         Assert.That(canvas.HasBlockingWindow, Is.False);
         Assert.That(network.CurrentTrader, Is.Null);
@@ -87,25 +100,30 @@ public sealed class StationBoardingLifecycleTests
         Assert.That(ship.InventoryController.ItemStore.CreateItems(ship.InventoryController.ItemContainer, "hydrogen", 1),
             Is.EqualTo(InventoryResult.Success));
         Assert.That(cargoCell.Binding, Is.SameAs(binding), "Closed boarding must not subscribe to cargo changes.");
-        Dock();
-        Open();
+        communications.GetNode<Button>("%FirstOption").EmitSignal(Button.SignalName.Pressed);
+        Assert.That(host.Visible, Is.True);
+        Assert.That(network.CurrentTrader, Is.Not.Null);
         Assert.That(host.GetChild<StationBoardingMenu>(0), Is.SameAs(menu));
         Assert.That(cargo.Cells[0], Is.SameAs(cargoCell));
         Assert.That(vendor.Cells[0], Is.SameAs(vendorCell));
         Assert.That(((ItemCellBinding)cargoCell.Binding!).Revision, Is.EqualTo(ship.InventoryController.Revision));
         Assert.That(cargoCell.DragRequested, Is.Not.Null);
+        menu.GetNode<Button>("%CloseButton").EmitSignal(Button.SignalName.Pressed);
+        Assert.That(ship.Docking.IsDocked, Is.True);
+        Assert.That(communications.Dialogue, Is.EqualTo(StationDialogue.Board));
+        Press(Key.C);
+        player.SampleMovementInput(network.GetNetworkEntityIndex);
+        Assert.That(ship.Docking.ControlsLocked, Is.False);
+        Assert.That(player.PlayerInputPolicy.CanControlPlayer, Is.True);
+        Assert.That(communications.Visible, Is.False);
         canvas.SetNavigationEnabled(false);
         Assert.That(canvas.GetNodeOrNull<Control>("Root/StationBoardingHost"), Is.Null);
 
-        void Dock()
+        void Press(Key key)
         {
-            ship.GlobalPosition = station.Position;
-            Assert.That(network.RequestStationPermission(station.Id), Is.True);
-            ship.GlobalPosition = station.GetHubPosition(ship.Docking.HubIndex);
-            Assert.That(network.RequestStationLanding(), Is.True);
-            world.StepStationDocking(new(ship.Docking.LandingStartTick + StationDockingRules.LandingDurationTicks));
+            using var input = new InputEventKey { PhysicalKeycode = key, Keycode = key, Pressed = true };
+            canvas.GetViewport().PushInput(input, true);
         }
-        void Open() => typeof(UiCanvas).GetMethod("OpenBoarding", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(canvas, new object[] { ship });
     }
 
     [TestCase(false, false)]

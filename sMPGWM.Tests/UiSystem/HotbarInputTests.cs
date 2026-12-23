@@ -45,7 +45,7 @@ public sealed class HotbarInputTests
     }
 
     [Test]
-    public void CommunicationsConsumesOptionKeysBeforeTheHotbar()
+    public void CommunicationsConsumesOnlyItsActiveOptionBeforeTheHotbar()
     {
         var focus = InputController.IsWindowFocused;
         using var context = new TestSessionContext();
@@ -63,16 +63,19 @@ public sealed class HotbarInputTests
             var viewport = context.UiCanvas.GetViewport();
             using var first = new InputEventKey { PhysicalKeycode = Key.Key1, Keycode = Key.Key1, Pressed = true };
             using var second = new InputEventKey { PhysicalKeycode = Key.Key2, Keycode = Key.Key2, Pressed = true };
+            using var cancel = new InputEventKey { PhysicalKeycode = Key.C, Keycode = Key.C, Pressed = true };
             communications.Warn(1, "Station", 100);
             viewport.PushInput(first, true);
             Assert.That(communications.Visible, Is.False);
+            Assert.That(presses, Is.Empty);
             communications.Open(1, "Station");
             viewport.PushInput(second, true);
+            Assert.That(communications.Visible, Is.True);
+            Assert.That(presses, Is.EqualTo(new[] { 6 }));
+            viewport.PushInput(cancel, true);
             Assert.That(communications.Visible, Is.False);
-            Assert.That(presses, Is.Empty);
             viewport.PushInput(first, true);
-            viewport.PushInput(second, true);
-            Assert.That(presses, Is.EqualTo(new[] { 5, 6 }));
+            Assert.That(presses, Is.EqualTo(new[] { 6, 5 }));
         }
         finally
         {

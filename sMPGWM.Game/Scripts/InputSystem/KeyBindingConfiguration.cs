@@ -14,7 +14,7 @@ internal sealed class KeyBindingConfiguration
         "Action", "PrimaryFire", "SecondaryFire", "RotateShip", "TargetEnemySwitch", "TargetNearestEnemySwitch",
         "TargetUnhostileSwitch", "TargetNearestUnhostileSwitch", "MainMenu", "InventoryMenu",
         "MapMenu", "MessageMenu", "ToggleWeaponSystems", "SelectTarget",
-        "Communications", "LandStation", "LiftOff", "BoardStation", "CommunicationsOption1", "CommunicationsOption2"
+        "Communications", "CommunicationsOption1"
     ];
 
     public KeyBindingDefinition[] Actions { get; }

@@ -48,6 +48,7 @@ public partial class GameWorld
     {
         if (!TryGetSpaceStation(stationId, out station) || !station.Definition.HasHubs || station.Runtime.Destroyed || ship.Docking.ControlsLocked)
             return StationDockingResult.InvalidState;
+        if (ship.ShipRuntime.WeaponSystemsEnabled) return StationDockingResult.WeaponsActive;
         if (ship.GlobalPosition.DistanceSquaredTo(station.Position) > StationDockingRules.CommunicationsRadius * StationDockingRules.CommunicationsRadius)
             return StationDockingResult.TooFarAway;
         return OwesLandingFine(ship, station) ? StationDockingResult.FineDue : null;
@@ -108,6 +109,7 @@ public partial class GameWorld
             !TryGetSpaceStation(state.StationId, out var station) || station.Runtime.Destroyed)
             return StationDockingResult.InvalidState;
         if (state.ControlsLocked) return StationDockingResult.Landed;
+        if (ship.ShipRuntime.WeaponSystemsEnabled) return StationDockingResult.WeaponsActive;
         if (OwesLandingFine(ship, station)) return StationDockingResult.FineDue;
         var point = station.GetHubPosition(state.HubIndex);
         if (ship.GlobalPosition.DistanceSquaredTo(point) > StationDockingRules.LandingRadius * StationDockingRules.LandingRadius)

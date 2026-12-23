@@ -37,10 +37,26 @@ public sealed class StationDockingTests
     {
         _world.Spawn(new ShipSpawnRecord(peer, Guid.NewGuid().ToString("N"), "fighter",
             _station.Position + new Vector2(400, 0), 0, Vector2.Zero));
-        return _world.Players[peer].ControlledShip!;
+        var ship = _world.Players[peer].ControlledShip!;
+        Assert.That(ship.ShipRuntime.TryToggleWeaponSystems(0), Is.True);
+        return ship;
     }
 
     private Vector2 Hub => _station.GetHubPosition(_ship.Docking.HubIndex);
+
+    [Test]
+    public void RestartingWeaponsAfterClearanceBlocksLandingUntilPoweredDownAgain()
+    {
+        Assert.That(_world.RequestLandingPermission(_ship, _station.Id, 0), Is.EqualTo(StationDockingResult.Granted));
+        _ship.Position = Hub;
+        var clearance = _ship.Docking;
+        var tick = _ship.ShipRuntime.WeaponReactivationTick;
+        Assert.That(_ship.ShipRuntime.TryToggleWeaponSystems(tick), Is.True);
+        Assert.That(_world.TryLand(_ship, tick), Is.EqualTo(StationDockingResult.WeaponsActive));
+        Assert.That(_ship.Docking, Is.EqualTo(clearance));
+        Assert.That(_ship.ShipRuntime.TryToggleWeaponSystems(tick + 1), Is.True);
+        Assert.That(_world.TryLand(_ship, tick + 1), Is.EqualTo(StationDockingResult.Landed));
+    }
 
     [Test]
     public void OnlyRepeatedDamagingHitsRevokeClearanceAndOnlyForTheOffender()
@@ -76,7 +92,10 @@ public sealed class StationDockingTests
         Assert.That(_world.RequestLandingPermission(_ship, _station.Id, 1000), Is.EqualTo(StationDockingResult.FineDue));
         Assert.That(_world.RequestLandingPermission(other, _station.Id, 1000), Is.EqualTo(StationDockingResult.Granted));
         Assert.That(_world.PayLandingFine(other, _station.Id), Is.EqualTo(StationDockingResult.InvalidState));
+        Assert.That(_ship.ShipRuntime.TryToggleWeaponSystems(1000), Is.True);
+        Assert.That(_world.PayLandingFine(_ship, _station.Id), Is.EqualTo(StationDockingResult.WeaponsActive));
         Assert.That(wallet.Balance, Is.EqualTo(balance));
+        Assert.That(_ship.ShipRuntime.TryToggleWeaponSystems(1001), Is.True);
         _ship.Position = _station.Position + Vector2.Right * (StationDockingRules.CommunicationsRadius + 1);
         Assert.That(_world.PayLandingFine(_ship, _station.Id), Is.EqualTo(StationDockingResult.TooFarAway));
         _ship.Position = _station.Position;

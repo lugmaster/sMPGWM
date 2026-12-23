@@ -17,8 +17,8 @@ public sealed class KeyBindingMenuTests
     [TestCase("TargetEnemySwitch", Key.Tab, false)]
     [TestCase("TargetNearestEnemySwitch", Key.Tab, true)]
     [TestCase("EnableAutoBreaking", Key.B, false)]
-    [TestCase("LandStation", Key.L, false)]
-    [TestCase("BoardStation", Key.B, false)]
+    [TestCase("Communications", Key.C, false)]
+    [TestCase("CommunicationsOption1", Key.Key1, false)]
     public void FlightAndStationShortcutsUseExpectedDefaults(string action, Key key, bool shifted)
     {
         using var expected = new InputEventKey { PhysicalKeycode = key, ShiftPressed = shifted };
@@ -28,9 +28,10 @@ public sealed class KeyBindingMenuTests
 
     [TestCase("CommunicationsOption1", "Forwards", false)]
     [TestCase("CommunicationsOption1", "SecondaryFire", true)]
-    [TestCase("CommunicationsOption2", "Communications", false)]
+    [TestCase("CommunicationsOption1", "Communications", false)]
+    [TestCase("Communications", "Hotbar1", false)]
     [TestCase("Communications", "InventoryMenu", false)]
-    [TestCase("LiftOff", "MainMenu", false)]
+    [TestCase("Communications", "MainMenu", false)]
     public void StationBindingsRejectConcurrentContextsIncludingPolledModifiedKeys(string stationAction, string otherAction, bool shifted)
     {
         var bindings = KeyBindingSettings.CreateDefaultBindings();
@@ -42,11 +43,10 @@ public sealed class KeyBindingMenuTests
     }
 
     [Test]
-    public void DockedBindingsCanShareFlightKeysBecauseContextsAreExclusive()
+    public void PrimaryDialogOptionSharesItsDefaultKeyWithTheHotbar()
     {
         var bindings = KeyBindingSettings.CreateDefaultBindings();
-        Assert.That(KeyBindingSettings.SameBinding(bindings[FindAction("BoardStation"), 0], bindings[FindAction("EnableAutoBreaking"), 0]), Is.True);
-        Assert.That(KeyBindingSettings.SameBinding(bindings[FindAction("LiftOff"), 0], bindings[FindAction("LandStation"), 0]), Is.True);
+        Assert.That(KeyBindingSettings.SameBinding(bindings[FindAction("CommunicationsOption1"), 0], bindings[FindAction("Hotbar6"), 0]), Is.True);
         Assert.That(KeyBindingSettings.IsValid(bindings), Is.True);
     }
 
@@ -161,10 +161,16 @@ public sealed class KeyBindingMenuTests
             Assert.That(settings.GetTabTitle(3), Is.EqualTo("Game"));
             var menu = settings.GetNode<KeyBindingMenuController>("Keybindings");
             var sections = menu.GetNode<VBoxContainer>("MenuContainer/ScrollContainer/MarginContainer/SectionsContainer");
-            Assert.That(sections.GetChildCount(), Is.EqualTo(6));
+            Assert.That(sections.GetChildCount(), Is.EqualTo(4));
             Assert.That(sections.GetChild(0).GetNode<Label>("SectionHeader/SectionLabel").Text, Is.EqualTo("Flight"));
             Assert.That(sections.GetChild(1).GetNode<Label>("SectionHeader/SectionLabel").Text, Is.EqualTo("Ability Targeting"));
             Assert.That(sections.GetChild(2).GetNode<Label>("SectionHeader/SectionLabel").Text, Is.EqualTo("Menu Shortcuts"));
+            var communications = sections.GetChild(3);
+            Assert.That(communications.GetNode<Label>("SectionHeader/SectionLabel").Text, Is.EqualTo("Communications"));
+            var stationRows = communications.GetNode<VBoxContainer>("RowsContainer");
+            Assert.That(stationRows.GetChildCount(), Is.EqualTo(2));
+            Assert.That(stationRows.HasNode("Communications"), Is.True);
+            Assert.That(stationRows.HasNode("CommunicationsOption1"), Is.True);
             var rowCount = 0;
             foreach (var section in sections.GetChildren())
                 rowCount += section.GetNode<VBoxContainer>("RowsContainer").GetChildCount();

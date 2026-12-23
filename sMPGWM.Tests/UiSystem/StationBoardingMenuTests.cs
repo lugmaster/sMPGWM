@@ -2,6 +2,7 @@ using System.Reflection;
 using Godot;
 using sMPGWM.Scripts.EconomySystem;
 using sMPGWM.Scripts.GameplayDataSystem;
+using sMPGWM.Scripts.InputSystem;
 using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.ItemSystem;
 using sMPGWM.Scripts.NetworkSystem;
@@ -17,6 +18,28 @@ namespace sMPGWM.Tests.UiSystem;
 [Category("Godot")]
 public sealed class StationBoardingMenuTests
 {
+    [Test]
+    public void ReturnToCommunicationsShowsTheConfiguredMenuShortcut()
+    {
+        var original = KeyBindingSettings.CreateCurrentBindings();
+        var changed = KeyBindingSettings.CreateCurrentBindings();
+        var menu = CreateMenu();
+        try
+        {
+            var close = menu.GetNode<Button>("%CloseButton");
+            Assert.That(close.Text, Does.Contain("Back to Communications").And.Contain(StationInputBindings.Label("MainMenu")));
+            var row = Array.FindIndex(KeyBindingCatalog.Actions, action => action.Action == "MainMenu");
+            changed[row, 0] = new InputEventKey { PhysicalKeycode = Key.F8 };
+            KeyBindingSettings.Apply(changed);
+            Assert.That(close.Text, Does.Contain("Back to Communications").And.Contain("F8"));
+        }
+        finally
+        {
+            menu.Free();
+            KeyBindingSettings.Apply(original);
+        }
+    }
+
     [Test]
     public void VendorUsesRealStackLimitedSlotsAndSharedSearchSortAndTooltips()
     {

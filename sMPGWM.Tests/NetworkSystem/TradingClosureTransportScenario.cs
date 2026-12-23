@@ -8,6 +8,7 @@ using sMPGWM.Scripts.InventorySystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.SpaceStationSystem;
 using sMPGWM.Scripts.UiSystem;
+using sMPGWM.Scripts.UiSystem.HudSystem;
 using sMPGWM.Scripts.UiSystem.OverlayMenuSystem;
 using sMPGWM.Scripts.UiSystem.OverlayMenuSystem.InventoryMenu;
 using sMPGWM.Scripts.WorldSystem;
@@ -115,9 +116,9 @@ internal static class TradingClosureTransportScenario
             Require(heldFeedback == "Trade completed." && closer.Account.Balance == closerBalance - buy &&
                 Quantity(closer, definition) == closerCargo + 1 && trader.Stock[slot] == stock - 3,
                 "Closer must commit exactly once before reply is delayed.");
-            Close(session);
+            CloseAndTakeOff(session);
             Require(ActiveMenu(session) == null && !world.LocalParticipant.ControlledShip!.Docking.IsDocked,
-                "Host close button did not close and lift off.");
+                "The host did not take off from the communications menu.");
             Mark(output, "commit.captured");
             await session.Until(() => Exists(output, "commit.closed") && !closer.ControlledShip!.Docking.IsDocked &&
                 Exists(output, "trader.second.done") && Exists(output, "observer.converged"), "both closures and concurrent buyer/observer convergence");
@@ -193,7 +194,7 @@ internal static class TradingClosureTransportScenario
             Buy(network, definition, 1);
             await session.Until(() => Exists(output, "reject.queued"), "host held queued command");
             Require(network.TradePending, "Queued command completed before close.");
-            Close(session);
+            CloseAndTakeOff(session);
             await session.Until(() => !owner.ControlledShip!.Docking.IsDocked, "queued trade liftoff replication");
             Require(ActiveMenu(session) == null, "Queued close retained active menu.");
             Mark(output, "reject.closed");
@@ -211,7 +212,7 @@ internal static class TradingClosureTransportScenario
             await session.Until(() => Exists(output, "commit.captured"), "host captured committed reply");
             Require(network.TradePending && owner.Account.Balance == balance && Quantity(owner, definition) == cargo,
                 "Held aggregate leaked partial cargo/wallet or completed early.");
-            Close(session);
+            CloseAndTakeOff(session);
             await session.Until(() => !owner.ControlledShip!.Docking.IsDocked, "committed trade liftoff replication");
             Require(network.TradePending && ActiveMenu(session) == null, "Close canceled committed request or failed to hide UI.");
             Mark(output, "commit.closed");
@@ -270,8 +271,11 @@ internal static class TradingClosureTransportScenario
 
     private static async Task<StationBoardingMenu> Open(Session session)
     {
-        typeof(UiCanvas).GetMethod("OpenBoarding", PrivateInstance)!.Invoke(session.Canvas,
-            [session.Network.GameWorld.LocalParticipant!.ControlledShip!]);
+        var communications = session.Canvas.GetNode<StationCommunications>("%PlayerHud/RadarAnchor/StationCommunications");
+        var board = communications.GetNode<Button>("%FirstOption");
+        await session.Until(() => communications.Visible && board.Visible && !board.Disabled && board.Text.Contains("Board"),
+            "docked communications menu");
+        board.EmitSignal(Button.SignalName.Pressed);
         await session.Until(() => ActiveMenu(session) != null && session.Network.CurrentTrader != null &&
             ActiveMenu(session)!.Trading.GetNode<InventoryContainer>("%Inventories/StationInventory/InventoryContainer").Cells.Count > 0,
             "boarding UI baseline");
@@ -279,11 +283,17 @@ internal static class TradingClosureTransportScenario
         return ActiveMenu(session)!;
     }
 
-    private static void Close(Session session)
+    private static void CloseAndTakeOff(Session session)
     {
         var menu = ActiveMenu(session) ?? throw new InvalidOperationException("No active boarding menu to close.");
         menu.GetNode<Button>("%CloseButton").EmitSignal(Button.SignalName.Pressed);
         Require(ActiveMenu(session) == null, "CloseButton did not release boarding immediately.");
+        var communications = session.Canvas.GetNode<StationCommunications>("%PlayerHud/RadarAnchor/StationCommunications");
+        var takeOff = communications.GetNode<Button>("%SecondOption");
+        Require(session.Network.GameWorld.LocalParticipant!.ControlledShip!.Docking.IsDocked &&
+            communications.Visible && takeOff.Visible && !takeOff.Disabled && takeOff.Text.Contains("Take Off"),
+            "Closing boarding must return to the docked communications menu.");
+        takeOff.EmitSignal(Button.SignalName.Pressed);
     }
 
     private static StationBoardingMenu? ActiveMenu(Session session) =>

@@ -32,10 +32,9 @@ layout_mode = 2
 text = "Loading offers..."
 autowrap_mode = 2
 
-[node name="DepartureHint" type="Label" parent="."]
-unique_name_in_owner = true
+[node name="TradeHint" type="Label" parent="."]
 layout_mode = 2
 theme_type_variation = &"Muted"
-text = "Drag between inventories or Ctrl+left-click to trade"
+text = "Ctrl+click to transfer a stack  |  Shift+click to split  |  Shift+right-click to take half"
 
 [node name="TradePointer" parent="." instance=ExtResource("4")]

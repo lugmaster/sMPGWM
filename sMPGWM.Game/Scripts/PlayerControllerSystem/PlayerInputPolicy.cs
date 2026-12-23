@@ -27,9 +27,8 @@ public sealed class PlayerInputPolicy
         InputContext.MenuShortcuts => SessionAvailable && !_hasPendingAcknowledgement,
         InputContext.MenuInteraction => SessionAvailable,
         InputContext.InventoryInteraction => SessionAvailable && _shipActive && !_hasPendingAcknowledgement && _inventoryInteractionAvailable,
-        InputContext.StationControls => CanControlPlayer,
-        InputContext.Communications => SessionAvailable && _shipActive && !_hasBlockingWindow && !_hasPendingAcknowledgement,
-        InputContext.Docked => SessionAvailable && _shipActive && _docked && !_hasPendingAcknowledgement,
+        InputContext.Communications => SessionAvailable && _shipActive && (!_dockingLocked || _docked) &&
+            !_hasBlockingWindow && !_hasPendingAcknowledgement,
         _ => false
     };
 

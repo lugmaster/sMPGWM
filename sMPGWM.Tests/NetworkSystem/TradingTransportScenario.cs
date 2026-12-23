@@ -132,6 +132,7 @@ internal static class TradingTransportScenario
         {
             var ship = owner.ControlledShip!;
             var tick = Math.Max(0, session.Network.SynchronizationCoordinator!.CompletedTick);
+            Require(ship.ShipRuntime.TryToggleWeaponSystems(tick), "Weapon shutdown failed.");
             Require(world.RequestLandingPermission(ship, station.Id, tick) == StationDockingResult.Granted, "Docking permission denied.");
             ship.Position = station.GetHubPosition(ship.Docking.HubIndex);
             Require(world.TryLand(ship, tick) == StationDockingResult.Landed, "Docking failed.");

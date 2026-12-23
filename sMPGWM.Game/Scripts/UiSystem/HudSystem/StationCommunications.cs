@@ -6,19 +6,19 @@ namespace sMPGWM.Scripts.UiSystem.HudSystem;
 
 public partial class StationCommunications : PanelContainer
 {
-    public event Action? PermissionRequested;
-    public event Action? FinePaymentRequested;
+    internal const string ClearanceGranted = "Landing permission granted. Move into the green landing area.";
+    internal event Action? PrimaryRequested;
+    internal event Action? TakeOffRequested;
     private Label _station = null!;
     private Label _dialogue = null!;
     private Button _first = null!;
     private Button _second = null!;
     private bool _pending;
-    private bool _warning;
     private int _fine;
     private double _remaining;
     internal long StationId { get; private set; }
-    internal bool IsRetraction { get; private set; }
-    internal bool IsNotice => IsRetraction || _warning;
+    internal StationDialogue Dialogue { get; private set; }
+    internal bool IsNotice => Dialogue is StationDialogue.Retraction or StationDialogue.CeaseFire or StationDialogue.WeaponsActive;
 
     public override void _Ready()
     {
@@ -27,69 +27,72 @@ public partial class StationCommunications : PanelContainer
         _first = GetNode<Button>("%FirstOption");
         _second = GetNode<Button>("%SecondOption");
         _first.Pressed += SelectFirst;
-        _second.Pressed += Close;
+        _second.Pressed += SelectSecond;
         KeyBindingSettings.BindingsChanged += RefreshBindings;
         RefreshBindings();
         Hide();
     }
 
-    internal void Open(long stationId, string name)
+    internal void Open(long stationId, string name, StationDialogue dialogue = StationDialogue.RequestPermission)
     {
         StationId = stationId;
         _station.Text = name;
-        _dialogue.Text = "Communications established.";
-        IsRetraction = false;
-        _warning = false;
+        Dialogue = dialogue;
+        _dialogue.Text = dialogue switch
+        {
+            StationDialogue.Land => ClearanceGranted,
+            StationDialogue.Board => "Landing complete. You may now board.",
+            StationDialogue.Retraction => "Landing permission retracted",
+            _ => "Communications established."
+        };
         _fine = 0;
         _pending = false;
-        _remaining = 0;
+        _remaining = dialogue is StationDialogue.Retraction or StationDialogue.WeaponsActive ? 5 : 0;
         RefreshBindings();
         Show();
     }
 
-    internal void Retract(long stationId, string name)
-    {
-        Open(stationId, name);
-        IsRetraction = true;
-        _remaining = 5;
-        _dialogue.Text = "Landing permission retracted";
-        RefreshBindings();
-    }
-
     internal void Warn(long stationId, string name, int fine)
     {
-        Open(stationId, name);
-        _warning = true;
+        Open(stationId, name, StationDialogue.CeaseFire);
         _dialogue.Text = $"Cease fire! Landing denied. Pay {fine} credits when you request clearance.";
-        RefreshBindings();
     }
 
     internal void SetPending()
     {
         _pending = true;
-        _dialogue.Text = _fine > 0 ? "Paying landing fine" : "Asking for landing permission";
+        _dialogue.Text = Dialogue switch
+        {
+            StationDialogue.PayFine => "Paying landing fine",
+            StationDialogue.Land => "Requesting landing...",
+            StationDialogue.Board => "Requesting takeoff...",
+            _ => "Asking for landing permission"
+        };
         RefreshBindings();
     }
 
     internal void SetAnswer(string answer, int fine = 0)
     {
         _pending = false;
-        _dialogue.Text = _fine > 0 ? answer : "Asking for landing permission\n" + answer;
+        _dialogue.Text = answer;
+        if (fine > 0) Dialogue = StationDialogue.PayFine;
+        else if (Dialogue == StationDialogue.PayFine) Dialogue = StationDialogue.RequestPermission;
         _fine = fine;
         RefreshBindings();
     }
 
     internal void SelectFirst()
     {
-        if (!Visible) return;
+        if (!Visible || _pending || !_first.Visible) return;
         if (IsNotice) Close();
-        else if (!_pending && _fine > 0) FinePaymentRequested?.Invoke();
-        else if (!_pending) PermissionRequested?.Invoke();
+        else PrimaryRequested?.Invoke();
     }
 
     internal void SelectSecond()
     {
-        if (Visible && !IsRetraction) Close();
+        if (!Visible || _second.Disabled) return;
+        if (Dialogue == StationDialogue.Board) TakeOffRequested?.Invoke();
+        else Close();
     }
 
     internal void Close()
@@ -97,25 +100,35 @@ public partial class StationCommunications : PanelContainer
         Hide();
         _remaining = 0;
         _pending = false;
-        IsRetraction = false;
-        _warning = false;
+        Dialogue = StationDialogue.RequestPermission;
         _fine = 0;
         StationId = 0;
     }
 
     private void RefreshBindings()
     {
-        var action = IsNotice ? "Dismiss" : _fine > 0 ? $"Pay fine ({_fine} credits)" : "Ask Landing Permission";
-        _first.Text = "1. " + action +
-            " [" + StationInputBindings.Label("CommunicationsOption1") + "]";
+        if (Dialogue == StationDialogue.WeaponsActive)
+            _dialogue.Text = $"Please deactivate your weapon systems [{StationInputBindings.Label("ToggleWeaponSystems")}] and contact us again. Goodbye.";
+        var action = Dialogue switch
+        {
+            StationDialogue.RequestPermission => "Ask Landing Permission",
+            StationDialogue.PayFine => $"Pay fine ({_fine} credits)",
+            StationDialogue.Land => "Land",
+            StationDialogue.Board => "Board",
+            _ => "Dismiss"
+        };
+        _first.Text = $"[{StationInputBindings.Label("CommunicationsOption1")}] {action}";
+        _first.Visible = Dialogue != StationDialogue.WeaponsActive;
         _first.Disabled = _pending;
-        _second.Text = "2. End [" + StationInputBindings.Label("CommunicationsOption2") + "]";
-        _second.Visible = !IsNotice;
+        var cancel = Dialogue == StationDialogue.Board ? "Cancel (Take Off)" : "Cancel";
+        _second.Text = $"[{StationInputBindings.Label("Communications")}] {cancel}";
+        _second.Disabled = _pending && Dialogue == StationDialogue.Board;
+        _second.Visible = Dialogue is not (StationDialogue.CeaseFire or StationDialogue.Retraction);
     }
 
     public override void _Process(double delta)
     {
-        if (!Visible || !IsRetraction) return;
+        if (_remaining <= 0) return;
         _remaining -= delta;
         if (_remaining <= 0) Close();
     }
@@ -124,6 +137,6 @@ public partial class StationCommunications : PanelContainer
     {
         KeyBindingSettings.BindingsChanged -= RefreshBindings;
         if (_first != null) _first.Pressed -= SelectFirst;
-        if (_second != null) _second.Pressed -= Close;
+        if (_second != null) _second.Pressed -= SelectSecond;
     }
 }

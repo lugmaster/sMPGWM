@@ -8,7 +8,7 @@
 | --- | --- |
 | `UiCanvas` | Exposes four public menu operations and forwards UI requests; receives data through internal gameplay integration methods. |
 | `UiWindowManager` | Handles shortcuts and toolbar requests, displays one menu at a time and reports when menus block player controls. |
-| `PlayerInputPolicy` | Derives `CanControlPlayer` from an active session, no blocking windows, and no pending message acknowledgement. Contains no Godot dependencies. |
+| `PlayerInputPolicy` | Gates flight controls on session, ship, docking, window and acknowledgement state. Contains no Godot dependencies. |
 | `InputController` | Gates continuous movement/combat input, clears outputs when blocked or unfocused, and suppresses mouse attacks over UI. |
 | `PlayerActionController` | Accepts hotbar activation requests and checks policy and current input availability before invoking gameplay. |
 
@@ -23,10 +23,11 @@
 | `MenuShortcuts` | `menu_shortcuts` | Menu Shortcuts | Opening/toggling menus, including during flight. |
 | `MenuInteraction` | `menu_interaction` | Menu Interaction | Native UI control interaction. |
 | `InventoryInteraction` | `inventory_interaction` | Inventory Interaction | Inventory/equipment item manipulation and hotbar editing. |
+| `Communications` | `communications` | Communications | Open or cancel station communications, request clearance, land, board and take off. |
 
 Sections appear only when they contain configured actions. Right-click or Escape cancels ability targeting. Primary and secondary fire remain unconsumed.
 
-Bindings must be unique within a context, across both binding slots. Sharing between contexts is allowed. The same conflict check runs in the menu, configuration loading, and save/apply validation. This permits Action and Primary Fire to share left mouse without a special-case exception.
+Bindings must be unique within a context across both binding slots. Communications also checks for conflicts with Flight, Ability Targeting and Menu Shortcuts. The primary communications option can share a hotbar shortcut because the window manager consumes it while the dialogue is open. The same conflict check runs in the menu, configuration loading and save/apply validation.
 
 Contexts are overlapping permissions, not an exclusive mode or a priority stack. `PlayerInputPolicy` retains `CanControlPlayer` as the general gameplay gate. Ability targeting reports its active/release-wait state to the policy: flight movement stays available, while flight pointer actions remain suppressed until release. Inventory availability uses the existing UI editing notifications. `BindingCapture`, `TextEntry`, and `RequiredAcknowledgement` are input restrictions, not keybinding sections; the window manager supplies its current restrictions to the policy's shortcut rule at the event boundary. Focus, authority, and pointer-over-UI checks remain at their existing boundaries.
 

@@ -39,6 +39,7 @@ internal static class LanAccountRestorationScenario
                 var tick = original.Network.SynchronizationCoordinator!.CompletedTick;
                 for (var hit = 0; hit <= station.Definition.ToleratedHits; hit++)
                     world.DamageSpaceStation(station.Id, DamageRequest.Neutral(1), tick * SimulationTiming.DeltaSeconds, wallet.RuntimeId);
+                Assert.That(player.ControlledShip.ShipRuntime.TryToggleWeaponSystems(tick), Is.True);
                 Assert.That(world.RequestLandingPermission(player.ControlledShip, station.Id, tick), Is.EqualTo(StationDockingResult.FineDue));
                 File.WriteAllText(leave, "");
                 await original.Until(() => world.Players.Count == 1, "disconnect before host capture");
@@ -89,6 +90,8 @@ internal static class LanAccountRestorationScenario
         var destination = network.GameWorld.SpaceStations[0];
         StationDockingResult? answer = null;
         network.StationRequestFinished += result => answer = result;
+        network.ToggleWeaponSystems();
+        await reconnect.Until(() => !network.GameWorld.LocalParticipant!.ControlledShip!.ShipRuntime.WeaponSystemsEnabled, "weapon shutdown");
         Assert.That(network.RequestStationPermission(destination.Id), Is.True);
         await reconnect.Until(() => answer.HasValue, "station landing response");
         if (fresh)

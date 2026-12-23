@@ -119,9 +119,9 @@ public static class KeyBindingSettings
                 var left = actions[action].Context;
                 var right = actions[other].Context;
                 if (!ConflictingContexts(left, right)) continue;
-                // Communications consumes matching key events before the unhandled hotbar shortcuts.
-                if (left == InputContext.Communications && actions[other].Action.StartsWith("Hotbar", StringComparison.Ordinal) ||
-                    right == InputContext.Communications && actions[action].Action.StartsWith("Hotbar", StringComparison.Ordinal)) continue;
+                // Only the in-dialog option consumes a shortcut before the hotbar.
+                if (actions[action].Action == "CommunicationsOption1" && actions[other].Action.StartsWith("Hotbar", StringComparison.Ordinal) ||
+                    actions[other].Action == "CommunicationsOption1" && actions[action].Action.StartsWith("Hotbar", StringComparison.Ordinal)) continue;
                 for (var otherSlot = other == action ? slot + 1 : 0; otherSlot < SlotCount; otherSlot++)
                 {
                     var otherBinding = bindings[other, otherSlot];
@@ -139,12 +139,9 @@ public static class KeyBindingSettings
     private static bool ConflictingContexts(InputContext left, InputContext right)
     {
         if (left == right) return true;
-        if (left is InputContext.StationControls or InputContext.Communications)
-            return right is InputContext.Flight or InputContext.AbilityTargeting or InputContext.MenuShortcuts or InputContext.StationControls or InputContext.Communications;
-        if (right is InputContext.StationControls or InputContext.Communications)
-            return left is InputContext.Flight or InputContext.AbilityTargeting or InputContext.MenuShortcuts;
-        return left == InputContext.Docked && right == InputContext.MenuShortcuts ||
-            right == InputContext.Docked && left == InputContext.MenuShortcuts;
+        if (right == InputContext.Communications) (left, right) = (right, left);
+        return left == InputContext.Communications &&
+            right is InputContext.Flight or InputContext.AbilityTargeting or InputContext.MenuShortcuts;
     }
 
     public static Dictionary Serialize(InputEvent?[,] bindings)

@@ -112,7 +112,11 @@ Each entry in [space_station_definitions.yml](assets/game_data/entities/space_st
 
 The station definition sets `FactionId`. Zero is neutral, matching positive IDs are allied and different positive IDs are hostile. Players belong to faction 1 and both pirate stations and their ships belong to faction 2.
 
-Only stations with hubs offer landing communications or issue fines. They track damaging hits to the hull or shields separately for each player. They forgive up to `ToleratedHits` and reset that count after `HitResetTime` milliseconds without a hit. The next hit over the limit triggers a cease-fire call and revokes landing clearance. To restore access, request landing permission in Communications, pay the displayed `LandingFine` in credits, then request permission again.
+Only stations with hubs offer landing communications or issue fines. Select a station and press **C** to call it. If your weapons are active, switch them off with **X** and call again. Press **1** to ask for landing permission. Once the station grants clearance, fly into the green landing area and press **1** to land. You can close communications with **C** and reopen them while your clearance is valid.
+
+After landing, press **1** to board. **Esc** returns to communications while your ship stays docked. You can board again or press **C** for **Cancel (Take Off)**. Flight controls stay locked from the start of landing until the host confirms takeoff.
+
+Stations track damaging hits to the hull or shields separately for each player. They forgive up to `ToleratedHits` and reset that count after `HitResetTime` milliseconds without a hit. The next hit over the limit triggers a cease-fire call and revokes landing clearance. To restore access, request landing permission in Communications, pay the displayed `LandingFine` in credits, then request permission again.
 
 ### Automatic turrets
 

@@ -7,27 +7,27 @@ namespace sMPGWM.Tests.UiSystem;
 public class PlayerInputPolicyTests
 {
     [Test]
-    public void DockedContextKeepsDepartureAvailableWhileFlightIsLocked()
+    public void CommunicationsReturnAfterLandingAndBoardingWhileFlightStaysLocked()
     {
         var policy = new PlayerInputPolicy();
         policy.SetSessionActive(true);
-        Assert.That(policy.IsContextAvailable(InputContext.StationControls), Is.True);
-        Assert.That(policy.IsContextAvailable(InputContext.Docked), Is.False);
+        Assert.That(policy.IsContextAvailable(InputContext.Communications), Is.True);
         policy.SetDockingState(true, false);
         Assert.That(policy.CanControlPlayer, Is.False);
-        Assert.That(policy.IsContextAvailable(InputContext.Docked), Is.False);
+        Assert.That(policy.IsContextAvailable(InputContext.Communications), Is.False);
         policy.SetDockingState(true, true);
+        Assert.That(policy.IsContextAvailable(InputContext.Communications), Is.True);
+        Assert.That(policy.CanControlPlayer, Is.False);
         policy.SetHasBlockingWindow(true);
-        Assert.That(policy.IsContextAvailable(InputContext.Docked), Is.True);
-        Assert.That(policy.IsContextAvailable(InputContext.StationControls), Is.False);
+        Assert.That(policy.IsContextAvailable(InputContext.Communications), Is.False);
+        policy.SetHasBlockingWindow(false);
+        Assert.That(policy.IsContextAvailable(InputContext.Communications), Is.True);
         Assert.That(policy.CanControlPlayer, Is.False);
         policy.SetHasPendingAcknowledgement(true);
-        Assert.That(policy.IsContextAvailable(InputContext.Docked), Is.False);
+        Assert.That(policy.IsContextAvailable(InputContext.Communications), Is.False);
         policy.SetHasPendingAcknowledgement(false);
         policy.SetDockingState(false, false);
-        Assert.That(policy.IsContextAvailable(InputContext.Docked), Is.False);
-        Assert.That(policy.CanControlPlayer, Is.False);
-        policy.SetHasBlockingWindow(false);
+        Assert.That(policy.IsContextAvailable(InputContext.Communications), Is.True);
         Assert.That(policy.CanControlPlayer, Is.True);
     }
 
@@ -50,7 +50,7 @@ public class PlayerInputPolicyTests
         if (sessionStoppedDuringPreparation) policy.SetSessionActive(false);
         policy.SetPresentationPreparing(false);
         foreach (var context in Enum.GetValues<InputContext>())
-            Assert.That(policy.IsContextAvailable(context), Is.EqualTo(!sessionStoppedDuringPreparation && context != InputContext.Docked));
+            Assert.That(policy.IsContextAvailable(context), Is.EqualTo(!sessionStoppedDuringPreparation));
         Assert.That(changes, Is.EqualTo(sessionStoppedDuringPreparation ? new[] { false } : new[] { false, true }));
     }
 

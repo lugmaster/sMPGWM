@@ -25,8 +25,8 @@ public partial class UiCanvas
     private void InitializeStationPresentation()
     {
         _communications = _playerHud.GetNode<StationCommunications>("RadarAnchor/StationCommunications");
-        _communications.PermissionRequested += RequestStationPermission;
-        _communications.FinePaymentRequested += PayStationFine;
+        _communications.PrimaryRequested += SelectStationAction;
+        _communications.TakeOffRequested += RequestStationLiftoff;
         _windowManager.StationInput = HandleStationInput;
         _stationHint = _playerHud.GetNode<Label>("RadarAnchor/StationHint");
         KeyBindingSettings.BindingsChanged += RefreshStationHint;
@@ -56,8 +56,8 @@ public partial class UiCanvas
         KeyBindingSettings.BindingsChanged -= RefreshStationHint;
         if (_communications != null)
         {
-            _communications.PermissionRequested -= RequestStationPermission;
-            _communications.FinePaymentRequested -= PayStationFine;
+            _communications.PrimaryRequested -= SelectStationAction;
+            _communications.TakeOffRequested -= RequestStationLiftoff;
         }
         _windowManager.StationInput = null;
     }
@@ -83,19 +83,50 @@ public partial class UiCanvas
         }
         if (ship == null || !ship.ShipRuntime.IsAlive)
         {
-            if (_communications.Visible || _boardingMenu != null) CloseStationPresentation();
+            if (_communications.Visible || _boardingMenu != null || _stationHintState != -1) CloseStationPresentation();
             return;
         }
-        if (_boardingMenu != null && !ship.Docking.IsDocked) ReleaseBoarding();
-        if (_communications.Visible && _communications.IsRetraction && ship.Docking.HasPermission) _communications.Close();
-        if (_communications.Visible && !_communications.IsNotice &&
-            (_sensors?.SelectedTarget?.Station?.Id != _communications.StationId || ship.Docking.ControlsLocked))
-            _communications.Close();
-        var hint = ship.Docking.IsDocked ? 3 : ship.Docking.ControlsLocked ? 2 : ship.Docking.HasPermission ? 1 :
-            _sensors?.SelectedTarget?.Station?.Definition.HasHubs == true ? 0 : -1;
+        var docking = ship.Docking;
+        if (_boardingMenu != null && !docking.IsDocked) ReleaseBoarding();
+        var selected = _sensors?.SelectedTarget?.Station;
+        UpdateCommunications(ship, selected);
+        var hint = docking.Phase == StationDockingPhase.Landing ? 1 :
+            !_communications.Visible && !docking.IsDocked && selected?.Definition.HasHubs == true ? 0 : -1;
         if (hint == _stationHintState) return;
         _stationHintState = hint;
         RefreshStationHint();
+    }
+
+    private void UpdateCommunications(ShipController ship, SpaceStationInstance? selected)
+    {
+        var docking = ship.Docking;
+        var dialogue = _communications.Dialogue;
+        if (docking.IsDocked)
+        {
+            if (!HasBlockingWindow && (dialogue != StationDialogue.Board || _communications.StationId != docking.StationId) &&
+                _network!.GameWorld.TryGetSpaceStation(docking.StationId, out var station))
+                _communications.Open(station.Id, station.Definition.DisplayName, StationDialogue.Board);
+            return;
+        }
+        if (!_communications.Visible) return;
+        if (docking.ControlsLocked || dialogue == StationDialogue.Board ||
+            dialogue == StationDialogue.Retraction && docking.HasPermission)
+        {
+            _communications.Close();
+            return;
+        }
+        if (dialogue is StationDialogue.Retraction or StationDialogue.CeaseFire) return;
+        if (selected == null || selected.Id != _communications.StationId ||
+            dialogue == StationDialogue.WeaponsActive && !ship.ShipRuntime.WeaponSystemsEnabled)
+            _communications.Close();
+        else if (dialogue != StationDialogue.WeaponsActive && ContactChanged(ship))
+            OpenCommunications(ship, selected);
+    }
+
+    private bool ContactChanged(ShipController ship)
+    {
+        var cleared = ship.Docking.StationId == _communications.StationId;
+        return ship.ShipRuntime.WeaponSystemsEnabled || cleared != (_communications.Dialogue == StationDialogue.Land);
     }
 
     private void RefreshStationHint()
@@ -104,9 +135,7 @@ public partial class UiCanvas
         _stationHint.Text = _stationHintState switch
         {
             0 => StationInputBindings.Label("Communications") + ": Communications",
-            1 => StationInputBindings.Label("LandStation") + ": Land at assigned hub",
-            2 => "Landing...",
-            3 => StationInputBindings.Label("BoardStation") + ": Board  |  " + StationInputBindings.Label("LiftOff") + ": Lift Off",
+            1 => "Landing...",
             _ => ""
         };
     }
@@ -118,109 +147,125 @@ public partial class UiCanvas
         var ship = _network.GameWorld.LocalParticipant?.ControlledShip;
         if (ship == null || !ship.ShipRuntime.IsAlive) return false;
         var escape = input.IsActionPressed("MainMenu", true, true);
-        var editing = (restrictions & InputRestriction.TextEntry) != 0;
         if (_boardingMenu != null && escape)
         {
-            if (!input.IsEcho()) RequestStationLiftoff();
+            if (!input.IsEcho()) ReturnToCommunications();
             return true;
         }
-        if (editing) return false;
-        if (_communications.Visible && !HasBlockingWindow)
-        {
-            if (input.IsActionPressed("CommunicationsOption1", true, true))
-            {
-                if (!input.IsEcho()) _communications.SelectFirst();
-                return true;
-            }
-            if (!_communications.IsRetraction &&
-                (input.IsActionPressed("CommunicationsOption2", true, true) || escape || input.IsActionPressed("Communications", true, true)))
-            {
-                if (!input.IsEcho()) _communications.Close();
-                return true;
-            }
-        }
-        if (ship.Docking.IsDocked)
-        {
-            if (input.IsActionPressed("LiftOff", true, true) && (_boardingMenu != null || !HasBlockingWindow))
-            {
-                if (!input.IsEcho()) RequestStationLiftoff();
-                return true;
-            }
-            if (input.IsActionPressed("BoardStation", true, true) && !HasBlockingWindow)
-            {
-                if (!input.IsEcho()) OpenBoarding(ship);
-                return true;
-            }
-            return false;
-        }
-        if (ship.Docking.ControlsLocked || HasBlockingWindow) return false;
-        if (input.IsActionPressed("LandStation", true, true))
-        {
-            if (!input.IsEcho() && !_network.StationRequestPending)
-            {
-                _requestedStationId = 0;
-                if (!_network.RequestStationLanding()) ShowGameplayFeedback("Landing unavailable.");
-            }
-            return true;
-        }
+        if ((restrictions & InputRestriction.TextEntry) != 0 || HasBlockingWindow) return false;
         if (input.IsActionPressed("Communications", true, true))
         {
-            if (!input.IsEcho() && !_communications.IsRetraction && _sensors?.SelectedTarget?.Station is { Definition.HasHubs: true } station)
-                _communications.Open(station.Id, station.Definition.DisplayName);
+            if (input.IsEcho()) return true;
+            if (_communications.Dialogue == StationDialogue.WeaponsActive && !ship.ShipRuntime.WeaponSystemsEnabled)
+                _communications.Close();
+            if (_communications.Visible) _communications.SelectSecond();
+            else if (!ship.Docking.ControlsLocked && _sensors?.SelectedTarget?.Station is { Definition.HasHubs: true } station)
+                OpenCommunications(ship, station);
             return true;
         }
-        return false;
+        if (!_communications.Visible) return false;
+        if (escape && !ship.Docking.IsDocked)
+        {
+            if (!input.IsEcho()) _communications.Close();
+            return true;
+        }
+        if (_communications.Dialogue == StationDialogue.WeaponsActive ||
+            !input.IsActionPressed("CommunicationsOption1", true, true)) return false;
+        if (!input.IsEcho()) _communications.SelectFirst();
+        return true;
     }
 
-    private void RequestStationPermission() => SendStationRequest(false);
-    private void PayStationFine() => SendStationRequest(true);
-
-    private void SendStationRequest(bool payFine)
+    private void OpenCommunications(ShipController ship, SpaceStationInstance station)
     {
-        if (_network == null || _network.StationRequestPending || _communications.IsNotice || !_communications.Visible) return;
+        _stationShip = ship;
+        var dialogue = ship.ShipRuntime.WeaponSystemsEnabled ? StationDialogue.WeaponsActive :
+            ship.Docking.StationId == station.Id ? StationDialogue.Land : StationDialogue.RequestPermission;
+        _communications.Open(station.Id, station.Definition.DisplayName, dialogue);
+    }
+
+    private void SelectStationAction()
+    {
+        if (HasBlockingWindow || _network == null || _network.StationRequestPending ||
+            _network.GameWorld.LocalParticipant?.ControlledShip is not { } ship || !ship.ShipRuntime.IsAlive) return;
+        if (_communications.Dialogue == StationDialogue.Board)
+        {
+            if (ship.Docking.StationId == _communications.StationId) OpenBoarding(ship);
+            return;
+        }
+        if (ship.Docking.ControlsLocked || _sensors?.SelectedTarget?.Station is not { } selected ||
+            selected.Id != _communications.StationId) return;
+        if (ContactChanged(ship))
+        {
+            OpenCommunications(ship, selected);
+            return;
+        }
         _requestedStationId = _communications.StationId;
         _communications.SetPending();
-        var sent = payFine ? _network.PayStationFine(_requestedStationId) : _network.RequestStationPermission(_requestedStationId);
-        if (sent) return;
+        var sent = _communications.Dialogue switch
+        {
+            StationDialogue.PayFine => _network.PayStationFine(_requestedStationId),
+            StationDialogue.Land => _network.RequestStationLanding(),
+            StationDialogue.RequestPermission => _network.RequestStationPermission(_requestedStationId),
+            _ => false
+        };
+        if (sent || _requestedStationId == 0) return;
         _requestedStationId = 0;
         _communications.SetAnswer("Communications unavailable.");
     }
 
     private void RequestStationLiftoff()
     {
-        if (_network == null || _network.StationRequestPending) return;
+        if (HasBlockingWindow || _network == null || _network.StationRequestPending ||
+            _network.GameWorld.LocalParticipant?.ControlledShip is not { Docking.IsDocked: true } ship ||
+            ship.Docking.StationId != _communications.StationId) return;
+        _requestedStationId = _communications.StationId;
+        _communications.SetPending();
+        if (_network.RequestStationLiftoff() || _requestedStationId == 0) return;
         _requestedStationId = 0;
-        if (_network.RequestStationLiftoff()) ReleaseBoarding();
-        else ShowGameplayFeedback("Liftoff unavailable.");
+        _communications.SetAnswer("Takeoff unavailable.");
     }
 
     private void StationRequestFinished(StationDockingResult result)
     {
-        if (result == StationDockingResult.Granted && _communications.IsRetraction &&
-            _sensors?.SelectedTarget?.Station is { } selected && selected.Id == _requestedStationId)
-            _communications.Open(selected.Id, selected.Definition.DisplayName);
+        var requested = _requestedStationId;
+        _requestedStationId = 0;
+        var selected = _sensors?.SelectedTarget?.Station;
+        if (result == StationDockingResult.Granted && _communications.Dialogue == StationDialogue.Retraction &&
+            selected != null && selected.Id == requested)
+            _communications.Open(selected.Id, selected.Definition.DisplayName, StationDialogue.Land);
         var answer = result switch
         {
-            StationDockingResult.Granted => "Granted",
+            StationDockingResult.Granted => StationCommunications.ClearanceGranted,
             StationDockingResult.TooFarAway => "Declined - too far away",
             StationDockingResult.NoFreeHubs => "Declined - no free landing hubs",
-            StationDockingResult.OutsideHub => "Move above your assigned landing hub.",
+            StationDockingResult.OutsideHub => "You need to get closer to landing area.",
+            StationDockingResult.WeaponsActive => "Deactivate your weapon systems and contact us again. Goodbye.",
             StationDockingResult.InvalidState => "Station interaction unavailable.",
             StationDockingResult.FineDue => "Landing denied. Pay the fine first.",
             StationDockingResult.InsufficientFunds => "Insufficient credits. Landing denied.",
             StationDockingResult.FinePaid => "Fine paid. You may request clearance.",
             _ => ""
         };
-        if (_requestedStationId > 0 && _communications.Visible && !_communications.IsNotice &&
-            _communications.StationId == _requestedStationId)
+        if (requested > 0 && _communications.Visible && !_communications.IsNotice && _communications.StationId == requested)
         {
-            var fine = (result is StationDockingResult.FineDue or StationDockingResult.InsufficientFunds) &&
-                _network != null && _network.GameWorld.TryGetSpaceStation(_requestedStationId, out var station)
-                ? station.Definition.LandingFine : 0;
-            _communications.SetAnswer(answer, fine);
+            if (result == StationDockingResult.WeaponsActive)
+            {
+                if (_stationShip?.ShipRuntime.WeaponSystemsEnabled == true && selected != null && selected.Id == requested)
+                    OpenCommunications(_stationShip, selected);
+                else
+                {
+                    _communications.Close();
+                    ShowGameplayFeedback(answer);
+                }
+            }
+            else if (answer.Length != 0)
+            {
+                var fine = (result is StationDockingResult.FineDue or StationDockingResult.InsufficientFunds) &&
+                    selected?.Id == requested ? selected.Definition.LandingFine : 0;
+                _communications.SetAnswer(answer, fine);
+            }
         }
         else if (answer.Length != 0) ShowGameplayFeedback(answer);
-        _requestedStationId = 0;
         UpdateStationPresentation();
     }
 
@@ -240,7 +285,7 @@ public partial class UiCanvas
             ship.Docking.HasPermission || !ship.ShipRuntime.IsAlive) return;
         _stationShip = ship;
         var name = _network.GameWorld.TryGetSpaceStation(stationId, out var station) ? station.Definition.DisplayName : "Station";
-        _communications.Retract(stationId, name);
+        _communications.Open(stationId, name, StationDialogue.Retraction);
         _stationHintState = -1;
         RefreshStationHint();
     }
@@ -256,16 +301,22 @@ public partial class UiCanvas
         _boardingHost!.ProcessMode = ProcessModeEnum.Inherit;
         _boardingHost.Show();
         menu.Bind(ship.InventoryController, station.Definition.DisplayName, _network, station.Id);
-        menu.OnMenuClosed += RequestStationLiftoff;
+        menu.OnMenuClosed += ReturnToCommunications;
         _windowManager.StationBoardingOpen = true;
         BlockingChanged?.Invoke(true);
         InventoryEditAvailabilityChanged?.Invoke(false);
     }
 
+    private void ReturnToCommunications()
+    {
+        ReleaseBoarding();
+        UpdateStationPresentation();
+    }
+
     private void ReleaseBoarding()
     {
         if (_boardingMenu == null) return;
-        _boardingMenu.OnMenuClosed -= RequestStationLiftoff;
+        _boardingMenu.OnMenuClosed -= ReturnToCommunications;
         _boardingMenu.Unbind();
         _boardingMenu = null;
         _boardingHost!.Hide();

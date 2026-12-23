@@ -40,6 +40,7 @@ public sealed class StationCommandTests
         Assert.That(comms.GetNode<Label>("%Dialogue").Text, Does.Contain("Cease fire"));
         comms.SelectFirst();
         Assert.That(comms.Visible, Is.False);
+        Assert.That(ship.ShipRuntime.TryToggleWeaponSystems(ship.ShipRuntime.AuthoritativeTick), Is.True);
         Assert.That(network.RequestStationPermission(station.Id), Is.True);
         Assert.That(wallet.Balance, Is.EqualTo(balance));
         Assert.That(network.PayStationFine(station.Id), Is.True);
@@ -81,6 +82,9 @@ public sealed class StationCommandTests
             expired++;
         };
         Assert.That(network.RequestStationPermission(station.Id), Is.True);
+        Assert.That(ship.Docking.HasPermission, Is.False);
+        Assert.That(ship.ShipRuntime.TryToggleWeaponSystems(ship.ShipRuntime.AuthoritativeTick), Is.True);
+        Assert.That(network.RequestStationPermission(station.Id), Is.True);
         Assert.That(network.StationRequestPending, Is.False);
         Assert.That(ship.Docking.HasPermission, Is.True);
         Assert.That(ship.Docking.PermissionExpiresTick,
@@ -98,7 +102,7 @@ public sealed class StationCommandTests
         world.StepStationDocking(new SimulationStep(deadline));
         world.StepStationDocking(new SimulationStep(deadline + 1));
         Assert.That(expired, Is.EqualTo(1));
-        Assert.That(results, Is.EqualTo(new[] { StationDockingResult.Granted, StationDockingResult.Landed,
+        Assert.That(results, Is.EqualTo(new[] { StationDockingResult.WeaponsActive, StationDockingResult.Granted, StationDockingResult.Landed,
             StationDockingResult.LiftedOff, StationDockingResult.Granted }));
         Assert.That(context.Failures, Is.Empty);
     }
@@ -117,6 +121,7 @@ public sealed class StationCommandTests
         var station = world.SpaceStations[0];
         ship.GlobalPosition = station.Position;
         other.GlobalPosition = station.Position;
+        Assert.That(ship.ShipRuntime.TryToggleWeaponSystems(ship.ShipRuntime.AuthoritativeTick), Is.True);
         using var valid = new Array { network.SynchronizationCoordinator!.SessionWireIdentity,
             network.GetNetworkEntityIndex(ship.EntityId), owner.ControlGeneration, 1L, 0, station.Id };
         using var wrongSession = valid.Duplicate();
