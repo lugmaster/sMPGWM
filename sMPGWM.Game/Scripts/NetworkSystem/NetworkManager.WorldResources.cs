@@ -7,6 +7,7 @@ namespace sMPGWM.Scripts.NetworkSystem;
 public partial class NetworkManager
 {
     private readonly WorldResourceReplication _worldResources = new();
+    private readonly OreReleaseBatch _oreReleases = new();
     private bool _hasResourceBaseline => _worldResources.HasBaseline;
     internal event Action<int>? ItemsPickedUp;
     internal event Action<Vector2>? OreReleased;
@@ -16,7 +17,10 @@ public partial class NetworkManager
     {
         if (peer == 1) ItemsPickedUp?.Invoke(stacks);
         else if (IsHost() && SynchronizationCoordinator != null && _joins.Is(peer, PeerJoinPhase.Ready) && CanSendToPeer(peer))
+        {
+            PublishOreReleases();
             RpcId(peer, MethodName.ReceiveItemPickup, SynchronizationCoordinator.SessionWireIdentity, stacks);
+        }
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
@@ -30,18 +34,27 @@ public partial class NetworkManager
     private void OnAsteroidDroppedLoot(Vector2 position)
     {
         OreReleased?.Invoke(position);
-        if (!IsHost() || SynchronizationCoordinator == null) return;
+        if (!IsHost() || SynchronizationCoordinator == null || _joins.Snapshot().Length == 0) return;
+        _oreReleases.Add(position);
+        if (_oreReleases.Full) PublishOreReleases();
+    }
+
+    private void PublishOreReleases()
+    {
+        if (!_oreReleases.Pending || SynchronizationCoordinator == null) return;
+        using Variant payload = _oreReleases.Take(SynchronizationCoordinator.Session);
         foreach (var (peer, join) in _joins.Snapshot())
             if (join.Phase == PeerJoinPhase.Ready && CanSendToPeer(peer))
-                RpcId(peer, MethodName.ReceiveOreRelease, SynchronizationCoordinator.SessionWireIdentity, position.X, position.Y);
+                RpcId(peer, MethodName.ReceiveOreRelease, (ReadOnlySpan<Variant>)[payload]);
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void ReceiveOreRelease(string session, float x, float y)
+    private void ReceiveOreRelease(byte[] packet)
     {
-        if (IsHostMessage() && _clientJoin.Phase == ClientJoinPhase.Ready &&
-            SynchronizationCoordinator?.SessionWireIdentity == session && float.IsFinite(x) && float.IsFinite(y))
-            OreReleased?.Invoke(new(x, y));
+        if (!IsHostMessage() || _clientJoin.Phase != ClientJoinPhase.Ready || SynchronizationCoordinator == null) return;
+        Span<Vector2> positions = stackalloc Vector2[OreReleaseBatch.Capacity];
+        if (!OreReleaseBatch.TryDecode(packet, SynchronizationCoordinator.Session, positions, out var count)) return;
+        for (var i = 0; i < count; i++) OreReleased?.Invoke(positions[i]);
     }
 
     private bool SendWorldResourceBaseline(int peer)
@@ -59,6 +72,7 @@ public partial class NetworkManager
 
     private void PublishWorldResources()
     {
+        PublishOreReleases();
         PublishAsteroidFields();
         if (!IsHost() || SynchronizationCoordinator == null || !_worldResources.PrepareChanges(GameWorld)) return;
         var recipients = _joins.Snapshot();
@@ -106,6 +120,7 @@ public partial class NetworkManager
         }
         ItemsPickedUp = null;
         OreReleased = null;
+        _oreReleases.Clear();
         _worldResources.Reset();
     }
 }

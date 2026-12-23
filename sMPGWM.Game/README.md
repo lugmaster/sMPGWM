@@ -476,9 +476,9 @@ Keep the ID file private. Players who share the same user directory share a LAN 
 
 #### World resource replication
 
-Network protocol 45 uses world resource schema 7. Each station row ends with cumulative shield points restored during recovery, or `-1` outside recovery. The reliable packet contains `[version, session, batch, baseline, index, chunks, loot, removed, stations, motion]`. A baseline carries full stacks. Subsequent batches send a full stack for each new or changed item, removed drop IDs for pickups, and a flat array of `[dropId, dropRevision, containerRevision, x, y, driftX, driftY]` groups for motion alone. Clients validate the complete batch and reuse existing items and containers when only the position and drift have changed.
+Network protocol 46 uses world resource schema 7. Each station row ends with cumulative shield points restored during recovery, or `-1` outside recovery. The reliable packet contains `[version, session, batch, baseline, index, chunks, loot, removed, stations, motion]`. A baseline carries full stacks. Subsequent batches send a full stack for each new or changed item, removed drop IDs for pickups, and a flat array of `[dropId, dropRevision, containerRevision, x, y, driftX, driftY]` groups for motion alone. Clients validate the complete batch and reuse existing items and containers when only the position and drift have changed.
 
-The host sends live ore releases `[session, x, y]` to ready players and successful pickups `[session, stackCount]` to the collector. These reliable events cover drops collected before the next snapshot. Joining a session does not replay earlier sounds.
+The host batches live ore releases for ready players in a reliable byte array with a 16-byte session ID, a one-byte count and up to 20 pairs of 32-bit coordinates in release order. The host plays its cues immediately. Batches flush on world resource publication, at capacity and before a remote pickup or a new peer becomes ready. Successful pickups `[session, stackCount]` go only to the collector. These events cover drops collected before the next snapshot without replaying earlier sounds to joining players.
 
 ### Sessions
 

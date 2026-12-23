@@ -63,8 +63,13 @@ internal static class MiningTransportScenario
         var pulses = new List<AcceptedToolPulse>();
         var releases = new List<Vector2>();
         var pickups = 0;
+        var releasesBeforePickup = 0;
         network.OreReleased += releases.Add;
-        network.ItemsPickedUp += count => pickups += count;
+        network.ItemsPickedUp += count =>
+        {
+            releasesBeforePickup = releases.Count;
+            pickups += count;
+        };
         network.ToolPulseReceived += pulses.Add;
         network.RequestAbilitySelection([], ToolSelection.Mining);
         network.ToggleTool(key, 1, state.Snapshot.Generation);
@@ -80,6 +85,7 @@ internal static class MiningTransportScenario
         await session.Until(() => !miner.ShipRuntime.MiningActive && effects.ActiveCount == 0 && !voice.Playing &&
             releases.Count > 0 && pickups > 0, "replicated cancellation, ore release and pickup");
         Assert.That(releases, Has.Count.EqualTo(1));
+        Assert.That(releasesBeforePickup, Is.EqualTo(1));
         Assert.That(releases[0].DistanceTo(miner.GlobalPosition), Is.LessThan(500));
         Assert.That(pickups, Is.EqualTo(1));
         File.WriteAllText(done, "");

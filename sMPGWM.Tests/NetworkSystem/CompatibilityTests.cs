@@ -34,7 +34,7 @@ public class CompatibilityTests
         var local = new Dictionary<string, string>
         {
             ["development"] = "true", ["build"] = Guid.NewGuid().ToString("N"),
-            ["handshake"] = "3", ["protocol"] = "45", ["version"] = "1",
+            ["handshake"] = "3", ["protocol"] = "46", ["version"] = "1",
             ["config"] = "config", ["data"] = "data", ["mode"] = "game", ["game_id"] = "local"
         };
         var remote = new Dictionary<string, string>(local);
@@ -124,8 +124,8 @@ public class CompatibilityTests
             Assert.That(value.ValueKind, Is.EqualTo(JsonValueKind.String));
         Assert.That(Compatibility.Accept(payload), Is.True);
         var fields = JsonSerializer.Deserialize<string[]>(payload)!;
-        Assert.That(fields[1], Is.EqualTo("45"));
-        fields[1] = "44";
+        Assert.That(fields[1], Is.EqualTo("46"));
+        fields[1] = "45";
         Assert.That(Compatibility.Accept(JsonSerializer.SerializeToUtf8Bytes(fields)), Is.False);
         Assert.That(Compatibility.Accept(JsonSerializer.SerializeToUtf8Bytes(Compatibility.Capture())), Is.False);
         Assert.That(Compatibility.Accept(JsonSerializer.SerializeToUtf8Bytes(fields[..8])), Is.False);
