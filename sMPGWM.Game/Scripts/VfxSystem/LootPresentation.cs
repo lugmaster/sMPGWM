@@ -6,6 +6,8 @@ namespace sMPGWM.Scripts.VfxSystem;
 /// <summary>A reusable canvas batches all orbs without physics objects or per-orb nodes.</summary>
 public partial class LootPresentation : Node2D
 {
+    private const float OrbScale = 1.2f;
+
     public WorldLootStore Loot { get; set; } = null!;
     private long _revision = -1;
     public override void _Process(double delta)
@@ -17,12 +19,15 @@ public partial class LootPresentation : Node2D
 
     public override void _Draw()
     {
-        foreach (var drop in Loot.Drops)
+        var drops = Loot.Drops;
+        for (var i = 0; i < drops.Count; i++)
         {
-            DrawCircle(drop.Position, 8, new Color(1, 1, 1, 0.04f));
-            DrawCircle(drop.Position, 6, new Color(1, 1, 1, 0.1f));
-            DrawCircle(drop.Position, 4, new Color(1, 1, 1, 0.3f));
-            DrawCircle(drop.Position, 2, Colors.White);
+            var drop = drops[i];
+            var color = drop.IsResource ? Colors.Orange : Colors.Red;
+            DrawCircle(drop.Position, 8 * OrbScale, new Color(color, 0.04f));
+            DrawCircle(drop.Position, 6 * OrbScale, new Color(color, 0.1f));
+            DrawCircle(drop.Position, 4 * OrbScale, new Color(color, 0.3f));
+            DrawCircle(drop.Position, 2 * OrbScale, color);
         }
     }
 }
