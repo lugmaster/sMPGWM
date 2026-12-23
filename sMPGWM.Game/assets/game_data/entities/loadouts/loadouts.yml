@@ -1,4 +1,4 @@
-Version: "6.7"
+Version: "6.14"
 SchemaVersion: "6.0"
 Loadouts:
 - Id: starter
@@ -48,7 +48,7 @@ Loadouts:
   - Slot: tool_fixture
     ItemId: basic_tool_fixture
   - Slot: weapon_1
-    ItemId: laser_mk1
+    ItemId: plasma_mk1
   PrimaryWeapons:
   - weapon_1
   SecondaryWeapons: []

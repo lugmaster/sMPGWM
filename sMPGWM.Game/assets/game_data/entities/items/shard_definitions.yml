@@ -1,4 +1,4 @@
-Version: "6.7"
+Version: "6.14"
 SchemaVersion: "6.0"
 ShardDefinitions:
 - Id: pale_cyan_shard

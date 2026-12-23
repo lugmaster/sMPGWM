@@ -1,4 +1,4 @@
-Version: "6.7"
+Version: "6.14"
 SchemaVersion: "6.0"
 Items:
 - Id: plasma_mk1
@@ -8,7 +8,7 @@ Items:
   CategoryId: medium_weapon
   Description: "Fits a medium or heavy weapon mount."
   DamageSource: plasma
-  Damage: 15
+  Damage: 12
   AttackSpeed: 4
   EnergyConsumption: 5
   Mass: 5
@@ -19,7 +19,7 @@ Items:
   - Neutral
   - Enemy
   PresentationId: plasma_standard
-  Range: 600
+  Range: 655
   Supply:
     Mode: Energy
     EnergyPerShot: 5
