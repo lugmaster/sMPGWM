@@ -81,6 +81,9 @@ public sealed class StationTransportTests
         {
             await timeout.CancelAsync();
             await Task.WhenAll(peers).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            if (scenario == "presentation")
+                foreach (var trace in Directory.EnumerateFiles(project.Root, "*.shots"))
+                    TestContext.Progress.Write(File.ReadAllText(trace));
         }
 
         async Task RunRestorationClients()
