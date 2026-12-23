@@ -1,4 +1,4 @@
-Version: "6.5"
+Version: "6.7"
 SchemaVersion: "6.0"
 Items:
 - Id: vulcan_mk1
@@ -40,8 +40,8 @@ Items:
   - Enemy
   PresentationId: laser_standard
   DamageSource: laser
-  Damage: 6
-  AttackSpeed: 5
+  Damage: 4.15
+  AttackSpeed: 8
   Range: 655
   EnergyConsumption: 5
   Supply:

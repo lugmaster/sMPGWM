@@ -1,4 +1,4 @@
-Version: "6.5"
+Version: "6.7"
 SchemaVersion: "6.0"
 Items:
 - Id: neutron_reactor
@@ -7,7 +7,7 @@ Items:
   CategoryId: reactor
   Description: "The most basic reactor. It relies on neutronic chain reactions from splitting atoms"
   Mass: 60
-  EnergyProduction: 240
+  EnergyProduction: 242
 - Id: fusion_reactor
   DisplayName: Fusion Reactor
   Tier: 2
