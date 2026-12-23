@@ -80,6 +80,8 @@ public sealed class DefinitionParserTests
     }
 
     [TestCase("id: [unterminated", "", "Invalid YAML data", "Line")]
+    [TestCase("? {ship: [fighter, scout]}\n: active", "type: object", "Invalid YAML data", "YAML object keys")]
+    [TestCase("id: fighter", "? [id, tier]\n: string", "Invalid YAML schema", "YAML object keys")]
     [TestCase("id: fighter", "- type: object", "Invalid YAML schema root", "object at its root")]
     [TestCase("abc", "type: string\npattern: '['", "YAML schema validation failed", "regex pattern")]
     public void YamlDiagnosticsIdentifyTheFailingStage(string data, string schema, string title, string detail)
