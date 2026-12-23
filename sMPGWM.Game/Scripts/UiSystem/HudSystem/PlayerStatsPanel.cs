@@ -6,6 +6,7 @@ using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.MovementSystem;
 using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ShipSystem;
+using sMPGWM.Scripts.UiSystem.Items;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
 using static sMPGWM.Scripts.UiSystem.Items.ItemDisplayFormatter;
 
@@ -111,8 +112,14 @@ public partial class PlayerStatsPanel : PanelContainer
             _armorLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{HealthSystem.HealthSystem.ArmorReductionPercent(_armor):0.#}%");
             _armorTooltip.Invalidate();
         }
-        var net = state is { IsAlive: true }
-            ? stats.EnergyProduction - (state.StationDocked ? 0 : state.EnergyConsumption) - _recharge.Draw : 0;
+        var net = 0d;
+        if (ship != null && state is { IsAlive: true })
+        {
+            net = stats.EnergyProduction - _recharge.Draw;
+            if (!state.StationDocked)
+                net -= state.EnergyConsumption + ShipEnergyUsage.FiringDemand(
+                    state, ship.EquipmentController.EquipmentSnapshot, ship.WeaponInput);
+        }
         var rate = Math.Round(net, 1);
         if (_energyRate != rate)
         {

@@ -10,6 +10,7 @@ using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.UiSystem;
 using sMPGWM.Scripts.UiSystem.HudSystem;
 using sMPGWM.Scripts.UtilitySystem.UiComponents;
+using sMPGWM.Scripts.WeaponSystem;
 using sMPGWM.Scripts.WorldSystem;
 using sMPGWM.Tests.Support;
 using GameWorld = sMPGWM.Scripts.WorldSystem.GameWorld;
@@ -169,6 +170,60 @@ public sealed class PlayerStatsPanelTests
             Assert.That(speedPopup.Text, Does.Not.Contain("320"));
             Assert.That(shieldPopup.Text, Does.Contain("No shield generator"));
             Assert.That(armor.GetNode<Label>("Value").Text, Is.EqualTo("0%"));
+        }
+        finally
+        {
+            panel.Free();
+            network.Free();
+        }
+    }
+
+    [TestCase("plasma_mk1", "-15")]
+    [TestCase("vulcan_mk1", "+5")]
+    public void NetEnergyIncludesSustainedShotCostUntilFireIsReleased(string weapon, string firingRate)
+    {
+        using var context = new TestWorldContext(new StartLoadout());
+        var world = context.GameWorld;
+        world.BindLocalPeer(1);
+        world.ApproveSpawn(1, new("fighter"));
+        var ship = world.LocalParticipant!.ControlledShip!;
+        var equipment = ship.EquipmentController;
+        var slot = equipment.FindSlot("weapon_1");
+        ItemFixture.MoveAway(equipment.ItemStore, equipment.ItemContainer, slot);
+        ItemFixture.Place(equipment.ItemStore, equipment.ItemContainer, slot, weapon);
+        equipment.ApplyWeaponGroupDefinition(["weapon_1"], []);
+        var state = ship.ShipRuntime;
+        state.ApplyTestStats(state.BaseStats with { EnergyProduction = 25, EnergyConsumption = 20 },
+            state.InstalledShipConfiguration.BatteryIdentity);
+        using var abilities = new AbilityRuntime(GameplayDefinitions.Current);
+        var session = Guid.NewGuid();
+        using var weapons = new WeaponSimulation(world, abilities) { Session = () => session, EntityIndex = _ => 1 };
+        var network = new NetworkManager { GameWorld = world };
+        var panel = GD.Load<PackedScene>("res://scenes/ui/player_hud/player_stats_panel.tscn").Instantiate<PlayerStatsPanel>();
+        world.AddChild(panel);
+        try
+        {
+            ship.SetInput(new() { FireMask = 1, WeaponRevision = equipment.Revision });
+            panel.Bind(network);
+            var rate = panel.GetNode<GridContainer>("%GridContainer").GetChild<IconWithLabel>(2).GetNode<Label>("Value");
+            var energy = panel.GetNode<StatBar>("%BarContainer/EnergyBar");
+            Assert.That(rate.Text, Is.EqualTo("+5 /s"));
+
+            // Plasma Mk1 draws 5 energy per shot at 4 shots per second.
+            for (var tick = 0; tick < SimulationTiming.StepsPerSecond; tick++)
+            {
+                state.AdvanceResources(tick);
+                weapons.Step(tick, _ => true);
+                panel._Process(0);
+                Assert.That(rate.Text, Is.EqualTo(firingRate + " /s"));
+            }
+            Assert.That(weapons.AcceptedCount, Is.GreaterThan(1));
+            Assert.That(energy.GetTooltip(), Does.Contain(firingRate + "/s"));
+
+            ship.SetInput(default);
+            panel._Process(0);
+            Assert.That(rate.Text, Is.EqualTo("+5 /s"));
+            Assert.That(energy.GetTooltip(), Does.Contain("+5/s"));
         }
         finally
         {
