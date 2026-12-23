@@ -140,6 +140,71 @@ public sealed class ToolPresentationTests
     }
 
     [Test]
+    public void DelayedPulsesUseTheirPresentationClockAndShareReplayHistoryUntilReset()
+    {
+        var effects = new ToolPresentationController();
+        ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(effects);
+        try
+        {
+            effects.Initialize(VfxAssetProvider.Current);
+            var session = Guid.NewGuid();
+            effects.Clear(0, session);
+            effects.Advance(32, 24.5);
+            var pulse = new AcceptedToolPulse(session, 20, 1, 1, 2, ToolKind.Repairing, 0, 10,
+                Vector2.Zero, Vector2.Right, Vector2.One);
+            effects.Enqueue(pulse, true);
+            Assert.That(effects.ActiveCount, Is.Zero, "Expired on the local timeline.");
+            effects.Enqueue(pulse, false);
+            effects.Enqueue(pulse, false);
+            Assert.That(effects.ActiveCount, Is.EqualTo(1));
+            Assert.That(effects.GetNode<Polygon2D>("ToolEffect0_0/Beam").GetInstanceShaderParameter("phase").AsSingle(),
+                Is.EqualTo(.45f).Within(.00001));
+
+            var early = pulse with { Tick = 18, Sequence = 1 };
+            effects.Enqueue(early, false);
+            effects.Enqueue(early, false);
+            var future = pulse with { Tick = 30, Sequence = 3 };
+            effects.Enqueue(future, false);
+            effects.Enqueue(future, true);
+            Assert.That(effects.ActiveCount, Is.EqualTo(3));
+            var beam = effects.GetChild<ToolBeamEffect>(2);
+            Assert.That(beam.Visible, Is.False);
+            effects.Advance(32, 30);
+            Assert.That(beam.Visible, Is.True);
+            Assert.That(effects.ActiveCount, Is.EqualTo(1));
+
+            effects.Clear(30, session);
+            effects.Enqueue(future, false);
+            Assert.That(effects.ActiveCount, Is.Zero);
+            effects.Enqueue(future with { Tick = 31 }, false);
+            Assert.That(effects.ActiveCount, Is.EqualTo(1));
+        }
+        finally { effects.Free(); }
+    }
+
+    [Test]
+    public void LocalPulsesCannotEvictReplayProtectionForALongRemoteBeam()
+    {
+        var effects = new ToolPresentationController();
+        ((SceneTree)Engine.GetMainLoop()).Root.GetNode("Tests").AddChild(effects);
+        try
+        {
+            effects.Initialize(VfxAssetProvider.Current);
+            var session = Guid.NewGuid();
+            effects.Clear(0, session);
+            effects.Advance(132, 126);
+            var remote = new AcceptedToolPulse(session, 10, 1, 1, 1, ToolKind.Repairing, 0, 180,
+                Vector2.Zero, Vector2.Right, Vector2.One);
+            effects.Enqueue(remote, false);
+            Assert.That(effects.ActiveCount, Is.EqualTo(1));
+            effects.Enqueue(remote with { Tick = 132, Item = 2 }, true);
+            effects.Enqueue(remote, false);
+            Assert.That(effects.ActiveCount, Is.EqualTo(2));
+        }
+        finally { effects.Free(); }
+    }
+
+    [Test]
     public void PoolsBothColorsAndRejectsDuplicatesExpiredAndWrongSessions()
     {
         var effects = new ToolPresentationController();

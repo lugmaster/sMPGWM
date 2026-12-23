@@ -152,7 +152,7 @@ public partial class NetworkManager
 
     public void ClearShotPresentation(Guid session, long cutoff)
     {
-        ClearToolPulses(session, cutoff);
+        _toolPulseCount = 0;
         _stagedConsumableCount = 0;
         _stagedPurgeCount = 0;
         _consumableSequences.Clear(session, cutoff);

@@ -3,7 +3,6 @@ using Godot;
 using sMPGWM.Scripts.AudioSystem;
 using sMPGWM.Scripts.GamePlaySystem;
 using sMPGWM.Scripts.MovementSystem;
-using sMPGWM.Scripts.NetworkSystem;
 using sMPGWM.Scripts.ShipSystem;
 using sMPGWM.Scripts.ToolSystem;
 
@@ -18,7 +17,6 @@ public partial class ToolPresentationController : Node2D
         _miners = new (ShipController?, AudioStreamPlayer2D, int, bool, long, long)[MovementWire.MaxPlayers];
     private VfxAssetProvider _assets = null!;
     private readonly NetworkSystem.ShotSequenceWindow _sequences = new();
-    private Guid _session;
     private double _localTick, _remoteTick;
     private bool _initialized;
     public long CapacityDrops
@@ -64,10 +62,11 @@ public partial class ToolPresentationController : Node2D
 
     public void Enqueue(AcceptedToolPulse pulse, bool local, ShipController? ship = null)
     {
-        if (!_initialized || !ToolPulseCodec.IsValid(pulse, _pools.Length) || pulse.Session != _session) return;
+        if (!_initialized || pulse.Session == Guid.Empty || (uint)pulse.Profile >= (uint)_pools.Length) return;
         var now = local ? _localTick : _remoteTick;
         if (now >= pulse.Tick + pulse.DurationTicks ||
-            !_sequences.Accept(pulse.Session, pulse.Item, pulse.Sequence, pulse.Tick, (long)now)) return;
+            !_sequences.Accept(pulse.Session, pulse.Item, pulse.Sequence, pulse.Tick, (long)now,
+                (long)Math.Min(_localTick, _remoteTick))) return;
         var pool = _pools[pulse.Profile];
         var seconds = now * SimulationTiming.DeltaSeconds;
         var effect = pool.Acquire(pulse.Tick * SimulationTiming.DeltaSeconds, seconds, local, pulse.Origin,
@@ -146,7 +145,6 @@ public partial class ToolPresentationController : Node2D
 
     public void Clear(long cutoff, Guid session)
     {
-        _session = session;
         _localTick = _remoteTick = cutoff;
         _sequences.Clear(session, cutoff);
         if (!_initialized) return;

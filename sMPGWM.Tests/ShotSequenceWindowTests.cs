@@ -19,6 +19,26 @@ public sealed class ShotSequenceWindowTests
     }
 
     [Test]
+    public void ReorderedEventsKeepTheNewestTickAndEachWindowRetainsItsExpiryPolicy()
+    {
+        var network = new sMPGWM.Scripts.NetworkSystem.ShotSequenceWindow();
+        var session = Guid.NewGuid();
+        network.Clear(session, 0);
+        var effects = new ShotSequenceWindow();
+        Assert.That(network.Accept(session, 1, 3, 10, 10), Is.True);
+        Assert.That(network.Accept(session, 1, 1, 5, 10), Is.True);
+        Assert.That(effects.Remember(1, 3, 10, 10), Is.True);
+        Assert.That(effects.Remember(1, 1, 5, 10), Is.True);
+
+        Assert.That(network.Accept(session, 1, 3, 130, 130), Is.False);
+        Assert.That(network.Accept(session, 1, 3, 131, 131), Is.True);
+        Assert.That(effects.Remember(2, 1, 190, 190), Is.True);
+        Assert.That(effects.Remember(1, 3, 190, 190), Is.False);
+        Assert.That(effects.Remember(3, 1, 191, 191), Is.True);
+        Assert.That(effects.Remember(1, 3, 191, 191), Is.True);
+    }
+
+    [Test]
     public void ActiveIdentitiesCannotBeEvictedButExpiredIdentitiesRecycleIndefinitely()
     {
         var window = new ShotSequenceWindow();

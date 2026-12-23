@@ -14,7 +14,6 @@ public partial class NetworkManager
     private readonly byte[][] _toolPulsePackets = SynchronizationCoordinator.CreateBuffers(
         ToolPulseCodec.MaxEvents + 1, ToolPulseCodec.HeaderBytes, ToolPulseCodec.EventBytes);
     private int _toolPulseCount;
-    private readonly ShotSequenceWindow _toolPulseSequences = new();
     public event Action<AcceptedToolPulse>? ToolPulseReceived;
 
     internal void ToggleTool(string slotKey, long asteroid = 0, long asteroidGeneration = 0)
@@ -83,14 +82,8 @@ public partial class NetworkManager
         if (!IsHostMessage() || _clientJoin.Phase != ClientJoinPhase.Ready || SynchronizationCoordinator == null ||
             !ToolPulseCodec.TryDecode(bytes, _decodedToolPulses, ToolProfileCount, out var session, out var count) ||
             session != SynchronizationCoordinator.Session) return;
-        var now = (long)SynchronizationCoordinator.PresentationTick;
         for (var i = 0; i < count; i++)
-        {
-            var pulse = _decodedToolPulses[i];
-            if (now >= pulse.Tick + pulse.DurationTicks ||
-                !_toolPulseSequences.Accept(session, pulse.Item, pulse.Sequence, pulse.Tick, now)) continue;
-            ToolPulseReceived?.Invoke(pulse);
-        }
+            ToolPulseReceived?.Invoke(_decodedToolPulses[i]);
     }
 
 #if DEBUG
@@ -99,10 +92,4 @@ public partial class NetworkManager
         if (Log.IsEnabled(LogLevel.Trace)) Log.Trace($"Mining laser hit asteroid {hit.Field}/{hit.Generation}/{hit.Slot}: ship {hit.Shooter}, tool {hit.Item}, pulse {hit.Sequence}, tick {hit.Tick}.");
     }
 #endif
-
-    private void ClearToolPulses(Guid session, long cutoff)
-    {
-        _toolPulseCount = 0;
-        _toolPulseSequences.Clear(session, cutoff);
-    }
 }
