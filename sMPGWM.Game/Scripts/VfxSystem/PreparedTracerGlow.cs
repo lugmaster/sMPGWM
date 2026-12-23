@@ -3,33 +3,45 @@ using Godot;
 
 namespace sMPGWM.Scripts.VfxSystem;
 
-internal sealed class PreparedTracerGlow
+internal sealed class PreparedTracerGlow(Texture2D texture, Rect2I sheet, Vector2I grid, TracerGlowStyle style, Shader shader)
 {
     internal const string ShaderPath = "res://assets/shaders/tracer_glow.gdshader";
     private const int EnergyTail = 32, BulletTail = 12;
-    internal ImageTexture Texture { get; }
-    internal ShaderMaterial Material { get; }
+    internal ImageTexture Texture { get; } = new();
+    internal ShaderMaterial Material { get; } = new() { Shader = shader };
 
-    internal PreparedTracerGlow(Texture2D texture, Rect2I sheet, Vector2I grid, TracerGlowStyle style, Shader shader)
+    private readonly Vector2I _padding = style switch
     {
-        var padding = style switch
-        {
-            TracerGlowStyle.Bullet => new Vector2I(BulletTail, 5),
-            TracerGlowStyle.Shell => Vector2I.Zero,
-            _ => new Vector2I(EnergyTail, 12)
-        };
-        var cell = sheet.Size / grid;
-        var padded = cell + padding * 2;
-        var size = padded * grid;
-        if (size.X > Image.MaxWidth || size.Y > Image.MaxHeight || (long)size.X * size.Y * 4 > Array.MaxLength)
-            throw new InvalidOperationException("Padded tracer sheet exceeds the texture size limit: " + texture.ResourcePath);
+        TracerGlowStyle.Bullet => new Vector2I(BulletTail, 5),
+        TracerGlowStyle.Shell => Vector2I.Zero,
+        _ => new Vector2I(EnergyTail, 12)
+    };
 
+    private (long Width, long Height) PaddedSize =>
+        (checked(sheet.Size.X + 2L * _padding.X * grid.X), checked(sheet.Size.Y + 2L * _padding.Y * grid.Y));
+
+    internal long RequiredBytes(string field)
+    {
+        // The entire grid is baked, even when only some cells are animated.
+        var (width, height) = PaddedSize;
+        if (width > Image.MaxWidth || height > Image.MaxHeight || checked(width * height * 4L) > Array.MaxLength)
+            throw new InvalidOperationException($"{field} ({texture.ResourcePath}) requires a {width} x {height} padded " +
+                "tracer sheet exceeding the texture size limit. Reduce the region or grid dimensions.");
+        return checked(width * height * 4L);
+    }
+
+    internal void Bake()
+    {
+        var (width, height) = PaddedSize;
+        var size = new Vector2I(checked((int)width), checked((int)height));
+        var cell = sheet.Size / grid;
+        var padded = size / grid;
         using var source = texture.GetImage();
         if (source == null || source.IsCompressed() && source.Decompress() != Error.Ok)
             throw new InvalidOperationException("Cannot read tracer texture: " + texture.ResourcePath);
         source.Convert(Image.Format.Rgba8);
         source.PremultiplyAlpha();
-        var pixels = new byte[size.X * size.Y * 4];
+        var pixels = new byte[checked(size.X * size.Y * 4)];
         for (var row = 0; row < grid.Y; row++)
         for (var col = 0; col < grid.X; col++)
         {
@@ -41,15 +53,14 @@ internal sealed class PreparedTracerGlow
             var art = frame.GetData();
             for (var y = 0; y < cell.Y; y++)
             {
-                var dst = ((origin.Y + padding.Y + y) * size.X + origin.X + padding.X) * 4;
+                var dst = ((origin.Y + _padding.Y + y) * size.X + origin.X + _padding.X) * 4;
                 Buffer.BlockCopy(art, y * cell.X * 4, pixels, dst, cell.X * 4);
             }
-            bounds.Position += padding;
+            bounds.Position += _padding;
             BakeLight(pixels, size.X, origin, padded, bounds, style);
         }
         using var image = Image.CreateFromData(size.X, size.Y, false, Image.Format.Rgba8, pixels);
-        Texture = ImageTexture.CreateFromImage(image);
-        Material = new() { Shader = shader };
+        Texture.SetImage(image);
         var tint = style switch
         {
             TracerGlowStyle.Bullet => new Vector3(1, .6f, .12f),

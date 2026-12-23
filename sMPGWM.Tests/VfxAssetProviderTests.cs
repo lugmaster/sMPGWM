@@ -117,6 +117,47 @@ public sealed class VfxAssetProviderTests
     }
 
     [Test]
+    public void OversizedAtlasIsRejectedBeforeReadingAnySourcePixels()
+    {
+        using var atlas = new PlaceholderTexture2D { Size = new(4096, 4096) };
+        atlas.TakeOverPath("res://test-glow-atlas.tres");
+        var laser = GameplayDefinitions.Current.WeaponPresentations.GetById("laser_standard") with
+        {
+            MuzzleCapacity = 1, TracerCapacity = 1, ImpactCapacity = 1
+        };
+        var profiles = new WeaponPresentationDefinition[65];
+        for (var i = 0; i < 64; i++)
+        {
+            var region = new Rect2I(i % 8 * 512, i / 8 * 512, 512, 512);
+            profiles[i + 1] = laser with
+            {
+                Id = $"atlas_{i}", Index = i + 1,
+                Tracer = new(atlas.ResourcePath, 32, 32, 1, 1, Vector2.Zero, region)
+            };
+        }
+        profiles[0] = profiles[1] with { Id = "repeat", Index = 0, Tracer = profiles[1].Tracer! with { FrameCount = 1024 } };
+        var error = Assert.Throws<InvalidOperationException>(() => new VfxAssetProvider([], profiles, []));
+        Assert.That(error!.Message, Does.Contain("atlas_5.Tracer").And.Contain(atlas.ResourcePath)
+            .And.Contain("13107200").And.Contain("78643200").And.Contain("67108864").And.Contain("Reduce"));
+
+        var single = laser with { Tracer = new(atlas.ResourcePath, 32, 32, 1, 1, Vector2.Zero) };
+        Assert.That(() => new VfxAssetProvider([], [single], []),
+            Throws.InvalidOperationException.With.Message.Contains("tracer glow budget"));
+    }
+
+    [Test]
+    public void PaddedDimensionsCannotWrapBeforeTheTextureLimitCheck()
+    {
+        const int columns = 1 << 26;
+        using var atlas = new PlaceholderTexture2D { Size = new(columns, 1) };
+        atlas.TakeOverPath("res://tracer-dimensions.tres");
+        var laser = GameplayDefinitions.Current.WeaponPresentations.GetById("laser_standard");
+        var invalid = laser with { Tracer = new(atlas.ResourcePath, columns, 1, 1, 1, Vector2.Zero) };
+        var error = Assert.Throws<InvalidOperationException>(() => new VfxAssetProvider([], [invalid], []));
+        Assert.That(error!.Message, Does.Contain("laser_standard.Tracer").And.Contain("4362076160"));
+    }
+
+    [Test]
     public void TracerGlowReusesBakesBySourceRegionGridAndStyleAcrossProfiles()
     {
         var laser = GameplayDefinitions.Current.WeaponPresentations.GetById("laser_standard");
@@ -148,6 +189,10 @@ public sealed class VfxAssetProviderTests
             Assert.That(gold.Texture, Is.Not.SameAs(original.Texture));
             Assert.That(gold.Material, Is.Not.SameAs(original.Material));
             Assert.That(((ShaderMaterial)gold.Material).Shader, Is.SameAs(((ShaderMaterial)original.Material).Shader));
+            long bytes = 0;
+            foreach (var sprite in new[] { original, crop, strip, gold })
+                bytes += 4L * sprite.Texture.GetWidth() * sprite.Texture.GetHeight();
+            Assert.That(assets.TracerGlowBytes, Is.EqualTo(bytes));
         }
         finally { parent.Free(); }
     }

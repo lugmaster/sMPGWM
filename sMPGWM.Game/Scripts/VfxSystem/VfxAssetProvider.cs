@@ -9,6 +9,8 @@ namespace sMPGWM.Scripts.VfxSystem;
 public sealed class VfxAssetProvider
 {
     internal const int MaxPoolNodes = 8192;
+    internal const long MaxTracerGlowBytes = 64L * 1024 * 1024;
+    internal long TracerGlowBytes { get; private set; }
     internal int PoolNodeCount { get; }
     private static VfxAssetProvider? _current;
     private readonly Dictionary<string, Resource> _resources = new(StringComparer.Ordinal);
@@ -108,6 +110,8 @@ public sealed class VfxAssetProvider
             _explosions.Add(definition, animations[i]);
         }
         Explosions = Array.AsReadOnly(animations);
+        // Defer all texture readbacks and RGBA8 allocation until every profile fits.
+        foreach (var glow in _tracerGlows.Values) glow.Bake();
     }
 
     private static void ValidateBudget(long nodes)
@@ -180,6 +184,13 @@ public sealed class VfxAssetProvider
             if (!_tracerGlows.TryGetValue(key, out var glow))
             {
                 glow = new(texture, sheet, grid, sprite.GlowStyle, LoadCanvasShader(shaderPath));
+                var bytes = glow.RequiredBytes(field);
+                var total = checked(TracerGlowBytes + bytes);
+                if (total > MaxTracerGlowBytes)
+                    throw new InvalidOperationException($"{field} ({sprite.TexturePath}) adds {bytes} padded RGBA8 bytes " +
+                        $"for a total of {total} bytes, exceeding the tracer glow budget of {MaxTracerGlowBytes} bytes. " +
+                        "Reduce region or grid dimensions, or share a texture, region, grid and glow style across profiles.");
+                TracerGlowBytes = total;
                 _tracerGlows.Add(key, glow);
             }
             return new(sprite, texture, sheet, glow.Material, glow.Texture);
