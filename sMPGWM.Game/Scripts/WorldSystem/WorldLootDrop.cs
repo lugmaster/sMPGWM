@@ -19,7 +19,7 @@ public sealed class WorldLootDrop(long id, ItemContainer container, Vector2 posi
     public long Id { get; } = id;
     public ItemContainer Container { get; } = container;
     public ItemEntityId ItemId => Container.Slots[0]!.Value;
-    internal bool IsResource => Container.Entities[0]!.ItemDefinition is ResourceItemDefinition;
+    internal ItemDefinition ItemDefinition => Container.Entities[0]!.ItemDefinition;
     public Vector2 Position { get; internal set; } = position;
     public Vector2 Drift { get; internal set; } = drift;
     public long Revision { get; internal set; } = revision;

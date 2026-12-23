@@ -5,6 +5,8 @@ Items:
   DisplayName: Mixed Gases
   Description: "Sold by trading stations in systems with gas worlds. Refine into hydrogen, oxygen, nitrogen or helium."
   CategoryId: resource
+  DropSprite: crate
+  DropColor: [1, 1, 1]
   BaseValue: 12
   StackLimit: 50
   Mass: 10
@@ -12,6 +14,8 @@ Items:
   DisplayName: Titanium Ore
   Description: "Titanium Ore for crafting."
   CategoryId: resource
+  DropSprite: ore
+  DropColor: [0.5569, 0.9137, 0.9765]
   BaseValue: 35
   StackLimit: 50
   Mass: 10
@@ -19,6 +23,8 @@ Items:
   DisplayName: Lithium Ore
   Description: "Lithium Ore for crafting."
   CategoryId: resource
+  DropSprite: ore
+  DropColor: [0.6118, 0.1373, 0.2667]
   BaseValue: 30
   StackLimit: 50
   Mass: 10
@@ -26,6 +32,8 @@ Items:
   DisplayName: Aluminum Ore
   Description: "Aluminum Ore for crafting."
   CategoryId: resource
+  DropSprite: ore
+  DropColor: [0.7608, 0.8196, 0.8784]
   BaseValue: 18
   StackLimit: 50
   Mass: 10
@@ -33,6 +41,8 @@ Items:
   DisplayName: Iron Ore
   Description: "Iron Ore for crafting."
   CategoryId: resource
+  DropSprite: ore
+  DropColor: [0.3059, 0.3373, 0.3882]
   BaseValue: 20
   StackLimit: 25
   Mass: 15
@@ -40,6 +50,8 @@ Items:
   DisplayName: Uranium Ore
   Description: "Uranium Ore for crafting."
   CategoryId: resource
+  DropSprite: ore
+  DropColor: [0.7765, 0.9569, 0.549]
   BaseValue: 80
   StackLimit: 50
   Mass: 10
@@ -47,6 +59,8 @@ Items:
   DisplayName: Rare Earth Ore
   Description: "Rare Earth Ore for crafting."
   CategoryId: resource
+  DropSprite: soil
+  DropColor: [0.6471, 0.8275, 0.9961]
   BaseValue: 100
   StackLimit: 50
   Mass: 10
@@ -54,6 +68,8 @@ Items:
   DisplayName: Phosphate Rock
   Description: "Phosphate Rock for crafting."
   CategoryId: resource
+  DropSprite: soil
+  DropColor: [0.7804, 0.7686, 0.4902]
   BaseValue: 14
   StackLimit: 50
   Mass: 10
@@ -61,6 +77,8 @@ Items:
   DisplayName: Organic Regolith
   Description: "Organic Regolith for crafting."
   CategoryId: resource
+  DropSprite: soil
+  DropColor: [0.502, 0.502, 0]
   BaseValue: 10
   StackLimit: 50
   Mass: 10
@@ -68,6 +86,8 @@ Items:
   DisplayName: Copper Ore
   Description: "Copper Ore for crafting."
   CategoryId: resource
+  DropSprite: ore
+  DropColor: [0.902, 0.4431, 0.102]
   BaseValue: 25
   StackLimit: 50
   Mass: 10
@@ -75,6 +95,8 @@ Items:
   DisplayName: Quartz Rock
   Description: "Quartz Rock for crafting."
   CategoryId: resource
+  DropSprite: crystal
+  DropColor: [0.2902, 0.4392, 0.5451]
   BaseValue: 40
   StackLimit: 50
   Mass: 10
@@ -82,6 +104,8 @@ Items:
   DisplayName: Graphite Regolith
   Description: "Graphite Regolith for crafting."
   CategoryId: resource
+  DropSprite: soil
+  DropColor: [0.1216, 0.1216, 0.1216]
   BaseValue: 50
   StackLimit: 50
   Mass: 10
@@ -89,6 +113,8 @@ Items:
   DisplayName: Pale-Cyan Crystal
   Description: "Pale-Cyan Crystal for crafting."
   CategoryId: resource
+  DropSprite: crystal
+  DropColor: [0.6118, 0.898, 0.9255]
   BaseValue: 45
   StackLimit: 50
   Mass: 10
@@ -96,6 +122,8 @@ Items:
   DisplayName: Cyan-White Crystal
   Description: "Cyan-White Crystal for crafting."
   CategoryId: resource
+  DropSprite: crystal
+  DropColor: [0.851, 0.9725, 0.9882]
   BaseValue: 60
   StackLimit: 50
   Mass: 10
@@ -103,6 +131,8 @@ Items:
   DisplayName: Pitch-Violet Crystal
   Description: "Pitch-Violet Crystal for crafting."
   CategoryId: resource
+  DropSprite: crystal
+  DropColor: [0.5059, 0.2824, 0.6667]
   BaseValue: 8
   StackLimit: 50
   Mass: 10
@@ -110,6 +140,8 @@ Items:
   DisplayName: Emerald-Green Crystal
   Description: "Emerald-Green Crystal for crafting."
   CategoryId: resource
+  DropSprite: crystal
+  DropColor: [0.1216, 0.6588, 0.4]
   BaseValue: 7
   StackLimit: 50
   Mass: 10
@@ -117,6 +149,8 @@ Items:
   DisplayName: Amber-Gold Crystal
   Description: "Amber-Gold Crystal for crafting."
   CategoryId: resource
+  DropSprite: crystal
+  DropColor: [0.9412, 0.7255, 0.1608]
   BaseValue: 9
   StackLimit: 50
   Mass: 10

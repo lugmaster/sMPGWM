@@ -14,6 +14,7 @@ public sealed class VfxAssetProvider
     internal int PoolNodeCount { get; }
     private static VfxAssetProvider? _current;
     private readonly Dictionary<string, Resource> _resources = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (Texture2D Texture, Color Tint)> _lootSprites = new(StringComparer.Ordinal);
     private readonly Dictionary<(Texture2D, Rect2I, Vector2I, TracerGlowStyle), PreparedTracerGlow> _tracerGlows = new();
     private readonly Dictionary<SoundEffectDefinition, PreparedSoundEffect> _sounds = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<ExplosionDefinition, PreparedExplosionAnimation> _explosions = new(ReferenceEqualityComparer.Instance);
@@ -35,6 +36,7 @@ public sealed class VfxAssetProvider
     {
         if (_current != null) return;
         var assets = new VfxAssetProvider(data.Explosions.All, data.WeaponPresentations.All, data.ToolPresentations.All);
+        assets.PrepareLoot(data.Items.All);
         assets._drones = DronePresentationProfile.Prepare(data);
         assets._kitColors = new Color?[data.Items.All.Count];
         for (var i = 0; i < assets._kitColors.Length; i++)
@@ -126,8 +128,31 @@ public sealed class VfxAssetProvider
     internal DronePresentationProfile? GetDroneProfile(int item) =>
         (uint)item < _drones.Length ? _drones[item] : null;
     internal Color? GetKitColor(int item) => (uint)item < _kitColors.Length ? _kitColors[item] : null;
+    internal (Texture2D Texture, Color Tint) GetLootSprite(string itemId) => _lootSprites[itemId];
     public PreparedSoundEffect GetSound(SoundEffectDefinition definition) => _sounds[definition];
     internal Texture2D GetTurretTexture(TurretPresentationDefinition definition) => (Texture2D)_resources[definition.TexturePath];
+
+    private void PrepareLoot(IReadOnlyList<ItemDefinition> items)
+    {
+        const string directory = "res://assets/world/item_drops/";
+        var crate = Load<Texture2D>(directory + "crate_drop.png");
+        var shard = Load<Texture2D>(directory + "shard_drop.png");
+        var stardust = Load<Texture2D>(directory + "stardust_drop.png");
+        foreach (var item in items)
+        {
+            var (texture, color) = item switch
+            {
+                ResourceItemDefinition resource => (Load<Texture2D>(directory + resource.DropSprite + "_drop.png"), resource.DropColor),
+                ShardItemDefinition ingredient => (shard, ingredient.DropColor),
+                StardustItemDefinition dust => (stardust, dust.DropColor),
+                _ => (crate, Colors.White)
+            };
+            // The six-tone sprites peak at #BDBDBD. Lift dark deposits without changing their hue.
+            const float highlight = 189f / 255f;
+            var tint = Color.FromHsv(color.H, color.S, Mathf.Max(color.V, .65f) / highlight);
+            _lootSprites.Add(item.Id, (texture, tint));
+        }
+    }
 
     internal void PrepareSounds(SoundEffectDefinitions sounds)
     {

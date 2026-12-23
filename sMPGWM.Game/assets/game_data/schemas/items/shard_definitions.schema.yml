@@ -23,6 +23,7 @@ properties:
       - DisplayName
       - Description
       - CategoryId
+      - DropColor
       - Mass
       - BaseValue
       - OfferedModifierIds
@@ -43,6 +44,16 @@ properties:
           pattern: \S
         CategoryId:
           const: shard
+        DropColor:
+          description: RGB tint of the dropped sprite, with each channel from 0 to 1.
+          type: array
+          minItems: 3
+          maxItems: 3
+          default: [1, 1, 1]
+          items:
+            type: number
+            minimum: 0
+            maximum: 1
         Description:
           type: string
           pattern: \S

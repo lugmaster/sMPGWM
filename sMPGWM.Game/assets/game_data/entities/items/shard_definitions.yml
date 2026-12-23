@@ -5,6 +5,7 @@ ShardDefinitions:
   DisplayName: Pale-Cyan Shard
   Description: "A shard capable of enhancing offensive capabilities."
   CategoryId: shard
+  DropColor: [0.6118, 0.898, 0.9255]
   BaseValue: 45
   CanStack: false
   Mass: 10
@@ -22,6 +23,7 @@ ShardDefinitions:
   DisplayName: Cyan-White Shard
   Description: "A shard capable of enhancing defensive capabilities."
   CategoryId: shard
+  DropColor: [0.851, 0.9725, 0.9882]
   BaseValue: 60
   CanStack: false
   Mass: 10
@@ -35,6 +37,7 @@ ShardDefinitions:
   DisplayName: Pitch-Violet Shard
   Description: "A shard capable of enhancing energy systems."
   CategoryId: shard
+  DropColor: [0.5059, 0.2824, 0.6667]
   BaseValue: 8
   CanStack: false
   Mass: 10
@@ -48,6 +51,7 @@ ShardDefinitions:
   DisplayName: Emerald-Green Shard
   Description: "A shard capable of enhancing movement capabilities."
   CategoryId: shard
+  DropColor: [0.1216, 0.6588, 0.4]
   BaseValue: 7
   CanStack: false
   Mass: 10
@@ -62,6 +66,7 @@ ShardDefinitions:
   DisplayName: Amber-Gold Shard
   Description: "A shard capable of enhancing utility systems."
   CategoryId: shard
+  DropColor: [0.9412, 0.7255, 0.1608]
   BaseValue: 9
   CanStack: false
   Mass: 10

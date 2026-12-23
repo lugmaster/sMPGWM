@@ -91,11 +91,12 @@ public partial class TargetBracketControl : Control
             sensors.World.TryGetSpaceStation(docking.StationId, out var assignedStation) &&
             !assignedStation.Runtime.Destroyed && docking.HubIndex < assignedStation.Definition.Presentation.HubPoints.Count)
         {
-            var point = worldToHud * assignedStation.GetHubPosition(docking.HubIndex);
+            var hub = assignedStation.GetHubPosition(docking.HubIndex);
+            var point = worldToHud * hub;
             if (StationHubIndicatorGeometry.WriteTriangle(point, viewport, _triangle))
             {
                 DrawColoredPolygon(_triangle, SensorPalette.StationHub);
-                DrawArc(point, 12, 0, Mathf.Tau, 24, SensorPalette.StationHub, 1);
+                DrawRange(hub, StationDockingRules.LandingRadius, worldToHud, viewport, SensorPalette.StationHub);
             }
             else DrawIndicator(point, viewport.Grow(-18), SensorPalette.StationHub, true);
         }

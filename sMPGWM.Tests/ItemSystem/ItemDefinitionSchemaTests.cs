@@ -66,6 +66,24 @@ public sealed class ItemDefinitionSchemaTests
     }
 
     [Test]
+    public void ResourcePickupsRequireKnownSpritesAndNormalizedRgbColors()
+    {
+        var document = OneItem("resources", "iron_ore");
+        var row = document["Items"]![0]!;
+        row["DropSprite"] = "unknown";
+        AssertRejected(document, "resources");
+        row["DropSprite"] = "soil";
+        row["DropColor"] = new JArray(1, .5);
+        AssertRejected(document, "resources");
+        row["DropColor"] = new JArray(1, .5, 1.1);
+        AssertRejected(document, "resources");
+        row["DropColor"] = new JArray(1, .5, 0);
+        var ore = (ResourceItemDefinition)AssertAccepted(document, "resources")["iron_ore"];
+        Assert.That(ore.DropSprite, Is.EqualTo("soil"));
+        Assert.That(ore.DropColor, Is.EqualTo(new Godot.Color(1, .5f, 0)));
+    }
+
+    [Test]
     public void ProductComponentsBelongToRecipesAndAreRejectedOnItems()
     {
         var document = OneItem("products");

@@ -122,7 +122,7 @@ public sealed class StationDockingTests
         _ship.ShipRuntime.AdvanceResources(0);
         _ship.ShipRuntime.StartCloak("cloak", 1, 40, 360, 1, null);
         Assert.That(_world.RequestLandingPermission(_ship, _station.Id, 1), Is.EqualTo(StationDockingResult.Granted));
-        _ship.Position = Hub + new Vector2(25, 0);
+        _ship.Position = Hub + Vector2.Right * (StationDockingRules.LandingRadius + 1);
         Assert.That(_world.TryLand(_ship, 2), Is.EqualTo(StationDockingResult.OutsideHub));
         Assert.That(_ship.ShipRuntime.IsCloaked, Is.True);
         _ship.Position = Hub;
@@ -181,18 +181,19 @@ public sealed class StationDockingTests
     public void LandingLocksInputThroughExpiryAndIgnoresStaleMovementWhileDocked()
     {
         _world.RequestLandingPermission(_ship, _station.Id, 0);
-        _ship.Position = Hub + new Vector2(25, 0);
+        const float radius = 42;
+        _ship.Position = Hub + Vector2.Right * (radius + 1);
         Assert.That(_world.TryLand(_ship, 2999), Is.EqualTo(StationDockingResult.OutsideHub));
         Assert.That(_ship.CollisionMask & CollisionLayers.Structure, Is.Zero);
         Assert.That(CollisionLayers.Hitscan & CollisionLayers.Structure, Is.Not.Zero);
-        _ship.Position = Hub + new Vector2(24, 0);
+        _ship.Position = Hub + Vector2.Right * radius;
         Assert.That(_world.TryLand(_ship, 2999), Is.EqualTo(StationDockingResult.Landed));
         _ship.SetInput(new ShipInputState(Vector2.One, 1, true, true, true, false));
         _ship.Simulate(1d / 60);
         Assert.That(_ship.ShipInputState.Direction, Is.EqualTo(Vector2.Zero));
         Assert.That(_ship.ShipInputState.FireMask, Is.Zero);
         _world.StepStationDocking(new SimulationStep(3006));
-        Assert.That(_ship.Position.X, Is.InRange(Hub.X + 1, Hub.X + 23));
+        Assert.That(_ship.Position.X, Is.InRange(Hub.X + 1, Hub.X + radius - 1));
         Assert.That(_ship.Docking.Phase, Is.EqualTo(StationDockingPhase.Landing));
         _world.StepStationDocking(new SimulationStep(3014));
         Assert.That(_ship.Docking.IsDocked, Is.True);

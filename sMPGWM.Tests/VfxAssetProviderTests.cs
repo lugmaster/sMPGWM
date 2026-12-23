@@ -7,6 +7,33 @@ namespace sMPGWM.Tests;
 [Category("Godot")]
 public sealed class VfxAssetProviderTests
 {
+    [TestCase("ore", "iron_ore", "copper_ore", "titanium_ore", "lithium_ore", "aluminum_ore", "uranium_ore")]
+    [TestCase("soil", "graphite_regolith", "organic_regolith", "rare_earth_ore", "phosphate_rock")]
+    [TestCase("crystal", "quartz_rock", "pale_cyan_crystal", "cyan_white_crystal", "pitch_violet_crystal",
+        "emerald_green_crystal", "amber_gold_crystal")]
+    [TestCase("shard", "pale_cyan_shard", "cyan_white_shard", "pitch_violet_shard", "emerald_green_shard", "amber_gold_shard")]
+    [TestCase("stardust", "red_stardust", "orange_stardust", "yellow_stardust", "purple_stardust")]
+    [TestCase("crate", "mixed_gases", "steel", "rare_earth_elements", "silicon_conductor", "ion_thruster", "health_kit")]
+    public void DropsShareTheirFamilySprite(string sprite, params string[] ids)
+    {
+        var assets = VfxAssetProvider.Current;
+        var expected = assets.GetLootSprite(ids[0]).Texture;
+        Assert.That(expected.ResourcePath, Is.EqualTo($"res://assets/world/item_drops/{sprite}_drop.png"));
+        foreach (var id in ids)
+            Assert.That(assets.GetLootSprite(id).Texture, Is.SameAs(expected), id);
+    }
+
+    [Test]
+    public void DropTintsPreserveDepositHuesAndKeepDarkMineralsVisible()
+    {
+        var assets = VfxAssetProvider.Current;
+        var copper = assets.GetLootSprite("copper_ore").Tint;
+        Assert.That(copper.H, Is.EqualTo(new Color("e6711a").H).Within(.001f));
+        Assert.That(assets.GetLootSprite("graphite_regolith").Tint.V * (189f / 255f), Is.GreaterThan(.6f));
+        foreach (var hue in new[] { "pale_cyan", "cyan_white", "pitch_violet", "emerald_green", "amber_gold" })
+            Assert.That(assets.GetLootSprite(hue + "_shard").Tint, Is.EqualTo(assets.GetLootSprite(hue + "_crystal").Tint));
+    }
+
     [Test]
     public void AggregateLimitCountsOnlyActiveRolesAndIncludesBeamChildrenShieldArcsAndExplosions()
     {

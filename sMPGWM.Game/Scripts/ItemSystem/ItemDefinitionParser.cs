@@ -14,8 +14,8 @@ public static class ItemDefinitionParser
         ["Id", "DisplayName", "CategoryId", "Description", "Icon", "CanStack", "StackLimit", "Mass", "Tier", "Abilities", "RuntimeSlots", "BehaviourGrants"];
     private static readonly string[] CategoryFields = ["Id", "DisplayName", "Description", "Icon", "CanStack", "StackLimit", "TabCategoryId", "EquipmentCategoryId"];
     private static readonly string[] TabFields = ["Id", "DisplayName", "Description", "Icon"];
-    private static readonly string[] IngredientFields = ["BaseValue", "OfferedModifierIds"];
-    private static readonly string[] ResourceFields = ["BaseValue"];
+    private static readonly string[] IngredientFields = ["BaseValue", "OfferedModifierIds", "DropColor"];
+    private static readonly string[] ResourceFields = ["BaseValue", "DropSprite", "DropColor"];
     private static readonly string[] EngineFields = ["Speed", "AfterBurnerSpeed", "RotationSpeed", "Acceleration",
         "AfterBurnerAcceleration", "EnergyConsumption", "AfterBurnerEnergyConsumption"];
     private static readonly string[] HullFields = ["Armor"];
@@ -196,9 +196,15 @@ public static class ItemDefinitionParser
             },
             "light_weapon" or "medium_weapon" or "heavy_weapon" or "turret" => ReadWeapon(),
             "shard" => new ShardItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
-            { Mass = mass, BaseValue = ReadBaseValue(row), OfferedModifierIds = EquipmentCatalogueLoader.Strings(row, "OfferedModifierIds") },
+            {
+                Mass = mass, BaseValue = ReadBaseValue(row), DropColor = GameplayDefinitionParser.Tint(row, "DropColor"),
+                OfferedModifierIds = EquipmentCatalogueLoader.Strings(row, "OfferedModifierIds")
+            },
             "stardust" => new StardustItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
-            { Mass = mass, BaseValue = ReadBaseValue(row), OfferedModifierIds = EquipmentCatalogueLoader.Strings(row, "OfferedModifierIds") },
+            {
+                Mass = mass, BaseValue = ReadBaseValue(row), DropColor = GameplayDefinitionParser.Tint(row, "DropColor"),
+                OfferedModifierIds = EquipmentCatalogueLoader.Strings(row, "OfferedModifierIds")
+            },
             "psionic_runtime" => new PsionicRuntimeItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon) { Mass = mass },
             "drone" or "kit" => new ConsumableItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
             {
@@ -207,7 +213,11 @@ public static class ItemDefinitionParser
                 Targets = categoryId == "kit" ? TargetCategories.Self : TargetCategoryParser.Read(row, "Targets"),
                 AffectedTargets = row["AffectedTargets"] == null ? null : TargetCategoryParser.Read(row, "AffectedTargets", allowEmpty: true)
             },
-            "resource" => new ResourceItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon) { Mass = mass, BaseValue = ReadBaseValue(row) },
+            "resource" => new ResourceItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon)
+            {
+                Mass = mass, BaseValue = ReadBaseValue(row), DropSprite = ReadDropSprite(row),
+                DropColor = GameplayDefinitionParser.Tint(row, "DropColor")
+            },
             "material" => new MaterialItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon) { Mass = mass },
             "product" => new ProductItemDefinition(id, name, category.DisplayName, description, canStack, limit, icon) { Mass = mass },
             _ => throw new ArgumentException($"CategoryId: unsupported category '{categoryId}'.")
@@ -278,6 +288,14 @@ public static class ItemDefinitionParser
         "psionic_runtime" or "material" or "product" => Array.Empty<string>(),
         _ => throw new ArgumentException($"CategoryId: unsupported category '{categoryId}'.")
     };
+
+    private static string ReadDropSprite(JToken row)
+    {
+        var sprite = RequiredString(row, "DropSprite");
+        if (sprite is not ("crate" or "ore" or "soil" or "crystal"))
+            throw new ArgumentException($"DropSprite: unsupported value '{sprite}'.");
+        return sprite;
+    }
 
     private static long ReadBaseValue(JToken row)
     {

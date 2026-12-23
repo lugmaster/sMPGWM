@@ -1080,6 +1080,8 @@ definitions:
     - DisplayName
     - Description
     - CategoryId
+    - DropSprite
+    - DropColor
     - Mass
     - BaseValue
     not:
@@ -1099,6 +1101,12 @@ definitions:
         pattern: \S
       CategoryId:
         const: resource
+      DropSprite:
+        type: string
+        enum: [crate, ore, soil, crystal]
+        default: crate
+      DropColor:
+        $ref: '#/definitions/dropColor'
       Description:
         type: string
         pattern: \S
@@ -1856,6 +1864,7 @@ definitions:
     - DisplayName
     - Description
     - CategoryId
+    - DropColor
     - Mass
     - BaseValue
     - OfferedModifierIds
@@ -1876,6 +1885,8 @@ definitions:
         pattern: \S
       CategoryId:
         const: shard
+      DropColor:
+        $ref: '#/definitions/dropColor'
       Description:
         type: string
         pattern: \S
@@ -1934,6 +1945,7 @@ definitions:
     - DisplayName
     - Description
     - CategoryId
+    - DropColor
     - Mass
     - BaseValue
     - OfferedModifierIds
@@ -1954,6 +1966,8 @@ definitions:
         pattern: \S
       CategoryId:
         const: stardust
+      DropColor:
+        $ref: '#/definitions/dropColor'
       Description:
         type: string
         pattern: \S
@@ -2177,6 +2191,16 @@ definitions:
         properties:
           Mode: {const: Energy}
           EnergyPerShot: {type: number, exclusiveMinimum: 0, maximum: 1.7976931348623157e+308}
+  dropColor:
+    description: RGB tint of the dropped sprite, with each channel from 0 to 1.
+    type: array
+    minItems: 3
+    maxItems: 3
+    default: [1, 1, 1]
+    items:
+      type: number
+      minimum: 0
+      maximum: 1
   targets:
     type: array
     minItems: 1
