@@ -266,6 +266,30 @@ public sealed class ToolSimulationTests
     }
 
     [Test]
+    public void CancellingMiningInTheSaveAlsoRestoresPowerToMovement()
+    {
+        using var source = new TestWorldContext(new DevelopmentLoadout());
+        using var target = new TestWorldContext();
+        var world = source.GameWorld;
+        world.ApproveSpawn(1, PlayerStartupData.Create());
+        var ship = world.Players[1].ControlledShip!;
+        var runtime = ship.ShipRuntime;
+        Assert.That(runtime.MovementAvailable, Is.True);
+        Assert.That(runtime.TrySpendEnergy(runtime.Energy.Current), Is.True);
+        Assert.That(runtime.EnergyDepleted, Is.False);
+        runtime.SetTools(true, false, runtime.ResolvedShipStats.EnergyProduction + 1);
+        Assert.That(runtime.EnergyDepleted, Is.True);
+        Assert.That(ship.MovementEnabled, Is.False);
+
+        target.GameWorld.RestoreState(world.CaptureState(runtime.AuthoritativeTick, 0));
+        var restored = target.GameWorld.Players[1].ControlledShip!;
+        Assert.That(restored.ShipRuntime.MiningActive, Is.False);
+        Assert.That(restored.ShipRuntime.EnergyDepleted, Is.False);
+        Assert.That(restored.MovementEnabled, Is.True);
+        Assert.That(ship.MovementEnabled, Is.False);
+    }
+
+    [Test]
     public void DepletionEndsTheLockAndToolDemand()
     {
         var world = CreateWorld();

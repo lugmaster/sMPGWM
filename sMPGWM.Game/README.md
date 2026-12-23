@@ -247,7 +247,9 @@ The catalogue can use up to **64 MiB (67,108,864 bytes)** for baked RGBA8 glow t
 
 The shared `shader` tool profile uses a `ToolBeamEffect` scene with a `Polygon2D` child named `Beam`. Declare `instance uniform float phase` in the beam shader. Each pulse advances from 0 to 1 independently while all beams in the profile share a material. The `mining` boolean distinguishes cutting strokes from repairs. `MiningColor` and `RepairingColor` supply RGB tints with each channel between 0 and 1.
 
-To mine, stop the ship, activate the mining laser on the hotbar and left-click an asteroid inside the range ring. While aiming, the asteroid under the pointer has a white outline. The scanner selects the asteroid when radar is available. The host checks reach from the tool mount and sends the endpoints of each cut to all players. The hum loops across cuts. Moving, turning or activating the laser again ends mining. Right-click or press Escape to cancel while aiming.
+To mine, stop the ship, activate the mining laser on the hotbar and left-click an asteroid inside the range ring. The asteroid under the pointer has a white outline. The blue crosshair indicates a stationary ship and an eligible asteroid within reach of the tool mount. The scanner can still select a distant asteroid. The host independently checks the target, generation, range and obstructions before extraction. It sends the endpoints of each cut to all players. The hum loops across cuts. Moving, turning or activating the laser again ends mining. Right-click or press Escape to cancel while aiming.
+
+Capturing a host snapshot leaves live tools running. The saved ship drops its mining lock and mining draw while keeping any active repair laser and its energy demand. Restoring the session requires a fresh mining target.
 
 An optional `Polygon2D` child named `MiningImpact` follows the cutting point. It shares the beam shader, receives the same `phase` and `MiningColor`, and sets the `impact` boolean. Its `cut_start` vector points back to the beginning of the stroke in local pixels. The bundled shader uses it to keep a glowing seam and shield ripples on the asteroid as the beam moves.
 

@@ -46,11 +46,14 @@ public sealed partial class ShipRuntime : IDisposable
     internal bool AllowsAfterburner => !IsEnemy && !IsCloaked;
     public double EnergyConsumption => _hightech.Demand(ResolvedShipStats, AfterburnerActive, ToolEnergyConsumption);
     internal bool IsDisrupted => _conditions.Contains("disrupted");
-    public bool PoweredSystemsAvailable => IsAlive && !EnergyDepleted && !IsDisrupted;
+    private bool SystemsAvailable(bool depleted) => IsAlive && !depleted && !IsDisrupted;
+    public bool PoweredSystemsAvailable => SystemsAvailable(EnergyDepleted);
     private bool CanReloadWeapons => WeaponSystemsEnabled && !DockingControlsLocked && PoweredSystemsAvailable &&
         !BatteryEmpty && !ShipEffectState.Disables(DisabledCapability.Weapons);
     public bool WeaponsAvailable => !IsBlocking && CanReloadWeapons;
-    public bool MovementAvailable => InstalledShipConfiguration.HasEngine && PoweredSystemsAvailable && !ShipEffectState.Disables(DisabledCapability.Movement);
+    public bool MovementAvailable => CanMove(EnergyDepleted);
+    internal bool CanMove(bool depleted) => InstalledShipConfiguration.HasEngine && SystemsAvailable(depleted) &&
+        !ShipEffectState.Disables(DisabledCapability.Movement);
     internal bool ShieldsAvailable => PoweredSystemsAvailable && !BatteryEmpty && !ShipEffectState.Disables(DisabledCapability.Shields);
     public bool ShieldProtectionAvailable => !IsCloaked && ShieldSystem.ShieldSystem.ProtectionAvailable(
         InstalledShipConfiguration.HasShieldGenerator, ShieldsAvailable && !IsOnStandby,
@@ -117,10 +120,7 @@ public sealed partial class ShipRuntime : IDisposable
         var hightech = Hightech with { Block = null, MiningActive = false };
         var toolDemand = MiningActive ? ResolveTools(_abilityEquipment, false, RepairActive).Demand : ToolEnergyConsumption;
         var conditions = new List<string>(_conditions);
-        if (EnergyDepleted && MiningActive && !EnergySystem.EnergySystem.IsDepleted(_energySystem.Current,
-                ResolvedShipStats.EnergyProduction, hightech.Demand(ResolvedShipStats, AfterburnerActive, toolDemand)))
-            conditions.Remove("energyDepleted");
-        return new(BaseStats, InstalledShipConfiguration, _shieldSystem.Current, _energySystem.Current,
+        var saved = new ShipRuntimeState(BaseStats, InstalledShipConfiguration, _shieldSystem.Current, _energySystem.Current,
             Revision, ConfigurationRevision, AuthoritativeTick, _lastResourceTick, ShieldDowntimeDeadline,
             FactionId, AfterburnerActive, _initialized,
             Array.AsReadOnly(behaviours), conditions.AsReadOnly())
@@ -136,6 +136,9 @@ public sealed partial class ShipRuntime : IDisposable
                 CloakCooldownTicks = _cloakCooldownTicks,
                 Cooldowns = CaptureCooldowns(),
                 StatSources = Array.AsReadOnly(_stats.CaptureSources(includeEffects: false)) };
+        if (EnergyDepleted && MiningActive && !saved.IsDepleted(ResolvedShipStats))
+            conditions.Remove("energyDepleted");
+        return saved;
     }
 
     internal void RestoreState(ShipRuntimeState state, GameplayCatalogues definitions)
@@ -210,8 +213,7 @@ public sealed partial class ShipRuntime : IDisposable
             conditions[i] = id;
         }
         var depleted = conditionIds.Contains("energyDepleted");
-        if (depleted != EnergySystem.EnergySystem.IsDepleted(state.EnergyCurrent, stats.EnergyProduction,
-                state.Hightech.Demand(stats, state.AfterburnerActive, state.ToolEnergyConsumption)))
+        if (depleted != state.IsDepleted(stats))
             throw new ArgumentException("Restored energy condition is inconsistent.");
         if (stats.HealthCapacity > 0 && (conditionIds.Contains("dead") != (state.HealthCurrent == 0) ||
             conditionIds.Contains("dead") && (state.AfterburnerActive || state.ToolEnergyConsumption != 0 || behaviours.Length != 0)))

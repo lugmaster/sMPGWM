@@ -35,4 +35,7 @@ public sealed record ShipRuntimeState(
     public long CloakCooldownTicks { get; init; }
     public IReadOnlyList<AbilityCooldownState> Cooldowns { get; init; } = Array.Empty<AbilityCooldownState>();
     public IReadOnlyList<StatModifierSourceState> StatSources { get; init; } = Array.Empty<StatModifierSourceState>();
+
+    internal bool IsDepleted(in ResolvedShipStats stats) => EnergySystem.EnergySystem.IsDepleted(
+        EnergyCurrent, stats.EnergyProduction, Hightech.Demand(stats, AfterburnerActive, ToolEnergyConsumption));
 }

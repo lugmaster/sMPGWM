@@ -258,9 +258,17 @@ public partial class ShipController
         ShipPresentation.Snap();
     }
 
-    internal RestoredShipState CaptureRestorationState() => new(CaptureSpawnSyncState(),
-        _entityInventory?.ItemStore.Capture(_entityInventory.ItemContainer),
-        _equipment?.ItemStore.Capture(_equipment.ItemContainer), ShipRuntime.CaptureState(), CaptureMovementState())
+    internal RestoredShipState CaptureRestorationState()
+    {
+        var runtime = ShipRuntime.CaptureState();
+        var movement = CaptureMovementState();
+        if (ShipRuntime.MiningActive && ShipRuntime.EnergyDepleted)
+        {
+            var enabled = ShipRuntime.CanMove(runtime.IsDepleted(ShipRuntime.ResolvedShipStats));
+            movement = movement with { Configuration = movement.Configuration with { OperatingPermission = enabled } };
+        }
+        return new(CaptureSpawnSyncState(), _entityInventory?.ItemStore.Capture(_entityInventory.ItemContainer),
+            _equipment?.ItemStore.Capture(_equipment.ItemContainer), runtime, movement)
         {
             ShipInstanceId = ShipInstanceId,
             CloakPing = CloakPing,
@@ -268,6 +276,7 @@ public partial class ShipController
             WeaponGroupConfiguration = _equipment?.EquipmentSnapshot.WeaponGroupConfiguration ?? WeaponGroupConfiguration.Empty,
             HostileShipAgentState = Agent?.CaptureState(), AbilitySelection = _abilitySelection?.Entries ?? Array.Empty<AbilitySystem.AbilitySelectionEntry>()
         };
+    }
 
     internal Action PrepareRestorationContainers(RestoredShipState saved, out ItemContainerRestoration equipment,
         out ItemContainerRestoration inventory)
